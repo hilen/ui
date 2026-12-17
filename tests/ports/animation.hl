@@ -1,0 +1,88 @@
+MovingBox: ui.View {
+    square: ui.Container
+    finishes: I64 = 0
+    chain: Bool = false
+}
+
+MovingBox {
+    setup { square.place.frame(20, 0, 40, 40) }
+
+    square_finished {
+        finishes++
+        if chain and finishes == 1 {
+            square.animate(ui.Property.X, 0, 140, 0.15)
+        }
+    }
+}
+
+test frame_stepped_animation {
+    scene = ui.new_test<MovingBox>("frame_stepped_animation", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.square.animate(ui.Property.Y, 0, 300, 0.5)
+    scene.step_frames(15)?
+    mid = scene.root.square.bounds.top
+    expect(mid > 149.5 and mid < 150.5)
+    expect(scene.root.finishes == 0)
+    scene.step_frames(16)?
+    expect(scene.root.finishes == 1)
+    expect(scene.root.square.bounds.top > 270)
+    scene.clock.exit_stepped()
+}
+
+AnimationEndsAtEnd: ui.View {
+    line: ui.Container
+    square: ui.Container
+    note: ui.Label
+    at_finish: F64 = -1
+}
+
+AnimationEndsAtEnd {
+    setup {
+        line.place.frame(10, 240, 120, 2)
+        square.place.frame(50, 0, 40, 40)
+        note.set_text("the blue square rests on the green line")
+        note.size = 16
+        note.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        note.place.frame(150, 220, 320, 30)
+    }
+
+    square_finished { at_finish = square.place.top }
+}
+
+test animation_ends_at_end {
+    scene = ui.new_test<AnimationEndsAtEnd>("animation_ends_at_end", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.line.set_color(ui.hex("#2f9e44")?)
+    scene.root.square.set_color(ui.hex("#1971c2")?)
+    scene.clock.enter_stepped()
+    scene.root.square.animate(ui.Property.Y, 0, 200, 0.26)
+    scene.step_frames(14)?
+    expect(scene.root.square.bounds.top < 200)
+    scene.step_frames(2)?
+    end = scene.root.square.bounds.top
+    expect(end > 199.99 and end < 200.01)
+    finish = scene.root.at_finish
+    expect(finish != -1)
+    expect(finish > 199.99 and finish < 200.01)
+    scene.capture?
+    scene.clock.exit_stepped()
+}
+
+test animation_drives_frames {
+    scene = ui.new_test<MovingBox>("animation_drives_frames", 600, 600, 1)?
+    scene.root.square.animate(ui.Property.Y, 0, 120, 0.2)
+    expect(ui.continuous(scene.root))
+    scene.run_until_idle(10)?
+    expect(scene.root.finishes == 1)
+    expect(scene.root.square.bounds.top > 60)
+}
+
+test animation_from_finish {
+    scene = ui.new_test<MovingBox>("animation_from_finish", 600, 600, 1)?
+    scene.root.square.place.frame(0, 20, 40, 40)
+    scene.root.chain = true
+    scene.root.square.animate(ui.Property.Y, 20, 60, 0.15)
+    scene.run_until_idle(10)?
+    expect(scene.root.finishes == 2)
+    expect(scene.root.square.bounds.left > 70)
+}

@@ -1,0 +1,57 @@
+SwitchColors: ui.View {
+    plain_title: ui.Label
+    plain: ui.Switch
+    colors_title: ui.Label
+    colors: ui.Switch
+    pictures_title: ui.Label
+    pictures: ui.Switch
+    big_title: ui.Label
+    big: ui.Switch
+}
+
+switch_row(label: ui.Label, control: ui.Switch, text: Text, top: F64) {
+    label.set_text(text)
+    label.size = 20
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    label.place.frame(20, top, 160, 50)
+    control.place.frame(0, top, 88, 50)
+    control.place.right = 30
+}
+
+switch_images(control: ui.Switch) -> Result {
+    control.track_images = Some(ui.StateImages {
+        active: ui.image(embed_bytes("switch_track_on.png"))?
+        inactive: ui.image(embed_bytes("switch_track_off.png"))?
+    })
+    knob = ui.image(embed_bytes("switch_knob.png"))?
+    control.knob_images = Some(ui.StateImages { active: knob.clone() inactive: knob })
+    control.refresh()
+    Ok
+}
+
+SwitchColors {
+    setup {
+        switch_row(plain_title, plain, "default", 20)
+        switch_row(colors_title, colors, "own colors", 90)
+        switch_row(pictures_title, pictures, "pictures", 160)
+        switch_row(big_title, big, "big knob", 230)
+    }
+}
+
+test switch_colors {
+    scene = ui.new_test<SwitchColors>("switch_colors", 320, 300, 1)?
+    scene.root.set_color(ui.hex("#d9a55b")?)
+    scene.root.colors.on_color = ui.fixed_color(ui.hex("#9a3412")?)
+    scene.root.colors.off_color = ui.fixed_color(ui.hex("#5a3a1e")?)
+    scene.root.colors.knob_color = ui.fixed_color(ui.hex("#f3dcb0")?)
+    scene.root.colors.refresh()
+    switch_images(scene.root.pictures)?
+    scene.root.pictures.knob.shadow.radius = 0
+    switch_images(scene.root.big)?
+    scene.root.big.knob_inset = -5
+    scene.check_pixels(embed_text("probes/switch_colors-01.txt"))?
+    scene.inject_touches(embed_text("touches/switch_colors-01.txt"))?
+    scene.check_pixels(embed_text("probes/switch_colors-02.txt"))?
+    scene.inject_touches(embed_text("touches/switch_colors-02.txt"))?
+    scene.check_pixels(embed_text("probes/switch_colors-03.txt"))?
+}

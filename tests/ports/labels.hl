@@ -1,0 +1,165 @@
+LabelPage: ui.View {
+    label: ui.Label
+}
+
+LabelPage {
+    setup {
+        label.style = ui.Typography {}
+        label.set_color(ui.color(1, 1, 1))
+        label.style.multiline = true
+    }
+}
+
+test label_line_height {
+    scene = ui.new_test<LabelPage>("label_line_height", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.label.place.frame(20, 20, 280, 200)
+    scene.root.label.size = 20
+    scene.root.label.set_text("First line\nSecond line\nThird line")
+    natural = scene.root.label.size_for_width(280).height
+    scene.root.label.style.line_height = 40
+    custom = scene.root.label.size_for_width(280).height
+    expect(custom > 119.99 and custom < 120.01)
+    expect(custom > natural)
+    scene.check_pixels(embed_text("probes/label_line_height-01.txt"))?
+
+}
+
+test label_vertical_alignment {
+    scene = ui.new_test<LabelPage>("label_vertical_alignment", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.label.place.frame(20, 20, 280, 280)
+    scene.root.label.size = 40
+    scene.root.label.set_text("Top of the frame\nsecond line")
+    scene.check_pixels(embed_text("probes/label_vertical_alignment-01.txt"))?
+    scene.root.label.style.top = true
+    scene.check_pixels(embed_text("probes/label_vertical_alignment-02.txt"))?
+    scene.root.label.style.top = false
+    scene.check_pixels(embed_text("probes/label_vertical_alignment-03.txt"))?
+
+}
+
+test label_measure {
+    scene = ui.new_test<LabelPage>("label_measure", 600, 600, 1)?
+    scene.root.label.place.frame(20, 20, 400, 80)
+    scene.root.label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.label.set_text("Grumpy wizards")
+    scene.root.label.size = 40
+    ui.layout(scene.root, 600, 600)
+    short = scene.root.label.content_size
+    expect(short.width > 0 and short.height > 0)
+    expect(short.width < 400)
+    scene.root.label.set_text("Grumpy wizards make toxic brew")
+    long = scene.root.label.content_size
+    expect(long.width > short.width)
+    scene.root.label.size = 80
+    big = scene.root.label.content_size
+    ratio = big.width / long.width
+    expect(ratio >= 1.8 and ratio < 2.2)
+    scene.root.label.size = 40
+    scene.root.label.style.font = embed_bytes("DroidSansMono.ttf")
+    mono = scene.root.label.content_size
+    expect(mono.width != long.width)
+    scene.root.label.style.font = []
+    scene.root.label.style.multiline = true
+    narrow = scene.root.label.size_for_width(200)
+    wide = scene.root.label.size_for_width(500)
+    expect(narrow.height > wide.height)
+    expect(narrow.width <= 200)
+    scene.root.label.set_text("")
+    empty = scene.root.label.content_size
+    expect(empty.width == 0 and empty.height == 0)
+
+}
+
+LetterSpacing: ui.View {
+    plain: ui.Label
+    spaced: ui.Label
+}
+
+LetterSpacing {
+    setup {
+        plain.place.frame(20, 20, 400, 80)
+        spaced.place.frame(20, 120, 400, 80)
+        plain.set_text("Grumpy wizards 123")
+        spaced.set_text("Grumpy wizards 123")
+        plain.size = 30
+        spaced.size = 30
+        plain.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        spaced.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    }
+}
+
+test letter_spacing {
+    scene = ui.new_test<LetterSpacing>("letter_spacing", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    original = scene.checkpoint(-1, -1)?
+    a = ui.rect(20, 20, 400, 80)
+    b = ui.rect(20, 120, 400, 80)
+    expect(ui.regions_match(original, a, original, b, 0))
+    scene.root.spaced.style.spacing = 5
+    spaced = scene.checkpoint(-1, -1)?
+    expect(not ui.regions_match(original, b, spaced, b, 0))
+    expect(ui.regions_match(original, a, spaced, a, 0))
+    scene.root.spaced.style.spacing = -2
+    tight = scene.checkpoint(-1, -1)?
+    expect(not ui.regions_match(spaced, b, tight, b, 0))
+    scene.root.spaced.style.spacing = 0
+    restored = scene.checkpoint(-1, -1)?
+    expect(ui.regions_match(original, b, restored, b, 0))
+
+}
+
+LabelFitText: ui.View {
+    tag: ui.Label
+    panel: ui.Label
+    centered: ui.Label
+}
+
+LabelFitText {
+    setup {
+        tag.set_color(ui.color(0, 1, 0))
+        tag.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        tag.set_text("tag")
+        tag.size = 40
+        tag.place.frame(20, 20, 0, 0)
+        tag.place.fit_text()
+        panel.set_color(ui.color(1, 1, 0))
+        panel.style = ui.Typography { multiline: true }
+        panel.set_text("Grumpy wizards make toxic brew for the jovial queen")
+        panel.size = 40
+        panel.place.frame(20, 120, 0, 0)
+        panel.place.right = 20
+        panel.place.fit_height = true
+        centered.set_color(ui.color(0, 1, 0))
+        centered.style = ui.Typography {}
+        centered.set_text("mid")
+        centered.size = 40
+        centered.place.top = 400
+        centered.place.center_x = true
+        centered.place.fit_text()
+    }
+}
+
+test label_fit_text {
+    scene = ui.new_test<LabelFitText>("label_fit_text", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/label_fit_text-01.txt"))?
+    tag = scene.root.tag.bounds
+    panel = scene.root.panel.bounds
+    centered = scene.root.centered.bounds
+    expect(tag.left == 20 and tag.top == 20)
+    expect(tag.width < 200 and tag.height < 70)
+    expect(panel.width == 560)
+    expect(centered.center_x > 299 and centered.center_x < 301)
+    scene.root.tag.set_text("much longer tag")
+    scene.root.panel.set_text("Grumpy wizards make toxic brew for the jovial queen and jack, then brew even more")
+    scene.root.centered.set_text("wide middle")
+    scene.check_pixels(embed_text("probes/label_fit_text-02.txt"))?
+    expect(scene.root.tag.bounds.width > tag.width + 50)
+    expect(scene.root.panel.bounds.height > panel.height)
+    expect(scene.root.centered.bounds.width > centered.width)
+    middle = scene.root.centered.bounds.center_x
+    expect(middle > 299 and middle < 301)
+
+}

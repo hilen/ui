@@ -1,21 +1,17 @@
+import std.file
 import std.time
 import std.thread
-
-import C <check.h> {
-    sample(canvas: ui.CanvasHandle, x: I32, y: I32) -> I32
-    ink(canvas: ui.CanvasHandle, top: I32, bottom: I32) -> I64
-}
 
 Data { score: I64 = 7 place: Text = "ordinary" }
 Data { view_frame = "unrelated" }
 
-Child: ui.View {
+NestedView: ui.View {
     label: ui.Label
     nested_taps: I64 = 0
     calls: I64 = 0
 }
 
-Child {
+NestedView {
     label_tapped { nested_taps++ }
 
     setup {
@@ -27,7 +23,7 @@ Child {
 
 Screen: ui.View {
     data: Data = Data {}
-    child: Child
+    child: NestedView
     behind: ui.Button
     button: ui.Button
     taps: I64 = 0
@@ -49,35 +45,189 @@ Screen {
     }
 }
 
-check -> Result {
-    screen = ui.create<Screen>()?
-    if screen.button.title != "0" or screen.child.calls != 1 { return Err("setup order") }
-    if screen.data.score != 7 or screen.data.place != "ordinary" { return Err("data defaults") }
-    if not ui.tap(screen, 22, 15, 320, 240) or screen.child.nested_taps != 1 { return Err("nested tap") }
-    before = ui.new_canvas(640, 480, 320, 240)?
-    ui.paint(screen, before, 320, 240)
-    if sample(before.handle, 245, 240) > 100 or sample(before.handle, 12, 12) < 200 { return Err("button placement") }
-    if ink(before.handle, 20, 100) == 0 { return Err("missing label") }
-    if ui.tap(screen, 108, 120, 320, 240) { return Err("tap outside button") }
-    if not ui.tap(screen, 160, 120, 320, 240) { return Err("button ignored tap") }
-    if ui.tap(screen, 160, 120, 640, 480) { return Err("old hit area after resize") }
-    if not ui.tap(screen, 320, 240, 640, 480) { return Err("new hit area after resize") }
-    if screen.child.label.title != "2" or screen.child.calls != 1 { return Err("state after taps") }
-    after = ui.new_canvas(640, 480, 320, 240)?
-    ui.paint(screen, after, 320, 240)
-    if ink(before.handle, 20, 100) == ink(after.handle, 20, 100) { return Err("label did not repaint") }
+test setup_order {
+    scene = ui.new_test<Screen>("setup_order", 320, 240, 2)?
+    expect(scene.root.button.title == "0")
+    expect(scene.root.child.calls == 1)
+    expect(scene.root.data.score == 7)
+    expect(scene.root.data.place == "ordinary")
+}
+
+test button_colors {
+    scene = ui.new_test<Screen>("button_colors", 320, 240, 2)?
+    scene.check_color(123, 120, ui.rgb(79, 64, 209), 4)?
+    scene.check_color(6, 6, ui.rgb(245, 245, 252), 4)?
+}
+
+test nested_tap {
+    scene = ui.new_test<Screen>("nested_tap", 320, 240, 1)?
+    expect(scene.send_tap(22, 15)?)
+    expect(scene.root.child.nested_taps == 1)
+}
+
+test top_button_receives_tap {
+    scene = ui.new_test<Screen>("top_button_receives_tap", 320, 240, 1)?
+    expect(scene.send_tap(160, 120)?)
+    expect(scene.root.taps == 1)
+}
+
+test outside_button {
+    scene = ui.new_test<Screen>("outside_button", 320, 240, 1)?
+    expect(not scene.send_tap(108, 120)?)
+    expect(not scene.send_tap(210, 120)?)
+    expect(scene.root.taps == 0)
+}
+
+test resize_moves_button {
+    scene = ui.new_test<Screen>("resize_moves_button", 320, 240, 2)?
+    expect(scene.send_tap(160, 120)?)
+    scene.resize(640, 480)?
+    expect(not scene.send_tap(160, 120)?)
+    expect(scene.send_tap(320, 240)?)
+    expect(scene.root.child.label.title == "2")
+    expect(scene.root.child.calls == 1)
+    scene.check_color(123, 120, ui.rgb(245, 245, 252), 4)?
+    scene.check_color(283, 240, ui.rgb(79, 64, 209), 4)?
+}
+
+test label_repaints {
+    scene = ui.new_test<Screen>("label_repaints", 320, 240, 2)?
+    scene.check_region(10, 10, 100, 40, ui.rgb(23, 20, 46), 8)?
+    before = scene.render?
+    expect(scene.send_tap(160, 120)?)
+    scene.check_changed(before, 10, 10, 100, 40)?
+}
+
+test metal_presentation {
+    scene = ui.new_test<Screen>("metal_presentation", 320, 240, 2)?
+    before = scene.render?
+    expect(scene.send_tap(160, 120)?)
+    after = scene.render?
     device = gpu.request_device?
     start = now
     while not device.ready? {
-        if now - start > 10 { return Err("device timeout") }
+        expect(now - start < 10)
         sleep(0.001).join
     }
     surface = device.offscreen(640, 480)?
-    if not before.present(surface)? or not after.present(surface)? { return Err("frame skipped") }
-    Ok
+    expect(before.present(surface)?)
+    expect(after.present(surface)?)
 }
 
-main {
-    check?
-    print("nested setup, state, resize, taps, text and Metal presentation passed")
+test visual_failure_report {
+    scene = ui.new_test<Screen>("visual_failure_report", 320, 240, 2)?
+    scene.defer_failures = false
+    path = "target/visual_failure_report.png"
+    if file_exists(path) {
+        remove_file(path)?
+    }
+    scene.check_color(123, 108, ui.rgb(0, 0, 0), 0) {
+        Ok { expect(false) }
+        Err(report) {
+            expect(report.contains("visual_failure_report 320x240 at 2x"))
+            expect(report.contains("at 123,108 expected"))
+            expect(report.contains("got Rgb"))
+            expect(report.contains("label at 0,0"))
+            expect(report.contains("button at 110,98"))
+            expect(report.contains(path))
+        }
+    }
+    bytes = read_bytes(path)?
+    expect(bytes.count > 24)
+    expect(bytes[0] == 137 and bytes[1] == 80 and bytes[2] == 78 and bytes[3] == 71)
+    expect(bytes[18] == 2 and bytes[19] == 128 and bytes[22] == 1 and bytes[23] == 224)
+    remove_file(path)?
+}
+
+test region_outside_previous_canvas {
+    scene = ui.new_test<Screen>("region_outside_previous_canvas", 320, 240, 1)?
+    scene.defer_failures = false
+    before = scene.render?
+    scene.resize(640, 480)?
+    scene.check_changed(before, 120, 110, 300, 10) {
+        Ok { expect(false) }
+        Err(report) { expect(report.contains("region outside previous canvas")) }
+    }
+    remove_file("target/region_outside_previous_canvas.png")?
+}
+
+test save_screenshot {
+    scene = ui.new_test<Screen>("save_screenshot", 320, 240, 1)?
+    path = "target/save_screenshot.png"
+    scene.screenshot(path)?
+    bytes = read_bytes(path)?
+    expect(bytes.count > 24)
+    expect(bytes[18] == 1 and bytes[19] == 64 and bytes[22] == 0 and bytes[23] == 240)
+    remove_file(path)?
+}
+
+test recorded_colors {
+    scene = ui.new_test<Screen>("recorded_colors", 320, 240, 2)?
+    scene.check_colors([
+        ui.probe(2, 2, 245, 245, 252)
+        ui.probe(160, 2, 245, 245, 252)
+        ui.probe(59, 37, 23, 20, 46)
+        ui.probe(121, 100, 79, 64, 209)
+        ui.probe(160, 100, 79, 64, 209)
+        ui.probe(2, 120, 245, 245, 252)
+        ui.probe(112, 120, 79, 64, 209)
+        ui.probe(167, 120, 79, 64, 209)
+        ui.probe(212, 120, 245, 245, 252)
+    ], 45)?
+}
+
+RoundedContent: ui.View {
+    shade: ui.Container
+    title: ui.Label
+}
+
+RoundedContent {
+    setup {
+        radius = 50
+        border_width = 5
+        border = ui.color(0, 0, 1)
+        shade.place.all_sides(0)
+        shade.set_color(ui.color(1, 0, 0).with_alpha(0.5))
+        title.style = ui.Typography {}
+        title.size = 20
+        title.place.frame(-10, 0, 60, 20)
+        title.set_text("MMMM")
+    }
+}
+
+MaskPage: ui.View {
+    card: RoundedContent
+}
+
+test rounded_bitmap_clip {
+    scene = ui.new_test<MaskPage>("rounded_bitmap_clip", 100, 100, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.card.place.all_sides(0)
+    shot = scene.render?
+    for y = 0..12 {
+        for x = 0..12 {
+            corner = shot.pixel(I32(x), I32(y))?
+            expect(corner.packed == 16777215)
+        }
+    }
+    band = shot.pixel(2, 50)?
+    expect(band.packed == 255)
+    center = shot.pixel(50, 50)?
+    expect(center.red == 255 and center.green >= 127 and center.green <= 128 and center.blue == center.green)
+}
+
+SplitScreen: ui.View {
+    red: ui.Button
+    blue: ui.Button
+}
+
+test resize_halves {
+    scene = ui.new_test<SplitScreen>("resize_halves", 600, 600, 1)?
+    scene.root.red.place.left_half()
+    scene.root.blue.place.right_half()
+    scene.root.red.set_color(ui.color(1, 0, 0))
+    scene.root.blue.set_color(ui.color(0, 0, 231.0 / 255))
+    scene.resize(420, 300)?
+    scene.check_color(209, 150, ui.rgb(255, 0, 0), 0)?
+    scene.check_color(210, 150, ui.rgb(0, 0, 231), 0)?
 }

@@ -1,0 +1,35 @@
+ViewIdentity {
+    attached: Bool = true
+}
+
+InspectorCommand {
+    Pause
+    Resume
+}
+
+InspectResponse {
+    Paused(I64)
+    Resumed
+}
+
+inspect_view(root: T, command: InspectorCommand) -> InspectResponse {
+    command {
+        Pause {
+            root.paused = true
+            return Paused(render_frame)
+        }
+        Resume {
+            root.paused = false
+            return Resumed
+        }
+    }
+}
+
+remove_subview(parent: T, index: I64) -> Result {
+    if index < 0 or index >= parent.children.count {
+        return Err("view index outside parent")
+    }
+    parent.children[index].identity.attached = false
+    parent.children.remove(index)
+    Ok
+}

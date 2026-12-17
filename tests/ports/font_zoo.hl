@@ -1,0 +1,71 @@
+FontZoo: ui.View {
+    labels: [ui.Label] = []
+}
+
+font_row(label: ui.Label, data: [U8], text: Text) {
+    label.style.font = data
+    label.set_text(text)
+}
+
+FontZoo {
+    setup {
+        for row = 0..10 {
+            label = ui.Label {}
+            label.place.frame(6, F64(6 + row * 59), 588, 56)
+            label.size = 40
+            label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+            labels.append(label)
+        }
+        page_1()
+    }
+
+    page_1 {
+        font_row(labels[0], embed_bytes("SpecialElite-Regular.ttf"), "Typewriter 123")
+        font_row(labels[1], embed_bytes("OpenSans.ttf"), "Open Sans wide 123")
+        font_row(labels[2], [], "Roboto regular 123")
+        font_row(labels[3], embed_bytes("OpenSans.ttf"), "Open Sans 123")
+        font_row(labels[4], embed_bytes("DroidSansMono.ttf"), "Droid Mono 0O1lI")
+        font_row(labels[5], embed_bytes("MarckScript-Regular.ttf"), "Marck Script 123")
+        font_row(labels[6], embed_bytes("Pangolin-Regular.ttf"), "Pangolin waves 123")
+        font_row(labels[7], embed_bytes("PressStart2P-Regular.ttf"), "PIXEL 1UP")
+        font_row(labels[8], embed_bytes("Monoton-Regular.ttf"), "NEON 88")
+        font_row(labels[9], embed_bytes("Creepster-Regular.ttf"), "Creepy Night")
+    }
+
+    page_2 {
+        font_row(labels[0], embed_bytes("Creepster-Regular.ttf"), "Kapow Zap 88")
+        font_row(labels[1], embed_bytes("RussoOne-Regular.ttf"), "Привет мир 123")
+        font_row(labels[2], embed_bytes("Neucha.ttf"), "Съешь ещё булок")
+        font_row(labels[3], embed_bytes("MarckScript-Regular.ttf"), "Ёжик в тумане")
+        font_row(labels[4], embed_bytes("AmaticSC-Regular.ttf"), "Доброе утро")
+        font_row(labels[5], embed_bytes("SpecialElite-Regular.ttf"), "Typewriter keys")
+        font_row(labels[6], embed_bytes("Pangolin-Regular.ttf"), "Handwritten note")
+        font_row(labels[7], embed_bytes("DotGothic16-Regular.ttf"), "こんにちは世界")
+        font_row(labels[8], embed_bytes("ZCOOLKuaiLe-Regular.ttf"), "你好世界 汉字")
+        font_row(labels[9], embed_bytes("Neucha.ttf"), "Кириллица Ах")
+    }
+
+    page_3 {
+        font_row(labels[0], embed_bytes("NotoEmoji.ttf"), "😀 😅 🤔 😴")
+        font_row(labels[1], embed_bytes("NotoEmoji.ttf"), "🐶 🐱 🐟 🐍")
+        font_row(labels[2], embed_bytes("NotoEmoji.ttf"), "🍕 🍎 🍩 ☕")
+        font_row(labels[3], embed_bytes("NotoEmoji.ttf"), "⚽ 🎮 🎲 🎸")
+        font_row(labels[4], embed_bytes("NotoEmoji.ttf"), "🚀 ✈ 🚗 ⛵")
+        font_row(labels[5], embed_bytes("NotoEmoji.ttf"), "☀ ⛅ ☔ ❄")
+        font_row(labels[6], embed_bytes("NotoEmoji.ttf"), "❤ ⭐ ✨ ⚡")
+        font_row(labels[7], embed_bytes("NotoEmoji.ttf"), "👍 👋 ✌ 👀")
+        font_row(labels[8], embed_bytes("NotoEmoji.ttf"), "🎉 🎁 🎂 🎈")
+        font_row(labels[9], embed_bytes("OpenSans.ttf"), "text font: 😀 🐟")
+    }
+}
+
+test font_zoo {
+    scene = ui.new_test<FontZoo>("font_zoo", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 160
+    scene.check_pixels(embed_text("probes/font_zoo-01.txt"))?
+    scene.root.page_2()
+    scene.check_pixels(embed_text("probes/font_zoo-02.txt"))?
+    scene.root.page_3()
+    scene.check_pixels(embed_text("probes/font_zoo-03.txt"))?
+}

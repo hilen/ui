@@ -1,0 +1,35 @@
+GlobalStyles: ui.View {
+    button_1: ui.Button
+    button_2: ui.Button
+    button_3: ui.Button
+}
+
+GlobalStyles {
+    setup {
+        button_1.set_text("Button 1")
+        button_1.place.frame(50, 50, 200, 50)
+        button_2.set_text("Button 2")
+        button_3.set_text("Button 3")
+    }
+
+    arrange {
+        button_2.bounds.below(button_1.bounds, 40)
+        button_3.bounds.below(button_2.bounds, 40)
+    }
+}
+
+test global_styles {
+    global = ui.ButtonStyle {
+        fill: ui.color(175.0 / 255, 129.0 / 255, 115.0 / 255)
+        radius: 20
+        size: 55
+        ink: ui.rgb(0, 0, 231)
+    }
+    styles = ui.Styles { buttons: Some(global) }
+    scene = ui.styled_test<GlobalStyles>("global_styles", 600, 600, 1, styles)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/global_styles-01.txt"))?
+    styles.buttons = Some(ui.ButtonStyle {})
+    scene.root = ui.create_styled<GlobalStyles>(styles)?
+    scene.check_pixels(embed_text("probes/global_styles-02.txt"))?
+}

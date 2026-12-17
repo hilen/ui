@@ -1,0 +1,74 @@
+ButtonIcon: ui.View {
+    taps: I64 = 0
+    panel: ui.Container
+    wide: ui.Button
+    open: ui.Button
+    only: ui.Button
+    disabled: ui.Button
+    status: ui.Label
+}
+
+style_icon(button: ui.Button, image: ui.Image, text: Text, fill: ui.ThemeColor, ink: ui.ThemeColor) {
+    button.set_text(text)
+    button.size = 14
+    button.style.theme_ink = Some(ink)
+    button.set_theme_fill(fill)
+    button.radius = 8
+    button.icon = Some(image)
+}
+
+ButtonIcon {
+    setup {
+        panel.place.all_sides(0)
+        wide.place.frame(16, 16, 0, 36)
+        wide.place.right = 16
+        open.place.frame(16, 68, 140, 36)
+        only.place.frame(172, 68, 36, 36)
+        disabled.place.frame(224, 68, 140, 36)
+        status.size = 16
+        status.place.frame(16, 120, 0, 30)
+        status.place.right = 16
+        show_status()
+    }
+
+    show_status { status.set_text("buttons: wide tapped {taps} times") }
+
+    wide_tapped {
+        taps++
+        show_status()
+    }
+
+    disabled_tapped { taps += 100 }
+}
+
+icon_tap(frame: ui.Frame) -> Text {
+    x = frame.right - 6
+    y = frame.top + 6
+    "{x} {y} b\n{x} {y} e"
+}
+
+test button_icon {
+    scene = ui.new_test<ButtonIcon>("button_icon", 600, 170, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.panel.set_theme_fill(ui.ThemeColor { light: ui.hex("#F4F4F6")? dark: ui.hex("#27272A")? })
+    fill = ui.ThemeColor { light: ui.hex("#E2E2E8")? dark: ui.hex("#3A3A40")? }
+    ink = ui.ThemeColor { light: ui.hex("#1C1C1E")? dark: ui.hex("#F2F2F4")? }
+    style_icon(scene.root.wide, ui.image(embed_bytes("tool_save.svg"))?, "Save the project", fill, ink)
+    download = ui.image(embed_bytes("tool_download.svg"))?
+    style_icon(scene.root.open, download.clone(), "Open", fill, ink)
+    scene.root.open.set_color(ui.hex("#0A6CFF")?)
+    scene.root.open.style.theme_ink = None
+    scene.root.open.style.ink = ui.rgb(255, 255, 255)
+    style_icon(scene.root.only, ui.image(embed_bytes("tool_tag.svg"))?, "", fill, ink)
+    style_icon(scene.root.disabled, download, "Export", fill, ink)
+    scene.root.disabled.set_enabled(false)
+    scene.root.status.set_theme_ink(ink)
+    scene.check_pixels(embed_text("probes/button_icon-01.txt"))?
+    scene.inject_touches(icon_tap(scene.root.wide.bounds))?
+    scene.inject_touches(icon_tap(scene.root.disabled.bounds))?
+    expect(scene.root.taps == 1)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/button_icon-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

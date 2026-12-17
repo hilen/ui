@@ -1,0 +1,97 @@
+ClippedLine: ui.View {
+    label: ui.Label
+}
+
+ClippedLine {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        label.place.frame(12, 0, 2400, 84)
+    }
+
+    configure(index: I64, size: F64) {
+        label.set_text("{index + 1} quick brown fox jumps over the lazy dog")
+        label.size = size
+        place.frame(40, F64(15 + 96 * index), 520, 84)
+    }
+}
+
+ClippedTextBatches: ui.View {
+    first: ClippedLine
+    second: ClippedLine
+    third: ClippedLine
+    fourth: ClippedLine
+    fifth: ClippedLine
+    sixth: ClippedLine
+}
+
+ClippedTextBatches {
+    setup {
+        first.configure(0, 56)
+        second.configure(1, 60)
+        third.configure(2, 64)
+        fourth.configure(3, 68)
+        fifth.configure(4, 72)
+        sixth.configure(5, 76)
+    }
+}
+
+test clipped_text_batches {
+    scene = ui.new_test<ClippedTextBatches>("clipped_text_batches", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/clipped_text_batches-01.txt"))?
+
+}
+
+LabelTab: ui.View {
+    tab: ui.Label
+    spaces: ui.Label
+    two: ui.Label
+    three: ui.Label
+    four: ui.Label
+    only_tabs: ui.Label
+    empty: ui.Label
+    roboto: ui.Label
+}
+
+tab_line(label: ui.Label, text: Text, y: F64) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left font: embed_bytes("DroidSansMono.ttf") }
+    label.place.frame(20, y, 560, 40)
+    label.size = 30
+    label.set_text(text)
+}
+
+LabelTab {
+    setup {
+        tab_line(tab, "\tint fetch;", 20)
+        tab_line(spaces, "    int fetch;", 70)
+        tab_line(two, "ab\tX", 120)
+        tab_line(three, "abc\tX", 170)
+        tab_line(four, "abcd\tX", 220)
+        tab_line(only_tabs, "\t\t", 320)
+        tab_line(empty, "", 370)
+        tab_line(roboto, "\tint fetch;", 270)
+        roboto.style.font = []
+    }
+}
+
+test label_tab {
+    scene = ui.new_test<LabelTab>("label_tab", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    shot = scene.checkpoint(-1, -1)?
+    expect(ui.regions_match(shot, ui.rect(20, 20, 560, 40), shot, ui.rect(20, 70, 560, 40), 0))
+    expect(ui.regions_match(shot, ui.rect(20, 320, 560, 40), shot, ui.rect(20, 370, 560, 40), 0))
+    two = scene.root.two.content_size.width
+    three = scene.root.three.content_size.width
+    four = scene.root.four.content_size.width
+    expect(two - three < 0.5 and three - two < 0.5)
+    expect(four - three > 1)
+    scene.root.roboto.set_text("    x")
+    spaces = scene.root.roboto.content_size.width
+    scene.root.roboto.set_text("\tx")
+    tab = scene.root.roboto.content_size.width
+    expect(tab - spaces < 0.5 and spaces - tab < 0.5)
+    scene.root.roboto.set_text("\tint fetch;")
+    scene.check_pixels(embed_text("probes/label_tab-01.txt"))?
+
+}

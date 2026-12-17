@@ -1,0 +1,61 @@
+ButtonPress: ui.View {
+    button: ui.Button
+    taps: I64 = 0
+}
+
+ButtonPress {
+    setup {
+        button.place.frame(50, 25, 100, 50)
+        button.set_color(ui.color(1, 1, 1))
+        button.size = 32
+        button.set_text("Button text")
+    }
+
+    button_tapped { taps++ }
+}
+
+test button_press {
+    scene = ui.new_test<ButtonPress>("button_press", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/button_press-01.txt"))?
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-01.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-02.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-03.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-04.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-05.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-06.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-07.txt"))?
+    expect(scene.root.taps == 1)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-08.txt"))?
+    expect(scene.root.taps == 1)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-09.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-10.txt"))?
+    expect(scene.root.taps == 1)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-11.txt"))?
+    expect(scene.root.taps == 0)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-12.txt"))?
+    expect(scene.root.taps == 3)
+    scene.root.taps = 0
+    scene.inject_touches(embed_text("touches/button_press-13.txt"))?
+    expect(scene.root.taps == 5)
+
+}

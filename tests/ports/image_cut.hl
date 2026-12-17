@@ -1,0 +1,88 @@
+CutPage: ui.View {
+    whole_title: ui.Label
+    whole: ui.ImageView
+    short_title: ui.Label
+    short: ui.ImageView
+    shorter: ui.ImageView
+    small_title: ui.Label
+    small: ui.ImageView
+    smaller: ui.ImageView
+    big_title: ui.Label
+    big: ui.ImageView
+    vertical_title: ui.Label
+    vertical: ui.ImageView
+    fractional_title: ui.Label
+    fractional: ui.ImageView
+    long_title: ui.Label
+    long: ui.ImageView
+}
+
+CutPage {
+    setup {
+        whole_title.set_text("as long as the picture, all of it shows")
+        whole_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        whole_title.size = 14
+        whole_title.place.frame(20, 8, 560, 22)
+        whole.place.frame(20, 32, 314, 60)
+        short_title.set_text("shorter, same height: the same ends, less of the middle")
+        short_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        short_title.size = 14
+        short_title.place.frame(20, 104, 600, 22)
+        short.place.frame(20, 128, 160, 60)
+        shorter.place.frame(320, 128, 90, 60)
+        small_title.set_text("half the height: the ends are half the size too")
+        small_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        small_title.size = 14
+        small_title.place.frame(20, 200, 600, 22)
+        small.place.frame(20, 224, 157, 30)
+        smaller.place.frame(190, 224, 60, 30)
+        big_title.set_text("higher: bigger ends, nothing stretched")
+        big_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        big_title.size = 14
+        big_title.place.frame(20, 266, 600, 22)
+        big.place.frame(20, 290, 565, 108)
+        vertical_title.set_text("cut along the height: the top and the bottom stay")
+        vertical_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        vertical_title.size = 14
+        vertical_title.place.frame(20, 410, 600, 22)
+        vertical.place.frame(20, 434, 200, 30)
+        fractional_title.set_text("on a fractional position, no seams")
+        fractional_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        fractional_title.size = 14
+        fractional_title.place.frame(20, 476, 600, 22)
+        fractional.place.frame(20.3, 500.7, 170.4, 60.0)
+        long_title.set_text("longer than the picture: the middle has to stretch")
+        long_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        long_title.size = 14
+        long_title.place.frame(20, 572, 600, 22)
+        long.place.frame(20, 596, 600, 60)
+    }
+}
+
+test image_cut {
+    scene = ui.new_test<CutPage>("image_cut", 640, 1000, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    board = ui.image(embed_bytes("cut.png"))?
+    scene.root.whole.set_image(board.clone())
+    scene.root.whole.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.short.set_image(board.clone())
+    scene.root.short.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.shorter.set_image(board.clone())
+    scene.root.shorter.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.small.set_image(board.clone())
+    scene.root.small.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.smaller.set_image(board.clone())
+    scene.root.smaller.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.big.set_image(board.clone())
+    scene.root.big.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.vertical.set_image(board.clone())
+    scene.root.vertical.set_cut(ui.CutAxis.Vertical, 50, 50)
+    scene.root.fractional.set_image(board.clone())
+    scene.root.fractional.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.root.long.set_image(board.clone())
+    scene.root.long.set_cut(ui.CutAxis.Horizontal, 50, 50)
+    scene.check_pixels(embed_text("probes/image_cut-01.txt"))?
+    scene.root.short_title.set_text("grown to 280 wide: more of the middle shows, the ends did not move")
+    scene.root.short.place.frame(20, 128, 280, 60)
+    scene.check_pixels(embed_text("probes/image_cut-02.txt"))?
+}

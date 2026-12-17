@@ -1,0 +1,162 @@
+Tile: Label {
+    overflow: Bool = false
+}
+
+Tile {
+    is_hidden = hidden or overflow
+}
+
+GroupLayout {
+    Row
+    Wrap
+    Column
+    Tiles
+    Grid
+}
+
+Group: View {
+    items: [Tile] = []
+    mode: GroupLayout = Row
+    gap: F64 = 0
+    padding: F64 = 0
+    columns: I64 = 1
+    hide_overflow: Bool = false
+    corner: Label
+    cells: [[Frame]] = []
+}
+
+Group {
+    add(w: F64, h: F64, tint: Color) {
+        item = Tile {}
+        item.place.frame(0, 0, w, h)
+        item.set_color(tint)
+        item.identify("Tile {items.count}")
+        items.append(item)
+    }
+
+    clear { items = [] cells = [] }
+
+    arrange {
+        for i = 0..items.count {
+            items[i].overflow = false
+        }
+        mode {
+            Row { row(false) }
+            Wrap { row(true) }
+            Column { column(false) }
+            Tiles { column(true) }
+            Grid { grid() }
+        }
+    }
+
+    row(wrap: Bool) {
+        y = padding
+        line = 0.0
+        count = 0
+        x = padding
+        obstacle = corner.bounds
+        for i = 0..items.count {
+            if items[i].hidden {
+                continue
+            }
+            w = items[i].bounds.width
+            h = items[i].bounds.height
+            while true {
+                start = padding
+                end = bounds.width - padding
+                constrained = wrap and not corner.hidden and obstacle.width > 0 and y < obstacle.bottom and y + h > obstacle.top
+                if constrained {
+                    if obstacle.left <= padding {
+                        start = obstacle.right + gap
+                    }
+                    else {
+                        end = obstacle.left - gap
+                    }
+                }
+                if count == 0 {
+                    x = start
+                }
+                if x + w <= end {
+                    break
+                }
+                if not wrap {
+                    if hide_overflow {
+                        items[i].overflow = true
+                    }
+                    break
+                }
+                if count > 0 {
+                    y += line + gap
+                    line = 0
+                    count = 0
+                } else if constrained {
+                    y = obstacle.bottom + gap
+                } else {
+                    break
+                }
+            }
+            if items[i].overflow {
+                continue
+            }
+            items[i].set_bounds(rect(x, y, w, h))
+            if h > line {
+                line = h
+            }
+            count++
+            x += w + gap
+        }
+        bounds.height = y + line + padding
+        if not corner.hidden and obstacle.bottom > bounds.height {
+            bounds.height = obstacle.bottom
+        }
+    }
+
+    column(equal: Bool) {
+        visible = 0
+        for item in items {
+            if not item.hidden {
+                visible++
+            }
+        }
+        y = padding
+        for i = 0..items.count {
+            if items[i].hidden {
+                continue
+            }
+            h = items[i].bounds.height
+            if equal {
+                h = (bounds.height - 2 * padding - F64(visible - 1) * gap) / F64(visible)
+            }
+            items[i].set_bounds(rect(padding, y, bounds.width - 2 * padding, h))
+            y += h + gap
+        }
+        if not equal {
+            if visible > 0 {
+                y = y - gap
+            }
+            bounds.height = y + padding
+        }
+    }
+
+    grid {
+        cells = []
+        if columns <= 0 or items.is_empty {
+            return
+        }
+        rows = (items.count + columns - 1) / columns
+        w = (bounds.width - 2 * padding - F64(columns - 1) * gap) / F64(columns)
+        h = (bounds.height - 2 * padding - F64(rows - 1) * gap) / F64(rows)
+        for y = 0..rows {
+            line: [Frame] = []
+            for x = 0..columns {
+                box = rect(padding + F64(x) * (w + gap), padding + F64(y) * (h + gap), w, h)
+                line.append(box)
+                index = y * columns + x
+                if index < items.count {
+                    items[index].set_bounds(box)
+                }
+            }
+            cells.append(line)
+        }
+    }
+}

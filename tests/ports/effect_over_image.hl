@@ -1,0 +1,53 @@
+LabelEffectOverNewImage: ui.View {
+    early_title: ui.Label
+    early: ui.ImageView
+    early_text: ui.Label
+    late_title: ui.Label
+    late: ui.ImageView
+    late_text: ui.Label
+    note: ui.Label
+}
+
+glow_column(title: ui.Label, picture: ui.ImageView, text: ui.Label, x: F64, name: Text) {
+    title.place.frame(x, 30, 270, 40)
+    title.style = ui.Typography {}
+    title.set_text(name)
+    title.size = 22
+    picture.place.frame(x, 80, 270, 180)
+    picture.border = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+    picture.border_width = 2
+    effect_label(text, "glow", 90, ui.rect(x, 80, 270, 180))
+    text.style.shadow = ui.Shadow { radius: 10 tint: ui.color(0.1, 0.3, 1) }
+}
+
+LabelEffectOverNewImage {
+    setup {
+        glow_column(early_title, early, early_text, 20, "picture set at the start")
+        glow_column(late_title, late, late_text, 310, "picture set later")
+        note.place.frame(20, 290, 560, 40)
+        note.style = ui.Typography {}
+        note.set_text("the right box has no picture yet")
+        note.size = 22
+    }
+}
+
+orange_image -> Result<ui.Image> {
+    pixels: [U8] = []
+    for i = 0..64 {
+        pixels.append(255)
+        pixels.append(140)
+        pixels.append(0)
+        pixels.append(255)
+    }
+    ui.raw_image(pixels, 8, 8)
+}
+
+test label_effect_over_new_image {
+    scene = ui.new_test<LabelEffectOverNewImage>("label_effect_over_new_image", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.early.set_image(orange_image?)
+    held = scene.labeled_checkpoint("left has its picture, the right box is still empty", -1, -1)?
+    scene.root.late.set_image(orange_image?)
+    scene.root.note.set_text("both sides must look the same")
+    scene.check_pixels(embed_text("probes/label_effect_over_new_image-01.txt"))?
+}

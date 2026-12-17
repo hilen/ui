@@ -1,0 +1,191 @@
+StressRng {
+    bits: [I64] = []
+}
+
+StressRng {
+    seed {
+        value = 2685821657736338717
+        for i = 0..64 {
+            bits.append(value % 2)
+            value = value / 2
+        }
+    }
+
+    left(distance: I64) {
+        i = 63
+        while i >= distance {
+            bits[i] = (bits[i] + bits[i - distance]) % 2
+            i = i - 1
+        }
+    }
+
+    below(bound: I64) -> I64 {
+        left(13)
+        for i = 0..57 {
+            bits[i] = (bits[i] + bits[i + 7]) % 2
+        }
+        left(17)
+        value = 0
+        for i = 0..64 {
+            value = (value * 2 + bits[63 - i]) % bound
+        }
+        value
+    }
+
+    sentence(words: [Text], separator: Text) -> Text {
+        count = 3 + below(5)
+        text = ""
+        for i = 0..count {
+            if i > 0 {
+                text += separator
+            }
+            index = below(words.count)
+            text += words[index]
+        }
+        text
+    }
+}
+
+LabelStress: ui.View {
+    labels: [ui.Label] = []
+    rng: StressRng = StressRng {}
+    scripts: [I64] = []
+    words: [[Text]] = []
+}
+
+LabelStress {
+    add_slot(font: [U8], script: I64) {
+        index = labels.count
+        label = ui.Label {}
+        label.place.frame(F64(index % 2 * 320), F64(index / 2 * 50), 320, 50)
+        label.size = 32
+        label.style = ui.Typography { alignment: ui.TextAlignment.Left font: font }
+        labels.append(label)
+        scripts.append(script)
+    }
+
+    randomize {
+        for i = 0..labels.count {
+            script = scripts[i]
+            separator = if script >= 4 and script <= 6 {
+                ""
+            } else {
+                " "
+            }
+            labels[i].set_text(rng.sentence(words[script], separator))
+        }
+    }
+
+    setup {
+        rng.seed()
+        words.append([
+            "the" "quick" "brown" "fox" "jumps"
+            "over" "lazy" "dog" "pack" "box"
+            "with" "five" "dozen" "liquor" "jugs"
+            "vexingly" "daft" "zebras" "sphinx" "black"
+            "quartz" "judge" "vow" "glib" "waltz"
+            "nymph"
+        ])
+        words.append([
+            "schöne" "grüße" "mädchen" "über" "straße"
+            "café" "déjà" "français" "être" "naïve"
+            "señor" "niño" "español" "corazón" "ação"
+            "åre" "køge" "smörgåsbord"
+        ])
+        words.append([
+            "привет" "мир" "съешь" "ещё" "этих"
+            "мягких" "французских" "булок" "выпей" "чаю"
+            "широкая" "южных" "губерний" "даст" "мощный"
+            "толчок" "подъёму" "хозяйства"
+        ])
+        words.append([
+            "καλημέρα" "κόσμε" "ξεσκεπάζω" "την" "ψυχοφθόρα"
+            "βδελυγμία" "αθήνα" "θάλασσα" "φιλοσοφία" "ελλάδα"
+            "γλώσσα" "άνθρωπος" "ουρανός" "ζωή"
+        ])
+        words.append([
+            "こんにちは" "世界" "日本語" "文字" "表示"
+            "試験" "猫" "犬" "山" "川"
+            "空" "海" "花" "雨" "雪"
+            "風" "朝" "夜" "春" "夏"
+            "秋" "冬" "色" "歌" "夢"
+            "光" "影"
+        ])
+        words.append([
+            "你好" "世界" "汉字" "测试" "文字"
+            "显示" "中文" "字体" "渲染" "引擎"
+            "山" "水" "风" "云" "雨"
+            "雪" "花" "月" "日" "星"
+            "春" "夏" "秋" "冬" "东"
+            "西" "南" "北"
+        ])
+        words.append([
+            "สวัสดี" "ชาวโลก" "ภาษาไทย" "ตัวอักษร" "ทดสอบ"
+            "แมว" "หมา" "ภูเขา" "แม่น้ำ" "ท้องฟ้า"
+            "ทะเล" "ดอกไม้" "ฝน" "หิมะ" "ลม"
+        ])
+        words.append([
+            "नमस्ते" "दुनिया" "हिन्दी" "अक्षर" "परीक्षण"
+            "बिल्ली" "कुत्ता" "पहाड़" "नदी" "आकाश"
+            "समुद्र" "फूल" "बारिश" "बर्फ" "हवा"
+        ])
+        add_slot(embed_bytes("SpecialElite-Regular.ttf"), 0)
+        add_slot(embed_bytes("RussoOne-Regular.ttf"), 0)
+        add_slot([], 0)
+        add_slot(embed_bytes("OpenSans.ttf"), 0)
+        add_slot(embed_bytes("DroidSansMono.ttf"), 0)
+        add_slot(embed_bytes("MarckScript-Regular.ttf"), 0)
+        add_slot(embed_bytes("Pangolin-Regular.ttf"), 0)
+        add_slot(embed_bytes("PressStart2P-Regular.ttf"), 0)
+        add_slot(embed_bytes("Monoton-Regular.ttf"), 0)
+        add_slot(embed_bytes("Creepster-Regular.ttf"), 0)
+        add_slot(embed_bytes("OpenSans.ttf"), 1)
+        add_slot(embed_bytes("AmaticSC-Regular.ttf"), 1)
+        add_slot([], 1)
+        add_slot(embed_bytes("OpenSans.ttf"), 1)
+        add_slot(embed_bytes("AmaticSC-Regular.ttf"), 1)
+        add_slot(embed_bytes("SpecialElite-Regular.ttf"), 1)
+        add_slot(embed_bytes("Neucha.ttf"), 2)
+        add_slot([], 2)
+        add_slot(embed_bytes("OpenSans.ttf"), 2)
+        add_slot(embed_bytes("DroidSansMono.ttf"), 2)
+        add_slot(embed_bytes("MarckScript-Regular.ttf"), 2)
+        add_slot(embed_bytes("Pangolin-Regular.ttf"), 2)
+        add_slot(embed_bytes("RussoOne-Regular.ttf"), 2)
+        add_slot(embed_bytes("Neucha.ttf"), 2)
+        add_slot([], 3)
+        add_slot([], 3)
+        add_slot(embed_bytes("OpenSans.ttf"), 3)
+        add_slot(embed_bytes("PressStart2P-Regular.ttf"), 3)
+        add_slot(embed_bytes("DotGothic16-Regular.ttf"), 4)
+        add_slot(embed_bytes("DotGothic16-Regular.ttf"), 4)
+        add_slot(embed_bytes("DotGothic16-Regular.ttf"), 4)
+        add_slot(embed_bytes("DotGothic16-Regular.ttf"), 4)
+        add_slot(embed_bytes("ZCOOLKuaiLe-Regular.ttf"), 5)
+        add_slot(embed_bytes("ZCOOLKuaiLe-Regular.ttf"), 5)
+        add_slot(embed_bytes("ZCOOLKuaiLe-Regular.ttf"), 5)
+        add_slot(embed_bytes("ZCOOLKuaiLe-Regular.ttf"), 5)
+        add_slot(embed_bytes("NotoSansThai.ttf"), 6)
+        add_slot(embed_bytes("NotoSansThai.ttf"), 6)
+        add_slot(embed_bytes("NotoSansDevanagari.ttf"), 7)
+        add_slot(embed_bytes("NotoSansDevanagari.ttf"), 7)
+        randomize()
+    }
+}
+
+test label_stress {
+    scene = ui.new_test<LabelStress>("label_stress", 640, 1000, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 512
+    for iteration = 1..81 {
+        scene.root.randomize()
+        scene.next_frame?
+        if iteration == 20 {
+            scene.check_pixels(embed_text("probes/label_stress-01.txt"))?
+        } else if iteration == 50 {
+            scene.check_pixels(embed_text("probes/label_stress-02.txt"))?
+        } else if iteration == 80 {
+            scene.check_pixels(embed_text("probes/label_stress-03.txt"))?
+        }
+    }
+}

@@ -1,0 +1,79 @@
+same_color(a: ui.Color, b: ui.Color) -> Bool {
+    a.r == b.r and a.g == b.g and a.b == b.b and a.alpha == b.alpha
+}
+
+ThemeSwitch: ui.View {
+    switches: [Bool] = []
+    themed: ui.Container
+    plain: ui.Container
+    label: ui.Label
+    children: [ui.Container] = []
+}
+
+ThemeSwitch {
+    setup {
+        themed.border_width = 10
+        themed.place.frame(20, 20, 200, 200)
+        plain.set_color(ui.color(1, 0, 0))
+        plain.place.frame(240, 20, 100, 100)
+        label.set_text("Theme")
+        label.size = 32
+        label.place.frame(20, 240, 200, 50)
+    }
+
+    theme_changed { switches.append(dark_theme) }
+}
+
+test theme_switch {
+    scene = ui.new_test<ThemeSwitch>("theme_switch", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    white = ui.color(1, 1, 1)
+    bg = ui.ThemeColor { light: white dark: ui.hex("#7c7c7c")? }
+    edge = ui.ThemeColor { light: ui.color(0, 0, 231.0 / 255) dark: ui.color(1, 1, 0) }
+    ink = ui.ThemeColor { light: ui.color(0, 0, 0) dark: white }
+    scene.root.themed.set_theme_fill(bg)
+    scene.root.themed.set_theme_border(edge)
+    scene.root.label.set_theme_fill(bg)
+    scene.root.label.set_theme_ink(ink)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    ui.set_system_dark(scene.root, false)
+    scene.root.switches = []
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/theme_switch-01.txt"))?
+    expect(not scene.root.dark_theme)
+    expect(same_color(scene.root.themed.background, white))
+    expect(same_color(scene.root.themed.border, edge.light))
+    expect(scene.root.label.style.resolved_ink(scene.root.label.dark_theme).packed == 0)
+    expect(same_color(scene.root.plain.background, ui.color(1, 0, 0)))
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/theme_switch-02.txt"))?
+    expect(scene.root.dark_theme)
+    expect(same_color(scene.root.themed.background, bg.dark))
+    expect(same_color(scene.root.themed.border, edge.dark))
+    expect(scene.root.label.style.resolved_ink(scene.root.label.dark_theme).packed == 16777215)
+    expect(same_color(scene.root.plain.background, ui.color(1, 0, 0)))
+    expect(scene.root.switches.count == 1 and scene.root.switches[0])
+    added = ui.create<ui.Container>()?
+    added.set_theme_fill(bg)
+    added.place.frame(240, 140, 100, 100)
+    index = ui.add_subview(scene.root, added)
+    scene.next_frame?
+    expect(same_color(scene.root.children[index].background, bg.dark))
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/theme_switch-03.txt"))?
+    expect(not scene.root.dark_theme)
+    expect(same_color(scene.root.themed.background, white))
+    expect(same_color(scene.root.themed.border, edge.light))
+    expect(scene.root.label.style.resolved_ink(scene.root.label.dark_theme).packed == 0)
+    expect(same_color(scene.root.children[index].background, white))
+    expect(scene.root.switches.count == 2 and scene.root.switches[0] and not scene.root.switches[1])
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    scene.next_frame?
+    expect(scene.root.dark_theme)
+    expect(same_color(scene.root.themed.background, bg.dark))
+    expect(scene.root.switches.count == 3 and scene.root.switches[0] and not scene.root.switches[1] and scene.root.switches[2])
+    ui.set_system_dark(scene.root, false)
+    expect(not scene.root.dark_theme)
+}

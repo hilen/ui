@@ -1,0 +1,154 @@
+import std.system
+
+Modifiers {
+    meta: Bool = false
+    control: Bool = false
+    shift: Bool = false
+    alt: Bool = false
+}
+
+Modifiers {
+    command = meta or control
+}
+
+Shortcut {
+    Plain
+    Command
+    CommandShift
+    Alt
+    AltShift
+    App
+}
+
+Binding {
+    key: Text
+    combo: Shortcut
+    action: Text
+    taking: Bool
+}
+
+key_lower(key: Text) -> Text {
+    if key.size == 1 and key.byte(0) >= 'A' and key.byte(0) <= 'Z' {
+        return letter(I64(key.byte(0)) + 32)
+    }
+    key.clone()
+}
+
+Binding {
+    matches(value: Text, held: Modifiers) -> Bool {
+        if combo == Shortcut.Plain {
+            return not held.command and key == value
+        }
+        shifted = combo == Shortcut.CommandShift or combo == Shortcut.AltShift
+        if shifted != held.shift {
+            return false
+        }
+        if shifted {
+            if key_lower(key) != key_lower(value) {
+                return false
+            }
+        } else if key != value {
+            return false
+        }
+        if combo == Shortcut.App {
+            if platform == "macos" {
+                return held.meta
+            }
+            return held.alt and not held.command
+        }
+        if combo == Shortcut.Alt or combo == Shortcut.AltShift {
+            return held.alt and not held.command
+        }
+        held.command
+    }
+}
+
+Keymap {
+    bindings: [Binding] = []
+}
+
+Keymap {
+    add(key: Text, combo: Shortcut, action: Text) {
+        bindings.append(Binding { key: key combo: combo action: action taking: false })
+    }
+
+    take(key: Text, combo: Shortcut, action: Text) {
+        bindings.append(Binding { key: key combo: combo action: action taking: true })
+    }
+}
+
+Pointer {
+    key_reaches(path: Text) -> Bool {
+        layer = layers.last.value_or("")
+        layer.is_empty or layer == path or path.starts_with("{layer}.")
+    }
+}
+
+run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
+    T.type {
+        Struct(info) {
+            info.method("key_action") {
+                Some(callback) {
+                    for alt_first in [true false] {
+                        actions: [Text] = []
+                        for binding in view.keys.bindings {
+                            alt = binding.combo == Shortcut.Alt or binding.combo == Shortcut.AltShift
+                            if taking == binding.taking and alt_first == alt and binding.matches(key, held) {
+                                actions.append(binding.action.clone())
+                            }
+                        }
+                        if not actions.is_empty {
+                            kept = false
+                            for action in actions {
+                                if callback.call(view, action) {
+                                    kept = true
+                                }
+                            }
+                            return kept or not taking
+                        }
+                    }
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
+    view.modifiers = held
+    if key == "Escape" and view.mouse.captured {
+        capture_mouse(view, false)
+        return true
+    }
+    active = held.clone()
+    if key == "Control" {
+        active.control = false
+    } else if key == "Meta" {
+        active.meta = false
+    } else if key == "Alt" {
+        active.alt = false
+    }
+    fallback = not physical.is_empty and key != physical and (key.size > 1 or (physical.byte(0) >= '0' and physical.byte(0) <= '9'))
+    if run_bindings(view, key, active, true) or (fallback and run_bindings(view, physical, active, true)) {
+        return true
+    }
+    ran = run_bindings(view, key, active, false)
+    if not ran and fallback {
+        ran = run_bindings(view, physical, active, false)
+    }
+    T.type {
+        Struct(info) {
+            info.method("key_input") {
+                Some(callback) {
+                    callback.call(view, key)
+                    return true
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    ran
+}

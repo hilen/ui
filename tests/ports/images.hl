@@ -1,0 +1,160 @@
+ImageFlip: ui.View {
+    tl: ui.ImageView
+    tr: ui.ImageView
+    bl: ui.ImageView
+    br: ui.ImageView
+}
+
+ImageFlip {
+    setup {
+        tl.place.frame(50, 50, 150, 150)
+        tr.place.frame(250, 50, 150, 150)
+        tr.flip_x = true
+        bl.place.frame(50, 250, 150, 150)
+        bl.flip_y = true
+        br.place.frame(250, 250, 150, 150)
+        br.flip_x = true
+        br.flip_y = true
+    }
+}
+
+test image_flip {
+    scene = ui.new_test<ImageFlip>("image_flip", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    cat = ui.image(embed_bytes("cat.png"))?
+    scene.root.tl.set_image(cat.clone())
+    scene.root.tr.set_image(cat.clone())
+    scene.root.bl.set_image(cat.clone())
+    scene.root.br.set_image(cat)
+    scene.check_pixels(embed_text("probes/image_flip-01.txt"))?
+
+}
+
+WithImage: ui.View {
+    photo: ui.ImageView
+}
+
+ImageOnView: ui.View {
+    container: WithImage
+}
+
+test image_on_view {
+    scene = ui.new_test<ImageOnView>("image_on_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.container.place.frame(100, 100, 200, 200)
+    scene.root.container.set_color(ui.color(0, 1, 0))
+    scene.root.container.photo.place.center(100, 100, 0)
+    scene.root.container.photo.set_image(ui.image(embed_bytes("rb.png"))?)
+    scene.check_pixels(embed_text("probes/image_on_view-01.txt"))?
+
+}
+
+test image_scissor {
+    scene = ui.new_test<WithImage>("image_scissor", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.photo.set_image(ui.image(embed_bytes("cat.png"))?)
+    scene.root.photo.image_mode = ui.ImageMode.AspectFill
+    scene.root.photo.place.frame(20, 20, 100, 400)
+    scene.check_pixels(embed_text("probes/image_scissor-01.txt"))?
+    scene.root.photo.place.frame(20, 20, 200, 50)
+    scene.check_pixels(embed_text("probes/image_scissor-02.txt"))?
+    scene.root.photo.place.frame(-20, -40, 200, 50)
+    scene.check_pixels(embed_text("probes/image_scissor-03.txt"))?
+    scene.root.photo.place.height = 1000
+    scene.check_pixels(embed_text("probes/image_scissor-04.txt"))?
+    scene.root.photo.place.frame(20, 500, 200, 200)
+    scene.check_pixels(embed_text("probes/image_scissor-05.txt"))?
+
+}
+
+test root_view_test {
+    scene = ui.new_test<WithImage>("root_view_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.photo.image_mode = ui.ImageMode.AspectFill
+    scene.root.photo.place.all_sides(0)
+    scene.check_pixels(embed_text("probes/root_view_test-01.txt"))?
+    scene.root.set_color(ui.color(0, 1, 0))
+    scene.check_pixels(embed_text("probes/root_view_test-02.txt"))?
+    scene.root.set_color(ui.Color {})
+    scene.check_pixels(embed_text("probes/root_view_test-01.txt"))?
+    scene.root.photo.set_image(ui.image(embed_bytes("cat.png"))?)
+    scene.check_pixels(embed_text("probes/root_view_test-04.txt"))?
+    scene.root.photo.picture = None
+    scene.check_pixels(embed_text("probes/root_view_test-01.txt"))?
+
+}
+
+test background {
+    scene = ui.new_test<ui.Container>("background", 600, 600, 1)?
+    scene.clear_color = ui.color(0, 1, 0)
+    scene.check_pixels(embed_text("probes/background-01.txt"))?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/background-02.txt"))?
+    scene.root.set_image(ui.image(embed_bytes("up.png"))?)
+    scene.check_pixels(embed_text("probes/background-03.txt"))?
+    scene.root.picture = None
+    scene.check_pixels(embed_text("probes/background-02.txt"))?
+
+}
+
+Colors: ui.View {
+    chart: ui.ImageView
+    first: ui.Container
+    second: ui.Container
+    third: ui.Container
+    fourth: ui.Container
+}
+
+Colors {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        chart.place.frame(20, 20, 280, 520)
+        first.place.frame(0, 45, 100, 100)
+    }
+
+    arrange {
+        first.bounds.left = chart.bounds.right + 20
+        second.bounds.below(first.bounds, 25)
+        third.bounds.below(second.bounds, 25)
+        fourth.bounds.below(third.bounds, 25)
+    }
+}
+
+test colors {
+    scene = ui.new_test<Colors>("colors", 600, 600, 1)?
+    scene.root.chart.set_image(ui.image(embed_bytes("colors.png"))?)
+    scene.root.first.set_color(ui.hex("#2d4695")?)
+    scene.root.second.set_color(ui.hex("#303030")?)
+    scene.root.third.set_color(ui.hex("#7cbe16")?)
+    scene.root.fourth.set_color(ui.hex("#ac47d4")?)
+    scene.check_pixels(embed_text("probes/colors-01.txt"))?
+
+}
+
+ImageEdges: ui.View {
+    near: ui.ImageView
+    mid: ui.ImageView
+    far: ui.ImageView
+}
+
+test image_edges {
+    scene = ui.new_test<ImageEdges>("image_edges", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    pixels: [U8] = []
+    rows: [[U8]] = [[0 0 0 0] [40 160 60 255] [40 160 60 255] [220 30 30 255]]
+    for row in rows {
+        for i = 0..4 {
+            for byte in row { pixels.append(byte) }
+        }
+    }
+    picture = ui.raw_image(pixels, 4, 4)?
+    picture.nearest = true
+    scene.root.near.set_image(picture.clone())
+    scene.root.mid.set_image(picture.clone())
+    scene.root.far.set_image(picture)
+    scene.root.near.place.frame(40, 39.52, 120, 120)
+    scene.root.mid.place.frame(200, 39.6, 120, 120)
+    scene.root.far.place.frame(360, 39.75, 120, 120)
+    scene.check_pixels(embed_text("probes/image_edges-01.txt"))?
+
+}

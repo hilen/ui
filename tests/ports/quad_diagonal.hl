@@ -1,0 +1,72 @@
+QuadClip: ui.View {
+    fill: ui.Container
+}
+
+QuadClip {
+    setup {
+        clips = true
+        fill.place.all_sides(0)
+        fill.set_color(ui.color(0, 0, 231.0 / 255))
+    }
+}
+
+QuadDiagonal: ui.View {
+    rect: ui.Container
+    bordered: ui.Container
+    ramp: ui.Container
+    image: ui.ImageView
+    clip: QuadClip
+    blur: ui.BlurView
+}
+
+QuadDiagonal {
+    setup {
+        rect.set_color(ui.color(1, 0, 0))
+        rect.place.frame(40, 40, 100, 100)
+        bordered.set_color(ui.color(0, 1, 0))
+        bordered.border = ui.color(1, 1, 1)
+        bordered.border_width = 4
+        bordered.radius = 20
+        bordered.place.frame(200, 40, 100, 100)
+        yellow = ui.color(1, 1, 0)
+        ramp.gradient = Some(ui.Gradient { start: yellow end: yellow })
+        ramp.place.frame(360, 40, 100, 100)
+        image.place.frame(40, 200, 100, 100)
+        clip.place.frame(200, 200, 100, 100)
+        blur.blur_radius = 10
+        blur.set_color(ui.color(1, 1, 1))
+        blur.place.frame(360, 200, 100, 100)
+    }
+}
+
+diagonal_probes(x: I32, y: I32, inset: I32, hex: Text) -> Text {
+    probes = ""
+    k = inset
+    while k < 100 - inset {
+        row = ui.padded_coordinate(y + k)
+        probes += "{ui.padded_coordinate(x + k)} {row} - {hex}\n"
+        probes += "{ui.padded_coordinate(x + 99 - k)} {row} - {hex}\n"
+        k += 10
+    }
+    probes
+}
+
+test quad_diagonal {
+    scene = ui.new_test<QuadDiagonal>("quad_diagonal", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    pixels: [U8] = []
+    for i = 0..16 {
+        pixels.append(255)
+        pixels.append(255)
+        pixels.append(0)
+        pixels.append(255)
+    }
+    scene.root.image.set_image(ui.raw_image(pixels, 4, 4)?)
+    probes = diagonal_probes(40, 40, 2, "#ff0000")
+    probes += diagonal_probes(200, 40, 12, "#00ff00")
+    probes += diagonal_probes(360, 40, 2, "#ffff00")
+    probes += diagonal_probes(40, 200, 2, "#ffff00")
+    probes += diagonal_probes(200, 200, 2, "#0000e7")
+    probes += diagonal_probes(360, 200, 2, "#ffffff")
+    scene.check_pixels(probes)?
+}

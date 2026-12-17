@@ -1,0 +1,119 @@
+GradientButton: ui.View {
+    button: ui.Button
+}
+
+GradientPage: ui.View {
+    plain_text: ui.Label
+    equal_text: ui.Label
+    ramp_text: ui.Label
+    grad_1: ui.Container
+    grad_2: ui.Container
+    grad_3: ui.Container
+    button_container: GradientButton
+    angled: ui.Container
+    bordered: ui.Container
+    radial_top: ui.Container
+    radial_center: ui.Container
+    radial_corner: ui.Container
+}
+
+gradient_label(label: ui.Label, y: F64) {
+    label.style = ui.Typography {}
+    label.set_color(ui.color(0, 0, 0))
+    label.place.frame(20, y, 560, 66)
+    label.set_text("Gradient")
+    label.size = 52
+}
+
+GradientPage {
+    setup {
+        red = ui.color(1, 0, 0)
+        blue = ui.color(0, 0, 231.0 / 255)
+        green = ui.color(0, 1, 0)
+        purple = ui.color(1, 0, 1)
+        white = ui.color(1, 1, 1)
+        gradient_label(plain_text, 20)
+        gradient_label(equal_text, 94)
+        gradient_label(ramp_text, 168)
+        plain_text.set_text_color(ui.rgb(255, 0, 0))
+        equal_text.set_text_gradient(red, red)
+        ramp_text.set_text_gradient(red, blue)
+        grad_1.gradient = Some(ui.Gradient { start: red end: green })
+        grad_1.place.frame(20, 254, 70, 70)
+        grad_2.gradient = Some(ui.Gradient { start: ui.color(0, 1, 1) end: purple })
+        grad_2.radius = 20
+        grad_2.place.frame(0, 254, 70, 70)
+        grad_3.gradient = Some(ui.Gradient { start: white end: ui.color(0, 0, 0) })
+        grad_3.radius = 16
+        grad_3.place.frame(0, 254, 120, 70)
+        angled.gradient = Some(ui.Gradient { start: red end: blue angle: 135 })
+        angled.place.frame(0, 254, 70, 70)
+        bordered.gradient = Some(ui.Gradient { start: red end: blue })
+        bordered.radius = 12
+        bordered.border = green
+        bordered.border_width = 6
+        bordered.place.frame(240, 344, 120, 60)
+        button_container.place.frame(20, 344, 200, 60)
+        button_container.button.place.all_sides(0)
+        button_container.button.set_text("Button")
+        button_container.button.size = 32
+        button_container.button.gradient = Some(ui.Gradient { start: white end: red })
+        button_container.button.radius = 24
+        radial_top.gradient = Some(ui.Gradient { start: purple end: ui.Color {} radial: true y: 0 stop: 0.6 })
+        radial_center.gradient = Some(ui.Gradient { start: purple end: ui.Color {} radial: true stop: 0.6 })
+        radial_corner.gradient = Some(ui.Gradient { start: purple end: ui.Color {} radial: true x: 0 y: 1 stop: 0.6 })
+        radial_top.place.frame(20, 424, 170, 170)
+        radial_center.place.frame(0, 424, 170, 170)
+        radial_corner.place.frame(0, 424, 170, 170)
+    }
+
+    arrange {
+        grad_2.bounds.at_right(grad_1.bounds, 20)
+        grad_3.bounds.at_right(grad_2.bounds, 20)
+        angled.bounds.at_right(grad_3.bounds, 20)
+        radial_center.bounds.at_right(radial_top.bounds, 20)
+        radial_corner.bounds.at_right(radial_center.bounds, 20)
+    }
+}
+
+channel_balance(shot: ui.Canvas, y: I32) -> Result<I64> {
+    sum: I64 = 0
+    for row = 0..33 {
+        for x = 20..580 {
+            pixel = shot.pixel(I32(x), y + I32(row))?
+            sum += I64(pixel.red) - I64(pixel.blue)
+        }
+    }
+    Ok(sum)
+}
+
+test gradient {
+    scene = ui.new_test<GradientPage>("gradient", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 160
+    plain = ui.rect(20, 20, 560, 66)
+    equal = ui.rect(20, 94, 560, 66)
+    ramp = ui.rect(20, 168, 560, 66)
+    shot = scene.render?
+    expect(ui.regions_match(shot, equal, shot, plain, 0))
+    expect(not ui.regions_match(shot, ramp, shot, plain, 0))
+    top = channel_balance(shot, 168)?
+    bottom = channel_balance(shot, 201)?
+    expect(top > 0)
+    expect(bottom < 0)
+    scene.root.ramp_text.set_text_color(ui.rgb(255, 0, 0))
+    flat = scene.render?
+    expect(ui.regions_match(flat, ramp, flat, plain, 0))
+    scene.root.ramp_text.set_text_gradient(ui.color(1, 0, 0), ui.color(0, 0, 231.0 / 255))
+    frame = scene.render?
+    band = frame.pixel(243, 374)?
+    inside = frame.pixel(300, 374)?
+    expect(band.green > band.red and band.green > band.blue)
+    expect(inside.green < inside.red or inside.green < inside.blue)
+    scene.root.bordered.border_width = 0
+    clear = scene.render?
+    borderless = clear.pixel(243, 374)?
+    expect(borderless.green < band.green)
+    scene.root.bordered.border_width = 6
+    scene.check_pixels(embed_text("probes/gradient-01.txt"))?
+}

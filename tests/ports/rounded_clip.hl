@@ -1,0 +1,44 @@
+ClipCard: ui.View {
+    stripe: ui.Container
+    gradient_box: ui.Container
+    image: ui.ImageView
+    label: ui.Label
+}
+
+ClipCard {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        border = ui.color(0, 0, 231.0 / 255)
+        border_width = 6
+        radius = 60
+        clips = true
+        stripe.set_color(ui.color(1, 0, 0))
+        stripe.place.width = 30
+        stripe.place.bottom = 0
+        gradient_box.gradient = Some(ui.Gradient { start: ui.color(0, 1, 0) end: border })
+        gradient_box.place.frame(0, 0, 160, 60)
+        gradient_box.place.bottom = 0
+        gradient_box.place.right = 0
+        image.place.frame(0, 0, 80, 120)
+        image.place.right = 0
+        label.style = ui.Typography {}
+        label.set_text("Clipped")
+        label.size = 40
+        label.place.frame(0, 0, 200, 50)
+        label.place.bottom = 0
+    }
+}
+
+RoundedClip: ui.View {
+    card: ClipCard
+}
+
+test rounded_clip {
+    scene = ui.new_test<RoundedClip>("rounded_clip", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 256
+    scene.root.card.place.frame(100, 100, 400, 300)
+    scene.root.card.image.set_image(ui.image(embed_bytes("cat.png"))?)
+    scene.check_pixels(embed_text("probes/rounded_clip-01.txt"))?
+    scene.check_pixels(embed_text("probes/rounded_clip-02.txt"))?
+}

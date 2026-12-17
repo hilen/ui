@@ -1,64 +1,298 @@
-Placement {
-    left: F64 = 0
-    top: F64 = 0
-    width: F64 = 0
-    height: F64 = 0
-    centered: Bool = false
-}
-
-Placement {
-    frame(x: F64, y: F64, w: F64, h: F64) {
-        left = x
-        top = y
-        width = w
-        height = h
-        centered = false
-    }
-
-    center(w: F64, h: F64, offset: F64) {
-        frame(0, offset, w, h)
-        centered = true
-    }
-
-    contains(x: F64, y: F64) -> Bool {
-        x >= left and y >= top and x < left + width and y < top + height
-    }
-}
-
 View {
+    identity: Heap<ViewIdentity> = Heap.new(ViewIdentity {})
+    paused: Bool = false
+    modal: Bool = false
+    tap_actions: [Point -> Bool] = []
     place: Placement = Placement {}
+    bounds: Frame = Frame {}
+    stack: Stack = Stack {}
+    content_height: F64 = 0
+    measured: Frame = Frame {}
+    motion: Motion = Motion {}
+    frame_seconds: F64 = 0
+    keep_frames: Bool = false
+    mouse: MouseState = MouseState {}
+    hover: Hover = Hover {}
+    clear_light: Color = Color {}
+    clear_dark: Color = Color {}
+    z_position: F64 = 0.5
+    custom_z: Bool = false
+    theme_mode: ThemeMode = System
+    system_dark: Bool = false
+    theme_fill: ThemeColor? = None
+    theme_border: ThemeColor? = None
+    theme_icon: ThemeColor? = None
+    dark_theme: Bool = false
+    hidden: Bool = false
+    enabled: Bool = true
+    touch_enabled: Bool = false
+    modifiers: Modifiers = Modifiers {}
+    keys: Keymap = Keymap {}
+    pointer_position: Point = Point {}
+    blur_radius: F64 = 0
+    shadow: Shadow = Shadow {}
+    opacity: F64 = 1
+    group_opacity: Bool = false
+    clips: Bool = true
+    radius: F64 = 0
+    radii: Corners = Corners {}
+    border: Color = Color {}
+    border_width: F64 = 0
+    gradient: Gradient? = None
+    debug_frames: Bool = false
+    image_cut: ImageCut? = None
+    segments: NineSegment? = None
+    picture: Image? = None
+    image_mode: ImageMode = Fill
+    flip_x: Bool = false
+    flip_y: Bool = false
+    background: Color = Color {}
+    view_label: Text = ""
 }
 
 View {
-    view_frame(w: F64, h: F64) -> Placement {
-        box = place.clone()
-        if box.centered {
-            box.left += (w - box.width) / 2
-            box.top += (h - box.height) / 2
-            box.centered = false
-        }
-        box
+    animate(property: Property, start: F64, end: F64, duration: F64) {
+        motion = Motion { property: property start: start end: end duration: duration active: true }
     }
+
+    set_clear_color(value: Color) {
+        clear_light = value
+        clear_dark = value
+    }
+
+    set_dynamic_clear_color(light: Color, dark: Color) {
+        clear_light = light
+        clear_dark = dark
+    }
+
+    set_z_position(value: F64) {
+        z_position = value
+        custom_z = true
+    }
+
+    set_dark(value: Bool) {
+        dark_theme = value
+        theme_fill {
+            Some(pair) { background = pair.resolve(value) }
+            None {}
+        }
+        theme_border {
+            Some(pair) { border = pair.resolve(value) }
+            None {}
+        }
+    }
+
+    set_theme_fill(pair: ThemeColor) {
+        gradient = None
+        theme_fill = Some(pair)
+        background = pair.resolve(dark_theme)
+    }
+
+    set_theme_border(pair: ThemeColor) {
+        theme_border = Some(pair)
+        border = pair.resolve(dark_theme)
+    }
+
+    set_icon(icon: Image, pair: ThemeColor) {
+        icon.tint = pair.resolve(dark_theme).bytes.packed
+        set_image(icon)
+        theme_icon = Some(pair)
+    }
+
+    on_tap(action: Point -> Bool) {
+        tap_actions.append(action)
+        touch_enabled = true
+    }
+
+    disable_touch {
+        touch_enabled = false
+        tap_actions = []
+    }
+
+    fire_tap(point: Point) -> Bool {
+        for action in tap_actions {
+            action(point)
+        }
+        not tap_actions.is_empty
+    }
+
+    set_hovered(value: Bool) { hover.inside = value }
+
+    set_within(value: Bool) { hover.within = value }
+
+    identify(name: Text) { view_label = name }
+
+    set_resizing_image(value: NineSegment) {
+        picture = None
+        background = Color {}
+        segments = Some(value)
+    }
+
+    set_image(value: Image) {
+        theme_icon = None
+        segments = None
+        picture = Some(value)
+    }
+
+    set_color(fill: Color) {
+        theme_fill = None
+        background = fill
+        gradient = None
+    }
+
+    set_gradient(ramp: Gradient) {
+        theme_fill = None
+        background = ramp.start
+        gradient = Some(ramp)
+    }
+
+    set_bounds(box: Frame) { bounds = box }
+
+    size_updated -> Bool {
+        if measured.width == bounds.width and measured.height == bounds.height {
+            return false
+        }
+        measured = bounds
+        true
+    }
+
+    view_frame(w: F64, h: F64) -> Frame = place.resolve(w, h)
 }
+
+Container: View {}
 
 Label: View {
+    style: Typography = Typography { system_font: true ink: Rgb { red: 23 green: 20 blue: 46 } }
     title: Text = ""
     size: F64 = 20
 }
 
 Label {
-    set_text(value: Text) { title = value }
+    set_theme_ink(pair: ThemeColor) {
+        style.system_font = false
+        style.gradient = None
+        style.theme_ink = Some(pair)
+    }
+
+    set_text_color(value: Rgb) {
+        style.theme_ink = None
+        style.system_font = false
+        style.ink = value
+        style.gradient = None
+    }
+
+    set_text_gradient(start: Color, end: Color) {
+        style.system_font = false
+        style.gradient = Some(Gradient { start: start end: end })
+    }
+
+    content_size = style.measure(title, bounds.width, size)
+    size_for_width(w: F64) = style.measure(title, w, size)
+    display_text(w: F64) = style.display(title, w, size)
+
+    set_text(value: Text) {
+        title = value
+        style.runs = []
+        style.fonts = []
+        style.backgrounds = []
+    }
+
+    cell_size -> Frame {
+        width = style.metric(" ", 0, size, 4, 0)
+        height = style.pitch(" ", 0, size)
+        rect(0, 0, width, F64(I64(height + 0.5)))
+    }
+
+    x_at(byte: I64) -> F64 = style.metric(title, bounds.width, size, 5, byte)
+
+    set_font_runs(values: [FontRun]) {
+        style.fonts = []
+        for span in values.sorted_by(a.start < b.start) {
+            if span.start < 0 or span.start >= title.size or span.end <= span.start {
+                continue
+            }
+            last = style.fonts.count - 1
+            if last >= 0 and style.fonts[last].end > span.start {
+                if style.fonts[last].start == span.start {
+                    style.fonts.remove(last)
+                } else {
+                    style.fonts[last].end = span.start
+                }
+            }
+            style.fonts.append(span)
+        }
+    }
+
+    set_colors(values: [TextColor]) {
+        style.runs = []
+        for run in values.sorted_by(a.start < b.start) {
+            if run.start < 0 or run.start >= title.size or run.end <= run.start {
+                continue
+            }
+            last = style.runs.count - 1
+            if last >= 0 and style.runs[last].end > run.start {
+                if style.runs[last].start == run.start {
+                    style.runs.remove(last)
+                } else {
+                    style.runs[last].end = run.start
+                }
+            }
+            style.runs.append(run)
+        }
+    }
 }
 
 Button: View {
+    plain: Bool = false
+    icon: Image? = None
+    normal_fill: ThemeColor? = None
+    normal_ink: ThemeColor? = None
+    disabled_fill: ThemeColor = ThemeColor {
+        light: Color { r: 0.839 g: 0.839 b: 0.847 alpha: 1 }
+        dark: Color { r: 0.173 g: 0.173 b: 0.18 alpha: 1 }
+    }
+    disabled_ink: ThemeColor = ThemeColor {
+        light: Color { r: 0.557 g: 0.557 b: 0.576 alpha: 1 }
+        dark: Color { r: 0.443 g: 0.443 b: 0.467 alpha: 1 }
+    }
+    style: Typography = Typography {}
+    size: F64 = 17
     title: Text = ""
 }
 
 Button {
+    content_size = style.measure(title, bounds.width, size)
     set_text(value: Text) { title = value }
 }
 
-create<T> -> Result<T> = T.type {
+ButtonStyle {
+    fill: Color = Color { r: 1 g: 1 b: 1 alpha: 1 }
+    radius: F64 = 0
+    size: F64 = 32
+    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    frame: Frame? = None
+}
+
+ButtonStyle {
+    apply(button: Button) {
+        button.set_color(fill)
+        button.radius = radius
+        button.size = size
+        button.style.ink = ink
+        frame {
+            Some(box) { button.place.frame(box.left, box.top, box.width, box.height) }
+            None {}
+        }
+    }
+}
+
+Styles {
+    buttons: ButtonStyle? = None
+}
+
+create<T> -> Result<T> = create_styled<T>(Styles {})
+
+create_styled<T>(styles: Styles) -> Result<T> = T.type {
     Struct(info) {
         info.method("view_frame") {
             Some(_) {}
@@ -69,11 +303,15 @@ create<T> -> Result<T> = T.type {
             field.type {
                 Struct(child) {
                     child.field("place") {
-                        Some(slot) { if slot.type != Placement.type { continue } }
+                        Some(slot) {
+                            if slot.type != Placement.type {
+                                continue
+                            }
+                        }
                         None { continue }
                     }
                     child.method("view_frame") {
-                        Some(_) draft.set(field, create()?)
+                        Some(_) draft.set(field, create_styled(styles)?)
                         None {}
                     }
                 }
@@ -82,6 +320,23 @@ create<T> -> Result<T> = T.type {
         }
         draft.build {
             Some(made) {
+                for field in info.fields {
+                    field.type {
+                        Struct(child) {
+                            child.method("identify") {
+                                Some(_) field.get(made).identify("{info.name}.{field.name}: {child.name}")
+                                None {}
+                            }
+                        }
+                        _ {}
+                    }
+                }
+                if T.type == Button.type {
+                    styles.buttons {
+                        Some(style) { style.apply(made) }
+                        None {}
+                    }
+                }
                 info.method("setup") {
                     Some(setup) setup.call(made)
                     None {}
@@ -94,49 +349,15 @@ create<T> -> Result<T> = T.type {
     _ refuse("expected a view")
 }
 
-tap(view: T, px: F64, py: F64, w: F64, h: F64) -> Bool {
+subviews(view: T) -> [Text] {
+    names: [Text] = []
     T.type {
         Struct(info) {
-            hit = -1
             for field in info.fields {
                 field.type {
                     Struct(child) {
-                        child.field("place") {
-                            Some(slot) { if slot.type != Placement.type { continue } }
-                            None { continue }
-                        }
-                        child.method("view_frame") {
-                            Some(_) {
-                                box = field.get(view).view_frame(w, h)
-                                if box.contains(px, py) { hit = field.index }
-                            }
-                            None {}
-                        }
-                    }
-                    _ {}
-                }
-            }
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.field("place") {
-                            Some(slot) { if slot.type != Placement.type { continue } }
-                            None { continue }
-                        }
-                        child.method("view_frame") {
-                            Some(_) {
-                                if hit == field.index {
-                                    box = field.get(view).view_frame(w, h)
-                                    if tap(field.get(view), px - box.left, py - box.top, box.width, box.height) { return true }
-                                    info.method(field.name + "_tapped") {
-                                        Some(action) {
-                                            action.call(view)
-                                            return true
-                                        }
-                                        None {}
-                                    }
-                                }
-                            }
+                        child.method("identify") {
+                            Some(_) names.append(field.get(view).view_label.clone())
                             None {}
                         }
                     }
@@ -146,5 +367,38 @@ tap(view: T, px: F64, py: F64, w: F64, h: F64) -> Bool {
         }
         _ {}
     }
-    false
+    names
 }
+
+add_subview<T, U>(parent: T, child: U) -> I64 {
+    index = parent.children.count
+    if not child.custom_z {
+        child.z_position = parent.z_position - 0.00001 - F64(index) * 0.0000002
+    }
+    parent.children.append(child)
+    index
+}
+
+Shadow {
+    x: F64 = 0
+    y: F64 = 0
+    radius: F64 = 0
+    tint: Color = Color {}
+}
+
+Polygon {
+    points: [Point]
+    tint: Color
+}
+
+DrawingView: View {
+    paths: [Polygon] = []
+}
+
+DrawingView {
+    add_path(points: [Point], tint: Color) {
+        paths.append(Polygon { points: points tint: tint })
+    }
+}
+
+BlurView: View {}

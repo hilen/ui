@@ -1,0 +1,16 @@
+test system_emoji {
+    scene = ui.new_test<EmojiPage>("system_emoji", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 120
+    scene.root.rows[0].style.system_emoji = true
+    scene.root.rows[1].style.font = embed_bytes("TwemojiColr0.ttf")
+    scene.root.rows[2].style.font = embed_bytes("NotoColorEmojiColr1.ttf")
+    scene.root.small.style.system_emoji = true
+    scene.root.big.style.system_emoji = true
+    scene.check_pixels(embed_text("probes/system_emoji-01.txt"))?
+    first = scene.labeled_checkpoint("the system font over the bundled ones, the Roboto label shows boxes", -1, -1)?
+    ui.emoji_fallback(true)?
+    scene.check_pixels(embed_text("probes/system_emoji-02.txt"))?
+    second = scene.labeled_checkpoint("the system font registered as fallback, the Roboto emoji are the platform's", -1, -1)?
+    ui.emoji_fallback(false)?
+}

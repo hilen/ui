@@ -1,0 +1,20 @@
+[package]
+name = "ui-text"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ab_glyph = { workspace = true }
+fontdb = { workspace = true }
+memmap2 = { workspace = true }
+tiny-skia = { workspace = true }
+resvg = { workspace = true }
+rustybuzz = { workspace = true }
+unicode-linebreak = { workspace = true }
+unicode-width = { workspace = true }

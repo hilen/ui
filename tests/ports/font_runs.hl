@@ -1,0 +1,59 @@
+LabelFontRuns: ui.View {
+    plain: ui.Label
+    runs: ui.Label
+    mixed: ui.Label
+    wrapped: ui.Label
+    overlap: ui.Label
+}
+
+font_line(label: ui.Label, text: Text, y: F64, height: F64) {
+    code_line(label, text, y, height)
+    label.size = 22
+}
+
+LabelFontRuns {
+    setup {
+        code = "Changes origin from https://... to git@..."
+        font_line(plain, code.clone(), 20, 50)
+        font_line(runs, code.clone(), 90, 50)
+        font_line(mixed, code, 160, 50)
+        runs.set_font_runs([
+            ui.FontRun { start: 20 end: 31 regular: true }
+            ui.FontRun { start: 35 end: 42 regular: true }
+        ])
+        mixed.set_font_runs([
+            ui.FontRun { start: 20 end: 31 font: embed_bytes("DroidSansMono.ttf") }
+            ui.FontRun { start: 35 end: 42 font: embed_bytes("DroidSansMono.ttf") underline: true }
+        ])
+        font_line(wrapped, "Generate one at github.com/settings/tokens with the repo scope.", 230, 120)
+        wrapped.style.multiline = true
+        wrapped.set_font_runs([
+            ui.FontRun { start: 16 end: 63 underline: true }
+            ui.FontRun { start: 52 end: 56 font: embed_bytes("DroidSansMono.ttf") underline: true }
+        ])
+        wrapped.set_colors([ui.text_color(16, 42, ui.rgb(0, 0, 231))])
+        font_line(overlap, "overlap wins", 370, 50)
+        overlap.set_font_runs([
+            ui.FontRun { start: 0 end: 7 underline: true }
+            ui.FontRun { start: 3 end: 7 font: embed_bytes("DroidSansMono.ttf") }
+            ui.FontRun { start: 8 end: 100 font: embed_bytes("DroidSansMono.ttf") underline: true }
+        ])
+    }
+}
+
+test label_font_runs {
+    scene = ui.new_test<LabelFontRuns>("label_font_runs", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 800
+    shot = scene.render?
+    expect(ui.regions_match(shot, ui.rect(20, 20, 560, 50), shot, ui.rect(20, 90, 560, 50), 0))
+    delta = scene.root.mixed.content_size.width - scene.root.plain.content_size.width
+    expect(delta > 1 or delta < -1)
+    expect(scene.root.overlap.style.fonts.count == 3)
+    scene.check_pixels(embed_text("probes/label_font_runs-01.txt"))?
+    scene.root.mixed.style.fonts = []
+    scene.check_pixels(embed_text("probes/label_font_runs-02.txt"))?
+    scene.root.wrapped.set_text("plain again")
+    expect(scene.root.wrapped.style.fonts.is_empty)
+    scene.check_pixels(embed_text("probes/label_font_runs-03.txt"))?
+}

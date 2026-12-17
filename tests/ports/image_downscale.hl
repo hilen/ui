@@ -1,0 +1,28 @@
+ImageDownscale: ui.View {
+    large: ui.ImageView
+    small: ui.ImageView
+    tiny: ui.ImageView
+}
+
+ImageDownscale {
+    setup {
+        large.place.frame(20, 20, 240, 240)
+        small.place.frame(0, 0, 48, 48)
+        tiny.place.frame(100, 0, 24, 24)
+    }
+
+    arrange {
+        small.bounds.below(large.bounds, 20)
+        tiny.bounds.top = large.bounds.bottom + 20
+    }
+}
+
+test image_downscale {
+    scene = ui.new_test<ImageDownscale>("image_downscale", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    gear = ui.image(embed_bytes("settings.svg"))?
+    scene.root.large.set_image(gear.clone())
+    scene.root.small.set_image(gear.clone())
+    scene.root.tiny.set_image(gear)
+    scene.check_pixels(embed_text("probes/image_downscale-01.txt"))?
+}

@@ -1,0 +1,35 @@
+MenuButtons: ui.View {
+    button_1: ui.Button
+    button_2: ui.Button
+    button_3: ui.Button
+}
+
+MenuButtons {
+    setup {
+        button_1.set_text("Button 1")
+        button_2.set_text("Button 2")
+        button_3.set_text("Button 3")
+    }
+
+    arrange {
+        button_2.bounds.below(button_1.bounds, 40)
+        button_3.bounds.below(button_2.bounds, 40)
+    }
+}
+
+test styles {
+    scene = ui.new_test<MenuButtons>("styles", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    menu = ui.ButtonStyle {
+        fill: ui.color(75.0 / 255, 129.0 / 255, 244.0 / 255)
+        radius: 20
+        size: 64
+        ink: ui.rgb(255, 203, 0)
+        frame: Some(ui.rect(50, 0, 280, 100))
+    }
+    menu.apply(scene.root.button_1)
+    menu.apply(scene.root.button_2)
+    menu.apply(scene.root.button_3)
+    scene.root.button_1.place.top = 50
+    scene.check_pixels(embed_text("probes/styles-01.txt"))?
+}

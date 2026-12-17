@@ -1,0 +1,570 @@
+Touch {
+    Begin(F64 F64)
+    Move(F64 F64)
+    End(F64 F64)
+    Cancel
+}
+
+MouseButton {
+    Left
+    Right
+    Back
+    Forward
+    Middle
+}
+
+Point {
+    x: F64 = 0
+    y: F64 = 0
+}
+
+Point {
+    distance_squared(other: Point) -> F64 {
+        dx = x - other.x
+        dy = y - other.y
+        dx * dx + dy * dy
+    }
+}
+
+PendingTap {
+    path: Text
+    position: Point
+    at: F64
+}
+
+Pointer {
+    hit: HoverHit = HoverHit {}
+    position: Point = Point {}
+    target: Text = ""
+    origin: Point = Point {}
+    began: F64 = 0
+    holding: Bool = false
+    waiting: [PendingTap] = []
+    layers: [Text] = []
+}
+
+Pointer {
+    push_layer(name: Text) {
+        target = ""
+        holding = false
+        layers.append(name)
+    }
+
+    pop_layer -> Result {
+        if layers.is_empty {
+            return Err("no touch layer to close")
+        }
+        target = ""
+        holding = false
+        layers.remove(layers.count - 1)
+        Ok
+    }
+}
+
+touch_stack(view: T) -> [Text] {
+    names = ["Layer: Root view"]
+    for name in collect_touches(view) { names.append(name.clone()) }
+    names
+}
+
+collect_touches(view: T) -> [Text] {
+    names: [Text] = []
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                if not field.get(view).modal and not field.get(view).hidden {
+                                    info.method(field.name + "_tapped") {
+                                        Some(_) names.append(field.get(view).view_label.clone())
+                                        None {
+                                            if field.get(view).touch_enabled {
+                                                names.append(field.get(view).view_label.clone())
+                                            }
+                                        }
+                                    }
+                                    for name in collect_touches(field.get(view)) {
+                                        names.append(name.clone())
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            if field.get(view)[i].touch_enabled {
+                                                names.append(field.get(view)[i].view_label.clone())
+                                            }
+                                            for name in collect_touches(field.get(view)[i]) {
+                                                names.append(name.clone())
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    names
+}
+
+touch_layers(view: T) -> [[Text]] {
+    layers = [touch_stack(view)]
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("modal_closed") {
+                            Some(closed) {
+                                if not field.get(view).hidden and not closed.call(field.get(view)) {
+                                    names = ["Layer: {child.name}" "{child.name}"]
+                                    for name in collect_touches(field.get(view)) {
+                                        names.append(name.clone())
+                                    }
+                                    layers.append(names)
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    layers
+}
+
+active_layer(view: T, pointer: Pointer) -> Text {
+    layer = pointer.layers.last.value_or("")
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("modal_closed") {
+                            Some(closed) {
+                                if not field.get(view).hidden and not closed.call(field.get(view)) {
+                                    layer = field.name
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    layer
+}
+
+target_at(view: T, layer: Text, x: F64, y: F64, w: F64, h: F64) -> Text {
+    if view.hidden or x < 0 or y < 0 or x >= w or y >= h {
+        return ""
+    }
+    target = ""
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                box = field.get(view).bounds
+                                if (layer.is_empty or layer == field.name) and not field.get(view).hidden and box.contains(x, y) {
+                                    nested = target_at(field.get(view), "", x - box.left, y - box.top, box.width, box.height)
+                                    if not nested.is_empty {
+                                        target = "{field.name}.{nested}"
+                                    } else {
+                                        if field.get(view).touch_enabled {
+                                            target = "{field.name}"
+                                        }
+                                        info.method(field.name + "_tapped") {
+                                            Some(_) { target = "{field.name}" }
+                                            None {}
+                                        }
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        if not layer.is_empty and layer != field.name {
+                                            continue
+                                        }
+                                        for i = 0..field.get(view).count {
+                                            box = field.get(view)[i].bounds
+                                            if field.get(view)[i].hidden or not box.contains(x, y) {
+                                                continue
+                                            }
+                                            nested = target_at(field.get(view)[i], "", x - box.left, y - box.top, box.width, box.height)
+                                            if not nested.is_empty {
+                                                target = "{field.name}[{i}].{nested}"
+                                            } else if field.get(view)[i].touch_enabled {
+                                                target = "{field.name}[{i}]"
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    target
+}
+
+PointerAction {
+    Began
+    Moved
+    Ended
+    Tap
+    Secondary
+    Single
+    Double
+    Waits
+}
+
+deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> Bool {
+    if path.is_empty or view.hidden {
+        return false
+    }
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                box = field.get(view).bounds
+                                if path == field.name {
+                                    if field.get(view).hidden {
+                                        return false
+                                    }
+                                    view.pointer_position = Point { x: x - box.left y: y - box.top }
+                                    if not field.get(view).enabled {
+                                        return true
+                                    }
+                                    action {
+                                        Began {
+                                            child.method("toggle_on_press") {
+                                                Some(toggle) {
+                                                    selected = toggle.call(field.get(view))
+                                                    info.method(field.name + "_changed") {
+                                                        Some(callback) callback.call(view, selected)
+                                                        None {}
+                                                    }
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                            info.method(field.name + "_pressed") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Moved {
+                                            info.method(field.name + "_moved") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Ended {
+                                            info.method(field.name + "_released") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Tap {
+                                            if field.get(view).fire_tap(view.pointer_position) {
+                                                return true
+                                            }
+                                            child.method("toggle_on_tap") {
+                                                Some(toggle) {
+                                                    selected = toggle.call(field.get(view))
+                                                    info.method(field.name + "_changed") {
+                                                        Some(callback) callback.call(view, selected)
+                                                        None {}
+                                                    }
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                            info.method(field.name + "_tapped") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Secondary {
+                                            info.method(field.name + "_secondary") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Single {
+                                            info.method(field.name + "_single") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Double {
+                                            info.method(field.name + "_double") {
+                                                Some(callback) {
+                                                    callback.call(view)
+                                                    return true
+                                                }
+                                                None {}
+                                            }
+                                        }
+                                        Waits {
+                                            info.method(field.name + "_single") {
+                                                Some(_) { return true }
+                                                None {}
+                                            }
+                                            info.method(field.name + "_double") {
+                                                Some(_) { return true }
+                                                None {}
+                                            }
+                                        }
+                                    }
+                                }
+                                prefix = "{field.name}."
+                                if path.starts_with(prefix) {
+                                    tail = path.part(prefix.size, path.size - 1)
+                                    return deliver_pointer(field.get(view), tail, action, x - box.left, y - box.top)
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            key = "{field.name}[{i}]"
+                                            box = field.get(view)[i].bounds
+                                            if path == key and field.get(view)[i].enabled and not field.get(view)[i].hidden {
+                                                action {
+                                                    Tap {
+                                                        point = Point { x: x - box.left y: y - box.top }
+                                                        return field.get(view)[i].fire_tap(point)
+                                                    }
+                                                    _ { return false }
+                                                }
+                                            }
+                                            prefix = key + "."
+                                            if path.starts_with(prefix) {
+                                                tail = path.part(prefix.size, path.size - 1)
+                                                return deliver_pointer(field.get(view)[i], tail, action, x - box.left, y - box.top)
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+process_pending(view: T, pointer: Pointer, time: F64) -> Bool {
+    changed = false
+    if pointer.holding and time - pointer.began >= 0.5 {
+        pointer.holding = false
+        if deliver_pointer(view, pointer.target, Secondary, pointer.origin.x, pointer.origin.y) {
+            pointer.target = ""
+            changed = true
+        }
+    }
+    while not pointer.waiting.is_empty and time - pointer.waiting[0].at >= 0.25 {
+        first = pointer.waiting[0].clone()
+        pointer.waiting.remove(0)
+        if deliver_pointer(view, first.path, Single, first.position.x, first.position.y) {
+            changed = true
+        }
+    }
+    changed
+}
+
+register_tap(view: T, pointer: Pointer, path: Text, x: F64, y: F64, time: F64) -> Bool {
+    tapped = deliver_pointer(view, path, Tap, x, y)
+    if not deliver_pointer(view, path, Waits, x, y) {
+        return tapped
+    }
+    position = Point { x: x y: y }
+    index = pointer.waiting.count
+    while index > 0 {
+        index = index - 1
+        if pointer.waiting[index].path == path {
+            if pointer.waiting[index].position.distance_squared(position) < 36 {
+                pointer.waiting.remove(index)
+                deliver_pointer(view, path, Double, x, y)
+                return true
+            }
+            break
+        }
+    }
+    pointer.waiting.append(PendingTap { path: path position: position at: time })
+    true
+}
+
+dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F64, h: F64, time: F64) -> Bool {
+    layout(view, w, h)
+    changed = process_pending(view, pointer, time)
+    layer = active_layer(view, pointer)
+    event {
+        Begin(x y) {
+            hear_button(view, MouseButton.Left)
+            pointer.target = target_at(view, layer, x, y, w, h)
+            pointer.origin = Point { x: x y: y }
+            pointer.began = time
+            pointer.holding = not pointer.target.is_empty
+            return deliver_pointer(view, pointer.target, Began, x, y) or changed
+        }
+        Move(x y) {
+            pointer.position = Point { x: x y: y }
+            refresh_hover(view, pointer, true)
+            if pointer.origin.distance_squared(Point { x: x y: y }) > 100 {
+                pointer.holding = false
+            }
+            return deliver_pointer(view, pointer.target, Moved, x, y) or changed
+        }
+        Cancel {
+            pointer.target = ""
+            pointer.holding = false
+        }
+        End(x y) {
+            hit = not pointer.target.is_empty and pointer.target == target_at(view, layer, x, y, w, h)
+            target = pointer.target.clone()
+            pointer.target = ""
+            pointer.holding = false
+            released = deliver_pointer(view, target, Ended, x, y)
+            if hit {
+                return register_tap(view, pointer, target, x, y, time) or released or changed
+            }
+            return released or changed
+        }
+    }
+    changed
+}
+
+hear_button(view: T, button: MouseButton) {
+    T.type {
+        Struct(info) {
+            info.method("touch_began") {
+                Some(callback) callback.call(view, button)
+                None {}
+            }
+        }
+        _ {}
+    }
+}
+
+click(view: T, pointer: Pointer, x: F64, y: F64, w: F64, h: F64, button: MouseButton, time: F64) -> Bool {
+    if button == MouseButton.Left {
+        dispatch_touch(view, pointer, Begin(x y), w, h, time)
+        return dispatch_touch(view, pointer, End(x y), w, h, time)
+    }
+    hear_button(view, button)
+    if button == MouseButton.Right {
+        layout(view, w, h)
+        path = target_at(view, active_layer(view, pointer), x, y, w, h)
+        return deliver_pointer(view, path, Secondary, x, y)
+    }
+    false
+}
+
+tap(view: T, px: F64, py: F64, w: F64, h: F64) -> Bool {
+    pointer = Pointer {}
+    click(view, pointer, px, py, w, h, MouseButton.Left, monotonic)
+}
+
+read_touches(sequence: Text) -> Result<[Touch]> {
+    events: [Touch] = []
+    for line in sequence.lines {
+        parts = line.words
+        if parts.is_empty {
+            continue
+        }
+        if parts.count != 3 {
+            return Err("invalid touch {line}")
+        }
+        x = parts[0].number {
+            Some(value) value
+            None { return Err("invalid touch x in {line}") }
+        }
+        y = parts[1].number {
+            Some(value) value
+            None { return Err("invalid touch y in {line}") }
+        }
+        if parts[2] == "b" {
+            events.append(Begin(x y))
+        }
+        else if parts[2] == "m" {
+            events.append(Move(x y))
+        }
+        else if parts[2] == "e" {
+            events.append(End(x y))
+        }
+        else {
+            return Err("invalid touch phase in {line}")
+        }
+    }
+    Ok(events)
+}

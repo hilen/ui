@@ -1,0 +1,43 @@
+LabelOutline: ui.View {
+    light: ui.Container
+    dark: ui.Container
+    plain: ui.Label
+    outlined: ui.Label
+    shadowed: ui.Label
+    faded: ui.Label
+}
+
+effect_label(label: ui.Label, text: Text, size: F64, frame: ui.Frame) {
+    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    label.set_text(text)
+    label.set_text_color(ui.rgb(255, 255, 255))
+    label.size = size
+}
+
+split_backdrop(light: ui.Container, dark: ui.Container, height: F64) {
+    light.place.frame(0, 0, 300, height)
+    light.set_color(ui.color(1, 1, 1))
+    dark.place.frame(300, 0, 300, height)
+    dark.set_color(ui.color(0, 0, 0))
+}
+
+LabelOutline {
+    setup {
+        split_backdrop(light, dark, 420)
+        effect_label(plain, "plain subtitle text", 40, ui.rect(0, 30, 600, 60))
+        effect_label(outlined, "outlined subtitle text", 40, ui.rect(0, 130, 600, 60))
+        effect_label(shadowed, "shadowed subtitle text", 40, ui.rect(0, 230, 600, 60))
+        effect_label(faded, "outlined, half faded", 40, ui.rect(0, 330, 600, 60))
+        outlined.style.outline = 2
+        shadowed.style.shadow = ui.Shadow { x: 3 y: 3 tint: ui.color(0, 0, 0) }
+        faded.style.outline = 2
+        faded.opacity = 0.5
+    }
+}
+
+test label_outline {
+    scene = ui.new_test<LabelOutline>("label_outline", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 320
+    scene.check_pixels(embed_text("probes/label_outline-01.txt"))?
+}

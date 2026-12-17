@@ -1,0 +1,33 @@
+GlyphFallback: ui.View {
+    plain: ui.Label
+    run: ui.Label
+}
+
+fallback_line(label: ui.Label, text: Text, size: F64, frame: ui.Frame) {
+    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    label.style = ui.Typography {}
+    label.set_text(text)
+    label.size = size
+}
+
+GlyphFallback {
+    setup {
+        fallback_line(plain, "Sa กข de", 50, ui.rect(20, 20, 400, 80))
+        fallback_line(run, "Sa กข de", 50, ui.rect(20, 120, 400, 80))
+        run.set_font_runs([ui.FontRun { start: 0 end: run.title.size font: embed_bytes("DroidSansMono.ttf") }])
+    }
+}
+
+test glyph_fallback {
+    scene = ui.new_test<GlyphFallback>("glyph_fallback", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(scene.root.plain.title.part(3, 9) == "กข ")
+    scene.check_pixels(embed_text("probes/glyph_fallback-01.txt"))?
+    first = scene.labeled_checkpoint("no fallback registered, the Thai span is boxes", -1, -1)?
+    ui.register_fallback(embed_bytes("NotoSansThai.ttf"))?
+    scene.check_pixels(embed_text("probes/glyph_fallback-02.txt"))?
+    second = scene.labeled_checkpoint("NotoSansThai registered as fallback, the Thai span is drawn", -1, -1)?
+    ui.reset_fallbacks?
+    scene.check_pixels(embed_text("probes/glyph_fallback-01.txt"))?
+    last = scene.labeled_checkpoint("fallbacks cleared, the boxes are back", -1, -1)?
+}

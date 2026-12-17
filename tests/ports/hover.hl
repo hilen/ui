@@ -1,0 +1,163 @@
+HoverTest: ui.View {
+    first: ui.Container
+    second: ui.Container
+    top: ui.Container
+    ghost: ui.Container
+    log: [Text] = []
+}
+
+HoverTest {
+    setup {
+        first.place.frame(20, 20, 100, 100)
+        first.set_color(ui.color(0, 0, 231.0 / 255))
+        first.hover.enabled = true
+        second.place.frame(140, 20, 100, 100)
+        second.set_color(ui.color(1, 0, 0))
+        second.hover.enabled = true
+        top.place.frame(40, 40, 60, 60)
+        top.set_color(ui.color(1, 1, 0))
+        top.hover.enabled = true
+        ghost.place.frame(20, 300, 100, 100)
+        ghost.hidden = true
+        ghost.hover.enabled = true
+    }
+
+    first_hovered(entered: Bool) {
+        log.append("first {entered}")
+        if entered {
+            first.set_color(ui.color(0, 1, 0))
+        } else {
+            first.set_color(ui.color(0, 0, 231.0 / 255))
+        }
+    }
+
+    second_hovered(entered: Bool) { log.append("second {entered}") }
+    top_hovered(entered: Bool) { log.append("top {entered}") }
+    ghost_hovered(entered: Bool) { log.append("ghost {entered}") }
+}
+
+test hover_test {
+    scene = ui.new_test<HoverTest>("hover_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_hover_state()
+    scene.root.log = []
+    scene.inject_touches(embed_text("touches/hover_test-05.txt"))?
+    expect(scene.root.log.join(", ") == "first true")
+    expect(scene.root.first.hover.inside)
+    expect(not scene.root.second.hover.inside)
+    scene.check_pixels(embed_text("probes/hover_test-01.txt"))?
+    scene.inject_touches(embed_text("touches/hover_test-06.txt"))?
+    expect(scene.root.log.join(", ") == "first true, first false, top true")
+    expect(not scene.root.first.hover.inside)
+    expect(scene.root.top.hover.inside)
+    scene.check_pixels(embed_text("probes/hover_test-02.txt"))?
+    scene.inject_touches(embed_text("touches/hover_test-01.txt"))?
+    expect(scene.root.log.join(", ") == "first true, first false, top true, top false, second true")
+    expect(scene.root.second.hover.inside)
+    scene.inject_touches(embed_text("touches/hover_test-02.txt"))?
+    expect(scene.root.log.last.value_or("") == "second false")
+    expect(not scene.root.second.hover.inside)
+    before = scene.root.log.count
+    scene.inject_touches(embed_text("touches/hover_test-03.txt"))?
+    expect(scene.root.log.count == before)
+    expect(not scene.root.ghost.hover.inside)
+    scene.inject_touches(embed_text("touches/hover_test-04.txt"))?
+    scene.clear_hover_state()
+    expect(scene.root.log.last.value_or("") == "first false")
+    expect(not scene.root.first.hover.inside)
+
+
+}
+
+HoverCursor: ui.View {
+    handle: ui.Container
+    plain: ui.Container
+}
+
+HoverCursor {
+    setup {
+        handle.set_color(ui.color(0, 0, 231.0 / 255))
+        handle.place.frame(20, 20, 20, 200)
+        handle.hover.set_cursor(ui.Cursor.Column)
+        plain.set_color(ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
+        plain.place.frame(100, 20, 100, 200)
+        plain.hover.enabled = true
+    }
+}
+
+test hover_cursor {
+    scene = ui.new_test<HoverCursor>("hover_cursor", 600, 600, 1)?
+    scene.clear_hover_state()
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.inject_touches(embed_text("touches/hover_cursor-01.txt"))?
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.inject_touches(embed_text("touches/hover_cursor-02.txt"))?
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.inject_touches(embed_text("touches/hover_cursor-03.txt"))?
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.inject_touches(embed_text("touches/hover_cursor-04.txt"))?
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.inject_touches(embed_text("touches/hover_cursor-05.txt"))?
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.clear_hover_state()
+    expect(scene.cursor == ui.Cursor.Arrow)
+
+
+}
+
+HoverHost: ui.View {
+    rows: [ui.Container] = []
+    log: [Text] = []
+}
+
+HoverHost {
+    build_row(name: Text) {
+        row = ui.Container {}
+        row.place.all_sides(0)
+        row.set_color(ui.color(0, 0, 231.0 / 255))
+        row.hover.enabled = true
+        row.identify(name)
+        rows.append(row)
+    }
+
+    rows_hovered(index: I64, entered: Bool) {
+        log.append("{rows[index].view_label} {entered}")
+        if entered {
+            rows[index].set_color(ui.color(0, 1, 0))
+        } else {
+            rows[index].set_color(ui.color(0, 0, 231.0 / 255))
+        }
+    }
+}
+
+HoverRemoval: ui.View {
+    host: HoverHost
+}
+
+test hover_removal {
+    scene = ui.new_test<HoverRemoval>("hover_removal", 600, 600, 1)?
+    scene.root.host.place.frame(20, 20, 200, 100)
+    scene.root.host.build_row("first")
+    scene.clear_hover_state()
+    scene.root.host.log = []
+    scene.inject_touches(embed_text("touches/hover_removal-01.txt"))?
+    expect(scene.root.host.log.join(", ") == "first true")
+    scene.root.host.rows = []
+    scene.root.host.build_row("second")
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.host.log.join(", ") == "first true, second true")
+    scene.root.host.rows = []
+    scene.next_frame?
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.host.log.join(", ") == "first true, second true")
+    scene.root.host.build_row("third")
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.host.log.join(", ") == "first true, second true")
+    scene.inject_touches(embed_text("touches/hover_removal-02.txt"))?
+    expect(scene.root.host.log.join(", ") == "first true, second true, third true")
+
+
+}

@@ -1,0 +1,341 @@
+Frame {
+    left: F64 = 0
+    top: F64 = 0
+    width: F64 = 0
+    height: F64 = 0
+}
+
+rect(x: F64, y: F64, w: F64, h: F64) -> Frame = Frame { left: x top: y width: w height: h }
+
+Frame {
+    right = left + width
+    bottom = top + height
+    center_x = left + width / 2
+    center_y = top + height / 2
+
+    contains(x: F64, y: F64) -> Bool {
+        x >= left and y >= top and x < right and y < bottom
+    }
+
+    at_right(base: Frame, gap: F64) {
+        left = base.right + gap
+        top = base.top
+        if width == 0 {
+            width = base.width
+        }
+        if height == 0 {
+            height = base.height
+        }
+    }
+
+    below(base: Frame, gap: F64) {
+        left = base.left
+        top = base.bottom + gap
+        if width == 0 {
+            width = base.width
+        }
+        if height == 0 {
+            height = base.height
+        }
+    }
+
+    between(first: Frame, second: Frame) {
+        left = (first.center_x + second.center_x - width) / 2
+        top = (first.center_y + second.center_y - height) / 2
+    }
+
+    between_vertical(first: Frame, second: Frame, gap: F64) {
+        top = first.bottom + gap
+        height = second.top - gap - top
+    }
+}
+
+Placement {
+    left: F64 = 0
+    top: F64 = 0
+    width: F64 = 0
+    height: F64 = 0
+    right: F64 = -1
+    bottom: F64 = -1
+    min_width: F64 = 0
+    min_height: F64 = 0
+    max_width: F64 = 0
+    max_height: F64 = 0
+    center_x: Bool = false
+    center_y: Bool = false
+    fraction_x: F64 = 0
+    fraction_y: F64 = 0
+    fraction_w: F64 = 0
+    fraction_h: F64 = 0
+    fit_width: Bool = false
+    fit_height: Bool = false
+    custom: [(F64, F64) -> Frame] = []
+}
+
+Placement {
+    clear { self = Placement {} }
+
+    frame(x: F64, y: F64, w: F64, h: F64) {
+        clear()
+        left = x
+        top = y
+        width = w
+        height = h
+    }
+
+    center(w: F64, h: F64, offset: F64) {
+        frame(0, offset, w, h)
+        center_x = true
+        center_y = true
+    }
+
+    all_sides(margin: F64) {
+        frame(margin, margin, 0, 0)
+        right = margin
+        bottom = margin
+    }
+
+    relative(x: F64, y: F64, w: F64, h: F64) {
+        clear()
+        fraction_x = x
+        fraction_y = y
+        fraction_w = w
+        fraction_h = h
+    }
+
+    left_half { relative(0, 0, 0.5, 1) }
+    right_half { relative(0.5, 0, 0.5, 1) }
+
+    fit_text { fit_width = true fit_height = true }
+
+    resolve(w: F64, h: F64) -> Frame {
+        if not custom.is_empty {
+            rule = custom[0].clone()
+            return rule(w, h)
+        }
+        box = rect(left + fraction_x * w, top + fraction_y * h, width + fraction_w * w, height + fraction_h * h)
+        if right >= 0 {
+            if width > 0 {
+                box.left = w - width - right
+            }
+            else {
+                box.width = w - box.left - right
+            }
+        }
+        if bottom >= 0 {
+            if height > 0 {
+                box.top = h - height - bottom
+            }
+            else {
+                box.height = h - box.top - bottom
+            }
+        }
+        if box.width < min_width {
+            box.width = min_width
+        }
+        if box.height < min_height {
+            box.height = min_height
+        }
+        if max_width > 0 and box.width > max_width {
+            box.width = max_width
+        }
+        if max_height > 0 and box.height > max_height {
+            box.height = max_height
+        }
+        if center_x {
+            box.left = (w - box.width) / 2 + left
+            if right >= 0 {
+                box.left = box.left - right
+            }
+        }
+        if center_y {
+            box.top = (h - box.height) / 2 + top
+            if bottom >= 0 {
+                box.top = box.top - bottom
+            }
+        }
+        box
+    }
+}
+
+layout(view: T, w: F64, h: F64) {
+    view.set_bounds(rect(0, 0, w, h))
+    arrange_children(view)
+}
+
+arrange_children(view: T) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                field.get(view).set_dark(view.dark_theme)
+                                resolve_child(field.get(view), view.bounds)
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            field.get(view)[i].set_dark(view.dark_theme)
+                                            resolve_child(field.get(view)[i], view.bounds)
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+            info.method("arrange") {
+                Some(method) method.call(view)
+                None {}
+            }
+            cursor = view.stack.padding
+            bottom = 0.0
+            first = true
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                if not field.get(view).hidden {
+                                    if not first {
+                                        cursor += view.stack.gap
+                                    }
+                                    first = false
+                                    stack_child(field.get(view), view.stack, view.bounds.width, cursor)
+                                    frame = field.get(view).bounds
+                                    if frame.bottom > bottom {
+                                        bottom = frame.bottom
+                                    }
+                                    if view.stack.axis == StackAxis.Vertical {
+                                        cursor = frame.bottom
+                                    }
+                                    if view.stack.axis == StackAxis.Horizontal {
+                                        cursor = frame.right
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            arrange_children(field.get(view)[i])
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+            view.content_height = bottom
+            if view.stack.axis != StackAxis.Free {
+                view.bounds.height = bottom + view.stack.padding
+            }
+            info.method("size_changed") {
+                Some(method) {
+                    if view.size_updated() {
+                        method.call(view)
+                    }
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+}
+
+Edge {
+    Left
+    Right
+    Top
+    Bottom
+}
+
+Frame {
+    between_edge(base: Frame, parent: Frame, edge: Edge) {
+        left = base.center_x - width / 2
+        top = base.center_y - height / 2
+        edge {
+            Left { left = (base.left - width) / 2 }
+            Right { left = (parent.width + base.right - width) / 2 }
+            Top { top = (base.top - height) / 2 }
+            Bottom { top = (parent.height + base.bottom - height) / 2 }
+        }
+    }
+}
+
+StackAxis {
+    Free
+    Horizontal
+    Vertical
+}
+
+Stack {
+    axis: StackAxis = Free
+    padding: F64 = 0
+    gap: F64 = 0
+}
+
+resolve_child(child: T, parent: Frame) {
+    box = child.view_frame(parent.width, parent.height)
+    if T.type == Label.type or T.type == Tile.type {
+        if child.place.fit_width or child.place.fit_height {
+            fit = child.size_for_width(box.width)
+            if child.place.fit_width {
+                box.width = fit.width
+            }
+            if child.place.fit_height {
+                box.height = fit.height
+            }
+            if child.place.center_x {
+                box.left = (parent.width - box.width) / 2 + child.place.left
+            }
+            if child.place.center_y {
+                box.top = (parent.height - box.height) / 2 + child.place.top
+            }
+        }
+    }
+    child.set_bounds(box)
+}
+
+stack_child(child: T, stack: Stack, width: F64, cursor: F64) {
+    if stack.axis == StackAxis.Vertical {
+        child.bounds.left = stack.padding
+        child.bounds.top = cursor
+        child.bounds.width = width - 2 * stack.padding
+        if T.type == Label.type {
+            if child.place.height == 0 {
+                child.bounds.height = child.size_for_width(child.bounds.width).height
+            }
+        }
+    } else if stack.axis == StackAxis.Horizontal {
+        if T.type == Label.type {
+            if child.place.width == 0 and child.place.height == 0 {
+                child.set_bounds(child.size_for_width(1000000))
+            }
+        }
+        child.bounds.left = cursor
+        child.bounds.top = stack.padding
+    }
+    arrange_children(child)
+}

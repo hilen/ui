@@ -1,0 +1,76 @@
+ViewOrder: ui.View {
+    view_1: ui.Container
+    view_2: ui.Container
+    view_3: ui.Container
+    view_4: ui.Container
+}
+
+ViewOrder {
+    setup {
+        view_1.place.frame(0, 0, 200, 200)
+        view_1.set_color(ui.color(1, 0, 0))
+        view_2.place.frame(100, 100, 200, 200)
+        view_2.set_color(ui.color(0, 1, 0))
+        view_3.place.frame(200, 200, 200, 200)
+        view_3.set_color(ui.color(0, 0, 231.0 / 255))
+        view_4.place.frame(300, 300, 200, 200)
+        view_4.set_color(ui.color(0, 0, 0))
+    }
+}
+
+test view_order {
+    scene = ui.new_test<ViewOrder>("view_order", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#597c95")?)
+    names = ui.subviews(scene.root)
+    expect(names.count == 4)
+    expect(scene.root.view_1.view_label == "ViewOrder.view_1: Container")
+    expect(names[0] == scene.root.view_1.view_label)
+    expect(scene.root.view_2.view_label == "ViewOrder.view_2: Container")
+    expect(names[1] == scene.root.view_2.view_label)
+    expect(scene.root.view_3.view_label == "ViewOrder.view_3: Container")
+    expect(names[2] == scene.root.view_3.view_label)
+    expect(scene.root.view_4.view_label == "ViewOrder.view_4: Container")
+    expect(names[3] == scene.root.view_4.view_label)
+    scene.check_pixels(embed_text("probes/view_order-01.txt"))?
+
+}
+
+TouchOrder: ui.View {
+    view_1: ui.Container
+    view_2: ui.Container
+    view_3: ui.Container
+    view_4: ui.Container
+    callbacks: Text = ""
+}
+
+TouchOrder {
+    setup {
+        view_1.place.frame(0, 0, 200, 200)
+        view_1.set_color(ui.color(1, 0, 0).with_alpha(0.5))
+        view_2.place.frame(50, 50, 200, 200)
+        view_2.set_color(ui.color(0, 1, 0).with_alpha(0.5))
+        view_3.place.frame(100, 100, 200, 200)
+        view_3.set_color(ui.color(0, 0, 231.0 / 255).with_alpha(0.5))
+        view_4.place.frame(150, 150, 200, 200)
+        view_4.set_color(ui.color(0, 0, 0).with_alpha(0.5))
+    }
+
+    view_1_tapped { callbacks += view_1.view_label + "\n" }
+
+    view_2_tapped { callbacks += view_2.view_label + "\n" }
+
+    view_3_tapped { callbacks += view_3.view_label + "\n" }
+
+    view_4_tapped { callbacks += view_4.view_label + "\n" }
+}
+
+test touch_order {
+    scene = ui.new_test<TouchOrder>("touch_order", 600, 600, 1)?
+    stack = ui.touch_stack(scene.root)
+    expect(stack.count == 5)
+    expect(stack[0] == "Layer: Root view")
+    for i = 1..5 { expect(stack[i] == "TouchOrder.view_{i}: Container") }
+    scene.inject_touches(embed_text("touches/touch_order-01.txt"))?
+    expect(scene.root.callbacks == "TouchOrder.view_4: Container\nTouchOrder.view_4: Container\nTouchOrder.view_4: Container\nTouchOrder.view_4: Container\nTouchOrder.view_3: Container\nTouchOrder.view_2: Container\nTouchOrder.view_1: Container\n")
+
+}

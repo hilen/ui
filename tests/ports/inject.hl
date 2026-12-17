@@ -1,0 +1,23 @@
+InjectTouch: ui.View {
+    button: ui.Button
+    taps: I64 = 0
+}
+
+InjectTouch {
+    setup {
+        button.place.frame(0, 0, 200, 100)
+        button.set_text("bress")
+    }
+
+    button_tapped { taps++ }
+}
+
+test inject_touch {
+    scene = ui.new_test<InjectTouch>("inject_touch", 600, 600, 1)?
+    events = ""
+    for i = 0..100 { events += embed_text("touches/inject_touch-01.txt") }
+    scene.inject_touches(events)?
+    expect(scene.root.taps == 100)
+    for i = 0..10 { scene.inject_touches(embed_text("touches/inject_touch-02.txt"))? }
+    expect(scene.root.taps == 110)
+}

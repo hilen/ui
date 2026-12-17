@@ -1,0 +1,53 @@
+TouchStackTestView: ui.View {
+    button: ui.Button
+    button2: ui.Button
+    children: [ui.Button] = []
+    scrim: ui.ScrimView
+}
+
+only_root(view: TouchStackTestView) -> Bool {
+    layers = ui.touch_layers(view)
+    layers.count == 1 and layers[0].count == 1 and layers[0][0] == "Layer: Root view"
+}
+
+test touch_stack_test_view {
+    scene = ui.new_test<TouchStackTestView>("touch_stack_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(only_root(scene.root))
+    button = ui.create<ui.Button>()?
+    button.identify("Button")
+    index = ui.add_subview(scene.root, button)
+    expect(only_root(scene.root))
+    scene.root.children[index].on_tap(true)
+    added = ui.touch_layers(scene.root)
+    expect(added.count == 1 and added[0].count == 2)
+    expect(added[0][0] == "Layer: Root view")
+    expect(added[0][1] == scene.root.children[index].view_label)
+    ui.remove_subview(scene.root, index)?
+    expect(only_root(scene.root))
+    scene.root.button.on_tap(true)
+    one = ui.touch_layers(scene.root)
+    expect(one.count == 1 and one[0].count == 2)
+    expect(one[0][0] == "Layer: Root view")
+    expect(one[0][1] == scene.root.button.view_label)
+    scene.root.button2.on_tap(true)
+    two = ui.touch_layers(scene.root)
+    expect(two.count == 1 and two[0].count == 3)
+    expect(two[0][0] == "Layer: Root view")
+    expect(two[0][1] == scene.root.button.view_label)
+    expect(two[0][2] == scene.root.button2.view_label)
+    scene.root.button.disable_touch()
+    scene.root.button2.disable_touch()
+    expect(only_root(scene.root))
+    scene.root.scrim.present("Hello", false)?
+    scene.next_frame?
+    layers = ui.touch_layers(scene.root)
+    expect(layers.count == 2)
+    expect(layers[0].count == 1 and layers[0][0] == "Layer: Root view")
+    expect(layers[1].count == 3)
+    expect(layers[1][0] == "Layer: ScrimView")
+    expect(layers[1][1] == "ScrimView")
+    expect(layers[1][2] == "Alert.ok_button: Button")
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    expect(only_root(scene.root))
+}

@@ -1,0 +1,212 @@
+import C "hilen_ui" <hilen_ui.h> {
+    hl_monotonic -> F64
+}
+
+monotonic -> F64 = hl_monotonic
+
+FrameClock {
+    stepped: Bool = false
+    seconds: F64 = 0
+    elapsed: F64 = 0
+    frames: I64 = 0
+}
+
+FrameClock {
+    enter_stepped {
+        stepped = true
+        seconds = 0
+        elapsed = 0
+        frames = 0
+    }
+
+    exit_stepped {
+        stepped = false
+        seconds = monotonic
+        elapsed = 0
+        frames = 0
+    }
+
+    tick {
+        frames++
+        if stepped {
+            seconds = F64(frames) / 60
+            elapsed = 1.0 / 60
+        } else {
+            time = monotonic
+            elapsed = if seconds == 0 {
+                0
+            } else {
+                time - seconds
+            }
+            seconds = time
+        }
+    }
+}
+
+Property {
+    X
+    Y
+    Width
+    Height
+    Opacity
+}
+
+Motion {
+    property: Property = X
+    start: F64 = 0
+    end: F64 = 0
+    duration: F64 = 0
+    elapsed: F64 = 0
+    current: F64 = 0
+    active: Bool = false
+}
+
+Motion {
+    advance(place: Placement, delta: F64) -> Bool {
+        if not active {
+            return false
+        }
+        elapsed += delta
+        active = elapsed < duration
+        value = if active {
+            start + (end - start) * elapsed / duration
+        } else {
+            end
+        }
+        property {
+            X { place.left = value }
+            Y { place.top = value }
+            Width { place.width = value }
+            Height { place.height = value }
+            Opacity { current = value }
+        }
+        not active
+    }
+}
+
+continuous(view: T) -> Bool {
+    if view.hidden {
+        return false
+    }
+    if view.motion.active or view.keep_frames {
+        return true
+    }
+    T.type {
+        Struct(info) {
+            info.method("wants_frames") {
+                Some(condition) {
+                    if condition.call(view) {
+                        return true
+                    }
+                }
+                None {}
+            }
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                if continuous(field.get(view)) {
+                                    return true
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            if continuous(field.get(view)[i]) {
+                                                return true
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+update_frame(view: T, clock: FrameClock) -> Bool {
+    if view.hidden {
+        return false
+    }
+    view.frame_seconds = clock.seconds
+    fading = view.motion.active and view.motion.property == Property.Opacity
+    finished = view.motion.advance(view.place, clock.elapsed)
+    if T.type == AnimatedImage.type {
+        if view.advance_image(clock.elapsed) {
+            finished = true
+        }
+    }
+    if fading {
+        view.opacity = view.motion.current
+    }
+    T.type {
+        Struct(info) {
+            if finished {
+                info.method("animation_finished") {
+                    Some(callback) callback.call(view)
+                    None {}
+                }
+            }
+            info.method("update") {
+                Some(update) update.call(view)
+                None {}
+            }
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                done = update_frame(field.get(view), clock)
+                                if done {
+                                    info.method(field.name + "_finished") {
+                                        Some(callback) callback.call(view)
+                                        None {}
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            update_frame(field.get(view)[i], clock)
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    finished
+}
+
+advance_frame(view: T, clock: FrameClock) {
+    clock.tick()
+    update_frame(view, clock)
+}

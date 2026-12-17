@@ -1,0 +1,73 @@
+ColorGlyphClip: ui.View {
+    fits_caption: ui.Label
+    fits: ui.Label
+    cut_bottom_caption: ui.Label
+    cut_bottom: ui.Label
+    cut_both_caption: ui.Label
+    cut_both: ui.Label
+    cut_right_caption: ui.Label
+    cut_right: ui.Label
+    cut_left_caption: ui.Label
+    cut_left: ui.Label
+}
+
+clip_caption(label: ui.Label, text: Text, x: F64, y: F64, w: F64) {
+    label.style = ui.Typography { multiline: true top: true alignment: ui.TextAlignment.Left }
+    label.set_text(text)
+    label.size = 13
+    label.place.frame(x, y, w, 34)
+}
+
+clip_text(label: ui.Label, text: Text, frame: ui.Frame) {
+    fallback_line(label, text, 32, frame)
+    label.set_color(ui.color(232.0 / 255, 240.0 / 255, 254.0 / 255))
+}
+
+ColorGlyphClip {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        clip_caption(fits_caption, "fits, nothing is cut", 20, 10, 560)
+        clip_text(fits, "fits 🚀 🎉 🔥", ui.rect(20, 34, 560, 50))
+        fits.style.alignment = ui.TextAlignment.Left
+        clip_caption(cut_bottom_caption, "cut at the bottom\nline 2 is cut in half, line 3 is not drawn", 20, 100, 270)
+        lines = "line 1 🚀\nline 2 🎉\nline 3 🔥"
+        clip_text(cut_bottom, lines.clone(), ui.rect(20, 190, 250, 56))
+        cut_bottom.style.multiline = true
+        cut_bottom.style.alignment = ui.TextAlignment.Left
+        cut_bottom.style.top = true
+        clip_caption(cut_both_caption, "cut at the top and the bottom\nline 2 is whole, lines 1 and 3 are cut", 330, 100, 270)
+        clip_text(cut_both, lines, ui.rect(330, 190, 250, 56))
+        cut_both.style.multiline = true
+        clip_caption(cut_right_caption, "cut at the right\nthe cut goes through an emoji", 20, 350, 270)
+        clip_text(cut_right, "wide 🚀🎉🔥🚀🎉🔥", ui.rect(20, 400, 200, 50))
+        cut_right.style.alignment = ui.TextAlignment.Left
+        clip_caption(cut_left_caption, "cut at the left\nthe cut goes through an emoji", 380, 350, 210)
+        clip_text(cut_left, "🚀🎉🔥🚀🎉🔥 wide", ui.rect(380, 400, 200, 50))
+        cut_left.style.alignment = ui.TextAlignment.Right
+    }
+}
+
+white_strip(shot: ui.Canvas, name: Text, x: I64, y: I64, w: I64, h: I64) -> Result {
+    for row = y..(y + h) {
+        for col = x..(x + w) {
+            pixel = shot.pixel(I32(col), I32(row))?
+            if pixel.packed != 16777215 {
+                return Err("{name} the white has a drawn pixel, x, y and color: {col}, {row}, {pixel.hex_text}")
+            }
+        }
+    }
+    Ok
+}
+
+test color_glyph_clip {
+    ui.register_fallback(embed_bytes("TwemojiColr0.ttf"))?
+    scene = ui.new_test<ColorGlyphClip>("color_glyph_clip", 600, 600, 1)?
+    scene.probe_count = 120
+    scene.check_pixels(embed_text("probes/color_glyph_clip-01.txt"))?
+    shot = scene.labeled_checkpoint("every emoji ends at the edge of its tinted frame, none shows on the white", -1, -1)?
+    white_strip(shot, "under the frame cut at the bottom", 20, 247, 250, 90)?
+    white_strip(shot, "over the frame cut at both edges", 330, 150, 250, 39)?
+    white_strip(shot, "under the frame cut at both edges", 330, 247, 250, 90)?
+    white_strip(shot, "right of the frame cut at the right", 221, 400, 78, 50)?
+    white_strip(shot, "left of the frame cut at the left", 301, 400, 78, 50)?
+}

@@ -1,0 +1,176 @@
+BorderRow: ui.View {
+    labels: [ui.Label] = []
+    rects: [ui.Container] = []
+    ramps: [ui.Container] = []
+    images: [ui.ImageView] = []
+    blurs: [ui.BlurView] = []
+}
+
+BorderBlend: ui.View {
+    clear_fill: BorderRow
+    light_card: BorderRow
+    dark_card: BorderRow
+}
+
+BorderCase {
+    title: Text
+    bg: ui.Color
+    fill: ui.Color
+    edge: ui.Color
+    ink: ui.Rgb
+}
+
+border_label(panel: BorderRow, title: Text, ink: ui.Rgb, size: F64, frame: ui.Frame) -> Result {
+    label = ui.create<ui.Label>()?
+    label.set_text(title)
+    label.set_text_color(ink)
+    label.size = size
+    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    panel.labels.append(label)
+    Ok
+}
+
+place_tile(tile: T, edge: ui.Color, x: F64, y: F64) {
+    tile.border = edge
+    tile.border_width = 1
+    tile.radius = 10
+    tile.place.frame(x, y, 110, 45)
+}
+
+build_border_row(panel: BorderRow, style: BorderCase, y: F64) -> Result {
+    panel.place.frame(0, y, 600, 190)
+    panel.set_color(style.bg)
+    border_label(panel, style.title, style.ink, 18, ui.rect(20, 8, 400, 24))?
+    names = ["rect" "gradient" "image" "blur"]
+    for column = 0..4 {
+        left = 40 + F64(column) * 140
+        border_label(panel, names[column].clone(), style.ink, 14, ui.rect(left, 40, 110, 20))?
+        for half = 0..2 {
+            x = left + F64(half) * 0.5
+            top = 70 + F64(half) * 55.5
+            if column == 0 {
+                tile = ui.create<ui.Container>()?
+                tile.set_color(style.fill)
+                place_tile(tile, style.edge, x, top)
+                panel.rects.append(tile)
+            } else if column == 1 {
+                ramp = ui.create<ui.Container>()?
+                ramp.gradient = Some(ui.Gradient { start: style.fill end: style.fill })
+                place_tile(ramp, style.edge, x, top)
+                panel.ramps.append(ramp)
+            } else if column == 2 {
+                photo = ui.create<ui.ImageView>()?
+                pixels: [U8] = []
+                for i = 0..16 {
+                    pixels.append(U8(style.fill.r * 255 + 0.5))
+                    pixels.append(U8(style.fill.g * 255 + 0.5))
+                    pixels.append(U8(style.fill.b * 255 + 0.5))
+                    pixels.append(U8(style.fill.alpha * 255 + 0.5))
+                }
+                photo.set_image(ui.raw_image(pixels, 4, 4)?)
+                place_tile(photo, style.edge, x, top)
+                panel.images.append(photo)
+            } else {
+                blur = ui.create<ui.BlurView>()?
+                blur.blur_radius = 4
+                blur.set_color(style.fill)
+                place_tile(blur, style.edge, x, top)
+                panel.blurs.append(blur)
+            }
+        }
+    }
+    Ok
+}
+
+over_channel(top: F64, alpha: F64, base: F64) -> F64 = (top * alpha + base * (1 - alpha)) * 255
+
+channel_miss(value: U8, bg: F64, edge: F64, ea: F64, fill: F64, fa: F64) -> F64 {
+    low = bg * 255
+    high = low
+    for mix in [over_channel(edge, ea, bg) over_channel(fill, fa, bg)] {
+        if mix < low {
+            low = mix
+        }
+        if mix > high {
+            high = mix
+        }
+    }
+    if F64(value) < low {
+        return low - F64(value)
+    }
+    F64(value) - high
+}
+
+check_border_row(shot: ui.Canvas, style: BorderCase, top: I64) -> Result<Text> {
+    report = ""
+    bg = style.bg
+    e = style.edge
+    f = style.fill
+    names = ["rect" "gradient" "image" "blur"]
+    for column = 0..4 {
+        for half = 0..2 {
+            left = 40 + column * 140
+            y = top + 70 + half * 55
+            worst = 3.0
+            error = ""
+            for py = (y - 2)..(y + 48 + half) {
+                for px = (left - 2)..(left + 113 + half) {
+                    got = shot.pixel(I32(px), I32(py))?
+                    r = channel_miss(got.red, bg.r, e.r, e.alpha, f.r, f.alpha)
+                    g = channel_miss(got.green, bg.g, e.g, e.alpha, f.g, f.alpha)
+                    b = channel_miss(got.blue, bg.b, e.b, e.alpha, f.b, f.alpha)
+                    for miss in [r g b] {
+                        if miss > worst {
+                            worst = miss
+                            error = "{style.title}, {names[column]}, offset {half}: pixel {px} {py} is {got.hex_text}, {miss} out of the mixable range\n"
+                        }
+                    }
+                }
+            }
+            report += error
+        }
+    }
+    Ok(report)
+}
+
+test border_blend {
+    scene = ui.new_test<BorderBlend>("border_blend", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 320
+    white = ui.color(1, 1, 1)
+    dark_ink = ui.rgb(51, 51, 51)
+    clear = BorderCase {
+        title: "clear fill, solid border"
+        bg: ui.hex("#ededed")?
+        fill: ui.Color {}
+        edge: ui.hex("#e0e0e6")?
+        ink: dark_ink
+    }
+    brown = ui.hex("#14110d")?
+    light = BorderCase {
+        title: "light card, faint dark border"
+        bg: ui.hex("#f6f4f1")?
+        fill: white
+        edge: brown.with_alpha(0.12)
+        ink: dark_ink
+    }
+    dark = BorderCase {
+        title: "dark card, faint light border"
+        bg: ui.hex("#131211")?
+        fill: ui.hex("#201e1c")?
+        edge: white.with_alpha(0.09)
+        ink: ui.rgb(221, 221, 221)
+    }
+    build_border_row(scene.root.clear_fill, clear.clone(), 0)?
+    build_border_row(scene.root.light_card, light.clone(), 200)?
+    build_border_row(scene.root.dark_card, dark.clone(), 400)?
+    shot = scene.labeled_checkpoint("each tile edge is a mix of border, fill and background, no dark or bright rim", -1, -1)?
+    report = check_border_row(shot, clear, 0)?
+    report += check_border_row(shot, light, 200)?
+    report += check_border_row(shot, dark, 400)?
+    if not report.is_empty {
+        eprint(report)
+        expect(report.is_empty)
+    }
+    scene.check_pixels(embed_text("probes/border_blend-01.txt"))?
+}

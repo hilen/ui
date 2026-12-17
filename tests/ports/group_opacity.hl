@@ -1,0 +1,121 @@
+GroupCard: ui.View {
+    red: ui.Container
+    blue: ui.Container
+    title: ui.Label
+}
+
+GroupCard {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        border = ui.color(0, 0, 0)
+        border_width = 4
+        radius = 16
+        red.place.frame(20, 20, 80, 80)
+        red.set_color(ui.color(1, 0, 0))
+        blue.place.frame(60, 60, 80, 80)
+        blue.set_color(ui.color(0, 0, 231.0 / 255))
+        title.place.frame(20, 50, 120, 40)
+        title.set_text("group")
+        title.set_text_color(ui.rgb(0, 0, 0))
+        title.size = 30
+    }
+}
+
+GroupHolder: ui.View {
+    card: GroupCard
+}
+
+GroupHolder {
+    setup {
+        card.place.frame(0, 0, 160, 160)
+        card.group_opacity = true
+        card.opacity = 0.5
+    }
+}
+
+GroupOpacity: ui.View {
+    full: GroupCard
+    plain: GroupCard
+    grouped: GroupCard
+    solid: GroupCard
+    rounded: GroupHolder
+    nested: GroupHolder
+    names: ui.Label
+}
+
+GroupOpacity {
+    setup {
+        full.place.frame(20, 60, 160, 160)
+        plain.place.frame(220, 60, 160, 160)
+        plain.opacity = 0.5
+        grouped.place.frame(420, 60, 160, 160)
+        grouped.group_opacity = true
+        grouped.opacity = 0.5
+        solid.place.frame(20, 320, 160, 160)
+        solid.group_opacity = true
+        rounded.place.frame(220, 320, 160, 160)
+        rounded.radius = 60
+        rounded.clips = true
+        nested.place.frame(420, 320, 160, 160)
+        nested.group_opacity = true
+        nested.opacity = 0.5
+        names.place.frame(0, 520, 600, 60)
+        names.style = ui.Typography {}
+        names.set_text("full, plain fade, group fade")
+        names.size = 26
+    }
+}
+
+group_error(shot: ui.Canvas, left: I32, top: I32, alpha: F64, inset: I64) -> Result<Text> {
+    back = shot.pixel(10, 10)?
+    worst: I32 = 2
+    report = ""
+    for y = inset..(160 - inset) {
+        for x = inset..(160 - inset) {
+            full = shot.pixel(20 + I32(x), 60 + I32(y))?
+            got = shot.pixel(left + I32(x), top + I32(y))?
+            a = full.packed
+            b = back.packed
+            c = got.packed
+            for channel = 0..3 {
+                want = I32(F64(a % 256) * alpha + F64(b % 256) * (1 - alpha) + 0.5)
+                miss = c % 256 - want
+                if miss < 0 {
+                    miss = -miss
+                }
+                if miss > worst {
+                    worst = miss
+                    report = "pixel {x} {y} of the card is {got.hex_text}, channel {channel} should be {want}\n"
+                }
+                a = a / 256
+                b = b / 256
+                c = c / 256
+            }
+        }
+    }
+    Ok(report)
+}
+
+test group_opacity {
+    scene = ui.new_test<GroupOpacity>("group_opacity", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#ffd24a")?)
+    shot = scene.labeled_checkpoint("the right card of the top row fades as one picture, the middle one shows red through blue", -1, -1)?
+    report = group_error(shot, 420, 60, 0.5, 0)?
+    report += group_error(shot, 20, 320, 1, 0)?
+    report += group_error(shot, 420, 320, 0.25, 0)?
+    report += group_error(shot, 220, 320, 0.5, 40)?
+    if not report.is_empty {
+        eprint(report)
+        expect(report.is_empty)
+    }
+    back = shot.pixel(10, 10)?
+    corner = shot.pixel(226, 326)?
+    expect(corner.packed == back.packed)
+    overlap = shot.pixel(315, 155)?
+    alone = shot.pixel(345, 185)?
+    expect(overlap.packed != alone.packed)
+    grouped_overlap = shot.pixel(515, 155)?
+    grouped_alone = shot.pixel(545, 185)?
+    expect(grouped_overlap.packed == grouped_alone.packed)
+    scene.check_pixels(embed_text("probes/group_opacity-01.txt"))?
+}

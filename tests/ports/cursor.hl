@@ -1,0 +1,193 @@
+CursorCapture: ui.View {
+    captures: [Bool] = []
+    escapes: I64 = 0
+}
+
+CursorCapture {
+    setup { keys.add("Escape", ui.Shortcut.Plain, "escape") }
+    capture_changed(value: Bool) { captures.append(value) }
+
+    key_action(action: Text) -> Bool {
+        if action == "escape" {
+            escapes++
+        }
+        false
+    }
+
+    state(captured: Bool, count: I64, expected: I64) -> Bool {
+        if count > 0 and not captures[0] {
+            return false
+        }
+        if count > 1 and captures[1] {
+            return false
+        }
+        mouse.captured == captured and captures.count == count and escapes == expected
+    }
+}
+
+check_motion(point: ui.Point, x: F64, y: F64) -> Result {
+    if point.x != x or point.y != y {
+        return Err("expected {x},{y}, got {point}")
+    }
+    Ok
+}
+
+test cursor_capture {
+    scene = ui.new_test<CursorCapture>("cursor_capture", 600, 600, 1)?
+    expect(scene.root.state(false, 0, 0))
+    scene.root.mouse.move_by(10, -4)
+    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    ui.capture_mouse(scene.root, true)
+    expect(scene.root.state(true, 1, 0))
+    ui.capture_mouse(scene.root, true)
+    expect(scene.root.state(true, 1, 0))
+    scene.root.mouse.move_by(10, -4)
+    scene.root.mouse.move_by(5, 5)
+    check_motion(scene.root.mouse.take_motion, 15, 1)?
+    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    scene.inject_key("Escape")
+    expect(scene.root.state(false, 2, 0))
+    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    scene.root.mouse.move_by(10, -4)
+    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    scene.inject_key("Escape")
+    expect(scene.root.state(false, 2, 1))
+    ui.capture_mouse(scene.root, false)
+    expect(scene.root.state(false, 2, 1))
+}
+
+CursorHidden: ui.View {
+    title: ui.Label
+    state: ui.Label
+}
+
+CursorHidden {
+    setup {
+        title.place.frame(20, 40, 560, 40)
+        title.set_text("the pointer hides without a capture")
+        state.place.frame(20, 100, 560, 40)
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        title.size = 32
+        state.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        state.size = 32
+    }
+
+    matches(hide: Bool, capture: Bool) -> Bool {
+        state.set_text("hidden: {mouse.hidden}, captured: {mouse.captured}")
+        mouse.hidden == hide and mouse.captured == capture
+    }
+}
+
+test cursor_hidden {
+    scene = ui.new_test<CursorHidden>("cursor_hidden", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(scene.root.matches(false, false))
+    scene.root.mouse.hidden = true
+    expect(scene.root.matches(true, false))
+    scene.capture?
+    ui.capture_mouse(scene.root, true)
+    expect(scene.root.matches(true, true))
+    ui.capture_mouse(scene.root, false)
+    expect(scene.root.matches(true, false))
+    scene.root.mouse.hidden = false
+    expect(scene.root.matches(false, false))
+    scene.capture?
+}
+
+Marker: ui.View {
+    core: ui.Container
+}
+
+Marker {
+    setup {
+        hidden = true
+        set_color(ui.color(1, 1, 1))
+        core.place.all_sides(3)
+        core.set_color(ui.color(0, 0, 0))
+    }
+
+    show_at(x: F64, y: F64) {
+        hidden = false
+        place.frame(x - 10, y - 10, 20, 20)
+    }
+}
+
+Area: ui.View {
+    caption: ui.Label
+}
+
+Area {
+    setup {
+        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        caption.place.frame(20, 0, 300, 0)
+        caption.place.bottom = 0
+    }
+
+    ask(icon: ui.Cursor) {
+        hover.set_cursor(icon)
+        if icon == ui.Cursor.Hand {
+            set_color(ui.color(0.2, 0.45, 0.8))
+        } else {
+            set_color(ui.color(0.25, 0.28, 0.33))
+        }
+    }
+}
+
+HoverCursorChange: ui.View {
+    area: Area
+    other: Area
+    caption: ui.Label
+    marker: Marker
+}
+
+HoverCursorChange {
+    setup {
+        area.place.frame(20, 40, 0, 200)
+        area.place.right = 20
+        area.caption.set_text("area")
+        other.place.frame(20, 280, 0, 100)
+        other.place.right = 20
+        other.caption.set_text("other view")
+        other.ask(ui.Cursor.Arrow)
+        caption.place.frame(20, 420, 0, 40)
+        caption.place.right = 20
+        caption.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    }
+}
+
+move_to(scene: T, x: F64, y: F64) -> Result {
+    scene.inject_touches("{x} {y} m")?
+    scene.root.marker.show_at(x, y)
+    Ok
+}
+
+shown(scene: T) -> Result<ui.Cursor> {
+    icon = scene.cursor
+    label = if icon == ui.Cursor.Hand {
+        "Pointer"
+    } else {
+        "Default"
+    }
+    scene.root.caption.set_text("the window shows {label}")
+    scene.capture?
+    Ok(icon)
+}
+
+test hover_cursor_change {
+    scene = ui.new_test<HoverCursorChange>("hover_cursor_change", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_hover_state()
+    scene.root.area.ask(ui.Cursor.Arrow)
+    move_to(scene, 150, 140)?
+    expect(shown(scene)? == ui.Cursor.Arrow)
+    scene.root.area.ask(ui.Cursor.Hand)
+    expect(shown(scene)? == ui.Cursor.Hand)
+    scene.root.area.ask(ui.Cursor.Arrow)
+    expect(shown(scene)? == ui.Cursor.Arrow)
+    move_to(scene, 400, 330)?
+    scene.root.area.ask(ui.Cursor.Hand)
+    expect(shown(scene)? == ui.Cursor.Arrow)
+    move_to(scene, 150, 140)?
+    expect(shown(scene)? == ui.Cursor.Hand)
+    scene.clear_hover_state()
+}

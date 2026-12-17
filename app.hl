@@ -6,21 +6,72 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_canvas_new(width: I32, height: I32, w: F64, h: F64) -> CanvasHandle?
     hl_canvas_drop CanvasHandle
     hl_canvas_clip(handle: CanvasHandle, x: F64, y: F64, w: F64, h: F64)
+    hl_canvas_translate(handle: CanvasHandle, x: F64, y: F64)
+    hl_canvas_shape(handle: CanvasHandle, w: F64, h: F64, tl: F64, tr: F64, bl: F64, br: F64, border: F64, r: F64, g: F64, b: F64, alpha: F64)
+    hl_canvas_gradient(handle: CanvasHandle, w: F64, h: F64, r: F64, g: F64, b: F64, a: F64, r2: F64, g2: F64, b2: F64, a2: F64, angle: F64, radial: Bool, x: F64, y: F64, stop: F64)
+    hl_canvas_opacity(handle: CanvasHandle, opacity: F64, group: Bool)
+    hl_canvas_end_group CanvasHandle
+    hl_canvas_vertex(handle: CanvasHandle, x: F64, y: F64, first: Bool)
+    hl_canvas_polygon(handle: CanvasHandle, r: F64, g: F64, b: F64, alpha: F64)
+    hl_canvas_shadow(handle: CanvasHandle, w: F64, h: F64, radius: F64, x: F64, y: F64, blur: F64, r: F64, g: F64, b: F64, alpha: F64)
+    hl_canvas_blur(handle: CanvasHandle, radius: F64)
     hl_canvas_restore CanvasHandle
+    hl_canvas_fill(handle: CanvasHandle, w: F64, h: F64, red: F64, green: F64, blue: F64, alpha: F64, precise: Bool)
     hl_canvas_text(handle: CanvasHandle, value: Text, size: F64, w: F64, h: F64, button: Bool)
     hl_canvas_present(handle: CanvasHandle, surface: gpu.SurfaceHandle) -> I32
     hl_gpu_error -> CText
 }
 
-Canvas { handle: CanvasHandle }
+Canvas {
+    handle: CanvasHandle
+    frame: I64 = 0
+    opacity: F64 = 1
+    masked: Bool = false
+    debug_frames: Bool = false
+}
 
 Canvas {
+    fill(w: F64, h: F64, tint: Color) {
+        hl_canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, not masked)
+    }
+
     text(value: Text, size: F64, w: F64, h: F64, button: Bool) { hl_canvas_text(handle, value, size, w, h, button) }
     clip(x: F64, y: F64, w: F64, h: F64) { hl_canvas_clip(handle, x, y, w, h) }
+    translate(x: F64, y: F64) { hl_canvas_translate(handle, x, y) }
+    shape(w: F64, h: F64, corners: Corners, width: F64, border: Color) {
+        hl_canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
+    }
+
+    ramp(w: F64, h: F64, gradient: Gradient) {
+        start = gradient.start
+        end = gradient.end
+        hl_canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
+    }
+    polygon(path: Polygon) {
+        tint = path.tint
+        if path.points.count < 3 {
+            return
+        }
+        for i = 0..path.points.count {
+            hl_canvas_vertex(handle, path.points[i].x, path.points[i].y, i == 0)
+        }
+        hl_canvas_polygon(handle, tint.r, tint.g, tint.b, tint.alpha)
+    }
+
+    shadow(w: F64, h: F64, radius: F64, shade: Shadow, alpha: F64) {
+        tint = shade.tint
+        hl_canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
+    }
+
+    blur(radius: F64) { hl_canvas_blur(handle, radius) }
+    fade(alpha: F64, group: Bool) { hl_canvas_opacity(handle, alpha, group) }
+    end_group { hl_canvas_end_group(handle) }
     restore { hl_canvas_restore(handle) }
     present(surface: gpu.Surface) -> Result<Bool> {
         status = hl_canvas_present(handle, surface.handle)
-        if status == 0 { return Err(hl_gpu_error) }
+        if status == 0 {
+            return Err(hl_gpu_error)
+        }
         Ok(status == 1)
     }
 
@@ -28,44 +79,186 @@ Canvas {
 }
 
 paint(view: T, canvas: Canvas, w: F64, h: F64) {
+    clear = if view.dark_theme {
+        view.clear_dark
+    } else {
+        view.clear_light
+    }
+    if clear.alpha > 0 {
+        canvas.fill(w, h, clear)
+    }
+    canvas.frame = begin_frame
+    canvas.debug_frames = view.debug_frames
+    layout(view, w, h)
+    draw_view(view, canvas, w, h)
+}
+
+draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
+    if view.hidden {
+        return
+    }
+    if T.type == Tile.type {
+        if view.overflow {
+            return
+        }
+    }
     T.type {
         Struct(info) {
-            if T.type == Label.type {
-                canvas.text(view.title, view.size, w, h, false)
+            previous = canvas.opacity
+            masked = canvas.masked
+            alpha = previous * view.opacity
+            if alpha <= 0 {
+                return
+            }
+            group = view.group_opacity and alpha < 1
+            if alpha < 1 {
+                canvas.fade(alpha, group)
+                canvas.masked = true
+                if not group {
+                    canvas.opacity = alpha
+                } else {
+                    canvas.opacity = 1
+                }
+            }
+            corners = view.radii
+            if view.radius > 0 {
+                corners = Corners { tl: view.radius tr: view.radius bl: view.radius br: view.radius }
+            }
+            if corners.tl > 0 or corners.tr > 0 or corners.bl > 0 or corners.br > 0 or view.border_width > 0 {
+                canvas.masked = true
+            }
+            if T.type == Button.type or not view.clips {
+                canvas.translate(0, 0)
+            }
+            canvas.shape(w, h, corners, view.border_width, view.border)
+            if view.blur_radius > 0 {
+                canvas.blur(view.blur_radius)
+            }
+            view.gradient {
+                Some(ramp) { canvas.ramp(w, h, ramp) }
+                None {
+                    if view.background.alpha > 0 {
+                        canvas.fill(w, h, view.background)
+                    }
+                }
+            }
+            view.picture {
+                Some(photo) {
+                    view.image_cut {
+                        Some(cut) { draw_cut(canvas, photo, w, h, cut, view.flip_x, view.flip_y) }
+                        None {
+                            view.theme_icon {
+                                Some(pair) {
+                                    tinted = photo.clone()
+                                    tinted.tint = pair.resolve(view.dark_theme).bytes.packed
+                                    draw_image(canvas, tinted, w, h, view.image_mode, view.flip_x, view.flip_y)
+                                }
+                                None { draw_image(canvas, photo, w, h, view.image_mode, view.flip_x, view.flip_y) }
+                            }
+                        }
+                    }
+                }
+                None {}
+            }
+            view.segments {
+                Some(parts) { parts.draw(canvas, w, h) }
+                None {}
+            }
+            if T.type == DrawingView.type {
+                for path in view.paths {
+                    canvas.polygon(path)
+                }
+            }
+            if T.type == Tile.type {
+                if not view.title.is_empty {
+                    view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
+                }
+            } else if T.type == Label.type {
+                view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
             } else if T.type == Button.type {
-                canvas.text(view.title, 17, w, h, true)
+                canvas.restore()
+                view.draw_button(canvas, w, h)
+            }
+            if T.type != Button.type and not view.clips {
+                canvas.restore()
             }
             for field in info.fields {
                 field.type {
                     Struct(child) {
                         child.field("place") {
-                            Some(slot) { if slot.type != Placement.type { continue } }
+                            Some(slot) {
+                                if slot.type != Placement.type {
+                                    continue
+                                }
+                            }
                             None { continue }
                         }
                         child.method("view_frame") {
                             Some(_) {
-                                box = field.get(view).view_frame(w, h)
-                                if box.width > 0 and box.height > 0 {
-                                    canvas.clip(box.left, box.top, box.width, box.height)
-                                    paint(field.get(view), canvas, box.width, box.height)
-                                    canvas.restore()
-                                }
+                                draw_child(field.get(view), canvas)
                             }
                             None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            draw_child(field.get(view)[i], canvas)
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
                         }
                     }
                     _ {}
                 }
             }
+            if canvas.debug_frames {
+                canvas.translate(0, 0)
+                canvas.shape(w, h, Corners {}, 2, color(0, 1, 1))
+                canvas.restore()
+            }
+            if group {
+                canvas.end_group()
+            }
+            canvas.opacity = previous
+            canvas.masked = masked
         }
         _ {}
     }
 }
 
+draw_child(view: T, canvas: Canvas) {
+    box = view.bounds
+    if view.hidden or box.width <= 0 or box.height <= 0 {
+        return
+    }
+    if view.shadow.tint.alpha > 0 and view.opacity > 0 {
+        canvas.translate(box.left, box.top)
+        canvas.shadow(box.width, box.height, view.radius, view.shadow, view.opacity)
+        canvas.restore()
+    }
+    if view.clips and view.radius <= 0 {
+        canvas.clip(box.left, box.top, box.width, box.height)
+    }
+    else {
+        canvas.translate(box.left, box.top)
+    }
+    draw_view(view, canvas, box.width, box.height)
+    canvas.restore()
+}
+
 redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
     w = F64(screen.width)
     h = F64(screen.height)
-    if w <= 0 or h <= 0 { return Ok(false) }
+    if w <= 0 or h <= 0 {
+        return Ok(false)
+    }
     canvas = new_canvas(screen.pixel_width, screen.pixel_height, w, h)?
     paint(view, canvas, w, h)
     canvas.present(surface)
@@ -84,21 +277,47 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     device = gpu.request_device?
     start = now
     while not device.ready? {
-        if screen.poll == window.Event.Close { return Ok }
-        if now - start > 10 { return Err("device request timed out") }
+        if screen.poll == window.Event.Close {
+            return Ok
+        }
+        if now - start > 10 {
+            return Err("device request timed out")
+        }
         sleep(0.001).join
     }
     surface = device.surface(screen)?
+    events = watch_input(screen)?
+    pointer = Pointer {}
+    clock = FrameClock {}
+    clock.exit_stepped()
     dirty = true
     started = now
     while seconds <= 0 or now - started < seconds {
         event = screen.poll
-        if event == window.Event.Close { break }
-        if event == window.Event.Redraw or event == window.Event.Resized { dirty = true }
-        if event == window.Event.Tap {
-            if tap(root, screen.tap_x, screen.tap_y, F64(screen.width), F64(screen.height)) { dirty = true }
+        if event == window.Event.Close {
+            break
         }
-        if dirty { dirty = not redraw(root, screen, surface)? }
+        if event == window.Event.Redraw or event == window.Event.Resized {
+            dirty = true
+        }
+        if events.pump(root, pointer, F64(screen.width), F64(screen.height))? {
+            dirty = true
+        }
+        if process_pending(root, pointer, monotonic) {
+            dirty = true
+        }
+        if not root.paused and (dirty or continuous(root)) {
+            advance_frame(root, clock)
+            if not pointer.hit.path.is_empty {
+                layout(root, F64(screen.width), F64(screen.height))
+                refresh_hover(root, pointer, false)
+            }
+            events.sync_mouse(root.mouse)?
+            events.set_cursor(pointer.hit.cursor)?
+            dirty = not redraw(root, screen, surface)?
+        } else {
+            clock.seconds = monotonic
+        }
         sleep(0.016).join
     }
     Ok

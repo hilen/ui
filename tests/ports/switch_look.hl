@@ -1,0 +1,27 @@
+SwitchLook: ui.View {
+    off: ui.Switch
+    on: ui.Switch
+}
+
+SwitchLook {
+    setup {
+        off.place.frame(20, 20, 64, 32)
+        on.place.frame(20, 80, 64, 32)
+        on.set_on(true)
+    }
+}
+
+test switch_look {
+    scene = ui.new_test<SwitchLook>("switch_look", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    scene.next_frame?
+    expect(not scene.root.off.on)
+    expect(scene.root.on.on)
+    scene.check_pixels(embed_text("probes/switch_look-01.txt"))?
+    scene.inject_touches(embed_text("touches/switch_look-01.txt"))?
+    expect(scene.root.off.on)
+    scene.check_pixels(embed_text("probes/switch_look-02.txt"))?
+    scene.root.off.set_on(false)
+    expect(not scene.root.off.on)
+}

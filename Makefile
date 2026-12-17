@@ -1,29 +1,79 @@
+HL_TEST ?= hl
 REGISTRY = https://libs.hilen.dev
-WINDOW ?= target/window-0.2.0
-GPU ?= target/gpu-0.2.0
+WINDOW ?= target/window-0.3.0
+GPU ?= target/gpu-0.3.0
 LIB = target/package/libhilen_ui.a
 
-.PHONY: package check
-package: $(LIB)
+.PHONY: package check human record shots ports
+package: $(LIB) target/package/LICENSE.txt
 
-target/window-0.2.0/hilen_window.h:
+target/package/LICENSE.txt: native/text/Roboto-LICENSE.txt native/text/NotoSymbols-LICENSE.txt
 	mkdir -p $(@D)
-	curl -fsS $(REGISTRY)/window/0.2.0/$(@F) -o $@.part
-	printf '%s  %s\n' 9409e2ba37183db71d3786a8666e373f806b7f00b582273c592f39089b2651e3 $@.part | shasum -a 256 -c -
+	cat $^ > $@
+
+target/window-0.3.0/hilen_window.h:
+	mkdir -p $(@D)
+	curl -fsS $(REGISTRY)/window/0.3.0/$(@F) -o $@.part
+	printf '%s  %s\n' d2f229937de89cd6dc8f22d074d556a778e971eaee60b774c0de21fb0a83f546 $@.part | shasum -a 256 -c -
 	mv $@.part $@
 
-target/gpu-0.2.0/hilen_gpu.h:
+target/gpu-0.3.0/hilen_gpu.h:
 	mkdir -p $(@D)
-	curl -fsS $(REGISTRY)/gpu/0.2.0/$(@F) -o $@.part
+	curl -fsS $(REGISTRY)/gpu/0.3.0/$(@F) -o $@.part
 	printf '%s  %s\n' 4b9b526b1df2a961e0ebd15baa532f7e4b2339a998c884394bf75ad76e0f9008 $@.part | shasum -a 256 -c -
 	mv $@.part $@
 
-$(LIB): native/macos.c native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
+SDL = ../window/target/SDL3-3.4.18
+$(SDL)/CMakeLists.txt:
+	$(MAKE) -C ../window target/SDL3-3.4.18/CMakeLists.txt
+
+target/%.o: native/%.c native/hilen_ui.h ../window/native/keyboard.h $(SDL)/CMakeLists.txt $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
+	$(CC) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -I../window/native -I$(SDL)/include -c $< -o $@
+
+target/release/libui_text.a: Cargo.toml Cargo.lock native/text/Cargo.toml native/text/src/*.rs native/text/*.ttf
+	cargo build --locked --release -p ui-text
+
+TEXT_SYMBOLS = hl_typeset hl_svg_parse hl_svg_render hl_svg_drop hl_runs_new hl_runs_add hl_runs_drop hl_font_fallback hl_system_fallback hl_font_info hl_emoji_fallback
+target/typeset.o: target/release/libui_text.a Makefile
+	$(CC) -r -nostdlib $(foreach symbol,$(TEXT_SYMBOLS),-Wl,-u,_$(symbol),-exported_symbol,_$(symbol)) $< -o $@
+
+$(LIB): native/macos.c native/sampling.h native/vector.h target/typeset.o native/typeset.h target/human.o target/events.o target/shapes.o native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
 	mkdir -p $(@D)
 	$(CC) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -c $< -o target/ui.o
-	$(AR) rcs $@ target/ui.o
+	/usr/bin/libtool -static -o $@ target/ui.o target/human.o target/events.o target/shapes.o target/typeset.o
 	cp native/hilen_ui.h $(@D)/
 
+PORTS ?= tests/ports
+
+ports: package
+	$(HL_TEST) test $(PORTS)
+
 check: package
-	hl -Itests/views -Inative -Ltarget/package tests/views
-	tests/views/target/views
+	$(HL_TEST) test tests/views
+	$(HL_TEST) test tests/human
+	$(HL_TEST) test tests/shots
+	$(HL_TEST) test tests/ports
+
+human record: package
+	@test -n "$(TEST)" || { echo "Set TEST to a test name"; exit 1; }
+	$(if $(filter human,$@),UI_TEST_HUMAN,UI_TEST_RECORD_COLORS)=1 $(HL_TEST) run $(PORTS) "$(TEST)"
+
+SHOTS ?= target/shots
+shots: package
+	UI_TEST_SHOTS="$(SHOTS)" $(if $(TEST),$(HL_TEST) run $(PORTS) "$(TEST)",$(HL_TEST) test $(PORTS))
+
+.PHONY: visible-ports
+visible-ports: package
+	@set -e; \
+	image=$$($(HL_TEST) test --build-only --test-name accent_card_test $(PORTS)); \
+	dir=$$(dirname "$${image#* }"); \
+	packages=$$(head -c 2048 "$$dir/inputs" | grep -Eo '/[^:]+/hilen/packages/[0-9]+' | head -1); \
+	test -n "$$packages"; \
+	sed -nE 's/^    case [0-9]+: (h_fn[0-9]+_([a-z0-9_]+))\(\); return 0;$$/    {"\2", \1},/p' "$$dir/program.c" > target/suite_cases.h; \
+	count=$$($(HL_TEST) test $(PORTS) --list | tail -1 | cut -d' ' -f1); \
+	test "$$count" -gt 0 && test "$$count" -eq "$$(wc -l < target/suite_cases.h)" || exit 1; \
+	$(CC) -std=c23 -pthread -Wl,-dead_strip -I"$$dir" -Itarget -Inative -I$(WINDOW) -I$(GPU) \
+		native/suite.c "$$dir/gpu.o" "$$dir/window.o" "$$dir/std/libhilen.a" \
+		-Ltarget/package -L"$$packages"/window/0.3.0 \
+		-L"$$packages"/gpu/0.3.0 \
+		-lhilen_gpu -lhilen_ui -lhilen_window -lm -o target/visible-ports

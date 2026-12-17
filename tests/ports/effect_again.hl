@@ -1,0 +1,92 @@
+LabelEffectMadeAgain: ui.View {
+    outlined: ui.Label
+    glowing: ui.Label
+    shadowed: ui.Label
+    pictures: [ui.ImageView] = []
+    note: ui.Label
+}
+
+LabelEffectMadeAgain {
+    setup {
+        set_color(ui.color(0.15, 0.1, 0.05))
+        effect_label(outlined, "Reset progress", 70, ui.rect(20, 20, 560, 110))
+        outlined.style.outline = 4
+        outlined.style.outline_color = ui.color(0.9, 0.3, 0).bytes
+        effect_label(glowing, "Custom", 70, ui.rect(20, 140, 560, 110))
+        glowing.style.shadow = ui.Shadow { radius: 10 tint: ui.color(1, 0.8, 0.2) }
+        effect_label(shadowed, "Settings", 70, ui.rect(20, 260, 560, 110))
+        shadowed.style.shadow = ui.Shadow { x: 4 y: 4 radius: 6 tint: ui.color(0.1, 0.6, 1) }
+        for i = 0..6 {
+            picture_view = ui.ImageView {}
+            picture_view.place.frame(F64(20 + i * 95), 400, 85, 85)
+            pictures.append(picture_view)
+        }
+        effect_label(note, "the first look", 22, ui.rect(20, 510, 560, 60))
+    }
+
+    hide_texts(value: Bool) {
+        outlined.hidden = value
+        glowing.hidden = value
+        shadowed.hidden = value
+    }
+}
+
+striped_image(index: I64) -> Result<ui.Image> {
+    side = 24 + index * 20
+    pixels: [U8] = []
+    for y = 0..side {
+        for x = 0..side {
+            band = if (x + y) / 6 % 2 == 0 {
+                255
+            } else {
+                0
+            }
+            pixels.append(U8(band))
+            pixels.append(U8(255 - band))
+            pixels.append(U8(index * 40))
+            pixels.append(255)
+        }
+    }
+    ui.raw_image(pixels, I32(side), I32(side))
+}
+
+test label_effect_made_again {
+    scene = ui.new_test<LabelEffectMadeAgain>("label_effect_made_again", 600, 600, 1)?
+    scene.check_pixels(embed_text("probes/label_effect_made_again-01.txt"))?
+    first = scene.render?
+    scene.root.hide_texts(true)
+    scene.root.note.set_text("texts hidden, their effect images are freed")
+    for i = 0..130 {
+        scene.next_frame?
+    }
+    for i = 0..6 {
+        scene.root.pictures[i].set_image(striped_image(i)?)
+    }
+    scene.next_frame?
+    scene.next_frame?
+    hidden = scene.labeled_checkpoint("the texts are gone, the boxes have new pictures", -1, -1)?
+    scene.root.hide_texts(false)
+    scene.next_frame?
+    scene.next_frame?
+    again = scene.render?
+    wrong = 0
+    first_wrong = ""
+    for y = 20..380 {
+        for x = 0..600 {
+            a = first.pixel(I32(x), I32(y))?
+            b = again.pixel(I32(x), I32(y))?
+            if a.packed != b.packed {
+                wrong++
+                if first_wrong.is_empty {
+                    first_wrong = "{x},{y}"
+                }
+            }
+        }
+    }
+    if wrong > 0 {
+        eprint("{wrong} pixels of the texts differ after their effects were made again, the first at {first_wrong}")
+    }
+    expect(wrong == 0)
+    scene.root.note.set_text("the texts must look like at the start")
+    scene.check_pixels(embed_text("probes/label_effect_made_again-02.txt"))?
+}

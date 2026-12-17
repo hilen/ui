@@ -1,0 +1,172 @@
+Card: ui.View {
+    title: ui.Label
+    detail: ui.Label
+}
+
+Card {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        radius = 10
+        stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 6 padding: 12 }
+        title.set_text("Card title")
+        detail.set_text("A second line in the card")
+        title.size = 22
+        detail.size = 22
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        detail.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    }
+}
+
+StackPage: ui.View {
+    intro: ui.Label
+    card: Card
+    row: ui.Group
+    omitted: ui.Container
+    bar: ui.Container
+}
+
+StackPage {
+    setup {
+        place.right = 0
+        stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 12 padding: 16 }
+        intro.set_text("A stack lays out its subviews top to bottom. This text wraps, so it gets taller when the page gets narrower, and everything under it moves down.")
+        intro.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        intro.size = 24
+        row.gap = 8
+        for word in ["Chip" "Another chip" "Third"] {
+            row.add(0, 0, ui.color(207.0 / 255, 227.0 / 255, 1))
+            i = row.items.count - 1
+            row.items[i].set_text(word.clone())
+            row.items[i].place.fit_text()
+            row.items[i].radius = 8
+            row.items[i].style = ui.Typography {}
+        }
+        omitted.set_color(ui.color(1, 0, 0))
+        omitted.place.height = 200
+        omitted.hidden = true
+        bar.set_color(ui.color(45.0 / 255, 108.0 / 255, 223.0 / 255))
+        bar.place.height = 40
+    }
+}
+
+ScrollPage: ui.View {
+    page: StackPage
+}
+
+StackLayout: ui.View {
+    scroll: ScrollPage
+}
+
+test stack_layout {
+    scene = ui.new_test<StackLayout>("stack_layout", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.scroll.set_color(ui.hex("#f2f4f7")?)
+    scene.root.scroll.place.frame(0, 0, 600, 600)
+    scene.check_pixels(embed_text("probes/stack_layout-01.txt"))?
+    wide = check_stack(scene.root.scroll, 600)?
+    scene.capture?
+    scene.root.scroll.place.width = 320
+    scene.check_pixels(embed_text("probes/stack_layout-02.txt"))?
+    narrow = check_stack(scene.root.scroll, 320)?
+    expect(narrow > wide)
+    scene.capture?
+
+}
+
+check_stack(scroll: ScrollPage, width: F64) -> Result<F64> {
+    inner = width - 32
+    intro = scroll.page.intro.bounds
+    card = scroll.page.card.bounds
+    row = scroll.page.row.bounds
+    bar = scroll.page.bar.bounds
+    title = scroll.page.card.title.bounds
+    detail = scroll.page.card.detail.bounds
+    if intro.left != 16 or intro.top != 16 or intro.width != inner or intro.height <= 30 {
+        return Err("intro {intro}")
+    }
+    if card.top != intro.bottom + 12 or card.width != inner {
+        return Err("card {card}")
+    }
+    if title.left != 12 or title.top != 12 or detail.top != title.bottom + 6 {
+        return Err("card lines")
+    }
+    if card.height != detail.bottom + 12 {
+        return Err("card height")
+    }
+    if row.top != card.bottom + 12 or scroll.page.row.items[0].bounds.left != 0 {
+        return Err("row origin")
+    }
+    if scroll.page.row.items[1].bounds.left != scroll.page.row.items[0].bounds.right + 8 {
+        return Err("chip gap")
+    }
+    if scroll.page.row.items[0].bounds.width >= scroll.page.row.items[1].bounds.width or row.height != scroll.page.row.items[0].bounds.height {
+        return Err("chip size")
+    }
+    if bar.top != row.bottom + 12 or bar.height != 40 {
+        return Err("bar {bar}")
+    }
+    if scroll.page.bounds.height != bar.bottom + 16 {
+        return Err("page height")
+    }
+    if scroll.content_height != scroll.page.bounds.height {
+        return Err("content height")
+    }
+    Ok(intro.height)
+}
+
+add_words(group: ui.Group, sentence: Text) {
+    for word in sentence.words {
+        group.add(0, 0, ui.color(0, 1, 0))
+        index = group.items.count - 1
+        group.items[index].size = 32
+        group.items[index].style = ui.Typography {}
+        group.items[index].set_text(word.clone())
+        group.items[index].place.fit_text()
+    }
+}
+
+check_flow(group: ui.Group) -> Result {
+    if group.items[0].bounds.left != 0 or group.items[0].bounds.top != 0 {
+        return Err("word origin")
+    }
+    bottom = 0.0
+    rows = 0
+    for i = 0..group.items.count {
+        box = group.items[i].bounds
+        if box.right > group.bounds.width + 0.5 {
+            return Err("word outside sentence")
+        }
+        if box.bottom > bottom {
+            bottom = box.bottom
+        }
+        if box.left == 0 {
+            rows++
+        }
+        else {
+            previous = group.items[i - 1].bounds
+            if box.top != previous.top or box.left != previous.right + 8 {
+                return Err("word spacing")
+            }
+        }
+    }
+    if rows < 2 or bottom != group.bounds.height {
+        return Err("wrap height")
+    }
+    Ok
+}
+
+test flow_wrap_text {
+    scene = ui.new_test<GroupPage>("flow_wrap_text", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.group.place.width = 400
+    scene.root.group.gap = 8
+    add_words(scene.root.group, "Grumpy wizards make toxic brew for the jovial queen")
+    scene.check_pixels(embed_text("probes/flow_wrap_text-01.txt"))?
+    check_flow(scene.root.group)?
+    before = scene.root.group.bounds.height
+    add_words(scene.root.group, "and jack quickly vexed the sphinx")
+    scene.check_pixels(embed_text("probes/flow_wrap_text-02.txt"))?
+    check_flow(scene.root.group)?
+    expect(scene.root.group.bounds.height > before)
+
+}

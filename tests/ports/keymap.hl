@@ -1,0 +1,139 @@
+import std.thread
+
+KeymapPage: ui.View {
+    presses: Atomic<I64> = Atomic.new(0)
+}
+
+KeymapPage {
+    key_action(action: Text) -> Bool {
+        if action == "press" {
+            presses.add(1)
+        }
+        false
+    }
+}
+
+test keymap {
+    scene = ui.new_test<KeymapPage>("keymap", 600, 600, 1)?
+    count = scene.root.presses.clone()
+    expect(count.load == 0)
+    scene.root.keys.add("g", ui.Shortcut.Plain, "press")
+    expect(count.load == 0)
+    scene.inject_key("a")
+    expect(count.load == 0)
+    scene.inject_key("b")
+    expect(count.load == 0)
+    scene.inject_key("c")
+    expect(count.load == 0)
+    scene.inject_key("g")
+    expect(count.load == 1)
+    scene.inject_key("g")
+    expect(count.load == 2)
+    scene.root = ui.create<KeymapPage>()?
+    scene.inject_key("g")
+    expect(count.load == 2)
+    scene.inject_key("g")
+    expect(count.load == 2)
+}
+
+KeymapNamedKey: ui.View {
+    left: I64 = 0
+    right: I64 = 0
+    chars: I64 = 0
+}
+
+KeymapNamedKey {
+    setup {
+        keys.add("ArrowLeft", ui.Shortcut.Plain, "left")
+        keys.add("ArrowRight", ui.Shortcut.Plain, "right")
+        keys.add("g", ui.Shortcut.Plain, "chars")
+    }
+
+    key_action(action: Text) -> Bool {
+        if action == "left" {
+            left++
+        } else if action == "right" {
+            right++
+        } else if action == "chars" {
+            chars++
+        }
+        false
+    }
+
+    counts(l: I64, r: I64, c: I64) -> Bool = left == l and right == r and chars == c
+}
+
+test keymap_named_key {
+    scene = ui.new_test<KeymapNamedKey>("keymap_named_key", 600, 600, 1)?
+    expect(scene.root.counts(0, 0, 0))
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.counts(1, 0, 0))
+    scene.inject_key("ArrowRight")
+    scene.inject_key("ArrowRight")
+    expect(scene.root.counts(1, 2, 0))
+    scene.inject_key("Enter")
+    expect(scene.root.counts(1, 2, 0))
+    scene.inject_key("g")
+    expect(scene.root.counts(1, 2, 1))
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.counts(2, 2, 1))
+}
+
+KeymapCombo: ui.View {
+    plain: I64 = 0
+    cmd: I64 = 0
+    cmd_shift: I64 = 0
+    cmd_enter: I64 = 0
+}
+
+KeymapCombo {
+    setup {
+        keys.add("b", ui.Shortcut.Plain, "plain")
+        keys.add("b", ui.Shortcut.Command, "cmd")
+        keys.add("b", ui.Shortcut.CommandShift, "cmd_shift")
+        keys.add("Enter", ui.Shortcut.Command, "cmd_enter")
+    }
+
+    key_action(action: Text) -> Bool {
+        if action == "plain" {
+            plain++
+        } else if action == "cmd" {
+            cmd++
+        } else if action == "cmd_shift" {
+            cmd_shift++
+        } else if action == "cmd_enter" {
+            cmd_enter++
+        }
+        false
+    }
+
+    counts(p: I64, c: I64, s: I64, e: I64) -> Bool = plain == p and cmd == c and cmd_shift == s and cmd_enter == e
+}
+
+test keymap_combo {
+    scene = ui.new_test<KeymapCombo>("keymap_combo", 600, 600, 1)?
+    expect(scene.root.counts(0, 0, 0, 0))
+    scene.inject_key("b")
+    expect(scene.root.counts(1, 0, 0, 0))
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("b")
+    expect(scene.root.counts(1, 1, 0, 0))
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_key("b")
+    expect(scene.root.counts(1, 2, 0, 0))
+    scene.inject_modifiers(ui.Modifiers { meta: true shift: true })
+    scene.inject_key("b")
+    expect(scene.root.counts(1, 2, 1, 0))
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("Enter")
+    expect(scene.root.counts(1, 2, 1, 1))
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_key("Enter")
+    expect(scene.root.counts(1, 2, 1, 1))
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_key("b")
+    expect(scene.root.counts(2, 2, 1, 1))
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_key("b")
+    expect(scene.root.counts(3, 2, 1, 1))
+}

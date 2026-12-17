@@ -1,0 +1,80 @@
+import std.math
+
+ButtonTitleSize: ui.View {
+    short: ui.Button
+    medium: ui.Button
+    long: ui.Button
+    blank: ui.Button
+}
+
+fit_button(button: ui.Button, x: F64) -> F64 {
+    size = button.content_size
+    width = ceil(size.width + 32)
+    height = ceil(size.height + 16)
+    button.place.frame(x, 40, width, height)
+    x + width + 12
+}
+
+check_fitted(button: ui.Button) -> Result {
+    size = button.content_size
+    if size.width <= 0 or size.height <= 0 {
+        return Err("empty title")
+    }
+    if button.bounds.width != ceil(size.width + 32) or button.bounds.height != ceil(size.height + 16) {
+        return Err("incorrect frame for {button.title}")
+    }
+    Ok
+}
+
+ButtonTitleSize {
+    setup {
+        short.set_color(ui.color(1, 1, 1))
+        medium.set_color(ui.color(1, 1, 1))
+        long.set_color(ui.color(1, 1, 1))
+        blank.set_color(ui.color(1, 1, 1))
+        short.size = 24
+        medium.size = 24
+        long.size = 24
+        blank.size = 24
+        short.set_text("OK")
+        medium.set_text("Cancel")
+        long.set_text("Delete everything")
+        fit_row()
+        blank.place.frame(20, 120, 60, 40)
+    }
+
+    fit_row {
+        middle = fit_button(short, 20)
+        right = fit_button(medium, middle)
+        fit_button(long, right);
+    }
+
+    check_row -> Result {
+        check_fitted(short)?
+        check_fitted(medium)?
+        check_fitted(long)?
+        if short.bounds.right >= medium.bounds.left or medium.bounds.right >= long.bounds.left {
+            return Err("the fitted buttons overlap")
+        }
+        Ok
+    }
+}
+
+test button_title_size {
+    scene = ui.new_test<ButtonTitleSize>("button_title_size", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    ui.layout(scene.root, 600, 600)
+    scene.root.check_row?
+    expect(scene.root.short.bounds.width < scene.root.medium.bounds.width)
+    expect(scene.root.medium.bounds.width < scene.root.long.bounds.width)
+    expect(scene.root.blank.content_size.width == 0)
+    scene.check_pixels(embed_text("probes/button_title_size-01.txt"))?
+    before = scene.root.short.bounds.width
+    scene.root.short.set_text("Confirm")
+    scene.root.fit_row()
+    ui.layout(scene.root, 600, 600)
+    scene.root.check_row?
+    expect(scene.root.short.bounds.width > before)
+    scene.check_pixels(embed_text("probes/button_title_size-02.txt"))?
+
+}

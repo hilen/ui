@@ -1,0 +1,55 @@
+AnimatedGif: ui.View {
+    anim: ui.AnimatedImage
+    finished: Bool = false
+}
+
+AnimatedGif {
+    setup {
+        anim.image_mode = ui.ImageMode.Fill
+        anim.place.frame(100, 100, 320, 200)
+    }
+
+    anim_finished { finished = true }
+}
+
+test animated_gif {
+    scene = ui.new_test<AnimatedGif>("animated_gif", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.anim.set_gif(embed_bytes("rooster.gif"))?
+    scene.root.anim.pause()
+    scene.root.anim.show_frame(0)
+    expect(scene.root.anim.frame_count == 33)
+    scene.check_pixels(embed_text("probes/animated_gif-01.txt"))?
+    scene.root.anim.show_frame(16)
+    scene.check_pixels(embed_text("probes/animated_gif-02.txt"))?
+    scene.root.anim.show_frame(32)
+    scene.check_pixels(embed_text("probes/animated_gif-03.txt"))?
+    scene.clock.enter_stepped()
+    scene.root.anim.loop_count = 2
+    scene.root.anim.show_frame(0)
+    scene.root.anim.play()
+    expect(scene.root.anim.current_frame == 0)
+    scene.step_frames(12)?
+    expect(scene.root.anim.current_frame == 1)
+    scene.check_pixels(embed_text("probes/animated_gif-04.txt"))?
+    scene.step_frames(12)?
+    expect(scene.root.anim.current_frame == 2)
+    scene.check_pixels(embed_text("probes/animated_gif-05.txt"))?
+    scene.step_frames(12)?
+    expect(scene.root.anim.current_frame == 3)
+    scene.check_pixels(embed_text("probes/animated_gif-06.txt"))?
+    scene.root.anim.show_frame(31)
+    scene.step_frames(12)?
+    expect(scene.root.anim.current_frame == 32)
+    scene.step_frames(12)?
+    expect(scene.root.anim.current_frame == 0)
+    expect(not scene.root.finished)
+    scene.check_pixels(embed_text("probes/animated_gif-07.txt"))?
+    scene.root.anim.show_frame(31)
+    scene.step_frames(24)?
+    expect(scene.root.finished)
+    expect(not scene.root.anim.playing)
+    expect(scene.root.anim.current_frame == 32)
+    scene.check_pixels(embed_text("probes/animated_gif-08.txt"))?
+    scene.clock.exit_stepped()
+}

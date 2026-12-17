@@ -1,0 +1,86 @@
+CheckBoxDisabled: ui.View {
+    dot: ui.CheckBox
+    check: ui.CheckBox
+    disabled_on: ui.CheckBox
+    disabled_off: ui.CheckBox
+    dot_label: ui.Label
+    check_label: ui.Label
+    disabled_on_label: ui.Label
+    disabled_off_label: ui.Label
+    status: ui.Label
+}
+
+box_column(box: ui.CheckBox, label: ui.Label, title: Text, left: F64, ink: ui.ThemeColor) {
+    box.place.frame(left, 60, 90, 90)
+    label.set_text(title)
+    label.size = 16
+    label.set_theme_ink(ink)
+    label.place.frame(left - 20, 160, 130, 24)
+}
+
+CheckBoxDisabled {
+    prepare -> Result {
+        set_theme_fill(ui.ThemeColor { light: ui.hex("#ffffff")? dark: ui.hex("#16161a")? })
+        ink = ui.ThemeColor { light: ui.hex("#1c1c1e")? dark: ui.hex("#f2f2f4")? }
+        palette = ui.CheckColors {
+            fill: ui.ThemeColor { light: ui.hex("#ffffff")? dark: ui.hex("#232326")? }
+            edge: ui.ThemeColor { light: ui.hex("#8e8e93")? dark: ui.hex("#7c7c82")? }
+            mark: ui.ThemeColor { light: ui.hex("#2563eb")? dark: ui.hex("#60a5fa")? }
+        }
+        box_column(dot, dot_label, "dot", 35, ink)
+        box_column(check, check_label, "check", 175, ink)
+        box_column(disabled_on, disabled_on_label, "disabled on", 315, ink)
+        box_column(disabled_off, disabled_off_label, "disabled off", 455, ink)
+        check.colors = palette
+        check.set_check_mark?
+        disabled_on.colors = palette
+        disabled_on.set_check_mark?
+        disabled_off.colors = palette
+        disabled_off.set_check_mark?
+        dot.set_on(true)
+        check.set_on(true)
+        disabled_on.set_on(true)
+        disabled_on.set_enabled(false)
+        disabled_off.set_enabled(false)
+        status.set_text("light, 2 boxes disabled")
+        status.size = 18
+        status.style.font = embed_bytes("Roboto.ttf")
+        status.style.weight = 700
+        status.set_theme_ink(ink)
+        status.place.frame(20, 220, 0, 30)
+        status.place.right = 20
+        Ok
+    }
+}
+
+box_tap(left: I64) -> Text {
+    x = left + 90 - 8
+    "{x} 68 b\n{x} 68 e"
+}
+
+test check_box_disabled {
+    scene = ui.new_test<CheckBoxDisabled>("check_box_disabled", 600, 280, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.prepare?
+    scene.probe_count = 64
+    expect(not scene.root.disabled_on.enabled)
+    scene.check_pixels(embed_text("probes/check_box_disabled-01.txt"))?
+    scene.inject_touches(box_tap(315))?
+    scene.next_frame?
+    scene.inject_touches(box_tap(455))?
+    scene.next_frame?
+    expect(scene.root.disabled_on.on)
+    expect(not scene.root.disabled_off.on)
+    scene.root.disabled_on.set_enabled(true)
+    scene.root.status.set_text("enabled again, a tap turned it off")
+    scene.inject_touches(box_tap(315))?
+    scene.next_frame?
+    expect(scene.root.disabled_on.enabled)
+    expect(not scene.root.disabled_on.on)
+    scene.check_pixels(embed_text("probes/check_box_disabled-02.txt"))?
+    scene.root.status.set_text("dark, the themed boxes follow")
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/check_box_disabled-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

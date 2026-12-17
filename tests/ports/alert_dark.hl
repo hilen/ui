@@ -1,0 +1,34 @@
+AlertDark: ui.View {
+    caption: ui.Label
+    scrim: ui.ScrimView
+}
+
+test alert_dark {
+    scene = ui.new_test<AlertDark>("alert_dark", 600, 600, 1)?
+    scene.root.set_theme_fill(ui.ThemeColor { light: ui.hex("#f2f2f7")? dark: ui.hex("#0a0a0a")? })
+    scene.root.caption.set_text("app page")
+    scene.root.caption.size = 20
+    scene.root.caption.set_theme_ink(ui.ThemeColor { light: ui.hex("#6c6c70")? dark: ui.hex("#9a9a9a")? })
+    scene.root.caption.place.frame(20, 20, 0, 30)
+    scene.root.caption.place.right = 20
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.root.scrim.present("Follows the theme, dark now, light after the switch", false)?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_dark-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_dark-02.txt"))?
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.next_frame?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.root.scrim.present("Remove it?", true)?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_dark-03.txt"))?
+    scene.inject_touches("367 331 b\n367 331 e")?
+    scene.next_frame?
+    expect(scene.root.scrim.alert.answer.value_or(false))
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    scene.next_frame?
+}

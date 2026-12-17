@@ -1,0 +1,10 @@
+[package]
+name = "human"
+
+[dependencies]
+ui = { path = "../.." }
+gpu = "0.3.0"
+window = "0.3.0"
+
+[profile.debug]
+flags = ["-Inative", "-Itests/human", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]

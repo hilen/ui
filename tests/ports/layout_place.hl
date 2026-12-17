@@ -1,0 +1,105 @@
+LayoutPlace: ui.View {
+    center: ui.Button
+    top: ui.Button
+    bottom: ui.Button
+    left: ui.Button
+    right: ui.Button
+    top_center: ui.Button
+    bottom_center: ui.Button
+    left_center: ui.Button
+    right_center: ui.Button
+    top_s_center: ui.Button
+    bottom_s_center: ui.Button
+    left_s_center: ui.Button
+    right_s_center: ui.Button
+    events: Text = ""
+}
+
+LayoutPlace {
+    setup {
+        center.set_text("center")
+        center.place.frame(0, 0, 15, 15)
+        top.set_text("top")
+        top.place.frame(0, 0, 15, 15)
+        bottom.set_text("bottom")
+        bottom.place.frame(0, 0, 15, 15)
+        left.set_text("left")
+        left.place.frame(0, 0, 15, 15)
+        right.set_text("right")
+        right.place.frame(0, 0, 15, 15)
+        top_center.set_text("tp_ct")
+        top_center.place.frame(0, 0, 15, 15)
+        bottom_center.set_text("bt_ct")
+        bottom_center.place.frame(0, 0, 15, 15)
+        left_center.set_text("le_ct")
+        left_center.place.frame(0, 0, 15, 15)
+        right_center.set_text("ri_ct")
+        right_center.place.frame(0, 0, 15, 15)
+        top_s_center.set_text("to_s_ct")
+        top_s_center.place.frame(0, 0, 15, 15)
+        bottom_s_center.set_text("bo_s_ct")
+        bottom_s_center.place.frame(0, 0, 15, 15)
+        left_s_center.set_text("le_s_ct")
+        left_s_center.place.frame(0, 0, 15, 15)
+        right_s_center.set_text("ri_s_ct")
+        right_s_center.place.frame(0, 0, 15, 15)
+        center.place.center(15, 15, 0)
+        top.set_color(ui.color(1, 203.0 / 255, 0))
+        bottom.set_color(ui.color(0, 1, 0))
+        top.place.center_x = true
+        top.place.top = 80
+        bottom.place.center_x = true
+        bottom.place.bottom = 80
+        left.place.center_y = true
+        left.place.left = 80
+        right.place.center_y = true
+        right.place.right = 80
+    }
+
+    arrange {
+        top_center.bounds.between(top.bounds, center.bounds)
+        top_s_center.bounds.between_edge(top.bounds, bounds, ui.Edge.Top)
+        bottom_center.bounds.between(bottom.bounds, center.bounds)
+        bottom_s_center.bounds.between_edge(bottom.bounds, bounds, ui.Edge.Bottom)
+        left_center.bounds.between(left.bounds, center.bounds)
+        left_s_center.bounds.between_edge(left.bounds, bounds, ui.Edge.Left)
+        right_center.bounds.between(right.bounds, center.bounds)
+        right_s_center.bounds.between_edge(right.bounds, bounds, ui.Edge.Right)
+    }
+
+    center_tapped { events += "|{center.title}" }
+
+    top_tapped { events += "|{top.title}" }
+
+    bottom_tapped { events += "|{bottom.title}" }
+
+    left_tapped { events += "|{left.title}" }
+
+    right_tapped { events += "|{right.title}" }
+
+    top_center_tapped { events += "|{top_center.title}" }
+
+    bottom_center_tapped { events += "|{bottom_center.title}" }
+
+    left_center_tapped { events += "|{left_center.title}" }
+
+    right_center_tapped { events += "|{right_center.title}" }
+
+    top_s_center_tapped { events += "|{top_s_center.title}" }
+
+    bottom_s_center_tapped { events += "|{bottom_s_center.title}" }
+
+    left_s_center_tapped { events += "|{left_s_center.title}" }
+
+    right_s_center_tapped { events += "|{right_s_center.title}" }
+}
+
+test layout_place {
+    scene240 = ui.new_test<LayoutPlace>("layout_place_240", 240, 240, 1)?
+    scene240.inject_touches(embed_text("touches/layout_place-01.txt"))?
+    expect(scene240.root.events == "|le_s_ct|left|le_ct|center|ri_ct|right|ri_s_ct|bo_s_ct|bottom|bt_ct|center|tp_ct|top|to_s_ct")
+    scene400 = ui.new_test<LayoutPlace>("layout_place_400", 400, 400, 1)?
+    scene400.inject_touches(embed_text("touches/layout_place-02.txt"))?
+    expect(scene400.root.events == "|le_s_ct|left|le_ct|center|ri_ct|right|ri_s_ct|bo_s_ct|bottom|bt_ct|center|tp_ct|top|to_s_ct")
+
+}

@@ -1,0 +1,35 @@
+import std.math
+
+AlertPage: ui.View {
+    scrim: ui.ScrimView
+}
+
+ok_tap(frame: ui.Frame) -> Text {
+    x = I64(round(frame.center_x))
+    y = I64(round(frame.bottom - 22))
+    "{x} {y} b\n{x} {y} e"
+}
+
+test alert_test_view {
+    scene = ui.new_test<AlertPage>("alert_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.scrim.present("Forogorn\nSopokok\nFergel", false)?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_test_view-01.txt"))?
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_test_view-02.txt"))?
+    scene.root.scrim.present("Forogorn", false)?
+    scene.root.scrim.alert.scroll.label.set_text_color(ui.rgb(255, 0, 0))
+    scene.root.scrim.alert.scroll.label.size = 50
+    scene.root.scrim.alert.scroll.label.style.alignment = ui.TextAlignment.Left
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_test_view-03.txt"))?
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.next_frame?
+    scene.root.scrim.present("Forogorn\nSopokok\nFergel", false)?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_test_view-04.txt"))?
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.next_frame?
+}

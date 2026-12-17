@@ -1,0 +1,74 @@
+import C <events.h> {
+    prepare_preview()
+    step()
+    schedule_end()
+    consumed_step -> Bool
+}
+
+Panel: ui.View {
+    button: ui.Button
+    taps: I64 = 0
+}
+
+Panel {
+    setup { button.place.center(100, 44, 0) }
+    button_tapped { taps++ }
+}
+
+test control_advances_preview {
+    prepare_preview()
+    scene = ui.new_test<Panel>("control_advances_preview", 320, 240, 2)?
+    expect(scene.send_tap(160, 120)?)
+    expect(scene.root.taps == 1)
+    step()
+    scene.check_color(160, 120, ui.rgb(79, 64, 209), 4)?
+    expect(consumed_step)
+    scene.resize(420, 300)?
+    step()
+    scene.check_colors([ui.probe(210, 150, 79, 64, 209)], 4)?
+    expect(consumed_step)
+    schedule_end()
+}
+
+import C <events.h> {
+    prepare_input()
+    send_input()
+}
+
+InputPanel: ui.View {
+    button: ui.Button
+    log: Text = ""
+}
+
+InputPanel {
+    setup {
+        button.place.center(100, 44, 0)
+        keys.add("b", ui.Shortcut.Command, "bold")
+    }
+
+    key_action(action: Text) -> Bool {
+        log += action
+        false
+    }
+
+    button_pressed { log += " down" }
+    button_moved { log += " move" }
+    button_released { log += " up" }
+    button_tapped { log += " tap" }
+    button_secondary { log += " right" }
+}
+
+test native_input_routes_into_the_view {
+    prepare_input()
+    screen = window.open("input", 320, 240, false)?
+    events = ui.watch_input(screen)?
+    root = ui.create<InputPanel>()?
+    pointer = ui.Pointer {}
+    send_input()
+    screen.poll
+    expect(events.pump(root, pointer, 320, 240)?)
+    expect(root.log == "bold down move up tap right")
+    expect(root.pointer_position.x == 37)
+    expect(root.pointer_position.y == 23)
+    expect(not events.pump(root, pointer, 320, 240)?)
+}

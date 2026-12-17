@@ -1,0 +1,196 @@
+Cursor {
+    Arrow
+    Hand
+    Column
+    TextBeam
+}
+
+Hover {
+    enabled: Bool = false
+    inside: Bool = false
+    within: Bool = false
+    cursor: Cursor = Arrow
+}
+
+Hover {
+    set_cursor(icon: Cursor) {
+        enabled = true
+        cursor = icon
+    }
+}
+
+HoverHit {
+    path: Text = ""
+    cursor: Cursor = Arrow
+}
+
+hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
+    found = HoverHit {}
+    if view.hidden or not view.bounds.contains(point.x, point.y) {
+        return found
+    }
+    if view.hover.enabled {
+        found.path = path.clone()
+        found.cursor = view.hover.cursor
+    }
+    local = Point { x: point.x - view.bounds.left y: point.y - view.bounds.top }
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                if layer.is_empty or layer == field.name {
+                                    next = hover_at(field.get(view), "", local, "{path}.{field.name}")
+                                    if not next.path.is_empty {
+                                        found = next
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        if layer.is_empty or layer == field.name {
+                                            for i = 0..field.get(view).count {
+                                                next = hover_at(field.get(view)[i], "", local, "{path}.{field.name}.{i}")
+                                                if not next.path.is_empty {
+                                                    found = next
+                                                }
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    found
+}
+
+apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                here = "{path}.{field.name}"
+                                inside = selected == here
+                                within = inside or selected.starts_with("{here}.")
+                                if entering == inside and field.get(view).hover.inside != inside {
+                                    field.get(view).set_hovered(inside)
+                                    info.method(field.name + "_hovered") {
+                                        Some(callback) callback.call(view, inside)
+                                        None {}
+                                    }
+                                }
+                                if entering == within and field.get(view).hover.within != within {
+                                    field.get(view).set_within(within)
+                                    info.method(field.name + "_within") {
+                                        Some(callback) callback.call(view, within)
+                                        None {}
+                                    }
+                                }
+                                apply_hover(field.get(view), here, selected, entering)
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            here = "{path}.{field.name}.{i}"
+                                            inside = selected == here
+                                            if entering == inside and field.get(view)[i].hover.inside != inside {
+                                                field.get(view)[i].set_hovered(inside)
+                                                info.method(field.name + "_hovered") {
+                                                    Some(callback) callback.call(view, i, inside)
+                                                    None {}
+                                                }
+                                            }
+                                            apply_hover(field.get(view)[i], here, selected, entering)
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+clear_hover(view: T, pointer: Pointer) {
+    apply_hover(view, "", "", false)
+    pointer.hit = HoverHit {}
+}
+
+refresh_hover(view: T, pointer: Pointer, moved: Bool) {
+    if not moved and pointer.hit.path.is_empty {
+        return
+    }
+    hit = hover_at(view, pointer.layers.last.value_or(""), pointer.position, "")
+    apply_hover(view, "", hit.path, false)
+    apply_hover(view, "", hit.path, true)
+    pointer.hit = hit
+}
+
+MouseState {
+    hidden: Bool = false
+    captured: Bool = false
+    motion: Point = Point {}
+}
+
+MouseState {
+    move_by(dx: F64, dy: F64) {
+        if captured {
+            motion.x += dx
+            motion.y += dy
+        }
+    }
+
+    take_motion -> Point {
+        delta = motion
+        motion = Point {}
+        delta
+    }
+}
+
+capture_mouse(view: T, active: Bool) {
+    if view.mouse.captured == active {
+        return
+    }
+    view.mouse.captured = active
+    view.mouse.motion = Point {}
+    T.type {
+        Struct(info) {
+            info.method("capture_changed") {
+                Some(callback) callback.call(view, active)
+                None {}
+            }
+        }
+        _ {}
+    }
+}

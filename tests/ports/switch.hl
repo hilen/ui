@@ -1,0 +1,27 @@
+SwitchTestView: ui.View {
+    switch: ui.Switch
+    selected: Bool = false
+}
+
+SwitchTestView {
+    setup { switch.place.center(100, 50, 0) }
+
+    switch_changed(value: Bool) { selected = value }
+}
+
+test switch_test_view {
+    scene = ui.new_test<SwitchTestView>("switch_test_view", 200, 100, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.selected = false
+    scene.inject_touches(embed_text("touches/switch_test_view-01.txt"))?
+    expect(not scene.root.selected)
+    scene.root.selected = false
+    scene.inject_touches(embed_text("touches/switch_test_view-02.txt"))?
+    expect(scene.root.selected)
+    scene.root.selected = false
+    scene.inject_touches(embed_text("touches/switch_test_view-03.txt"))?
+    expect(scene.root.selected)
+    scene.root.selected = false
+    scene.inject_touches(embed_text("touches/switch_test_view-04.txt"))?
+    expect(not scene.root.selected)
+}

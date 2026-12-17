@@ -1,0 +1,129 @@
+import std.thread
+
+Removed: ui.View {
+    freed: Atomic<Bool> = Atomic.new(false)
+    finished: Atomic<Bool> = Atomic.new(false)
+}
+
+Removed {
+    drop { freed.store(true) }
+    animation_finished { finished.store(true) }
+}
+
+Removable: ui.View {
+    children: [Removed] = []
+}
+
+test removed_view_is_freed {
+    scene = ui.new_test<Removable>("removed_view_is_freed", 600, 600, 1)?
+    child = ui.create<Removed>()?
+    child.place.frame(20, 20, 40, 40)
+    flag = child.freed.clone()
+    scene.root.children.append(child)
+    expect(not flag.load)
+    scene.root.children.remove(0)
+    sleep(0.5).join
+    expect(flag.load)
+}
+
+test animation_of_removed_view {
+    scene = ui.new_test<Removable>("animation_of_removed_view", 600, 600, 1)?
+    child = ui.create<Removed>()?
+    child.place.frame(0, 20, 40, 40)
+    flag = child.finished.clone()
+    scene.root.children.append(child)
+    scene.root.children[0].animate(ui.Property.X, 0, 200, 0.3)
+    expect(ui.continuous(scene.root))
+    scene.root.children.remove(0)
+    sleep(0.8).join
+    scene.next_frame?
+    expect(not flag.load)
+    expect(not ui.continuous(scene.root))
+}
+
+FrameCounter: ui.View {
+    wanted: Bool = false
+    updates: I64 = 0
+    report_at: I64 = 0
+    reached: Atomic<Bool> = Atomic.new(false)
+    count: ui.Label
+}
+
+FrameCounter {
+    setup {
+        set_color(ui.color(0, 218.0 / 255, 1))
+        count.size = 24
+        count.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        count.place.all_sides(0)
+    }
+
+    wants_frames = wanted
+
+    update {
+        updates++
+        count.set_text("update ran {updates} times")
+        if updates == report_at {
+            reached.store(true)
+        }
+    }
+}
+
+KeepFramesWhile: ui.View {
+    counters: [FrameCounter] = []
+    title: ui.Label
+    state: ui.Label
+}
+
+KeepFramesWhile {
+    setup {
+        title.set_text("the blue view counts its updates, no input")
+        title.place.frame(10, 20, 0, 40)
+        title.place.right = 10
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        state.set_text("nothing asks for frames")
+        state.place.frame(10, 70, 0, 40)
+        state.place.right = 10
+        state.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    }
+}
+
+test keep_frames_while {
+    scene = ui.new_test<KeepFramesWhile>("keep_frames_while", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    counter = ui.create<FrameCounter>()?
+    counter.place.frame(100, 140, 0, 120)
+    counter.place.right = 100
+    signal = counter.reached.clone()
+    scene.root.counters.append(counter)
+    scene.root.counters[0].wanted = true
+    scene.root.counters[0].report_at = scene.root.counters[0].updates + 30
+    scene.root.state.set_text("the view asks for frames while its flag is on")
+    expect(ui.continuous(scene.root))
+    scene.wait_for(signal, 10)?
+    expect(signal.load)
+    scene.capture?
+    scene.root.counters[0].wanted = false
+    scene.root.state.set_text("the flag is off, the loop sleeps")
+    scene.next_frame?
+    scene.next_frame?
+    expect(not ui.continuous(scene.root))
+    scene.capture?
+    scene.root.counters[0].keep_frames = true
+    scene.root.state.set_text("the view asks for frames with no end")
+    expect(ui.continuous(scene.root))
+    scene.root.counters[0].keep_frames = false
+    scene.root.state.set_text("a new condition that is off took its place")
+    scene.next_frame?
+    scene.next_frame?
+    expect(not ui.continuous(scene.root))
+    scene.capture?
+    scene.root.counters[0].keep_frames = true
+    scene.root.state.set_text("the view asks for frames with no end")
+    expect(ui.continuous(scene.root))
+    scene.root.counters.remove(0)
+    scene.root.state.set_text("the view that asked is gone, the loop sleeps")
+    scene.next_frame?
+    scene.next_frame?
+    expect(not ui.continuous(scene.root))
+    scene.capture?
+}

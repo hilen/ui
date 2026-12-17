@@ -1,0 +1,479 @@
+import std.file
+import std.system
+import std.thread
+
+import C "hilen_ui" <hilen_ui.h> {
+    hl_defer_failure -> Bool
+    hl_preview_error -> CText
+    hl_preview(canvas: CanvasHandle, test_name: Text, w: I32, h: I32, x: F64, y: F64, pause: Bool) -> Bool
+    hl_canvas_rgb(canvas: CanvasHandle, x: I32, y: I32) -> I32
+    hl_canvas_stability(canvas: CanvasHandle, x: I32, y: I32) -> I32
+    hl_color_difference(a: I32, b: I32) -> I32
+    hl_canvas_png(canvas: CanvasHandle, path: Text, x: I32, y: I32) -> Bool
+}
+
+Rgb {
+    red: U8
+    green: U8
+    blue: U8
+}
+
+rgb(r: U8, g: U8, b: U8) -> Rgb = Rgb { red: r green: g blue: b }
+
+Rgb {
+    packed -> I32 = I32(red) * 65536 + I32(green) * 256 + I32(blue)
+}
+
+valid_test_size(w: I32, h: I32, scale: I32) -> Bool {
+    scale > 0 and w > 0 and h > 0 and w <= 2147483647 / scale and h <= 2147483647 / scale
+}
+
+Test {
+    root: T
+    name: Text
+    width: I32
+    height: I32
+    scale: I32
+    clear_color: Color = Color {}
+    visible: Bool
+    recording: Bool
+    shots: Text
+    defer_failures: Bool = true
+    checks: I64 = 0
+    probe_count: I64 = 32
+    pointer: Pointer = Pointer {}
+    clock: FrameClock = FrameClock {}
+}
+
+new_test<T>(name: Text, width: I32, height: I32, scale: I32) -> Result<Test<T>> {
+    styled_test<T>(name, width, height, scale, Styles {})
+}
+
+styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) -> Result<Test<T>> {
+    if name.is_empty or name.contains("/") {
+        return Err("invalid test name")
+    }
+    if not valid_test_size(width, height, scale) {
+        return Err("invalid test canvas")
+    }
+    root = create_styled<T>(styles)?
+    visible = test_mode("UI_TEST_HUMAN") or test_mode("UI_TEST_VISIBLE")
+    recording = test_mode("UI_TEST_RECORD_COLORS")
+    if visible and recording {
+        return Err("recording needs headless mode")
+    }
+    shots = env("UI_TEST_SHOTS") {
+        Some(folder) folder
+        None ""
+    }
+    if not shots.is_empty {
+        if visible or recording {
+            return Err("screenshot capture needs a separate headless run")
+        }
+        make_folder(shots)?
+    }
+    scene = Test {
+        root: root name: name width: width height: height scale: scale
+        visible: visible recording: recording shots: shots
+    }
+    scene.clock.exit_stepped()
+    scene.show(-1, -1)?
+    Ok(scene)
+}
+
+Test {
+    clear_hover_state { clear_hover(root, pointer) }
+
+    cursor -> Cursor {
+        refresh_hover(root, pointer, false)
+        pointer.hit.cursor
+    }
+
+    next_frame -> Result {
+        if root.paused {
+            return Ok
+        }
+        advance_frame(root, clock)
+        process_pending(root, pointer, clock.seconds)
+        if not pointer.hit.path.is_empty {
+            layout(root, F64(width), F64(height))
+            refresh_hover(root, pointer, false)
+        }
+        canvas = render?
+        if visible and not hl_preview(canvas.handle, name, width, height, -1, -1, false) {
+            return Err(hl_preview_error)
+        }
+        Ok
+    }
+
+    step_frames(count: I64) -> Result {
+        if not clock.stepped {
+            return Err("enter stepped time before advancing frames")
+        }
+        for i = 0..count { next_frame? }
+        Ok
+    }
+
+    wait_for(signal: Atomic<Bool>, timeout: F64) -> Result {
+        start = monotonic
+        clock.seconds = start
+        while not signal.load {
+            if monotonic - start > timeout {
+                return Err("timed out waiting for an update")
+            }
+            sleep(1.0 / 60).join
+            if continuous(root) {
+                next_frame?
+            }
+        }
+        Ok
+    }
+
+    run_until_idle(timeout: F64) -> Result {
+        if clock.stepped {
+            return Err("automatic frames need real time")
+        }
+        start = monotonic
+        clock.seconds = start
+        while continuous(root) {
+            if monotonic - start > timeout {
+                return Err("timed out waiting for the frame loop")
+            }
+            sleep(1.0 / 60).join
+            next_frame?
+        }
+        Ok
+    }
+
+    set_scale(value: I32) -> Result {
+        pixels_w = width * scale
+        pixels_h = height * scale
+        if value <= 0 or pixels_w % value != 0 or pixels_h % value != 0 {
+            return Err("scale must divide the pixel dimensions")
+        }
+        scale = value
+        resize(pixels_w / value, pixels_h / value)
+    }
+
+    resize(w: I32, h: I32) -> Result {
+        if not valid_test_size(w, h, scale) {
+            return Err("invalid test size")
+        }
+        width = w
+        height = h
+        show(-1, -1)
+    }
+
+    inject_key(key: Text) {
+        held = root.modifiers
+        dispatch_key(root, key, "", held)
+    }
+
+    inject_modifiers(held: Modifiers) { root.modifiers = held }
+
+    inject_touches(sequence: Text) -> Result {
+        events = read_touches(sequence)?
+        inject(events)
+    }
+
+    inject(events: [Touch]) -> Result {
+        for event in events {
+            time = input_time
+            dispatch_touch(root, pointer, event, F64(width), F64(height), time)
+            event {
+                End(x y) { show(x, y)? }
+                _ {}
+            }
+        }
+        Ok
+    }
+
+    send_tap(x: F64, y: F64) -> Result<Bool> {
+        send_click(x, y, MouseButton.Left)
+    }
+
+    input_time -> F64 = if clock.stepped {
+        clock.seconds
+    } else {
+        monotonic
+    }
+
+    send_click(x: F64, y: F64, button: MouseButton) -> Result<Bool> {
+        time = input_time
+        handled = click(root, pointer, x, y, F64(width), F64(height), button, time)
+        show(x, y)?
+        Ok(handled)
+    }
+
+    show(x: F64, y: F64) -> Result {
+        if not visible {
+            return Ok
+        }
+        canvas = render?
+        if not hl_preview(canvas.handle, name, width, height, x, y, false) {
+            return Err(hl_preview_error)
+        }
+        Ok
+    }
+
+    shot_path -> Text {
+        number = if checks < 10 {
+            "0{checks}"
+        } else {
+            "{checks}"
+        }
+        join_path(shots, "{name}-{number}.png")
+    }
+
+    checkpoint(x: F64, y: F64) -> Result<Canvas> = labeled_checkpoint(name, x, y)
+
+    labeled_checkpoint(label: Text, x: F64, y: F64) -> Result<Canvas> {
+        canvas = render?
+        checks++
+        if not shots.is_empty {
+            path = shot_path
+            if not hl_canvas_png(canvas.handle, path, -1, -1) {
+                return Err("cannot save {path}")
+            }
+        }
+        if visible and not hl_preview(canvas.handle, label, width, height, x, y, true) {
+            return Err(hl_preview_error)
+        }
+        Ok(canvas)
+    }
+
+    render -> Result<Canvas> {
+        canvas = new_canvas(width * scale, height * scale, F64(width), F64(height))?
+        if clear_color.alpha > 0 {
+            canvas.fill(F64(width), F64(height), clear_color)
+        }
+        paint(root, canvas, F64(width), F64(height))
+        Ok(canvas)
+    }
+
+    screenshot(path: Text) -> Result {
+        canvas = checkpoint(-1, -1)?
+        if not hl_canvas_png(canvas.handle, path, -1, -1) {
+            return Err("cannot save {path}")
+        }
+        Ok
+    }
+
+    failure(canvas: Canvas, x: I32, y: I32, reason: Text) -> Result {
+        if not shots.is_empty and defer_failures {
+            tree = view_tree(root, F64(width), F64(height), "")
+            eprint("{name} check {checks} at {scale}x: {reason}\n{shot_path}\n{tree}")
+            if not hl_defer_failure {
+                return Err("cannot defer test failure")
+            }
+            return Ok
+        }
+        if not folder_exists("target") {
+            make_folder("target")?
+        }
+        path = "target/{name}.png"
+        saved = hl_canvas_png(canvas.handle, path, x, y)
+        image = if saved {
+            path
+        } else {
+            "cannot save {path}"
+        }
+        tree = view_tree(root, F64(width), F64(height), "")
+        Err("{name} {width}x{height} at {scale}x: {reason}\nFailure screenshot at {image}\nView tree\n{tree}")
+    }
+
+    check_color(x: I32, y: I32, expected: Rgb, tolerance: I32) -> Result {
+        canvas = checkpoint(F64(x), F64(y))?
+        compare_color(canvas, x, y, expected, tolerance)
+    }
+
+    check_pixels(data: Text) -> Result {
+        canvas = checkpoint(-1, -1)?
+        if recording {
+            print_colors(name, checks, record_colors(canvas, width * scale, height * scale, 1, probe_count))
+            return Ok
+        }
+        points = read_probes(data)?
+        if points.is_empty {
+            return failure(canvas, -1, -1, "no colors recorded for {name} check {checks}")
+        }
+        for point in points {
+            x = point.x
+            y = point.y
+            actual = hl_canvas_rgb(canvas.handle, x, y)
+            if actual < 0 {
+                return failure(canvas, -1, -1, "point {x},{y} outside canvas")
+            }
+            difference = hl_color_difference(actual, point.color.packed)
+            if difference > 45 {
+                expected = point.color.hex_text
+                found = unpack_color(actual).hex_text
+                line = "{padded_coordinate(x)} {padded_coordinate(y)} - {expected} -> {found}"
+                if not shots.is_empty and defer_failures {
+                    failure(canvas, x, y, line)?
+                } else {
+                    folder = env("TMPDIR").value_or("/tmp")
+                    stem = name.split(" ").join("_")
+                    file = "ui_test_{stem}.png"
+                    path = join_path(folder, file)
+                    if not hl_canvas_png(canvas.handle, path, x, y) {
+                        return Err("cannot save {path}")
+                    }
+                    tree = view_tree(root, F64(width), F64(height), "")
+                    reason = "\n        Test: {name} has failed.\n        Color diff is too big: {difference}. Max: 45. Position: Point \{ x: {x}.0, y: {y}.0 }.\n        Expected: {expected}, got: {found}.\n        {line}"
+                    return Err("{reason}\nFailure screenshot: {path}\nView tree\n{tree}")
+                }
+            }
+        }
+        Ok
+    }
+
+    capture -> Result {
+        image = checkpoint(-1, -1)?
+        Ok
+    }
+
+    check_colors(points: [Probe], tolerance: I32) -> Result {
+        canvas = checkpoint(-1, -1)?
+        if recording {
+            samples = record_colors(canvas, width, height, scale, probe_count)
+            print_colors(name, checks, samples)
+            return Ok
+        }
+        if points.is_empty {
+            return failure(canvas, -1, -1, "no colors recorded for {name} check {checks}")
+        }
+        for point in points { compare_color(canvas, point.x, point.y, point.color, tolerance)? }
+        Ok
+    }
+
+    compare_color(canvas: Canvas, x: I32, y: I32, expected: Rgb, tolerance: I32) -> Result {
+        if x < 0 or y < 0 or x >= width or y >= height {
+            return failure(canvas, -1, -1, "point {x},{y} outside canvas")
+        }
+        px = x * scale
+        py = y * scale
+        actual = hl_canvas_rgb(canvas.handle, px, py)
+        difference = hl_color_difference(actual, expected.packed)
+        if difference > tolerance {
+            found = unpack_color(actual)
+            return failure(canvas, px, py, "at {x},{y} expected {expected}, got {found}, difference {difference}, tolerance {tolerance}")
+        }
+        Ok
+    }
+
+    check_region(x: I32, y: I32, w: I32, h: I32, expected: Rgb, tolerance: I32) -> Result {
+        canvas = checkpoint(-1, -1)?
+        if x < 0 or y < 0 or w <= 0 or h <= 0 or x > width - w or y > height - h {
+            return failure(canvas, -1, -1, "invalid region {x},{y} {w}x{h}")
+        }
+        for py = I64(y * scale)..I64((y + h) * scale) {
+            for px = I64(x * scale)..I64((x + w) * scale) {
+                actual = hl_canvas_rgb(canvas.handle, I32(px), I32(py))
+                if hl_color_difference(actual, expected.packed) <= tolerance {
+                    return Ok
+                }
+            }
+        }
+        return failure(canvas, x * scale, y * scale, "no {expected} in {x},{y} {w}x{h}, tolerance {tolerance}")
+    }
+
+    check_changed(before: Canvas, x: I32, y: I32, w: I32, h: I32) -> Result {
+        canvas = checkpoint(-1, -1)?
+        if x < 0 or y < 0 or w <= 0 or h <= 0 or x > width - w or y > height - h {
+            return failure(canvas, -1, -1, "invalid region {x},{y} {w}x{h}")
+        }
+        if hl_canvas_rgb(before.handle, (x + w) * scale - 1, (y + h) * scale - 1) < 0 {
+            return failure(canvas, -1, -1, "region outside previous canvas")
+        }
+        for py = I64(y * scale)..I64((y + h) * scale) {
+            for px = I64(x * scale)..I64((x + w) * scale) {
+                old = hl_canvas_rgb(before.handle, I32(px), I32(py))
+                if old != hl_canvas_rgb(canvas.handle, I32(px), I32(py)) {
+                    return Ok
+                }
+            }
+        }
+        return failure(canvas, x * scale, y * scale, "unchanged region {x},{y} {w}x{h}")
+    }
+}
+
+view_tree(view: T, w: F64, h: F64, indent: Text) -> Text {
+    tree = ""
+    T.type {
+        Struct(info) {
+            tree = "{info.name} {w}x{h}\n"
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("place") {
+                            Some(slot) {
+                                if slot.type != Placement.type {
+                                    continue
+                                }
+                            }
+                            None { continue }
+                        }
+                        child.method("view_frame") {
+                            Some(_) {
+                                box = field.get(view).bounds
+                                tree += "{indent}  {field.name} at {box.left},{box.top} "
+                                tree += view_tree(field.get(view), box.width, box.height, indent + "  ")
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    tree
+}
+
+padded_coordinate(value: I32) -> Text {
+    digits = "{value}"
+    while digits.size < 4 { digits = " " + digits }
+    digits
+}
+
+regions_match(first: Canvas, a: Frame, second: Canvas, b: Frame, gap: I32) -> Bool {
+    if a.width != b.width or a.height != b.height {
+        return false
+    }
+    for y = 0..I64(a.height) {
+        for x = 0..I64(a.width) {
+            left = hl_canvas_rgb(first.handle, I32(a.left) + I32(x), I32(a.top) + I32(y))
+            right = hl_canvas_rgb(second.handle, I32(b.left) + I32(x), I32(b.top) + I32(y))
+            if left < 0 or right < 0 {
+                return false
+            }
+            if left == right {
+                continue
+            }
+            if gap == 0 {
+                return false
+            }
+            for channel = 0..3 {
+                diff = left % 256 - right % 256
+                if diff > gap or diff < -gap {
+                    return false
+                }
+                left = left / 256
+                right = right / 256
+            }
+        }
+    }
+    true
+}
+
+Canvas {
+    pixel(x: I32, y: I32) -> Result<Rgb> {
+        value = hl_canvas_rgb(handle, x, y)
+        if value < 0 {
+            return Err("pixel outside canvas at {x},{y}")
+        }
+        Ok(unpack_color(value))
+    }
+}

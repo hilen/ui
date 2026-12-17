@@ -1,0 +1,20 @@
+test alert_long_text {
+    scene = ui.new_test<AlertPage>("alert_long_text", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    message = ""
+    for i = 1..41 {
+        message += "line {i}\n"
+    }
+    message += "THE LAST LINE"
+    scene.root.scrim.present(message, false)?
+    scene.next_frame?
+    expect(scene.root.scrim.alert.bounds.height == 484)
+    scene.check_pixels(embed_text("probes/alert_long_text-01.txt"))?
+    scene.inject_touches(embed_text("touches/alert_long_text-01.txt"))?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_long_text-02.txt"))?
+    scene.inject_touches(embed_text("touches/alert_long_text-02.txt"))?
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_long_text-03.txt"))?
+}

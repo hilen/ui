@@ -1,0 +1,44 @@
+RemovedWhilePaused: ui.View {
+    status: ui.Label
+    children: [ui.Container] = []
+}
+
+RemovedWhilePaused {
+    setup {
+        status.set_text("the red view is added")
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.size = 32
+        status.place.frame(20, 40, 0, 40)
+        status.place.right = 20
+    }
+}
+
+test removed_while_paused {
+    scene = ui.new_test<RemovedWhilePaused>("removed_while_paused", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    child = ui.create<ui.Container>()?
+    child.set_color(ui.color(1, 0, 0))
+    child.place.frame(20, 120, 200, 120)
+    removed = child.identity.weak
+    index = ui.add_subview(scene.root, child)
+    scene.next_frame?
+    first = scene.labeled_checkpoint("the red view is there", -1, -1)?
+    expect(removed.alive)
+    frame = ui.render_frame
+    ui.inspect_view(scene.root, ui.InspectorCommand.Pause) {
+        Paused(number) { expect(number == frame) }
+        Resumed { expect(false) }
+    }
+    ui.remove_subview(scene.root, index)?
+    scene.next_frame?
+    alive = removed.alive
+    expect(ui.render_frame == frame)
+    ui.inspect_view(scene.root, ui.InspectorCommand.Resume) {
+        Resumed {}
+        Paused(_) { expect(false) }
+    }
+    expect(not alive)
+    scene.root.status.set_text("the red view is removed and freed")
+    scene.next_frame?
+    last = scene.labeled_checkpoint("the red view is gone", -1, -1)?
+}

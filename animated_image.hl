@@ -1,0 +1,102 @@
+import C "hilen_ui" <hilen_ui.h> {
+    FramesHandle = HlFrames
+    hl_frames_new(bytes: [U8]) -> FramesHandle?
+    hl_frames_drop FramesHandle
+    hl_frames_count(source: FramesHandle) -> I64
+    hl_frame_delay(source: FramesHandle, index: I64) -> F64
+    hl_frame_image(source: FramesHandle, index: I64) -> ImageHandle?
+}
+
+GifSource { handle: FramesHandle }
+
+GifSource {
+    drop { hl_frames_drop(handle) }
+}
+
+gif_source(bytes: [U8]) -> Result<GifSource> = hl_frames_new(bytes) {
+    Some(handle) Ok(GifSource { handle: handle })
+    None Err("cannot open gif")
+}
+
+AnimatedImage: View {
+    frames: [Image] = []
+    delays: [F64] = []
+    current_frame: I64 = 0
+    elapsed: F64 = 0
+    loop_count: I64 = 0
+    loops_done: I64 = 0
+    playing: Bool = false
+}
+
+AnimatedImage {
+    set_gif(bytes: [U8]) -> Result {
+        source = gif_source(bytes)?
+        count = hl_frames_count(source.handle)
+        if count == 0 {
+            return Err("gif has no frames")
+        }
+        decoded: [Image] = []
+        times: [F64] = []
+        for i = 0..count {
+            hl_frame_image(source.handle, i) {
+                Some(handle) { decoded.append(Image { handle: handle }) }
+                None { return Err("cannot decode gif frame {i}") }
+            }
+            times.append(hl_frame_delay(source.handle, i))
+        }
+        frames = decoded
+        delays = times
+        loops_done = 0
+        show_frame(0)
+        play()
+        Ok
+    }
+
+    frame_count = frames.count
+
+    play {
+        if not frames.is_empty {
+            playing = true
+            keep_frames = true
+        }
+    }
+
+    pause {
+        playing = false
+        keep_frames = false
+    }
+
+    show_frame(index: I64) {
+        if index < 0 or index >= frames.count {
+            return
+        }
+        current_frame = index
+        elapsed = 0
+        set_image(frames[index].clone())
+    }
+
+    advance_image(delta: F64) -> Bool {
+        if not playing {
+            return false
+        }
+        elapsed += delta
+        start = current_frame
+        while elapsed + 0.000000001 >= delays[current_frame] {
+            elapsed = elapsed - delays[current_frame]
+            current_frame++
+            if current_frame == frames.count {
+                loops_done++
+                if loop_count > 0 and loops_done >= loop_count {
+                    pause()
+                    show_frame(frames.count - 1)
+                    return true
+                }
+                current_frame = 0
+            }
+        }
+        if current_frame != start {
+            set_image(frames[current_frame].clone())
+        }
+        false
+    }
+}

@@ -1,0 +1,87 @@
+import std.math
+
+LabelCellGrid: ui.View {
+    digits_title: ui.Label
+    digits: ui.Label
+    wide_title: ui.Label
+    wide: ui.Label
+    other_title: ui.Label
+    other: ui.Label
+    mark_title: ui.Label
+    mark: ui.Label
+    flow_title: ui.Label
+    flow: ui.Label
+}
+
+stripe_cells(label: ui.Label) {
+    for i = 0..label.title.size {
+        byte = label.title.byte(i)
+        if byte >= 128 and byte < 192 {
+            continue
+        }
+        if byte == 204 and i + 1 < label.title.size and label.title.byte(i + 1) == 129 {
+            continue
+        }
+        n = label.style.backgrounds.count
+        if n > 0 {
+            label.style.backgrounds[n - 1].end = i
+        }
+        tint = if n % 2 == 0 {
+            ui.rgb(231, 231, 231)
+        } else {
+            ui.rgb(188, 188, 188)
+        }
+        label.style.backgrounds.append(ui.text_color(i, label.title.size, tint))
+    }
+}
+
+LabelCellGrid {
+    setup {
+        text_caption(digits_title, "the mono font, 1 cell per char", 16)
+        text_caption(wide_title, "a wide letter takes 2 cells", 126)
+        text_caption(other_title, "the narrow i, l, i of another font keep 1 cell each", 236)
+        text_caption(mark_title, "a mark shares the cell of its letter", 346)
+        text_caption(flow_title, "no grid: the narrow i, l, i pull the rest left", 456)
+        mono_row(digits, "0123456789|", 28, 44, true)
+        mono_row(wide, "ab漢字cd|", 28, 154, true)
+        mono_row(other, "ailia|aa", 28, 264, true)
+        mono_row(mark, "aéb|", 28, 374, true)
+        mono_row(flow, "ailia|aa", 28, 484, false)
+        wide.set_font_runs([ui.FontRun { start: 2 end: 8 font: embed_bytes("DotGothic16-Regular.ttf") }])
+        other.set_font_runs([ui.FontRun { start: 1 end: 4 font: embed_bytes("OpenSans.ttf") }])
+        flow.set_font_runs([ui.FontRun { start: 1 end: 4 font: embed_bytes("OpenSans.ttf") }])
+        stripe_cells(digits)
+        stripe_cells(wide)
+        stripe_cells(other)
+        stripe_cells(mark)
+    }
+}
+
+on_cell(label: ui.Label, byte: I64, cell: I64) -> Bool {
+    abs(label.x_at(byte) - label.cell_size.width * F64(cell)) < 0.01
+}
+
+test label_cell_grid {
+    scene = ui.new_test<LabelCellGrid>("label_cell_grid", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 160
+    cell = scene.root.digits.cell_size
+    for side in [cell.width cell.height] {
+        pixels = side * F64(scene.scale)
+        expect(side > 0 and abs(pixels - F64(I64(pixels))) < 0.001)
+    }
+    for byte = 0..(scene.root.digits.title.size + 1) {
+        expect(on_cell(scene.root.digits, byte, byte))
+    }
+    for pair in [[0 0] [1 1] [2 2] [5 4] [8 6] [9 7] [10 8] [11 9]] {
+        expect(on_cell(scene.root.wide, pair[0], pair[1]))
+    }
+    for byte = 0..(scene.root.other.title.size + 1) {
+        expect(on_cell(scene.root.other, byte, byte))
+    }
+    for pair in [[0 0] [1 1] [4 2] [5 3] [6 4]] {
+        expect(on_cell(scene.root.mark, pair[0], pair[1]))
+    }
+    expect(abs(scene.root.flow.x_at(5) - scene.root.other.x_at(5)) > 2)
+    scene.check_pixels(embed_text("probes/label_cell_grid-01.txt"))?
+}

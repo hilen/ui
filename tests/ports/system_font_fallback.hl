@@ -1,0 +1,56 @@
+SystemFontFallback: ui.View {
+    state: ui.Label
+    text: ui.Label
+    drawn_by: ui.Label
+}
+
+SystemFontFallback {
+    setup {
+        muted = ui.rgb(74, 81, 92)
+        state.style = ui.Typography { ink: muted alignment: ui.TextAlignment.Left }
+        state.size = 22
+        state.place.frame(20, 20, 560, 30)
+        state.set_text("Roboto label, system fallback on, the default")
+        fallback_line(text, "Jötunn /ˈjɔːtʊn/", 64, ui.rect(20, 60, 560, 110))
+        text.set_color(ui.color(1, 1, 1))
+        text.style.alignment = ui.TextAlignment.Left
+        families = ""
+        last = ""
+        for at in [9 12 14 17] {
+            family = text.style.fallback_family(text.title, at)
+            if not family.is_empty and family != last {
+                if not families.is_empty {
+                    families += ", "
+                }
+                families += family
+                last = family.clone()
+            }
+        }
+        drawn_by.style = ui.Typography { ink: muted alignment: ui.TextAlignment.Left }
+        drawn_by.size = 22
+        drawn_by.place.frame(20, 180, 560, 30)
+        drawn_by.set_text("IPA chars drawn by {families}")
+    }
+}
+
+test system_font_fallback {
+    ui.system_fallback(true)
+    scene = ui.new_test<SystemFontFallback>("system_font_fallback", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#e8ebef")?)
+    text = scene.root.text.title.clone()
+    for at in [9 12 14 17] {
+        expect(not scene.root.text.style.base_has(text, at))
+        name = scene.root.text.style.fallback_name(text, at)
+        expect(name.starts_with("system "))
+        expect(scene.root.text.style.fallback_has(text, at))
+    }
+    for at in [0 1 3 4 5 6 7 8 11 16 19 20] {
+        expect(scene.root.text.style.fallback_name(text, at).is_empty)
+    }
+    ui.system_fallback(false)
+    for at in [9 12 14 17] {
+        expect(scene.root.text.style.fallback_name(text, at).is_empty)
+    }
+    ui.system_fallback(true)
+    held = scene.labeled_checkpoint("the 4 IPA chars draw with the named system font, no boxes", -1, -1)?
+}

@@ -1,0 +1,283 @@
+fixed_color(value: Color) -> ThemeColor = ThemeColor { light: value dark: value }
+
+Button {
+    set_enabled(value: Bool) {
+        if enabled == value {
+            return
+        }
+        enabled = value
+        if enabled {
+            normal_fill {
+                Some(pair) { set_theme_fill(pair) }
+                None {}
+            }
+            style.theme_ink = normal_ink
+        } else {
+            normal_fill = Some(theme_fill.value_or(fixed_color(background)))
+            tint = style.ink
+            normal_ink = Some(style.theme_ink.value_or(fixed_color(color(F64(tint.red) / 255, F64(tint.green) / 255, F64(tint.blue) / 255))))
+            set_theme_fill(disabled_fill)
+            style.theme_ink = Some(disabled_ink)
+        }
+    }
+
+    draw_button(canvas: Canvas, w: F64, h: F64) {
+        flat = gradient {
+            Some(_) false
+            None true
+        }
+        has_image = picture {
+            Some(_) true
+            None false
+        }
+        has_parts = segments {
+            Some(_) true
+            None false
+        }
+        icon {
+            Some(image) {
+                side = F64(I64(size * 8 / 7 + 0.5))
+                text_width = content_size.width
+                gap = if text_width > 0 {
+                    6.0
+                } else {
+                    0.0
+                }
+                x = (w - side - gap - text_width) / 2
+                tinted = image.clone()
+                tinted.tint = style.resolved_ink(dark_theme).packed
+                segment_part(canvas, tinted, x, (h - side) / 2, side, side, false, false)
+                if text_width > 0 {
+                    canvas.clip(x + side + gap, 0, text_width, h)
+                    style.draw(canvas, title, text_width, h, size, dark_theme)
+                    canvas.restore()
+                }
+            }
+            None {
+                if background.alpha == 0 and flat and not plain and not has_image and not has_parts {
+                    canvas.text(title, size, w, h, true)
+                } else {
+                    style.draw(canvas, title, w, h, size, dark_theme)
+                }
+            }
+        }
+    }
+}
+
+BarSide {
+    Left
+    Right
+}
+
+AccentCard: View {
+    bar: Container
+    bar_width: F64 = 4
+    side: BarSide = Left
+    children: [Label] = []
+}
+
+AccentCard {
+    setup {
+        radius = 8
+        clips = true
+    }
+
+    content_left = bar_width + 8
+
+    arrange {
+        bar.hidden = bar_width <= 0
+        x = if side == BarSide.Right {
+            bounds.width - bar_width
+        } else {
+            0.0
+        }
+        bar.bounds = rect(x, 0, bar_width, bounds.height)
+    }
+}
+
+StateImages {
+    active: Image
+    inactive: Image
+}
+
+StateImages {
+    selected(on: Bool) -> Image = if on {
+        active.clone()
+    } else {
+        inactive.clone()
+    }
+}
+
+Switch: View {
+    on: Bool = false
+    on_color: ThemeColor = ThemeColor {
+        light: Color { r: 0.034 g: 0.571 b: 0.1 alpha: 1 }
+        dark: Color { r: 0.03 g: 0.638 b: 0.098 alpha: 1 }
+    }
+    off_color: ThemeColor = ThemeColor {
+        light: Color { r: 0.815 g: 0.815 b: 0.819 alpha: 1 }
+        dark: Color { r: 0.041 g: 0.041 b: 0.047 alpha: 1 }
+    }
+    knob_color: ThemeColor = fixed_color(color(1, 1, 1))
+    knob_inset: F64 = 2
+    track_images: StateImages? = None
+    knob_images: StateImages? = None
+    track: ImageView
+    knob: ImageView
+}
+
+Switch {
+    setup {
+        touch_enabled = true
+        clips = false
+        track.place.all_sides(0)
+        knob.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        set_on(false)
+    }
+
+    set_on(value: Bool) {
+        on = value
+        refresh()
+    }
+
+    toggle_on_press -> Bool {
+        set_on(not on)
+        on
+    }
+
+    refresh {
+        track_images {
+            Some(pair) {
+                track.hidden = false
+                track.set_image(pair.selected(on))
+                set_color(Color {})
+            }
+            None {
+                track.hidden = true
+                if on {
+                    set_theme_fill(on_color)
+                } else {
+                    set_theme_fill(off_color)
+                }
+            }
+        }
+        knob_images {
+            Some(pair) {
+                knob.set_image(pair.selected(on))
+                knob.set_color(Color {})
+            }
+            None {
+                knob.picture = None
+                knob.set_theme_fill(knob_color)
+            }
+        }
+    }
+
+    arrange {
+        diameter = bounds.height - 2 * knob_inset
+        radius = bounds.height / 2
+        knob.radius = diameter / 2
+        x = if on {
+            bounds.width - diameter - knob_inset
+        } else {
+            knob_inset
+        }
+        knob.bounds = rect(x, knob_inset, diameter, diameter)
+    }
+}
+
+CheckColors {
+    fill: ThemeColor
+    edge: ThemeColor
+    mark: ThemeColor
+}
+
+CheckBox: View {
+    on: Bool = false
+    checked_mark: Bool = false
+    colors: CheckColors = CheckColors {
+        fill: ThemeColor { light: color(1, 1, 1) dark: color(39.0 / 255, 53.0 / 255, 73.0 / 255) }
+        edge: ThemeColor { light: color(199.0 / 255, 199.0 / 255, 204.0 / 255) dark: color(70.0 / 255, 78.0 / 255, 97.0 / 255) }
+        mark: ThemeColor { light: color(10.0 / 255, 132.0 / 255, 1) dark: color(88.0 / 255, 148.0 / 255, 242.0 / 255) }
+    }
+    disabled_colors: CheckColors = CheckColors {
+        fill: ThemeColor { light: color(242.0 / 255, 242.0 / 255, 244.0 / 255) dark: color(42.0 / 255, 42.0 / 255, 46.0 / 255) }
+        edge: ThemeColor { light: color(209.0 / 255, 209.0 / 255, 214.0 / 255) dark: color(72.0 / 255, 72.0 / 255, 78.0 / 255) }
+        mark: ThemeColor { light: color(180.0 / 255, 180.0 / 255, 188.0 / 255) dark: color(92.0 / 255, 92.0 / 255, 100.0 / 255) }
+    }
+    dot: Container
+    check: ImageView
+}
+
+CheckBox {
+    setup {
+        touch_enabled = true
+        border_width = 2
+        radius = 10
+        dot.radius = 4
+        dot.border_width = 1.3
+        dot.border = color(231.0 / 255, 231.0 / 255, 231.0 / 255)
+        set_on(false)
+    }
+
+    set_check_mark -> Result {
+        symbol = `<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#000000"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg>`
+        check.set_image(image(symbol.bytes)?)
+        checked_mark = true
+        refresh()
+        Ok
+    }
+
+    set_on(value: Bool) {
+        on = value
+        refresh()
+    }
+
+    set_enabled(value: Bool) {
+        enabled = value
+        refresh()
+    }
+
+    toggle_on_tap -> Bool {
+        set_on(not on)
+        on
+    }
+
+    refresh {
+        palette = if enabled {
+            colors
+        } else {
+            disabled_colors
+        }
+        set_theme_fill(palette.fill)
+        set_theme_border(palette.edge)
+        dot.set_theme_fill(palette.mark)
+        check.theme_icon = Some(palette.mark)
+        dot.hidden = not on or checked_mark
+        check.hidden = not on or not checked_mark
+    }
+
+    arrange {
+        side = if bounds.width < bounds.height {
+            bounds.width
+        } else {
+            bounds.height
+        }
+        d = side * 0.42
+        c = side * 0.6
+        dot.bounds = rect((bounds.width - d) / 2, (bounds.height - d) / 2, d, d)
+        check.bounds = rect((bounds.width - c) / 2, (bounds.height - c) / 2, c, c)
+    }
+}

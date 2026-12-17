@@ -1,0 +1,83 @@
+#ifndef TEST_EVENTS_H
+#define TEST_EVENTS_H
+#include <SDL3/SDL.h>
+#include <assert.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+static atomic_bool released;
+
+static void verify_end(void) {
+    assert(atomic_load(&released));
+}
+
+static void prepare_preview(void) {
+    assert(atexit(verify_end) == 0);
+    alarm(10);
+    assert(setenv("SDL_VIDEO_DRIVER", "dummy", 1) == 0);
+    assert(setenv("UI_TEST_HUMAN", "1", 1) == 0);
+}
+
+static void push_key(Uint32 type, SDL_Scancode code) {
+    SDL_Event event = {.type = type};
+    event.key.scancode = code;
+    assert(SDL_PushEvent(&event));
+}
+
+static void step(void) {
+    push_key(SDL_EVENT_KEY_UP, SDL_SCANCODE_LCTRL);
+    push_key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_LCTRL);
+    push_key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_RCTRL);
+    push_key(SDL_EVENT_KEY_UP, SDL_SCANCODE_LCTRL);
+    push_key(SDL_EVENT_KEY_UP, SDL_SCANCODE_RCTRL);
+}
+
+static Uint32 release_end(void *data, SDL_TimerID id, Uint32 interval) {
+    atomic_store(&released, true);
+    step();
+    return 0;
+}
+
+static void schedule_end(void) {
+    assert(SDL_AddTimer(150, release_end, NULL));
+}
+
+static bool consumed_step(void) {
+    return !SDL_HasEvent(SDL_EVENT_KEY_UP);
+}
+static void prepare_input(void) {
+    assert(setenv("SDL_VIDEO_DRIVER", "dummy", 1) == 0);
+}
+
+static void send_input(void) {
+    SDL_Window **windows = SDL_GetWindows(NULL);
+    assert(windows && windows[0]);
+    SDL_WindowID id = SDL_GetWindowID(windows[0]);
+    SDL_free(windows);
+    SDL_Event event = {.type = SDL_EVENT_KEY_DOWN};
+    event.key.windowID = id;
+    event.key.key = SDLK_B;
+    event.key.scancode = SDL_SCANCODE_B;
+    event.key.mod = SDL_KMOD_CTRL;
+    assert(SDL_PushEvent(&event));
+    event = (SDL_Event){.type = SDL_EVENT_MOUSE_BUTTON_DOWN};
+    event.button.windowID = id;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = 135;
+    event.button.y = 121;
+    assert(SDL_PushEvent(&event));
+    SDL_Event move = {.type = SDL_EVENT_MOUSE_MOTION};
+    move.motion.windowID = id;
+    move.motion.x = 147;
+    move.motion.y = 121;
+    assert(SDL_PushEvent(&move));
+    event.button.x = 147;
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    assert(SDL_PushEvent(&event));
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.button = SDL_BUTTON_RIGHT;
+    assert(SDL_PushEvent(&event));
+}
+
+#endif

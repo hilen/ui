@@ -1,0 +1,103 @@
+import C "hilen_ui" <hilen_ui.h> {
+    EventsHandle = HlEvents
+    hl_events_new(window: window.WindowHandle) -> EventsHandle?
+    hl_events_drop EventsHandle
+    hl_events_cursor(handle: EventsHandle, icon: I32) -> Bool
+    hl_events_mouse(handle: EventsHandle, captured: Bool, hidden: Bool) -> Bool
+    hl_events_motion(events: EventsHandle, y: Bool) -> F64
+    hl_events_next EventsHandle -> I32
+    hl_events_coord(events: EventsHandle, y: Bool) -> F64
+    hl_events_modifier(events: EventsHandle, key: I32) -> Bool
+    hl_events_key(events: EventsHandle, physical: Bool) -> CText
+}
+
+Events { handle: EventsHandle }
+
+Events {
+    drop { hl_events_drop(handle) }
+
+    sync_mouse(state: MouseState) -> Result {
+        if not hl_events_mouse(handle, state.captured, state.hidden) {
+            return Err("cannot change mouse capture")
+        }
+        Ok
+    }
+
+    set_cursor(icon: Cursor) -> Result {
+        code: I32 = icon {
+            Arrow 0
+            Hand 1
+            Column 2
+            TextBeam 3
+        }
+        if not hl_events_cursor(handle, code) {
+            return Err("cannot change the cursor")
+        }
+        Ok
+    }
+
+    key(physical: Bool) -> Text = hl_events_key(handle, physical)
+
+    pump(root: T, pointer: Pointer, w: F64, h: F64) -> Result<Bool> {
+        dirty = false
+        while true {
+            kind = hl_events_next(handle)
+            if kind < 0 {
+                return Err("cannot queue window input")
+            }
+            if kind == 0 {
+                break
+            }
+            time = monotonic
+            x = hl_events_coord(handle, false)
+            y = hl_events_coord(handle, true)
+            if kind == 1 {
+                dispatch_touch(root, pointer, Begin(x y), w, h, time)
+            } else if kind == 2 {
+                dispatch_touch(root, pointer, End(x y), w, h, time)
+            } else if kind == 3 {
+                if root.mouse.captured {
+                    root.mouse.move_by(hl_events_motion(handle, false), hl_events_motion(handle, true))
+                } else {
+                    dispatch_touch(root, pointer, Move(x y), w, h, time)
+                }
+            } else if kind >= 4 and kind <= 7 {
+                button: MouseButton = if kind == 4 {
+                    Right
+                } else if kind == 5 {
+                    Middle
+                } else if kind == 6 {
+                    Back
+                } else {
+                    Forward
+                }
+                click(root, pointer, x, y, w, h, button, time)
+            } else if kind == 8 or kind == 9 {
+                held = Modifiers {
+                    control: hl_events_modifier(handle, 0)
+                    meta: hl_events_modifier(handle, 1)
+                    alt: hl_events_modifier(handle, 2)
+                    shift: hl_events_modifier(handle, 3)
+                }
+                root.modifiers = held
+                if kind == 8 {
+                    dispatch_key(root, key(false), key(true), held)
+                }
+            } else if kind == 10 {
+                clear_hover(root, pointer)
+                capture_mouse(root, false)
+                root.modifiers = Modifiers {}
+                dispatch_touch(root, pointer, Cancel, w, h, time)
+            } else if kind == 11 {
+                clear_hover(root, pointer)
+            }
+            dirty = true
+        }
+        Ok(dirty)
+    }
+}
+
+watch_input(screen: window.Window) -> Result<Events> = hl_events_new(screen.handle) {
+    Some(handle) Ok(Events { handle: handle })
+    None Err("cannot watch window input")
+}

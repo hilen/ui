@@ -1,0 +1,10 @@
+test corner_radius {
+    scene = ui.new_test<OutlinedShapes>("corner_radius", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 96
+    scene.root.square.radius = 50
+    scene.root.image.set_image(ui.image(embed_bytes("cat.png"))?)
+    scene.root.image.radius = 40
+    scene.root.wide.radius = 20
+    scene.check_pixels(embed_text("probes/corner_radius-01.txt"))?
+}

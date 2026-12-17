@@ -1,0 +1,26 @@
+DynamicClearColor: ui.View {
+    marker: ui.Container
+}
+
+DynamicClearColor {
+    setup {
+        set_dynamic_clear_color(ui.color(0, 1, 0), ui.color(1, 0, 0))
+        marker.set_color(ui.color(0, 0, 231.0 / 255))
+        marker.place.center(100, 100, 0)
+    }
+}
+
+test dynamic_clear_color {
+    scene = ui.new_test<DynamicClearColor>("dynamic_clear_color", 600, 600, 1)?
+    ui.set_system_dark(scene.root, false)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/dynamic_clear_color-01.txt"))?
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/dynamic_clear_color-02.txt"))?
+    scene.root.set_clear_color(ui.color(0, 0, 231.0 / 255))
+    scene.next_frame?
+    ui.set_system_dark(scene.root, false)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/dynamic_clear_color-03.txt"))?
+}

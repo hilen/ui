@@ -1,0 +1,130 @@
+import C "hilen_ui" <hilen_ui.h> {
+    ImageHandle = HlImage
+    hl_image_new(bytes: [U8]) -> ImageHandle?
+    hl_image_raw(bytes: [U8], w: I32, h: I32) -> ImageHandle?
+    hl_render_frame(advance: Bool) -> I64
+    hl_image_cached(image: ImageHandle, w: I32, h: I32) -> Bool
+    hl_image_retain ImageHandle
+    hl_image_drop ImageHandle
+    hl_image_dimension(image: ImageHandle, vertical: Bool) -> I32
+    hl_canvas_cut(canvas: CanvasHandle, image: ImageHandle, w: F64, h: F64, vertical: Bool, start: F64, end: F64, flip_x: Bool, flip_y: Bool, nearest: Bool)
+    hl_canvas_image(canvas: CanvasHandle, image: ImageHandle, w: F64, h: F64, flip_x: Bool, flip_y: Bool, nearest: Bool, tint: I32)
+}
+
+Image {
+    handle: ImageHandle
+    nearest: Bool = false
+    tint: I32 = -1
+}
+
+Image {
+    cached(w: I32, h: I32) -> Bool = hl_image_cached(handle, w, h)
+    width = hl_image_dimension(handle, false)
+    height = hl_image_dimension(handle, true)
+    clone { hl_image_retain(handle) }
+    drop { hl_image_drop(handle) }
+}
+
+ImageMode {
+    Fill
+    AspectFit
+    AspectFill
+}
+
+ImageView: View {}
+
+image(bytes: [U8]) -> Result<Image> = hl_image_new(bytes) {
+    Some(handle) Ok(Image { handle: handle })
+    None Err("cannot decode image")
+}
+
+draw_image(canvas: Canvas, picture: Image, w: F64, h: F64, mode: ImageMode, flip_x: Bool, flip_y: Bool) {
+    width = w
+    height = h
+    if mode != ImageMode.Fill {
+        sx = w / F64(picture.width)
+        sy = h / F64(picture.height)
+        factor = if (sx < sy) == (mode == ImageMode.AspectFit) {
+            sx
+        } else {
+            sy
+        }
+        width = F64(picture.width) * factor
+        height = F64(picture.height) * factor
+    }
+    canvas.translate((w - width) / 2, (h - height) / 2)
+    hl_canvas_image(canvas.handle, picture.handle, width, height, flip_x, flip_y, picture.nearest, picture.tint)
+    canvas.restore()
+}
+
+raw_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = hl_image_raw(bytes, w, h) {
+    Some(handle) Ok(Image { handle: handle })
+    None Err("invalid image dimensions or pixel count")
+}
+
+CutAxis {
+    Horizontal
+    Vertical
+}
+
+ImageCut {
+    axis: CutAxis
+    start: F64
+    end: F64
+}
+
+ImageView {
+    set_cut(axis: CutAxis, start: F64, end: F64) {
+        image_cut = Some(ImageCut { axis: axis start: start end: end })
+    }
+}
+
+draw_cut(canvas: Canvas, picture: Image, w: F64, h: F64, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
+    hl_canvas_cut(canvas.handle, picture.handle, w, h, cut.axis == CutAxis.Vertical, cut.start, cut.end, flip_x, flip_y, picture.nearest)
+}
+
+NineSegment {
+    corner: Image
+    horizontal: Image
+    vertical: Image
+    center: Image
+    corner_size: F64 = 64
+}
+
+segment_part(canvas: Canvas, picture: Image, x: F64, y: F64, w: F64, h: F64, flip_x: Bool, flip_y: Bool) {
+    if w <= 0 or h <= 0 {
+        return
+    }
+    canvas.translate(x, y)
+    draw_image(canvas, picture, w, h, ImageMode.Fill, flip_x, flip_y)
+    canvas.restore()
+}
+
+NineSegment {
+    draw(canvas: Canvas, w: F64, h: F64) {
+        size = corner_size
+        if w / 2 < size {
+            size = w / 2
+        }
+        if h / 2 < size {
+            size = h / 2
+        }
+        right = w - size
+        bottom = h - size
+        center_w = w - 2 * size
+        center_h = h - 2 * size
+        segment_part(canvas, corner, 0, 0, size, size, false, false)
+        segment_part(canvas, corner, right, 0, size, size, true, false)
+        segment_part(canvas, corner, 0, bottom, size, size, false, true)
+        segment_part(canvas, corner, right, bottom, size, size, true, true)
+        segment_part(canvas, vertical, size, 0, center_w, size, false, false)
+        segment_part(canvas, vertical, size, bottom, center_w, size, false, true)
+        segment_part(canvas, horizontal, right, size, size, center_h, true, false)
+        segment_part(canvas, horizontal, 0, size, size, center_h, false, false)
+        segment_part(canvas, center, size, size, center_w, center_h, false, false)
+    }
+}
+
+render_frame -> I64 = hl_render_frame(false)
+
+begin_frame -> I64 = hl_render_frame(true)

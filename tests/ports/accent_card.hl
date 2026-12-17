@@ -1,0 +1,55 @@
+AccentCardTest: ui.View {
+    left: ui.AccentCard
+    right: ui.AccentCard
+    wide: ui.AccentCard
+    short: ui.AccentCard
+    outlined: ui.AccentCard
+    square: ui.AccentCard
+    left_cap: ui.Label
+    right_cap: ui.Label
+    wide_cap: ui.Label
+    short_cap: ui.Label
+    outline_cap: ui.Label
+    square_cap: ui.Label
+}
+
+accent_row(card: ui.AccentCard, caption: ui.Label, name: Text, x: F64, y: F64, height: F64, titled: Bool) -> Result {
+    fill = ui.hex("#0d2d4a")?
+    card.set_color(fill)
+    card.bar.set_color(ui.hex("#0078d4")?)
+    card.place.frame(x, y, 260, height)
+    if titled {
+        label = ui.create<ui.Label>()?
+        label.set_text("LiveLens Grooming and the sprint planning")
+        label.size = 14
+        label.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 ink: ui.rgb(130, 184, 228) }
+        label.set_color(fill)
+        label.place.frame(card.content_left, 8, 300, 20)
+        card.children.append(label)
+    }
+    caption.set_text(name)
+    caption.size = 14
+    caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(200, 207, 223) }
+    caption.set_color(ui.hex("#11131a")?)
+    caption.place.frame(x, y - 28, 260, 24)
+    Ok
+}
+
+test accent_card_test {
+    scene = ui.new_test<AccentCardTest>("accent_card_test", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#11131a")?)
+    scene.probe_count = 64
+    scene.root.right.side = ui.BarSide.Right
+    scene.root.wide.radius = 16
+    scene.root.wide.bar_width = 8
+    scene.root.outlined.border = ui.hex("#0a3c66")?
+    scene.root.outlined.border_width = 1
+    scene.root.square.radius = 0
+    accent_row(scene.root.left, scene.root.left_cap, "bar on the left, title cut", 20, 48, 80, true)?
+    accent_row(scene.root.right, scene.root.right_cap, "bar on the right", 320, 48, 80, false)?
+    accent_row(scene.root.wide, scene.root.wide_cap, "bar 8, radius 16", 20, 188, 80, true)?
+    accent_row(scene.root.short, scene.root.short_cap, "card 16 tall", 320, 188, 16, false)?
+    accent_row(scene.root.outlined, scene.root.outline_cap, "1 point outline", 20, 328, 80, true)?
+    accent_row(scene.root.square, scene.root.square_cap, "square card", 320, 328, 80, true)?
+    scene.check_pixels(embed_text("probes/accent_card_test-01.txt"))?
+}

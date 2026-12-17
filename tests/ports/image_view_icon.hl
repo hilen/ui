@@ -1,0 +1,48 @@
+ImageViewIcon: ui.View {
+    panel: ui.Container
+    theme_icon_view: ui.ImageView
+    theme_label: ui.Label
+    fixed_icon: ui.ImageView
+    fixed_label: ui.Label
+}
+
+ImageViewIcon {
+    setup {
+        panel.place.all_sides(0)
+        theme_icon_view.place.frame(16, 16, 48, 48)
+        fixed_icon.place.frame(16, 80, 48, 48)
+        theme_label.set_text("theme icon: blue in light, orange in dark")
+        theme_label.size = 16
+        theme_label.style.alignment = ui.TextAlignment.Left
+        theme_label.place.frame(80, 0, 0, 48)
+        theme_label.place.right = 16
+        fixed_label.set_text("fixed icon: red in both themes")
+        fixed_label.size = 16
+        fixed_label.style.alignment = ui.TextAlignment.Left
+        fixed_label.place.frame(80, 0, 0, 48)
+        fixed_label.place.right = 16
+    }
+
+    arrange {
+        theme_label.bounds.top = theme_icon_view.bounds.top
+        fixed_label.bounds.top = fixed_icon.bounds.top
+    }
+}
+
+test image_view_icon {
+    scene = ui.new_test<ImageViewIcon>("image_view_icon", 440, 144, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.panel.set_theme_fill(ui.ThemeColor { light: ui.hex("#F4F4F6")? dark: ui.hex("#27272A")? })
+    ink = ui.ThemeColor { light: ui.hex("#1C1C1E")? dark: ui.hex("#F2F2F4")? }
+    icon = ui.ThemeColor { light: ui.hex("#0A6CFF")? dark: ui.hex("#FFB020")? }
+    fixed = ui.hex("#D02020")?
+    scene.root.theme_icon_view.set_icon(ui.image(embed_bytes("tool_save.svg"))?, icon)
+    scene.root.fixed_icon.set_icon(ui.image(embed_bytes("tool_tag.svg"))?, ui.ThemeColor { light: fixed dark: fixed })
+    scene.root.theme_label.set_theme_ink(ink)
+    scene.root.fixed_label.set_theme_ink(ink)
+    scene.check_pixels(embed_text("probes/image_view_icon-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/image_view_icon-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

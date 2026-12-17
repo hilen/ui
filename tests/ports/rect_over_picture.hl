@@ -1,0 +1,110 @@
+RectOverPicture: ui.View {
+    labels: [ui.Label] = []
+    images: [ui.ImageView] = []
+    ramps: [ui.Container] = []
+    paths: [ui.DrawingView] = []
+    shapes: [ui.Container] = []
+}
+
+picture_title(page: RectOverPicture, text: Text, size: F64, frame: ui.Frame) -> Result {
+    label = ui.create<ui.Label>()?
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(51, 51, 51) }
+    label.set_text(text)
+    label.size = size
+    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    page.labels.append(label)
+    Ok
+}
+
+add_picture(page: RectOverPicture, column: I64, x: F64, y: F64) -> Result {
+    tint = ui.hex("#101014")?
+    if column == 0 {
+        photo = ui.create<ui.ImageView>()?
+        pixels: [U8] = []
+        for i = 0..16 {
+            pixels.append(16)
+            pixels.append(16)
+            pixels.append(20)
+            pixels.append(255)
+        }
+        photo.set_image(ui.raw_image(pixels, 4, 4)?)
+        photo.place.frame(x, y, 150, 150)
+        page.images.append(photo)
+    } else if column == 1 {
+        ramp = ui.create<ui.Container>()?
+        ramp.gradient = Some(ui.Gradient { start: tint end: tint })
+        ramp.place.frame(x, y, 150, 150)
+        page.ramps.append(ramp)
+    } else {
+        path = ui.create<ui.DrawingView>()?
+        path.add_path([ui.Point {} ui.Point { x: 150 } ui.Point { x: 150 y: 150 } ui.Point { y: 150 }], tint)
+        path.place.frame(x, y, 150, 150)
+        page.paths.append(path)
+    }
+    Ok
+}
+
+picture_edge(shot: ui.Canvas, x: I64, y: I64, half: I64, name: Text) -> Result<Text> {
+    worst: I32 = 3
+    report = ""
+    for py = (y - 2)..(y + 63 + half) {
+        for px = (x - 2)..(x + 63 + half) {
+            got = shot.pixel(I32(px), I32(py))?
+            pixel = got.packed
+            low = ui.rgb(16, 16, 20).packed
+            high = ui.rgb(47, 168, 102).packed
+            for channel = 0..3 {
+                below = low % 256 - pixel % 256
+                above = pixel % 256 - high % 256
+                for miss in [below above] {
+                    if miss > worst {
+                        worst = miss
+                        report = "{name}: pixel {px} {py} is {got.hex_text}, {miss} out of the mixable range\n"
+                    }
+                }
+                low = low / 256
+                high = high / 256
+                pixel = pixel / 256
+            }
+        }
+    }
+    Ok(report)
+}
+
+test rect_over_picture {
+    scene = ui.new_test<RectOverPicture>("rect_over_picture", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#f1f4f9")?)
+    scene.probe_count = 320
+    titles = ["a round shape" "a square shape, half a pixel off the grid"]
+    shapes = ["circle" "square"]
+    pictures = ["image" "gradient" "path"]
+    for row = 0..2 {
+        y = 70 + F64(row) * 250
+        picture_title(scene.root, titles[row].clone(), 16, ui.rect(30, y - 52, 540, 22))?
+        for col = 0..3 {
+            x = 30 + F64(col) * 190
+            picture_title(scene.root, "{shapes[row]} over {pictures[col]}", 14, ui.rect(x, y - 26, 180, 20))?
+            add_picture(scene.root, col, x, y)?
+            front = ui.create<ui.Container>()?
+            front.set_color(ui.hex("#2fa866")?)
+            inset = 45 + F64(row) * 0.5
+            front.place.frame(x + inset, y + inset, 60, 60)
+            if row == 0 {
+                front.radius = 30
+            }
+            scene.root.shapes.append(front)
+        }
+    }
+    shot = scene.labeled_checkpoint("each green shape has a clean edge on its dark picture, no light rim", -1, -1)?
+    report = ""
+    for row = 0..2 {
+        for col = 0..3 {
+            report += picture_edge(shot, 75 + 190 * col, 115 + 250 * row, row, "{shapes[row]} over {pictures[col]}")?
+        }
+    }
+    if not report.is_empty {
+        eprint(report)
+        expect(report.is_empty)
+    }
+    scene.check_pixels(embed_text("probes/rect_over_picture-01.txt"))?
+}

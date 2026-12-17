@@ -1,0 +1,224 @@
+import std.system
+
+KeymapAlt: ui.View {
+    plain: I64 = 0
+    alt: I64 = 0
+    alt_shift: I64 = 0
+    app: I64 = 0
+    taken: I64 = 0
+    passed: I64 = 0
+    declined: I64 = 0
+    heard: Text = ""
+    rows: [ui.Label] = []
+}
+
+KeymapAlt {
+    setup {
+        for i = 0..8 {
+            row = ui.Label {}
+            row.size = 22
+            row.style = ui.Typography { alignment: ui.TextAlignment.Left }
+            row.place.frame(20, F64(20 + i * 56), 0, 44)
+            row.place.right = 20
+            rows.append(row)
+        }
+        show()
+        keys.add("n", ui.Shortcut.Plain, "plain")
+        keys.add("n", ui.Shortcut.Alt, "alt")
+        keys.add("n", ui.Shortcut.AltShift, "alt_shift")
+        keys.add("m", ui.Shortcut.App, "app")
+        keys.take("t", ui.Shortcut.Alt, "taken")
+        keys.take("ArrowLeft", ui.Shortcut.Alt, "taken")
+        keys.take("d", ui.Shortcut.Alt, "declined")
+        keys.add("p", ui.Shortcut.Alt, "passed")
+    }
+
+    show {
+        rows[0].set_text("plain N: {plain}")
+        rows[1].set_text("Alt N: {alt}")
+        rows[2].set_text("Alt Shift N: {alt_shift}")
+        rows[3].set_text("app M, Cmd on Apple, Alt elsewhere: {app}")
+        rows[4].set_text("taken Alt T and Alt Left: {taken}")
+        rows[5].set_text("passed on Alt P: {passed}")
+        rows[6].set_text("declined Alt D: {declined}")
+        rows[7].set_text("the view heard: {heard}")
+    }
+
+    key_action(action: Text) -> Bool {
+        if action == "plain" {
+            plain++
+        } else if action == "alt" {
+            alt++
+        } else if action == "alt_shift" {
+            alt_shift++
+        } else if action == "app" {
+            app++
+        } else if action == "taken" {
+            taken++
+        } else if action == "passed" {
+            passed++
+        } else if action == "declined" {
+            declined++
+        }
+        show()
+        action == "taken"
+    }
+
+    key_input(value: Text) {
+        if value.count == 1 {
+            heard += value
+        } else {
+            heard += "[{value}]"
+        }
+        show()
+    }
+
+    counts(p: I64, a: I64, s: I64, m: I64, t: I64, pass: I64) -> Bool {
+        plain == p and alt == a and alt_shift == s and app == m and taken == t and passed == pass
+    }
+}
+
+test keymap_alt {
+    scene = ui.new_test<KeymapAlt>("keymap_alt", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#ECF0F1")?)
+    scene.inject_key("n")
+    expect(scene.root.counts(1, 0, 0, 0, 0, 0))
+    scene.capture?
+    scene.inject_modifiers(ui.Modifiers { alt: true })
+    scene.inject_key("n")
+    expect(scene.root.counts(1, 1, 0, 0, 0, 0))
+    scene.capture?
+    scene.inject_modifiers(ui.Modifiers { alt: true shift: true })
+    scene.inject_key("N")
+    expect(scene.root.counts(1, 1, 1, 0, 0, 0))
+    scene.inject_modifiers(ui.Modifiers { alt: true control: true })
+    scene.inject_key("n")
+    expect(scene.root.counts(1, 1, 1, 0, 0, 0))
+    scene.capture?
+    apple = platform == "macos"
+    scene.inject_modifiers(ui.Modifiers { alt: apple meta: not apple })
+    scene.inject_key("m")
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_key("m")
+    scene.inject_modifiers(ui.Modifiers { alt: not apple meta: apple })
+    scene.inject_key("m")
+    expect(scene.root.counts(1, 1, 1, 1, 0, 0))
+    scene.capture?
+    scene.root.heard = ""
+    scene.inject_modifiers(ui.Modifiers { alt: true })
+    scene.inject_key("t")
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.counts(1, 1, 1, 1, 2, 0))
+    expect(scene.root.heard.is_empty)
+    scene.capture?
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_key("t")
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.counts(1, 1, 1, 1, 2, 0))
+    expect(scene.root.heard == "t[ArrowLeft]")
+    scene.capture?
+    scene.root.heard = ""
+    scene.inject_modifiers(ui.Modifiers { alt: true })
+    scene.inject_key("p")
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.counts(1, 1, 1, 1, 2, 1))
+    expect(scene.root.heard == "p")
+    scene.capture?
+    scene.root.heard = ""
+    scene.inject_modifiers(ui.Modifiers { alt: true })
+    scene.inject_key("d")
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.declined == 1)
+    expect(scene.root.heard == "d")
+    scene.capture?
+
+}
+
+CommandHeld: ui.View {
+    target: ui.Container
+    plain: I64 = 0
+    command: I64 = 0
+}
+
+CommandHeld {
+    setup {
+        target.set_color(ui.color(0, 0, 231.0 / 255))
+        target.place.frame(100, 100, 200, 200)
+    }
+
+    target_tapped {
+        if modifiers.command {
+            command++
+        } else {
+            plain++
+        }
+    }
+}
+
+test command_held {
+    scene = ui.new_test<CommandHeld>("command_held", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.inject_touches(embed_text("touches/command_held-01.txt"))?
+    expect(scene.root.plain == 1 and scene.root.command == 0)
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_touches(embed_text("touches/command_held-02.txt"))?
+    expect(scene.root.plain == 1 and scene.root.command == 1)
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_touches(embed_text("touches/command_held-03.txt"))?
+    expect(scene.root.plain == 1 and scene.root.command == 2)
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_touches(embed_text("touches/command_held-04.txt"))?
+    expect(scene.root.plain == 2 and scene.root.command == 2)
+
+}
+
+KeyReachesLayer: ui.View {
+    outside_title: ui.Label
+    outside: ui.Container
+    overlay_title: ui.Label
+    overlay: ui.Container
+    state: ui.Label
+}
+
+KeyReachesLayer {
+    setup {
+        outside_title.place.frame(20, 20, 560, 30)
+        outside_title.size = 24
+        outside_title.set_text("box outside the overlay")
+        outside.place.frame(20, 55, 560, 100)
+        overlay_title.place.frame(20, 180, 560, 30)
+        overlay_title.size = 24
+        overlay_title.set_text("box that becomes the overlay layer")
+        overlay.place.frame(20, 215, 560, 100)
+        state.place.frame(20, 340, 560, 30)
+        state.size = 24
+    }
+}
+
+check_layer(scene: T, wants_outside: Bool) -> Result {
+    outside = scene.pointer.key_reaches("outside")
+    overlay = scene.pointer.key_reaches("overlay")
+    if outside != wants_outside or not overlay {
+        return Err("outside {outside}, overlay {overlay}")
+    }
+    scene.root.overlay.set_color(ui.color(0, 1, 0))
+    if outside {
+        scene.root.outside.set_color(ui.color(0, 1, 0))
+        scene.root.state.set_text("outside answers, overlay answers")
+    } else {
+        scene.root.outside.set_color(ui.hex("#e7e7e7")?)
+        scene.root.state.set_text("outside is silent, overlay answers")
+    }
+    scene.capture
+}
+
+test key_reaches_layer {
+    scene = ui.new_test<KeyReachesLayer>("key_reaches_layer", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    check_layer(scene, true)?
+    scene.pointer.push_layer("overlay")
+    check_layer(scene, false)?
+    scene.pointer.pop_layer?
+    check_layer(scene, true)?
+
+}

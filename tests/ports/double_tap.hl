@@ -1,0 +1,110 @@
+import std.thread
+
+DoubleTap: ui.View {
+    taps: I64 = 0
+    singles: I64 = 0
+    doubles: I64 = 0
+    plain_taps: I64 = 0
+    counts: ui.Label
+    caption: ui.Label
+    pad: ui.Container
+    plain_counts: ui.Label
+    plain_caption: ui.Label
+    plain: ui.Container
+    marker: ui.Container
+}
+
+DoubleTap {
+    setup {
+        counts.size = 24
+        counts.place.frame(10, 10, 0, 40)
+        counts.place.right = 10
+        caption.set_text("pad with single and double tap, green after a double tap")
+        caption.size = 18
+        caption.place.frame(10, 50, 0, 30)
+        caption.place.right = 10
+        pad.place.frame(100, 85, 0, 200)
+        pad.place.right = 100
+        plain_counts.size = 24
+        plain_counts.place.frame(10, 310, 0, 40)
+        plain_counts.place.right = 10
+        plain_caption.set_text("plain pad, it listens to up_inside only")
+        plain_caption.size = 18
+        plain_caption.place.frame(10, 350, 0, 30)
+        plain_caption.place.right = 10
+        plain.place.frame(100, 385, 0, 200)
+        plain.place.right = 100
+        marker.set_color(ui.color(1, 0, 0))
+        marker.radius = 8
+        marker.hidden = true
+        show()
+    }
+
+    show {
+        counts.set_text("up_inside {taps}, single taps {singles}, double taps {doubles}")
+        plain_counts.set_text("up_inside {plain_taps}")
+        if doubles % 2 == 0 {
+            pad.set_color(ui.color(0, 0, 231.0 / 255))
+        } else {
+            pad.set_color(ui.color(0, 1, 0))
+        }
+    }
+
+    pad_tapped { taps++ show() }
+    pad_single { singles++ show() }
+    pad_double { doubles++ show() }
+    plain_tapped { plain_taps++ show() }
+}
+
+press_pad(scene: T, x: F64, y: F64) -> Result {
+    scene.root.marker.hidden = false
+    scene.root.marker.place.frame(x - 8, y - 8, 16, 16)
+    scene.inject_touches("{x} {y} b\n{x} {y} e")
+}
+
+pass_the_wait(scene: T, singles: I64) -> Result {
+    scene.step_frames(20)?
+    if scene.root.singles < singles {
+        return Err("single tap did not fire")
+    }
+    sleep(0.15).join
+    Ok
+}
+
+check_counts(scene: T, taps: I64, singles: I64, doubles: I64, label: Text) -> Result {
+    if scene.root.taps != taps or scene.root.singles != singles or scene.root.doubles != doubles {
+        return Err("{label}: expected up_inside, single and double taps {taps}, {singles}, {doubles}, got {scene.root.taps}, {scene.root.singles}, {scene.root.doubles}")
+    }
+    scene.capture
+}
+
+test double_tap {
+    scene = ui.new_test<DoubleTap>("double_tap", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.plain.set_color(ui.hex("#bcbcbc")?)
+    scene.clock.enter_stepped()
+    press_pad(scene, 300, 185)?
+    check_counts(scene, 1, 0, 0, "1 tap: up_inside at once, the single tap still waits")?
+    pass_the_wait(scene, 1)?
+    check_counts(scene, 1, 1, 0, "no second tap came: the single tap fires")?
+    press_pad(scene, 300, 185)?
+    press_pad(scene, 300, 185)?
+    check_counts(scene, 3, 1, 1, "2 taps at once: a double tap, the pad is green")?
+    pass_the_wait(scene, 1)?
+    check_counts(scene, 3, 1, 1, "after the wait: a double tap fires no single tap")?
+    press_pad(scene, 300, 185)?
+    press_pad(scene, 300, 185)?
+    press_pad(scene, 300, 185)?
+    check_counts(scene, 6, 1, 2, "3 taps at once: 1 double tap, the third starts a new pair")?
+    pass_the_wait(scene, 2)?
+    check_counts(scene, 6, 2, 2, "after the wait: the third tap is a single tap")?
+    press_pad(scene, 200, 185)?
+    press_pad(scene, 400, 185)?
+    pass_the_wait(scene, 4)?
+    check_counts(scene, 8, 4, 2, "2 taps at once but 200 points apart: 2 single taps")?
+    press_pad(scene, 300, 485)?
+    press_pad(scene, 300, 485)?
+    expect(scene.root.plain_taps == 2)
+    check_counts(scene, 8, 4, 2, "2 fast taps on the plain pad: 2 up_inside at once, no wait")?
+    scene.clock.exit_stepped()
+}

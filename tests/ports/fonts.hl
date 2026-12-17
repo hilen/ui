@@ -1,0 +1,118 @@
+test label_font {
+    scene = ui.new_test<LetterSpacing>("label_font", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.plain.size = 50
+    scene.root.spaced.size = 50
+    scene.root.plain.style = ui.Typography {}
+    scene.root.spaced.style = ui.Typography {}
+    first = ui.rect(20, 20, 400, 80)
+    second = ui.rect(20, 120, 400, 80)
+    scene.check_pixels(embed_text("probes/label_font-01.txt"))?
+    original = scene.render?
+    scene.root.spaced.style.font = embed_bytes("OpenSans.ttf")
+    scene.check_pixels(embed_text("probes/label_font-02.txt"))?
+    custom = scene.render?
+    expect(not ui.regions_match(custom, second, original, second, 0))
+    expect(ui.regions_match(custom, first, original, first, 0))
+    ui.set_default_font(scene.root, embed_bytes("DroidSansMono.ttf"))
+    scene.check_pixels(embed_text("probes/label_font-03.txt"))?
+    changed = scene.render?
+    expect(not ui.regions_match(changed, first, custom, first, 0))
+    expect(ui.regions_match(changed, second, custom, second, 0))
+    ui.set_default_font(scene.root, [])
+    scene.check_pixels(embed_text("probes/label_font-04.txt"))?
+    restored = scene.render?
+    expect(ui.regions_match(restored, first, original, first, 0))
+
+}
+
+LabelFittedEllipsize: ui.View {
+    fitted: ui.Label
+    plain: ui.Label
+    sample: ui.Label
+    cut_1: ui.Label
+    cut_2: ui.Label
+    cut_3: ui.Label
+    twin_1: ui.Label
+    twin_2: ui.Label
+    twin_3: ui.Label
+}
+
+fit_title(label: ui.Label, value: Text, size: F64, weight: F64, x: F64, y: F64) {
+    label.set_text(value)
+    label.set_color(ui.color(1, 1, 1))
+    label.size = size
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 }
+    if weight > 0 {
+        label.style.font = embed_bytes("Roboto.ttf")
+        label.style.weight = weight
+    }
+    if x == 20 {
+        label.style.ellipsis = ui.Ellipsis.Tail
+    }
+    width = label.size_for_width(1000).width
+    label.place.frame(x, y, width, 28)
+}
+
+caption(label: ui.Label, text: Text, x: F64, y: F64, width: F64) {
+    label.set_text(text)
+    label.size = 14
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 ink: ui.rgb(255, 255, 255) }
+    label.place.frame(x, y, width, 22)
+}
+
+LabelFittedEllipsize {
+    setup {
+        sample.hidden = true
+        caption(fitted, "fitted, ellipsis on", 20, 16, 240)
+        caption(plain, "plain twin", 300, 16, 240)
+        fit_title(cut_1, "Nexus", 14, 500, 20, 48)
+        fit_title(twin_1, "Nexus", 14, 500, 300, 48)
+        fit_title(cut_2, "Join the Discord", 15, 700, 20, 82)
+        fit_title(twin_2, "Join the Discord", 15, 700, 300, 82)
+        fit_title(cut_3, "What we keep about you", 13, 0, 20, 116)
+        fit_title(twin_3, "What we keep about you", 13, 0, 300, 116)
+    }
+}
+
+test label_fitted_ellipsize {
+    scene = ui.new_test<LabelFittedEllipsize>("label_fitted_ellipsize", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    words = [
+        "Nexus" "Hexium" "Thunderstore" "Join the Discord" "Sign out" "Report a bug"
+        "Go to the forum" "What we keep about you" "Settings" "Newer" "Older" "Like"
+        "Pick" "All feedback" "Whole forum" "carl"
+    ]
+    cut: [Text] = []
+    for weight in [0 500 700 400] {
+        scene.root.sample.style = ui.Typography { alignment: ui.TextAlignment.Left ellipsis: ui.Ellipsis.Tail weight: F64(weight) }
+        if weight == 400 {
+            scene.root.sample.style.font = embed_bytes("RobotoMono.ttf")
+        } else if weight > 0 {
+            scene.root.sample.style.font = embed_bytes("Roboto.ttf")
+        }
+        for size in [12 13 14 15 17] {
+            scene.root.sample.size = F64(size)
+            for inset in [0 8] {
+                scene.root.sample.style.inset = F64(inset)
+                for word in words {
+                    scene.root.sample.set_text(word.clone())
+                    width = scene.root.sample.size_for_width(1000).width
+                    scene.root.sample.place.frame(0, 0, width, 28)
+                    drawn = scene.root.sample.display_text(width)
+                    if drawn != word {
+                        cut.append("{word} at {size} inset {inset} drew {drawn}")
+                    }
+                }
+            }
+        }
+    }
+    expect(cut.count == 0)
+    shot = scene.render?
+    for y in [48 82 116] {
+        expect(ui.regions_match(shot, ui.rect(20, F64(y), 240, 28), shot, ui.rect(300, F64(y), 240, 28), 1))
+    }
+    scene.check_pixels(embed_text("probes/label_fitted_ellipsize-01.txt"))?
+    scene.capture?
+
+}

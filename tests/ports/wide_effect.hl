@@ -1,0 +1,65 @@
+LabelWideEffect: ui.View {
+    outlined: ui.Label
+    glowing: ui.Label
+}
+
+LabelWideEffect {
+    setup {
+        effect_label(outlined, "HI wide", 110, ui.rect(0, 60, 600, 180))
+        outlined.style.outline = 20
+        outlined.style.outline_color = ui.rgb(255, 0, 0)
+        effect_label(glowing, "HI soft", 110, ui.rect(0, 330, 600, 180))
+        glowing.style.shadow = ui.Shadow { radius: 30 tint: ui.color(0, 0, 0) }
+    }
+}
+
+EffectEdges {
+    effect: I64
+    text: I64
+}
+
+far_color(a: ui.Rgb, b: ui.Rgb) -> Bool {
+    first = a.packed
+    second = b.packed
+    for i = 0..3 {
+        delta = first % 256 - second % 256
+        if delta < -2 or delta > 2 {
+            return true
+        }
+        first = first / 256
+        second = second / 256
+    }
+    false
+}
+
+effect_edges(shot: ui.Canvas, y: I32) -> Result<EffectEdges> {
+    back = shot.pixel(2, 2)?
+    start = -1
+    for x = 0..600 {
+        pixel = shot.pixel(I32(x), y)?
+        if start < 0 and far_color(pixel, back) {
+            start = x
+        }
+        if not far_color(pixel, ui.rgb(255, 255, 255)) {
+            return Ok(EffectEdges { effect: start text: x })
+        }
+    }
+    Err("no text on row {y}")
+}
+
+test label_wide_effect {
+    scene = ui.new_test<LabelWideEffect>("label_wide_effect", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#2060c0")?)
+    shot = scene.labeled_checkpoint("an outline of 20 points and a shadow blurred by 30, none cut at 12", -1, -1)?
+    ring = effect_edges(shot, 150)?
+    width = ring.text - ring.effect
+    expect(width >= 19 and width <= 21)
+    for x = (ring.effect + 2)..(ring.text - 2) {
+        pixel = shot.pixel(I32(x), 150)?
+        expect(not far_color(pixel, ui.rgb(255, 0, 0)))
+    }
+    glow = effect_edges(shot, 420)?
+    reach = glow.text - glow.effect
+    expect(reach >= 16 and reach <= 31)
+    scene.check_pixels(embed_text("probes/label_wide_effect-01.txt"))?
+}

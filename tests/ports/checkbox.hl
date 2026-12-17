@@ -1,0 +1,14 @@
+CheckBoxTestView: ui.View {
+    checkbox: ui.CheckBox
+}
+
+test check_box_test_view {
+    scene = ui.new_test<CheckBoxTestView>("check_box_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.checkbox.place.frame(50, 50, 50, 50)
+    expect(not scene.root.checkbox.on)
+    scene.inject_touches(embed_text("touches/check_box_test_view-01.txt"))?
+    expect(scene.root.checkbox.on)
+    scene.inject_touches(embed_text("touches/check_box_test_view-02.txt"))?
+    expect(not scene.root.checkbox.on)
+}

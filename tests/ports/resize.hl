@@ -1,0 +1,79 @@
+PlacerClearTest: ui.View {
+    target: ui.Container
+    status: ui.Label
+}
+
+PlacerClearTest {
+    setup {
+        target.set_color(ui.color(0, 0, 231.0 / 255))
+        target.place.custom.append(ui.rect(300, 200, 120, 120))
+        status.set_text("box: custom rule at 300, 200")
+        status.set_color(ui.color(1, 1, 1))
+        status.place.frame(20, 0, 400, 40)
+        status.place.bottom = 20
+    }
+}
+
+test placer_clear_test {
+    scene = ui.new_test<PlacerClearTest>("placer_clear_test", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#597c95")?)
+    scene.capture?
+    expect(scene.root.target.bounds.left == 300)
+    expect(scene.root.target.bounds.top == 200)
+    scene.root.target.place.clear()
+    scene.root.target.place.left = 20
+    scene.root.target.place.top = 20
+    scene.root.target.place.width = 120
+    scene.root.target.place.height = 120
+    scene.root.status.set_text("box: cleared, then top left 20")
+    scene.capture?
+    expect(scene.root.target.bounds.left == 20)
+    expect(scene.root.target.bounds.top == 20)
+
+}
+
+SizedHolder: ui.View {
+    child: ui.Container
+    seen: [F64] = []
+}
+
+SizedHolder {
+    setup {
+        set_color(ui.color(0, 1, 0))
+        child.set_color(ui.color(0, 0, 231.0 / 255))
+        child.place.all_sides(10)
+    }
+
+    size_changed { seen.append(child.bounds.width) }
+}
+
+SizeChangedSubviews: ui.View {
+    status: ui.Label
+    holder: SizedHolder
+}
+
+SizeChangedSubviews {
+    setup {
+        status.place.frame(20, 20, 0, 40)
+        status.place.right = 20
+        status.set_text("holder not sized yet")
+        holder.place.frame(20, 80, 200, 200)
+    }
+}
+
+test size_changed_subviews {
+    scene = ui.new_test<SizeChangedSubviews>("size_changed_subviews", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#597c95")?)
+    ui.layout(scene.root, 600, 600)
+    expect(scene.root.holder.seen.count == 1)
+    expect(scene.root.holder.seen[0] == 180)
+    scene.root.status.set_text("blue width in size_changed: {scene.root.holder.seen[0]}")
+    scene.capture?
+    scene.root.holder.place.frame(20, 80, 400, 200)
+    ui.layout(scene.root, 600, 600)
+    expect(scene.root.holder.seen.count == 2)
+    expect(scene.root.holder.seen[1] == 380)
+    scene.root.status.set_text("blue width in size_changed: {scene.root.holder.seen[1]}")
+    scene.capture?
+
+}
