@@ -1,0 +1,105 @@
+import std.time
+import std.thread
+
+import C "hilen_ui" <hilen_ui.h> {
+    CanvasHandle = HlCanvas
+    hl_canvas_new(width: I32, height: I32, w: F64, h: F64) -> CanvasHandle?
+    hl_canvas_drop CanvasHandle
+    hl_canvas_clip(handle: CanvasHandle, x: F64, y: F64, w: F64, h: F64)
+    hl_canvas_restore CanvasHandle
+    hl_canvas_text(handle: CanvasHandle, value: Text, size: F64, w: F64, h: F64, button: Bool)
+    hl_canvas_present(handle: CanvasHandle, surface: gpu.SurfaceHandle) -> I32
+    hl_gpu_error -> CText
+}
+
+Canvas { handle: CanvasHandle }
+
+Canvas {
+    text(value: Text, size: F64, w: F64, h: F64, button: Bool) { hl_canvas_text(handle, value, size, w, h, button) }
+    clip(x: F64, y: F64, w: F64, h: F64) { hl_canvas_clip(handle, x, y, w, h) }
+    restore { hl_canvas_restore(handle) }
+    present(surface: gpu.Surface) -> Result<Bool> {
+        status = hl_canvas_present(handle, surface.handle)
+        if status == 0 { return Err(hl_gpu_error) }
+        Ok(status == 1)
+    }
+
+    drop { hl_canvas_drop(handle) }
+}
+
+paint(view: T, canvas: Canvas, w: F64, h: F64) {
+    T.type {
+        Struct(info) {
+            if T.type == Label.type {
+                canvas.text(view.title, view.size, w, h, false)
+            } else if T.type == Button.type {
+                canvas.text(view.title, 17, w, h, true)
+            }
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("place") {
+                            Some(slot) { if slot.type != Placement.type { continue } }
+                            None { continue }
+                        }
+                        child.method("view_frame") {
+                            Some(_) {
+                                box = field.get(view).view_frame(w, h)
+                                if box.width > 0 and box.height > 0 {
+                                    canvas.clip(box.left, box.top, box.width, box.height)
+                                    paint(field.get(view), canvas, box.width, box.height)
+                                    canvas.restore()
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
+    w = F64(screen.width)
+    h = F64(screen.height)
+    if w <= 0 or h <= 0 { return Ok(false) }
+    canvas = new_canvas(screen.pixel_width, screen.pixel_height, w, h)?
+    paint(view, canvas, w, h)
+    canvas.present(surface)
+}
+
+new_canvas(width: I32, height: I32, w: F64, h: F64) -> Result<Canvas> {
+    hl_canvas_new(width, height, w, h) {
+        Some(handle) Ok(Canvas { handle: handle })
+        None Err("cannot allocate drawing canvas")
+    }
+}
+
+run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
+    root = create<T>()?
+    screen = window.open(title, width, height, true)?
+    device = gpu.request_device?
+    start = now
+    while not device.ready? {
+        if screen.poll == window.Event.Close { return Ok }
+        if now - start > 10 { return Err("device request timed out") }
+        sleep(0.001).join
+    }
+    surface = device.surface(screen)?
+    dirty = true
+    started = now
+    while seconds <= 0 or now - started < seconds {
+        event = screen.poll
+        if event == window.Event.Close { break }
+        if event == window.Event.Redraw or event == window.Event.Resized { dirty = true }
+        if event == window.Event.Tap {
+            if tap(root, screen.tap_x, screen.tap_y, F64(screen.width), F64(screen.height)) { dirty = true }
+        }
+        if dirty { dirty = not redraw(root, screen, surface)? }
+        sleep(0.016).join
+    }
+    Ok
+}

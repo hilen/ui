@@ -1,0 +1,24 @@
+Counter: ui.View {
+    count: I64 = 0
+    label: ui.Label
+    increment: ui.Button
+}
+
+Counter {
+    setup {
+        label.set_text("0")
+        label.size = 56
+        label.place.center(240, 80, -38)
+        increment.set_text("Increment")
+        increment.place.center(180, 48, 42)
+    }
+
+    increment_tapped {
+        count++
+        label.set_text("{count}")
+    }
+}
+
+main {
+    ui.run<Counter>("Counter", 420, 360, 300)?
+}

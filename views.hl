@@ -1,0 +1,150 @@
+Placement {
+    left: F64 = 0
+    top: F64 = 0
+    width: F64 = 0
+    height: F64 = 0
+    centered: Bool = false
+}
+
+Placement {
+    frame(x: F64, y: F64, w: F64, h: F64) {
+        left = x
+        top = y
+        width = w
+        height = h
+        centered = false
+    }
+
+    center(w: F64, h: F64, offset: F64) {
+        frame(0, offset, w, h)
+        centered = true
+    }
+
+    contains(x: F64, y: F64) -> Bool {
+        x >= left and y >= top and x < left + width and y < top + height
+    }
+}
+
+View {
+    place: Placement = Placement {}
+}
+
+View {
+    view_frame(w: F64, h: F64) -> Placement {
+        box = place.clone()
+        if box.centered {
+            box.left += (w - box.width) / 2
+            box.top += (h - box.height) / 2
+            box.centered = false
+        }
+        box
+    }
+}
+
+Label: View {
+    title: Text = ""
+    size: F64 = 20
+}
+
+Label {
+    set_text(value: Text) { title = value }
+}
+
+Button: View {
+    title: Text = ""
+}
+
+Button {
+    set_text(value: Text) { title = value }
+}
+
+create<T> -> Result<T> = T.type {
+    Struct(info) {
+        info.method("view_frame") {
+            Some(_) {}
+            None refuse("expected a view")
+        }
+        draft = info.builder
+        for field in info.fields {
+            field.type {
+                Struct(child) {
+                    child.field("place") {
+                        Some(slot) { if slot.type != Placement.type { continue } }
+                        None { continue }
+                    }
+                    child.method("view_frame") {
+                        Some(_) draft.set(field, create()?)
+                        None {}
+                    }
+                }
+                _ {}
+            }
+        }
+        draft.build {
+            Some(made) {
+                info.method("setup") {
+                    Some(setup) setup.call(made)
+                    None {}
+                }
+                Ok(made)
+            }
+            None Err("missing required field in {info.name}")
+        }
+    }
+    _ refuse("expected a view")
+}
+
+tap(view: T, px: F64, py: F64, w: F64, h: F64) -> Bool {
+    T.type {
+        Struct(info) {
+            hit = -1
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("place") {
+                            Some(slot) { if slot.type != Placement.type { continue } }
+                            None { continue }
+                        }
+                        child.method("view_frame") {
+                            Some(_) {
+                                box = field.get(view).view_frame(w, h)
+                                if box.contains(px, py) { hit = field.index }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("place") {
+                            Some(slot) { if slot.type != Placement.type { continue } }
+                            None { continue }
+                        }
+                        child.method("view_frame") {
+                            Some(_) {
+                                if hit == field.index {
+                                    box = field.get(view).view_frame(w, h)
+                                    if tap(field.get(view), px - box.left, py - box.top, box.width, box.height) { return true }
+                                    info.method(field.name + "_tapped") {
+                                        Some(action) {
+                                            action.call(view)
+                                            return true
+                                        }
+                                        None {}
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
