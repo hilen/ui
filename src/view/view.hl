@@ -32,4 +32,31 @@ View {
     }
 
     view_frame(w: F64, h: F64) -> Frame = place.resolve(w, h)
+
+    set_clear_color(value: Color) {
+        ensure_window()
+        identity.window.clear_light = value
+        identity.window.clear_dark = value
+    }
+
+    set_dynamic_clear_color(light: Color, dark: Color) {
+        ensure_window()
+        identity.window.clear_light = light
+        identity.window.clear_dark = dark
+    }
+
+    ensure_window {
+        if not identity.window.alive {
+            identity.owner = Some(Heap.new(WindowState {}))
+            identity.window = identity.owner!.weak
+        }
+    }
+
+    frame_seconds -> F64 = if identity.window.alive {
+        identity.window.clock.seconds
+    } else {
+        0.0
+    }
+
+    stepped_time = identity.window.alive and identity.window.clock.stepped
 }
