@@ -42,8 +42,8 @@ ImageCropView: View {
 
 ImageCropView {
     setup {
-        clips = true
-        touch_enabled = true
+        appearance.clips = true
+        interaction.touch_enabled = true
         mask.place.all_sides(0)
     }
 
@@ -108,7 +108,7 @@ ImageCropView {
         else if key == "ArrowDown" { pan(0, 10) }
         else if key == "+" or key == "=" { set_zoom(zoom * 1.15) }
         else if key == "-" or key == "_" { set_zoom(zoom / 1.15) }
-        else if key == "Enter" { is_selected = false }
+        else if key == "Enter" { interaction.is_selected = false }
         else { return false }
         true
     }
@@ -131,7 +131,7 @@ ImageCropView {
         }
         mask.paths = []
         mask.add_fill(around, color(0, 0, 0).with_alpha(0.55), true)
-        mask.add_stroke(edge, color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if is_selected { 3.0 } else { 1.5 } })
+        mask.add_stroke(edge, color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if interaction.is_selected { 3.0 } else { 1.5 } })
     }
 
     cut_png(size: I32) -> Result<[U8]> {
@@ -139,7 +139,7 @@ ImageCropView {
         box = cut
         canvas = new_canvas(size, size, box.width, box.height)?
         canvas.translate(-box.left, -box.top)
-        photo.picture {
+        photo.appearance.picture {
             Some(value) draw_image(canvas, value, image_width, image_height, ImageMode.Fill, false, false)
             None { return Err("no image") }
         }

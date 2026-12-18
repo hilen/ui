@@ -39,10 +39,10 @@ ScaleView {
 
     arrange { button.bounds.below(label.bounds, 20) }
 
-    button_tapped { data.append(button.view_label.clone()) }
-    tr_button_tapped { data.append(tr_button.view_label.clone()) }
-    bl_button_tapped { data.append(bl_button.view_label.clone()) }
-    br_button_tapped { data.append(br_button.view_label.clone()) }
+    button_tapped { data.append(button.identity.view_label.clone()) }
+    tr_button_tapped { data.append(tr_button.identity.view_label.clone()) }
+    bl_button_tapped { data.append(bl_button.identity.view_label.clone()) }
+    br_button_tapped { data.append(br_button.identity.view_label.clone()) }
 }
 
 scale_cell(index: I64) -> ui.TableRow {

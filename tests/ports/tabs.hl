@@ -139,13 +139,13 @@ test tab_row_hover {
     scene.next_frame?
     expect(scene.root.row.cells.count == 3 and scene.root.row.cells[2].bounds.width > 0)
     scene.inject_touches("{scene.root.x(1, false)} 40 m")?
-    expect(scene.root.row.cells[1].hover.inside and not scene.root.row.cells[1].mark.hover.inside)
+    expect(scene.root.row.cells[1].interaction.hover.inside and not scene.root.row.cells[1].mark.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/tab_row_hover-01.txt"))?
     scene.inject_touches("{scene.root.x(1, true)} 40 m")?
-    expect(scene.root.row.cells[1].mark.hover.inside)
+    expect(scene.root.row.cells[1].mark.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/tab_row_hover-02.txt"))?
     scene.inject_touches("{scene.root.x(2, false)} 40 m")?
-    expect(scene.root.row.cells[2].hover.inside)
+    expect(scene.root.row.cells[2].interaction.hover.inside)
     scene.check_pixels(embed_text("probes/tab_row_hover-03.txt"))?
     scene.inject_touches("{scene.root.x(0, false)} 40 m")?
     scene.check_pixels(embed_text("probes/tab_row_hover-04.txt"))?
@@ -154,8 +154,8 @@ test tab_row_hover {
 test tab_row_over_strip {
     scene = ui.new_test<TabsExample>("tab_row_over_strip", 600, 600, 1)?
     scene.root.strip.hidden = false
-    scene.root.strip.touch_enabled = true
-    scene.root.strip.touch_time = ui.monotonic
+    scene.root.strip.interaction.touch_enabled = true
+    scene.root.strip.interaction.touch_time = ui.monotonic
     scene.root.strip.place.frame(20, 20, 560, 40)
     scene.root.strip.set_color(ui.hex("#c8c8c8")?)
     scene.root.label.hidden = false

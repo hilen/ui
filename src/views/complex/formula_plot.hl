@@ -157,7 +157,7 @@ GraphView: View {
 
 GraphView {
     set_graph(graph: CurveGraph, live: Bool) -> Result {
-        plot.touch_enabled = live
+        plot.interaction.touch_enabled = live
         plot.set_x_range(graph.low, graph.high, 0)
         palette = [
             theme_pair("#C1121F", "#FF6B6B")?

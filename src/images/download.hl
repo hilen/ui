@@ -16,16 +16,22 @@ async fetch_bytes(url: Text, headers: [Text]) -> Result<[U8]> {
         fields += field + "\n"
     }
     child = start_process("/usr/bin/curl", ["-q" "--silent" "--fail" "--max-time" "10" "--proto" "=http,https" "--globoff" "--header" "@-" "--" url.clone()])?
-    if not fields.is_empty { child.write(fields.bytes).await? }
+    if not fields.is_empty {
+        child.write(fields.bytes).await?
+    }
     child.close_input()
     bytes: [U8] = []
     while true {
         chunk = child.stdout.await?
-        if chunk.is_empty { break }
+        if chunk.is_empty {
+            break
+        }
         for byte in chunk { bytes.append(byte) }
     }
     code = child.wait.await?
-    if code != 0 { return Err("download failed with exit code {code}") }
+    if code != 0 {
+        return Err("download failed with exit code {code}")
+    }
     Ok(bytes)
 }
 
@@ -44,7 +50,9 @@ ImageCache {
 ImageCache {
     alive(name: Text) -> Bool {
         for entry in entries {
-            if entry.name == name { return true }
+            if entry.name == name {
+                return true
+            }
         }
         false
     }
@@ -64,7 +72,9 @@ ImageCache {
     }
 
     trim_cache(keep: Text) {
-        if limit <= 0 { return }
+        if limit <= 0 {
+            return
+        }
         total: I64 = 0
         for entry in entries { total += entry.size }
         frame = render_frame
@@ -73,13 +83,17 @@ ImageCache {
             oldest = frame + 1
             for i = 0..entries.count {
                 last = hl_image_drawn_at(entries[i].image.handle)
-                if entries[i].name == keep or (last > 0 and frame - last <= 2) { continue }
+                if entries[i].name == keep or (last > 0 and frame - last <= 2) {
+                    continue
+                }
                 if last < oldest {
                     oldest = last
                     index = i
                 }
             }
-            if index < 0 { break }
+            if index < 0 {
+                break
+            }
             total = total - entries[index].size
             entries.remove(index)
         }
@@ -87,14 +101,22 @@ ImageCache {
 
     download(name: Text, url: Text, headers: [Text]) -> Result<Image> {
         for entry in entries {
-            if entry.name == name { return Ok(entry.image.clone()) }
+            if entry.name == name {
+                return Ok(entry.image.clone())
+            }
         }
         key = url + "\n" + headers.join("\n")
         file = join_path(directory, "{key.hash}")
         cached = not directory.is_empty and file_exists(file)
-        bytes = if cached { read_bytes(file)? } else { fetch_bytes(url, headers).join? }
+        bytes = if cached {
+            read_bytes(file)?
+        } else {
+            fetch_bytes(url, headers).join?
+        }
         decoded = image(bytes)?
-        if not cached and not directory.is_empty { write_bytes(file, bytes)? }
+        if not cached and not directory.is_empty {
+            write_bytes(file, bytes)?
+        }
         size = I64(decoded.width) * I64(decoded.height) * 4
         entries.append(DownloadedImage { name: name.clone() image: decoded.clone() size: size })
         trim_cache(name)

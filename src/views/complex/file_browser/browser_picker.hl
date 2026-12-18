@@ -9,13 +9,13 @@ FilePicker: ModalLayer {
 FilePicker {
     pick(source: MemoryFiles, mode: FileMode, title: Text) {
         present(min(760.0, bounds.width - 32), min(520.0, bounds.height - 32), 0.25, true)
-        card.radius = 10
-        card.border_width = 1
+        card.appearance.radius = 10
+        card.appearance.border_width = 1
         card.set_theme_border(browser.palette[3])
         browser.set_mode(mode)
         browser.choose_title = title
         browser.set_source(source)
-        browser.is_selected = true
+        browser.interaction.is_selected = true
     }
 
     arrange {

@@ -6,7 +6,15 @@ SegmentedControl: View {
 }
 
 SegmentedControl {
-    setup { touch_enabled = true }
+    apply_styles(styles: Styles) -> Result {
+        styles.segments {
+            Some(value) { style = value }
+            None {}
+        }
+        Ok
+    }
+
+    setup { interaction.touch_enabled = true }
 
     set_texts(titles: [Text]) -> Result {
         items = []
@@ -14,7 +22,7 @@ SegmentedControl {
         picked = 0
         for title in titles {
             item = create<ToolButton>()?
-            item.touch_enabled = false
+            item.interaction.touch_enabled = false
             item.centered = true
             item.fills_width = true
             item.label.set_text(title.clone())
@@ -41,7 +49,7 @@ SegmentedControl {
             return
         }
         bounds.height = style.height
-        radius = style.radius
+        appearance.radius = style.radius
         set_color(style.track.resolve(dark_theme))
         width = bounds.width / F64(items.count)
         for i = 0..items.count {
@@ -61,9 +69,9 @@ SegmentedControl {
             items[i].on_color = Some(style.picked)
             items[i].on_hover_color = Some(style.picked)
             items[i].hover_color = style.hover
-            items[i].border = style.line.resolve(dark_theme)
-            items[i].border_width = if on { style.ring_width } else { 0.0 }
-            items[i].radius = if on { style.radius } else { 0.0 }
+            items[i].appearance.border = style.line.resolve(dark_theme)
+            items[i].appearance.border_width = if on { style.ring_width } else { 0.0 }
+            items[i].appearance.radius = if on { style.radius } else { 0.0 }
             items[i].on = on
             lines[i].hidden = i == 0 or i == picked or i == picked + 1
             lines[i].set_color(style.line.resolve(dark_theme))

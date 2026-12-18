@@ -28,7 +28,7 @@ ImageViewerTest {
 
 test image_viewer_test {
     scene = ui.new_test<ImageViewerTest>("image_viewer_test", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.open(0)?
     scene.check_pixels(embed_text("probes/image_viewer_test-01.txt"))?

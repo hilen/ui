@@ -11,8 +11,8 @@ TabBar: View {
 }
 
 TabBar {
-    configure -> Result {
-        touch_enabled = true
+    apply_styles(styles: Styles) -> Result {
+        interaction.touch_enabled = true
         set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
         line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
         normal = fixed_color(hex("#8e8e93")?)
@@ -45,7 +45,7 @@ TabBar {
             labels[i].bounds = rect(x, 33, w, 12)
             labels[i].set_theme_ink(ink)
             icons[i].bounds = rect(x + (w - 25) / 2, 6, 25, 25)
-            icons[i].theme_icon = Some(ink)
+            icons[i].set_icon_tint(ink)
         }
     }
 }
@@ -73,8 +73,8 @@ TabShell {
     }
 
     bar_tapped {
-        if bar.bounds.width > 0 and pointer_position.y < 49 {
-            select(I64(floor(pointer_position.x * F64(bar.labels.count) / bar.bounds.width)))
+        if bar.bounds.width > 0 and interaction.pointer_position.y < 49 {
+            select(I64(floor(interaction.pointer_position.x * F64(bar.labels.count) / bar.bounds.width)))
         }
     }
 

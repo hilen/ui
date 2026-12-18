@@ -30,7 +30,7 @@ LoadingCellsTest {
     }
 
     table_tapped {
-        taps += "|{table.index_at(pointer_position)}|"
+        taps += "|{table.index_at(interaction.pointer_position)}|"
     }
 
     after_layout {

@@ -19,10 +19,10 @@ LogPosition {
 }
 
 log_range(label: Label, first: I64, last: I64) {
-    label.is_selected = first < last
-    label.identity.range.enabled = true
-    label.identity.range.anchor = max(0, min(label.title.size, first))
-    label.identity.range.caret = max(0, min(label.title.size, last))
+    label.interaction.is_selected = first < last
+    label.text_range.enabled = true
+    label.text_range.anchor = max(0, min(label.title.size, first))
+    label.text_range.caret = max(0, min(label.title.size, last))
 }
 
 LogView {
@@ -127,8 +127,8 @@ LogView {
         start = selection_start
         end = selection_end
         if index < start.index or index > end.index or not start.before(end) {
-            prefixes[slot].is_selected = false
-            labels[slot].is_selected = false
+            prefixes[slot].interaction.is_selected = false
+            labels[slot].interaction.is_selected = false
             return
         }
         lead = if prefixes[slot].hidden {
@@ -146,8 +146,8 @@ LogView {
         } else {
             lead + labels[slot].title.size
         }
-        prefixes[slot].identity.range.continues = last >= lead
-        labels[slot].identity.range.continues = index < end.index
+        prefixes[slot].text_range.continues = last >= lead
+        labels[slot].text_range.continues = index < end.index
         log_range(prefixes[slot], first, min(lead, last))
         log_range(labels[slot], first - lead, last - lead)
     }

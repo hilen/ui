@@ -118,8 +118,8 @@ VerticalExample {
         split.bottom.buttons.append(button)
         pointer_mark.hidden = true
         pointer_mark.set_color(ui.color(0, 0, 0))
-        pointer_mark.border_width = 3
-        pointer_mark.border = ui.color(1, 1, 1)
+        pointer_mark.appearance.border_width = 3
+        pointer_mark.appearance.border = ui.color(1, 1, 1)
     }
 
     state(height: F64, top: F64, hits: I64, changes: I64) {
@@ -285,7 +285,7 @@ GripExample: ui.View {
 GripExample {
     setup {
         window.place.frame(20, 20, 360, 240)
-        window.touch_enabled = true
+        window.interaction.touch_enabled = true
         name.style = ui.Typography { ink: ui.rgb(28, 28, 30) }
         name.size = 16
         name.set_text("window")

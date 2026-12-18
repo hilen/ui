@@ -85,9 +85,9 @@ RingChart: View {
 }
 
 RingChart {
-    configure_rings -> Result {
-        touch_enabled = true
-        hover.enabled = true
+    apply_styles(styles: Styles) -> Result {
+        interaction.touch_enabled = true
+        interaction.hover.enabled = true
         plot.place.all_sides(0)
         center_color = theme_pair("#e5e5ea", "#3a3a3c")?
         palette = [

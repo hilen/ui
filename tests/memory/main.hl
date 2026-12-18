@@ -1,0 +1,15 @@
+import C <usage.h> {
+    live_bytes -> I64
+}
+
+main {
+    views: [ui.View] = []
+    before = live_bytes
+    views.reserve(1000)
+    reserved = live_bytes
+    for i = 0..1000 {
+        views.append(ui.View {})
+    }
+    used = live_bytes
+    print("{views.count} views, {reserved - before} array bytes, {used - reserved} other bytes, {used - before} total bytes")
+}

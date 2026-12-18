@@ -9,9 +9,9 @@ KeyboardView {
                 key = Button {}
                 key.set_text(row.part(i, i).clone())
                 key.set_color(color(1, 1, 1))
-                key.border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
-                key.border_width = 1
-                key.touch_enabled = true
+                key.appearance.border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+                key.appearance.border_width = 1
+                key.interaction.touch_enabled = true
                 buttons.append(key)
             }
         }

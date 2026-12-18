@@ -18,19 +18,24 @@ ColorPicker: View {
 color_slider(slider: Slider, top: F64) {
     slider.set_range(0, 255)
     slider.horizontal = true
-    slider.clips = false
+    slider.appearance.clips = false
     slider.place.frame(120, top, 0, 32)
     slider.place.right = 0
 }
 
 ColorPicker {
+    apply_styles(styles: Styles) -> Result {
+        configure(default_date_style?)
+        Ok
+    }
+
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         place.height = 164
-        clips = false
+        appearance.clips = false
         sample.place.frame(0, 0, 88, 88)
-        sample.radius = 8
-        sample.border_width = 1
+        sample.appearance.radius = 8
+        sample.appearance.border_width = 1
         color_slider(red, 0)
         color_slider(green, 32)
         color_slider(blue, 64)
@@ -42,7 +47,7 @@ ColorPicker {
     configure(style: DateStyle) {
         date_box(code, style, "")
         code.label.size = 14
-        sample.theme_border = Some(style.edge)
+        sample.set_theme_border(style.edge)
         for text in ["R" "G" "B"] {
             name = Label { style: Typography {} size: 13 }
             name.set_text(text.clone())
@@ -56,9 +61,12 @@ ColorPicker {
     add_preset(tint: Color) {
         dot = Container {}
         dot.set_color(tint)
-        dot.radius = 14
-        dot.border_width = 1
-        dot.theme_border = sample.theme_border
+        dot.appearance.radius = 14
+        dot.appearance.border_width = 1
+        sample.border_colors {
+            Some(edge) { dot.set_theme_border(edge) }
+            None {}
+        }
         dot.place.frame(36 * F64(presets.count), 136, 28, 28)
         presets.append(dot)
     }
@@ -73,7 +81,7 @@ ColorPicker {
     }
 
     change(tint: Color) {
-        old = sample.background.bytes.packed
+        old = sample.appearance.background.bytes.packed
         set_value(tint)
         if old != tint.bytes.packed {
             changes.send(tint.bytes.hex_text);
@@ -93,7 +101,7 @@ ColorPicker {
         for i = 0..presets.count {
             if presets[i].bounds.contains(point.x, point.y) {
                 picked = i
-                tint = presets[i].background
+                tint = presets[i].appearance.background
                 change(tint)
                 return true
             }
@@ -106,7 +114,7 @@ ColorPicker {
             Some(value) {
                 hex(value) {
                     Ok(tint) { change(tint) }
-                    Err(_) { code.set_text(sample.background.bytes.hex_text.uppercase) }
+                    Err(_) { code.set_text(sample.appearance.background.bytes.hex_text.uppercase) }
                 }
             }
             None {}

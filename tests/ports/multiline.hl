@@ -52,12 +52,12 @@ test multiline_text_field {
     scene.clear_color = ui.hex("#597c95")?
     scene.check_pixels(embed_text("probes/multiline_text_field-01.txt"))?
     scene.inject_touches("200 200 b\n200 200 e")?
-    expect(scene.root.field.is_selected and scene.root.field.is_placeholding)
+    expect(scene.root.field.interaction.is_selected and scene.root.field.is_placeholding)
     scene.check_pixels(embed_text("probes/multiline_text_field-02.txt"))?
     scene.type_text("first")
     scene.inject_key("Enter")
     scene.type_text("second")
-    expect(scene.root.field.is_selected and scene.root.field.text == "first\nsecond")
+    expect(scene.root.field.interaction.is_selected and scene.root.field.text == "first\nsecond")
     scene.check_pixels(embed_text("probes/multiline_text_field-03.txt"))?
     scene.inject_key("ArrowUp")
     scene.inject_key("Home")
@@ -175,6 +175,6 @@ test multiline_text_field {
     expect(scene.root.field.scrolled_to_caret)
     scene.check_pixels(embed_text("probes/multiline_text_field-15.txt"))?
     scene.inject_key("Escape")
-    expect(not scene.root.field.is_selected and not scene.root.field.text.is_empty)
+    expect(not scene.root.field.interaction.is_selected and not scene.root.field.text.is_empty)
     scene.check_pixels(embed_text("probes/multiline_text_field-16.txt"))?
 }

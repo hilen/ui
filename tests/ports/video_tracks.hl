@@ -20,7 +20,7 @@ TrackPage {
         line.place.height = 40
         state.place.height = 40
         video.place.frame(20, 100, 560, 350)
-        video.image_mode = ui.ImageMode.Fill
+        video.appearance.image_mode = ui.ImageMode.Fill
         video.volume = 0
         video.sound_enabled = true
     }

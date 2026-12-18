@@ -14,8 +14,8 @@ glow_column(title: ui.Label, picture: ui.ImageView, text: ui.Label, x: F64, name
     title.set_text(name)
     title.size = 22
     picture.place.frame(x, 80, 270, 180)
-    picture.border = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
-    picture.border_width = 2
+    picture.appearance.border = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+    picture.appearance.border_width = 2
     effect_label(text, "glow", 90, ui.rect(x, 80, 270, 180))
     text.style.shadow = ui.Shadow { radius: 10 tint: ui.color(0.1, 0.3, 1) }
 }

@@ -55,17 +55,17 @@ test custom_text_field {
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
     scene.root.field.set_text("1.eĘEŠ")
     scene.root.field.set_color(ui.color(1, 1, 0))
-    scene.root.field.border = ui.color(0, 1, 1)
+    scene.root.field.appearance.border = ui.color(0, 1, 1)
     scene.root.field.label.size = 50
-    scene.root.field.radius = 28
-    scene.root.field.border_width = 10
+    scene.root.field.appearance.radius = 28
+    scene.root.field.appearance.border_width = 10
     scene.root.field.place.frame(50, 50, 200, 100)
     scene.check_pixels(embed_text("probes/custom_text_field-01.txt"))?
     scene.inject_touches("193 123 b\n193 123 e")?
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     scene.check_pixels(embed_text("probes/custom_text_field-02.txt"))?
     scene.inject_touches("43 192 b\n43 192 e")?
-    expect(not scene.root.field.is_selected)
+    expect(not scene.root.field.interaction.is_selected)
     scene.check_pixels(embed_text("probes/custom_text_field-03.txt"))?
 }
 
@@ -74,7 +74,7 @@ test text_field_placeholder_color {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
     scene.root.field.set_theme_fill(ui.ThemeColor { light: ui.hex("#f0f2f5")? dark: ui.hex("#31353c")? })
-    scene.root.field.radius = 10
+    scene.root.field.appearance.radius = 10
     scene.root.field.ink = ui.ThemeColor { light: ui.hex("#17191d")? dark: ui.hex("#f2f4f7")? }
     scene.root.field.hint = ui.ThemeColor { light: ui.hex("#8a8f98")? dark: ui.hex("#6f747d")? }
     scene.root.field.placeholder = "Search"
@@ -149,7 +149,7 @@ test text_field_replace_range {
     scene = ui.new_test<EditingExample>("text_field_replace_range", 600, 600, 1)?
     scene.root.title.set_text("field, a part of the text is replaced")
     scene.inject_touches("540 115 b\n540 115 e")?
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     scene.type_text("say hello wold")
     expect(scene.root.field.text == "say hello wold")
     expect(scene.root.field.caret == 14)
@@ -177,7 +177,7 @@ test text_field_insert {
     changes = log.clone()
     scene.root.field.on_change(changes.send(a.clone()))
     scene.inject_touches("540 115 b\n540 115 e")?
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     scene.type_text("ab")
     expect(scene.root.field.text == "ab")
     scene.root.field.insert_text("/tmp/clip.mp4 ")
@@ -189,11 +189,11 @@ test text_field_insert {
     scene.root.state.set_text("changed 4 times, last to: {scene.root.field.text}")
     scene.capture?
     scene.inject_touches("300 540 b\n300 540 e")?
-    expect(not scene.root.field.is_selected)
+    expect(not scene.root.field.interaction.is_selected)
     scene.root.field.insert_text("/tmp/two")
     expect(scene.root.field.text == "ab/tmp/clip.mp4 c/tmp/two")
     expect(log.try_receive.value_or("") == scene.root.field.text)
-    expect(not scene.root.field.is_selected)
+    expect(not scene.root.field.interaction.is_selected)
     scene.root.state.set_text("changed 5 times, last to: {scene.root.field.text}")
     scene.capture?
 }
@@ -206,17 +206,17 @@ test text_field_focus_by_code {
     scene.root.field.set_text("Riga")
     ui.select_view(scene.root, "field")
     scene.root.state.set_text("focus by code, a desktop edits")
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     scene.capture?
     ui.select_view(scene.root, "")
     scene.inject_touches("540 115 b\n540 115 e")?
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     scene.root.state.set_text("a tap edits, a phone opens the keyboard")
     scene.capture?
     scene.inject_touches("300 400 b\n300 400 e")?
-    expect(not scene.root.field.is_selected)
+    expect(not scene.root.field.interaction.is_selected)
     ui.select_view(scene.root, "field")
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     scene.root.state.set_text("focus with keyboard edits everywhere")
     scene.capture?
     ui.select_view(scene.root, "")
@@ -257,7 +257,7 @@ test text_field_theme {
     fill = ui.ThemeColor { light: ui.hex("#f0f2f5")? dark: ui.hex("#31353c")? }
     scene.root.field.set_theme_fill(fill)
     scene.root.field.ink = ui.ThemeColor { light: ui.hex("#17191d")? dark: ui.hex("#f2f4f7")? }
-    scene.root.field.radius = 10
+    scene.root.field.appearance.radius = 10
     scene.root.field.place.frame(20, 20, 300, 44)
     scene.root.field.label.size = 32
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
@@ -265,11 +265,11 @@ test text_field_theme {
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
     ui.set_system_dark(scene.root, false)
     scene.next_frame?
-    expect(scene.root.field.background.bytes.packed == fill.light.bytes.packed)
+    expect(scene.root.field.appearance.background.bytes.packed == fill.light.bytes.packed)
     scene.check_pixels(embed_text("probes/text_field_theme-01.txt"))?
     ui.set_system_dark(scene.root, true)
     scene.next_frame?
-    expect(scene.root.field.background.bytes.packed == fill.dark.bytes.packed)
+    expect(scene.root.field.appearance.background.bytes.packed == fill.dark.bytes.packed)
     scene.check_pixels(embed_text("probes/text_field_theme-02.txt"))?
     ui.set_system_dark(scene.root, false)
 }
@@ -306,7 +306,7 @@ EditingFills: ui.View {
 filled_field(field: ui.TextField, top: F64, tint: ui.ThemeColor) {
     field.place.frame(20, top, 560, 50)
     field.set_theme_fill(tint)
-    field.radius = 8
+    field.appearance.radius = 8
     field.label.size = 24
     field.label.style.alignment = ui.TextAlignment.Center
     field.set_text("Riga")
@@ -326,18 +326,18 @@ test text_field_keeps_color {
     ui.set_system_dark(scene.root, false)
     scene.inject_touches("200 115 b\n200 115 e")?
     scene.next_frame?
-    expect(scene.root.plain.is_selected)
-    expect(scene.root.plain.background.bytes.packed == own.light.bytes.packed)
+    expect(scene.root.plain.interaction.is_selected)
+    expect(scene.root.plain.appearance.background.bytes.packed == own.light.bytes.packed)
     scene.check_pixels(embed_text("probes/text_field_keeps_color-01.txt"))?
     scene.inject_touches("200 235 b\n200 235 e")?
     scene.next_frame?
-    expect(scene.root.chosen.is_selected)
-    expect(scene.root.chosen.background.bytes.packed == edit.light.bytes.packed)
-    expect(scene.root.plain.background.bytes.packed == own.light.bytes.packed)
+    expect(scene.root.chosen.interaction.is_selected)
+    expect(scene.root.chosen.appearance.background.bytes.packed == edit.light.bytes.packed)
+    expect(scene.root.plain.appearance.background.bytes.packed == own.light.bytes.packed)
     scene.check_pixels(embed_text("probes/text_field_keeps_color-02.txt"))?
     scene.inject_touches("300 450 b\n300 450 e")?
-    expect(not scene.root.chosen.is_selected)
-    expect(scene.root.chosen.background.bytes.packed == own.light.bytes.packed)
+    expect(not scene.root.chosen.interaction.is_selected)
+    expect(scene.root.chosen.appearance.background.bytes.packed == own.light.bytes.packed)
 }
 
 ReplaceableField: ui.View {
@@ -360,15 +360,15 @@ test text_field_dropped_while_edited {
     field_title(scene.root.title, "a field removed while it is edited", 60)
     scene.root.add_field?
     scene.inject_touches("300 115 b\n300 115 e")?
-    expect(scene.root.children[0].is_selected)
+    expect(scene.root.children[0].interaction.is_selected)
     ui.remove_subview(scene.root, 0)?
     scene.root.add_field?
     scene.inject_touches("300 115 b\n300 115 e")?
-    expect(scene.root.children[0].is_selected)
+    expect(scene.root.children[0].interaction.is_selected)
     scene.type_text("ok")
-    expect(scene.root.children[0].text == "ok" and scene.root.children[0].is_selected)
+    expect(scene.root.children[0].text == "ok" and scene.root.children[0].interaction.is_selected)
     scene.inject_touches("300 400 b\n300 400 e")?
-    expect(not scene.root.children[0].is_selected)
+    expect(not scene.root.children[0].interaction.is_selected)
 }
 
 test text_field {
@@ -404,7 +404,7 @@ test multiline_field_grows {
     scene.root.field.label.style.multiline = true
     scene.root.field.place.height = 44
     scene.inject_touches("300 112 b\n300 112 e")?
-    expect(scene.root.field.is_selected)
+    expect(scene.root.field.interaction.is_selected)
     lines = ["one" "two" "three" "four" "five" "six"]
     for i = 0..lines.count {
         if i > 0 {
@@ -426,7 +426,7 @@ test multiline_field_grows {
     scene.check_pixels(embed_text("probes/multiline_field_grows-03.txt"))?
     expect(abs(scene.root.field.scroll_y) < 0.5)
     scene.inject_touches("300 540 b\n300 540 e")?
-    expect(not scene.root.field.is_selected)
+    expect(not scene.root.field.interaction.is_selected)
 }
 
 SubmitFields: ui.View {
@@ -489,7 +489,7 @@ test text_field_submit {
     scene.inject_key("Enter")
     scene.next_frame?
     expect(scene.root.submits.count == 1 and scene.root.submits[0] == "Ann")
-    expect(not scene.root.name.is_selected)
+    expect(not scene.root.name.interaction.is_selected)
     scene.check_pixels(embed_text("probes/text_field_submit-02.txt"))?
     ui.select_view(scene.root, "password")
     scene.type_text("key")
@@ -562,9 +562,9 @@ test multiline_submit {
     scene.clear_color = ui.hex("#597c95")?
     scene.inject_touches("200 100 b\n200 100 e")?
     scene.type_text("hi")
-    scene.root.modifiers.shift = true
+    scene.host.modifiers.shift = true
     scene.inject_key("Enter")
-    scene.root.modifiers.shift = false
+    scene.host.modifiers.shift = false
     scene.type_text("there")
     scene.next_frame?
     scene.capture?
@@ -573,7 +573,7 @@ test multiline_submit {
     scene.next_frame?
     scene.capture?
     expect(scene.root.sent.count == 1 and scene.root.sent[0] == "hi\nthere")
-    expect(scene.root.chat.is_selected and scene.root.chat.text.is_empty)
+    expect(scene.root.chat.interaction.is_selected and scene.root.chat.text.is_empty)
     scene.type_text("next")
     scene.inject_key("Enter")
     scene.next_frame?

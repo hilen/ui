@@ -11,7 +11,7 @@ FormLayer {
     open_form(message: Text, width: F64, height: F64, can_cancel: Bool) {
         present(width, height, 0.3, can_cancel)
         card.set_color(ui.color(1, 1, 1))
-        card.radius = 12
+        card.appearance.radius = 12
         title.style = ui.Typography { alignment: ui.TextAlignment.Left }
         title.set_text(message)
         name.hidden = true
@@ -33,7 +33,7 @@ FormLayer {
     cancel_tapped { dismiss() }
     save_tapped { hidden = true }
 
-    list_tapped { picked = list.index_at(pointer_position) }
+    list_tapped { picked = list.index_at(interaction.pointer_position) }
 
     arrange {
         box = card.bounds
@@ -117,7 +117,7 @@ test modal_escape_text_field {
     scene.capture?
     scene.inject_key("Escape")
     scene.next_frame?
-    expect(not scene.root.form.hidden and not scene.root.form.name.is_selected)
+    expect(not scene.root.form.hidden and not scene.root.form.name.interaction.is_selected)
     scene.capture?
     scene.inject_key("Escape")
     scene.next_frame?
@@ -178,8 +178,8 @@ KeyBindingUnderModal {
         counts.set_color(ui.color(0.1, 0.2, 0.4))
         counts.place.frame(20, 520, 560, 60)
         show_counts()
-        keys.add("Escape", ui.Shortcut.Plain, "leave")
-        keys.add("g", ui.Shortcut.Plain, "global")
+        interaction.add_key("Escape", ui.Shortcut.Plain, "leave")
+        interaction.add_key("g", ui.Shortcut.Plain, "global")
     }
 
     show_counts { counts.set_text("screen left: {left}, g key: {global}") }

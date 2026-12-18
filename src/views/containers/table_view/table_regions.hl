@@ -46,7 +46,7 @@ TableView {
             regions[slot].label.set_text_color(region.ink)
             regions[slot].label.set_color(region.background)
             regions[slot].label.size = region.size
-            regions[slot].label.radius = region.radius
+            regions[slot].label.appearance.radius = region.radius
             slot++
         }
         slot

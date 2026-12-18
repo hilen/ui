@@ -11,6 +11,14 @@ TimeField: View {
 }
 
 TimeField {
+    apply_styles(styles: Styles) -> Result {
+        styles.dates {
+            Some(style) { configure(style) }
+            None { configure(default_date_style?) }
+        }
+        Ok
+    }
+
     setup {
         field.place.all_sides(0)
         place.height = 36
@@ -27,7 +35,7 @@ TimeField {
     set_time(hour: I64, minute: I64) {
         value = "{hour / 10}{hour % 10}:{minute / 10}{minute % 10}"
         field.set_text(value.clone())
-        field.theme_border = Some(edge)
+        field.set_theme_border(edge)
     }
 
     update {
@@ -46,7 +54,7 @@ TimeField {
                         return
                     }
                 }
-                field.theme_border = Some(bad)
+                field.set_theme_border(bad)
             }
             None {}
         }

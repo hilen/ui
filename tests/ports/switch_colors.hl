@@ -46,7 +46,7 @@ test switch_colors {
     scene.root.colors.knob_color = ui.fixed_color(ui.hex("#f3dcb0")?)
     scene.root.colors.refresh()
     switch_images(scene.root.pictures)?
-    scene.root.pictures.knob.shadow.radius = 0
+    scene.root.pictures.knob.appearance.shadow!.radius = 0
     switch_images(scene.root.big)?
     scene.root.big.knob_inset = -5
     scene.check_pixels(embed_text("probes/switch_colors-01.txt"))?

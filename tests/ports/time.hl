@@ -70,13 +70,13 @@ EvenFrameTime {
         second.seen = []
         first.moving = true
         second.moving = true
-        first.keep_frames = true
+        first.set_keep_frames(true)
     }
 
     stop {
         first.moving = false
         second.moving = false
-        first.keep_frames = false
+        first.set_keep_frames(false)
     }
 }
 
@@ -85,11 +85,11 @@ test even_frame_time {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.first.set_color(ui.hex("#00daff")?)
     scene.root.second.set_color(ui.hex("#ffcb00")?)
-    scene.root.start(scene.clock.seconds, true)
+    scene.root.start(scene.host.clock.seconds, true)
     scene.root.state.set_text("real time, both boxes read the same time")
     while scene.root.second.seen.count < 30 {
         scene.next_frame?
-        expect(scene.clock.frames < 100000)
+        expect(scene.host.clock.frames < 100000)
     }
     scene.root.stop()
     expect(scene.root.first.seen.count == scene.root.second.seen.count)
@@ -106,23 +106,23 @@ test even_frame_time {
     }
     expect(scene.root.first.seen[29].frame > scene.root.first.seen[0].frame)
     scene.capture?
-    scene.clock.enter_stepped()
-    scene.root.start(scene.clock.seconds, false)
+    scene.host.clock.enter_stepped()
+    scene.root.start(scene.host.clock.seconds, false)
     scene.root.state.set_text("frame stepped time, 5 points in every frame")
-    previous = scene.clock.seconds
+    previous = scene.host.clock.seconds
     x = 20.0
     for i = 0..30 {
         scene.step_frames(1)?
-        expect(abs(scene.clock.seconds - previous - 1.0 / 60) < 0.000000001)
+        expect(abs(scene.host.clock.seconds - previous - 1.0 / 60) < 0.000000001)
         first = scene.root.first.bounds.left
         expect(first == scene.root.second.bounds.left)
         expect(abs(first - x - 5) < 0.001)
-        previous = scene.clock.seconds
+        previous = scene.host.clock.seconds
         x = first
     }
     scene.capture?
     scene.root.stop()
-    scene.clock.exit_stepped()
-    lag = ui.monotonic - scene.clock.seconds
+    scene.host.clock.exit_stepped()
+    lag = ui.monotonic - scene.host.clock.seconds
     expect(lag >= -0.05 and lag < 0.1)
 }

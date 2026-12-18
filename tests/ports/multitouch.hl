@@ -10,13 +10,13 @@ fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
         top = F64(i) * 88
         card = ui.Container {}
         card.place.frame(8, top, 304, 84)
-        card.radius = 10
+        card.appearance.radius = 10
         card.set_color(if i % 2 == 0 { ui.color(1, 1, 1) } else { ui.color(0.95, 0.95, 0.98) })
         scroll.content.items.append(card)
         avatar = ui.Container {}
         avatar.place.frame(22, top + 14, 56, 56)
         avatar.set_color(accent)
-        avatar.radius = 12
+        avatar.appearance.radius = 12
         scroll.content.items.append(avatar)
         title = ui.Label {}
         title.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -36,7 +36,7 @@ fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
         badge.set_text("{i}")
         badge.place.frame(252, top + 29, 46, 26)
         badge.set_color(accent)
-        badge.radius = 13
+        badge.appearance.radius = 13
         scroll.content.labels.append(badge)
         divider = ui.Container {}
         divider.set_color(ui.color(0.85, 0.85, 0.88))

@@ -83,6 +83,7 @@ void hl_canvas_clear(HlCanvas canvas, double w, double h);
 bool hl_canvas_matches(HlCanvas first, HlCanvas second);
 bool hl_canvas_png(HlCanvas canvas, const char *path, int32_t x, int32_t y);
 const char *hl_preview_error(void);
+bool hl_preview_probe(int32_t x, int32_t y, int32_t color);
 bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause);
 bool hl_defer_failure(void);
 typedef void *HlImage;

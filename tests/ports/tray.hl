@@ -14,7 +14,7 @@ TrayPage {
     configure(green: Bool) {
         target.set_color(if green { ui.color(0, 1, 0) } else { ui.color(0, 0, 231.0 / 255) })
         target.place.frame(20, 20, 100, 40)
-        target.touch_enabled = not green
+        target.interaction.touch_enabled = not green
         if green {
             name.set_text("open panel")
             name.size = 32

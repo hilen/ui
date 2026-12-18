@@ -13,7 +13,7 @@ HintPage {
 
 test tooltip_hover {
     scene = ui.new_test<HintPage>("tooltip_hover", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.probe_count = 160
     blue = ui.hex("#0000e7")?
@@ -36,7 +36,7 @@ test tooltip_hover {
     scene.root.corner.place.frame(540, 540, 60, 60)
     scene.root.corner.set_tooltip("Edge case")
     scene.clear_hover_state()
-    expect(scene.root.first.tooltip == "Full sha 2894b7b7")
+    expect(scene.root.first.identity.tooltip == "Full sha 2894b7b7")
     scene.inject_touches("60 50 m")?
     expect(not scene.root.tip.shown)
     scene.step_frames(32)?
@@ -71,7 +71,7 @@ test tooltip_hover {
 
 test tooltip_long_press {
     scene = ui.new_test<HintPage>("tooltip_long_press", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.probe_count = 160
     scene.root.first.set_color(ui.hex("#0000e7")?)
@@ -80,7 +80,7 @@ test tooltip_long_press {
     scene.root.plain.set_color(ui.color(0, 1, 0))
     scene.root.plain.place.frame(20, 120, 120, 60)
     scene.root.plain.set_tooltip("Never shown by a hold")
-    scene.root.plain.touch_enabled = true
+    scene.root.plain.interaction.touch_enabled = true
     scene.inject_touches("60 50 b")?
     scene.step_frames(32)?
     scene.inject_touches("60 50 e")?
@@ -122,7 +122,7 @@ rest_hint(scene: T, x: I64, y: I64, message: Text) -> Result {
 
 test tooltip_above_view {
     scene = ui.new_test<HintBounds>("tooltip_above_view", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.set_color(ui.hex("#f4f5f7")?)
     tool_caption(scene.root.status, "pointer away", 8, ui.fixed_color(ui.hex("#20232a")?))
     scene.root.status.place.width = 380
@@ -131,7 +131,7 @@ test tooltip_above_view {
     scene.root.add("full height", "No room above either", ui.hex("#b8e0c0")?, ui.rect(420, 0, 90, 600))
     scene.root.add("corner", "Settings", ui.hex("#e8c0d0")?, ui.rect(540, 576, 60, 24))
     scene.root.marker.set_color(ui.hex("#e11d48")?)
-    scene.root.marker.radius = 4
+    scene.root.marker.appearance.radius = 4
     scene.root.marker.hidden = true
     scene.clear_hover_state()
     scene.inject_touches("300 200 m")?
@@ -169,7 +169,7 @@ HiddenTooltip: ui.View {
 
 test tooltip_hidden {
     scene = ui.new_test<HiddenTooltip>("tooltip_hidden", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.behind.set_color(ui.color(0, 1, 0))
     scene.root.behind.place.frame(20, 20, 400, 300)
@@ -184,12 +184,12 @@ test tooltip_hidden {
     scene.clear_hover_state()
     scene.inject_touches("150 100 m")?
     scene.step_frames(32)?
-    expect(scene.root.tip.shown and scene.root.panel.row.hover.within)
+    expect(scene.root.tip.shown and scene.root.panel.row.interaction.hover.within)
     scene.capture?
     scene.root.panel.hidden = true
     scene.next_frame?
     expect(not scene.root.tip.shown)
-    expect(not scene.root.panel.row.hover.within and scene.root.behind.hover.within)
+    expect(not scene.root.panel.row.interaction.hover.within and scene.root.behind.interaction.hover.within)
     scene.capture?
     scene.step_frames(32)?
     expect(scene.root.tip.shown and scene.root.tip.bubble.title == "Behind")
@@ -207,7 +207,7 @@ HoverScroll: ui.View {
 HoverScroll {
     arrange {
         for i = 0..scroll.content.labels.count {
-            if scroll.content.labels[i].hover.inside {
+            if scroll.content.labels[i].interaction.hover.inside {
                 scroll.content.labels[i].set_color(ui.color(0, 1, 0))
             } else {
                 scroll.content.labels[i].set_color(ui.color(0, 0, 231.0 / 255))
@@ -218,7 +218,7 @@ HoverScroll {
 
 test hover_scroll {
     scene = ui.new_test<HoverScroll>("hover_scroll", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.scroll.set_color(ui.hex("#bcbcbc")?)
     scene.root.scroll.place.frame(20, 20, 560, 240)
@@ -229,17 +229,17 @@ test hover_scroll {
     }
     scene.root.marker.place.frame(140, 50, 20, 20)
     scene.root.marker.set_color(ui.color(0, 0, 0))
-    scene.root.marker.border = ui.color(1, 1, 1)
-    scene.root.marker.border_width = 3
+    scene.root.marker.appearance.border = ui.color(1, 1, 1)
+    scene.root.marker.appearance.border_width = 3
     scene.clear_hover_state()
     scene.inject_touches("150 60 m")?
     scene.step_frames(32)?
-    expect(scene.root.scroll.content.labels[0].hover.inside)
+    expect(scene.root.scroll.content.labels[0].interaction.hover.inside)
     expect(scene.root.tip.shown)
     scene.capture?
     scene.inject_wheel(0, -80)
     scene.step_frames(2)?
-    expect(scene.root.scroll.content.labels[1].hover.inside)
+    expect(scene.root.scroll.content.labels[1].interaction.hover.inside)
     expect(not scene.root.tip.shown)
     scene.capture?
     scene.step_frames(32)?
@@ -261,9 +261,9 @@ RingTips {
     setup {
         title.place.frame(10, 10, 580, 40)
         date.size = 18
-        date.radius = 10
+        date.appearance.radius = 10
         date.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
-        date.touch_enabled = true
+        date.interaction.touch_enabled = true
         state.set_text("no tooltip")
         state.place.frame(10, 550, 580, 40)
     }
@@ -277,9 +277,9 @@ RingTips {
             return false
         }
         if ring.index == 0 {
-            tip.focus_hint(date.tooltip.clone(), date.bounds)
+            tip.focus_hint(date.identity.tooltip.clone(), date.bounds)
         } else {
-            tip.focus_hint(plain.tooltip.clone(), plain.bounds)
+            tip.focus_hint(plain.identity.tooltip.clone(), plain.bounds)
         }
         true
     }
@@ -287,7 +287,7 @@ RingTips {
 
 test key_focus_tooltip {
     scene = ui.new_test<RingTips>("key_focus_tooltip", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.title.set_text("the ring shows the tooltip of its view")
     scene.root.date.set_text("3 hours ago, has a tooltip")
@@ -295,7 +295,7 @@ test key_focus_tooltip {
     scene.root.date.set_tooltip("2026-11-02 14:05 UTC")
     scene.root.plain.set_text("no tooltip")
     scene.root.plain.size = 18
-    scene.root.plain.radius = 10
+    scene.root.plain.appearance.radius = 10
     scene.root.plain.set_color(ui.hex("#f0d060")?)
     scene.root.plain.place.frame(320, 120, 240, 60)
     scene.next_frame?
@@ -322,7 +322,7 @@ test key_focus_tooltip {
 
 test key_focus_tooltip_above {
     scene = ui.new_test<RingTips>("key_focus_tooltip_above", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.title.set_text("no room below, the tooltip goes above")
     scene.root.state.place.top = 60

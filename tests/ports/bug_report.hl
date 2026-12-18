@@ -48,7 +48,7 @@ test bug_report_dialog {
     scene.inject_touches("34 489 b\n34 489 e")?
     ui.select_view(scene.root, "dialog.form.email")
     scene.inject_key("Tab")
-    expect(scene.root.dialog.form.description.is_selected)
+    expect(scene.root.dialog.form.description.interaction.is_selected)
     ui.select_view(scene.root, "")
     expect(scene.root.dialog.form.attach_keys.on)
     scene.root.dialog.form.email.set_text("test@example.com")

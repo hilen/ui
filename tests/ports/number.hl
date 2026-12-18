@@ -35,10 +35,10 @@ NumberValue {
         stepper.set_min(9)
         stepper.maximum = 12
         stepper.set_value(10)
-        stepper.radius = 8
-        stepper.border_width = 1
-        stepper.border = ui.color(0.8, 0.84, 0.9)
-        stepper.separator.set_color(stepper.border)
+        stepper.appearance.radius = 8
+        stepper.appearance.border_width = 1
+        stepper.appearance.border = ui.color(0.8, 0.84, 0.9)
+        stepper.separator.set_color(stepper.appearance.border)
         status.place.frame(20, 200, 560, 40)
         status.set_text("stepper at 10")
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -123,10 +123,10 @@ prepare_stepper(control: ui.NumberView, label: ui.Label, x: F64) -> Result {
     control.set_chevrons?
     control.separator.set_color(ui.color(0.8, 0.84, 0.9))
     control.set_bevel(ui.color(1, 1, 1), ui.color(0.88, 0.91, 0.95))
-    control.radius = 12
-    control.border_width = 1
-    control.border = ui.color(0.8, 0.84, 0.9)
-    control.shadow = ui.Shadow { y: 2 radius: 6 tint: ui.color(0, 0, 0).with_alpha(0.25) }
+    control.appearance.radius = 12
+    control.appearance.border_width = 1
+    control.appearance.border = ui.color(0.8, 0.84, 0.9)
+    control.set_shadow(ui.Shadow { y: 2 radius: 6 tint: ui.color(0, 0, 0).with_alpha(0.25) })
     label.style = ui.Typography { ink: ui.rgb(26, 31, 43) }
     label.size = 22
     label.place.frame(x, 130, 100, 50)

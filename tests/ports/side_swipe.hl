@@ -199,7 +199,7 @@ wait_slide(scene: T, count: I64) -> Result {
 
 test side_swipe_slide {
     scene = ui.new_test<SlideExample>("side_swipe_slide", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.capture?
     scene.inject_touches(side_drag(400, 500, 100, 10, true))?
     wait_slide(scene, 1)?

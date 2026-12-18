@@ -9,7 +9,7 @@ PickerPage {
         open_button.set_text("Pick a folder")
         open_button.size = 16
         open_button.set_color(ui.color(217.0 / 255, 230.0 / 255, 1))
-        open_button.radius = 6
+        open_button.appearance.radius = 6
         open_button.place.frame(20, 4, 160, 30)
         status.set_text("no dialog was open yet")
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -49,11 +49,11 @@ picker_tap(scene: T, box: ui.Frame) -> Result {
 test file_browser_modal {
     scene = ui.new_test<PickerPage>("file_browser_modal", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.next_frame?
     open_picker(scene)?
     layers = ui.touch_layers(scene.root)
-    expect(layers.count == 2 and layers[1][0] == "Layer: FilePicker" and scene.root.picker.modal)
+    expect(layers.count == 2 and layers[1][0] == "Layer: FilePicker" and scene.root.picker.interaction.modal)
     frame = scene.root.picker.card.bounds
     expect(frame.width == 568 and frame.height == 520)
     scene.check_pixels(embed_text("probes/file_browser_modal-01.txt"))?

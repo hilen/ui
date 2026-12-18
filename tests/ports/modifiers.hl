@@ -23,14 +23,14 @@ KeymapAlt {
             rows.append(row)
         }
         show()
-        keys.add("n", ui.Shortcut.Plain, "plain")
-        keys.add("n", ui.Shortcut.Alt, "alt")
-        keys.add("n", ui.Shortcut.AltShift, "alt_shift")
-        keys.add("m", ui.Shortcut.App, "app")
-        keys.take("t", ui.Shortcut.Alt, "taken")
-        keys.take("ArrowLeft", ui.Shortcut.Alt, "taken")
-        keys.take("d", ui.Shortcut.Alt, "declined")
-        keys.add("p", ui.Shortcut.Alt, "passed")
+        interaction.add_key("n", ui.Shortcut.Plain, "plain")
+        interaction.add_key("n", ui.Shortcut.Alt, "alt")
+        interaction.add_key("n", ui.Shortcut.AltShift, "alt_shift")
+        interaction.add_key("m", ui.Shortcut.App, "app")
+        interaction.take_key("t", ui.Shortcut.Alt, "taken")
+        interaction.take_key("ArrowLeft", ui.Shortcut.Alt, "taken")
+        interaction.take_key("d", ui.Shortcut.Alt, "declined")
+        interaction.add_key("p", ui.Shortcut.Alt, "passed")
     }
 
     show {
@@ -147,7 +147,7 @@ CommandHeld {
     }
 
     target_tapped {
-        if modifiers.command {
+        if identity.window.modifiers.command {
             command++
         } else {
             plain++

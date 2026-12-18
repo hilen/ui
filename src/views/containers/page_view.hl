@@ -41,7 +41,7 @@ PageView: View {
 }
 
 PageView {
-    setup { touch_enabled = true }
+    setup { interaction.touch_enabled = true }
 
     set_source(total: I64, make: I64 -> Page) {
         clear()

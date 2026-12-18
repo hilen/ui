@@ -14,7 +14,7 @@ QrCodeView: View {
 QrCodeView {
     setup {
         set_color(color(1, 1, 1))
-        image_mode = ImageMode.AspectFit
+        appearance.image_mode = ImageMode.AspectFit
     }
 
     set_text(value: Text) -> Result {

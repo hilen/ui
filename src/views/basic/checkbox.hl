@@ -23,12 +23,12 @@ CheckBox: View {
 
 CheckBox {
     setup {
-        touch_enabled = true
-        border_width = 2
-        radius = 10
-        dot.radius = 4
-        dot.border_width = 1.3
-        dot.border = color(231.0 / 255, 231.0 / 255, 231.0 / 255)
+        interaction.touch_enabled = true
+        appearance.border_width = 2
+        appearance.radius = 10
+        dot.appearance.radius = 4
+        dot.appearance.border_width = 1.3
+        dot.appearance.border = color(231.0 / 255, 231.0 / 255, 231.0 / 255)
         set_on(false)
     }
 
@@ -76,7 +76,7 @@ CheckBox {
         set_theme_fill(palette.fill)
         set_theme_border(palette.edge)
         dot.set_theme_fill(palette.mark)
-        check.theme_icon = Some(palette.mark)
+        check.set_icon_tint(palette.mark)
         dot.hidden = not on or checked_mark
         check.hidden = not on or not checked_mark
     }

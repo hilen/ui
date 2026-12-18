@@ -32,8 +32,8 @@ BarChart {
         for i = 0..values.count {
             y = F64(i) * 36
             share = if limit > 0 { min(1.0, max(0.0, values[i].value / limit)) } else { 0.0 }
-            tracks.append(Container { bounds: rect(name_width + 8, y + 6, width, 16) radius: 4 background: track })
-            bars.append(Container { bounds: rect(name_width + 8, y + 6, width * share, 16) radius: 4 background: fill })
+            tracks.append(Container { bounds: rect(name_width + 8, y + 6, width, 16) appearance: ViewAppearance { radius: 4 background: track } })
+            bars.append(Container { bounds: rect(name_width + 8, y + 6, width * share, 16) appearance: ViewAppearance { radius: 4 background: fill } })
             labels.append(chart_label(values[i].name.clone(), rect(0, y, name_width, 28), 14, TextAlignment.Left, ink))
             labels.append(chart_label(values[i].display.clone(), rect(bounds.width - 72, y, 72, 28), 14, TextAlignment.Right, ink))
         }

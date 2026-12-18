@@ -28,9 +28,9 @@ CompletionList: View {
 CompletionList {
     setup {
         hidden = true
-        radius = 6
-        border_width = 1
-        shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        appearance.radius = 6
+        appearance.border_width = 1
+        set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         style_scroll_bar(bar)
     }
 
@@ -123,12 +123,12 @@ EditorFloat: View {
 
 EditorFloat {
     setup {
-        clips = false
+        appearance.clips = false
         hidden = true
         panel.hidden = true
         note.hidden = true
         scroll.hidden = true
-        scroll.hover.enabled = true
+        scroll.interaction.hover.enabled = true
     }
 
     frame -> Frame {
@@ -227,7 +227,7 @@ CodeEditor {
     layout_floats {
         panel = not floating.panel.hidden or not floating.list.hidden or not floating.scroll.hidden
         floating.hidden = not panel and not floating.has_note
-        clips = floating.hidden
+        appearance.clips = floating.hidden
         if floating.hidden { return }
         floating.bounds = rect(0, 0, bounds.width, bounds.height)
         if panel {

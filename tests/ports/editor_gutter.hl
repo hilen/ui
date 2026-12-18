@@ -99,7 +99,7 @@ test code_editor_gutter_icon {
     selection_click(scene, first)?
     scene.next_frame?
     expect(scene.root.pressed.count == 1 and scene.root.pressed[0] == 3)
-    expect(scene.root.editor.cursor.line == 1 and scene.root.editor.cursor.byte == 4 and scene.root.editor.is_selected)
+    expect(scene.root.editor.cursor.line == 1 and scene.root.editor.cursor.byte == 4 and scene.root.editor.interaction.is_selected)
     scene.root.status.set_text("a press on the green icon lit line 4, the caret stays after size on line 2")
     scene.next_frame?
     scene.check_pixels(embed_text("probes/code_editor_gutter_icon-pressed.txt"))?
@@ -156,7 +156,7 @@ gutter_pointer(scene: T, p: ui.Point, event: Text) -> Result {
 
 test code_editor_gutter_icon_hover {
     scene = ui.new_test<GutterPage>("code_editor_gutter_icon_hover", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.probe_count = 64
     scene.root.configure(false)?
     scene.clear_hover_state()

@@ -1,0 +1,57 @@
+TapHandlers {
+    actions: [Point -> Bool]
+}
+
+ViewInteraction {
+    modal: Bool = false
+    taps: Heap<TapHandlers>? = None
+    touch_time: F64 = 0
+    touch_enabled: Bool = false
+    high_priority: Bool = false
+    is_selected: Bool = false
+    keeps_selection: Bool = false
+    hover: Hover = Hover {}
+    pointer_position: Point = Point {}
+    keys: Heap<Keymap>? = None
+}
+
+View {
+    on_tap(action: Point -> Bool) {
+        interaction.touch_time = monotonic
+        interaction.taps {
+            Some(handlers) { handlers.actions.append(action) }
+            None { interaction.taps = Some(Heap.new(TapHandlers { actions: [action] })) }
+        }
+        interaction.touch_enabled = true
+    }
+
+    disable_touch {
+        interaction.touch_enabled = false
+        interaction.touch_time = 0
+        interaction.taps = None
+    }
+
+    has_taps -> Bool = interaction.taps {
+        Some(_) true
+        None false
+    }
+
+    fire_tap(point: Point) -> Bool = interaction.taps {
+        Some(handlers) {
+            for action in handlers.actions {
+                action(point)
+            }
+            true
+        }
+        None false
+    }
+
+    set_tooltip(text: Text) {
+        identity.tooltip = text
+        interaction.hover.enabled = true
+    }
+
+    set_hovered(value: Bool) { interaction.hover.inside = value }
+
+    set_within(value: Bool) { interaction.hover.within = value }
+}

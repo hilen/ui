@@ -1,4 +1,6 @@
-ImageView: View {}
+ImageView: View {
+    image_cut: ImageCut? = None
+}
 
 ImageView {
     set_cut(axis: CutAxis, start: F64, end: F64) {

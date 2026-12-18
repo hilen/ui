@@ -7,21 +7,21 @@ PositionView: View {
 
 PositionView {
     setup {
-        clips = false
+        appearance.clips = false
         place.frame(0, 0, 250, 50)
         dot.set_color(color(0, 0, 0))
         dot.place.frame(-5, -5, 10, 10)
         label.style = Typography {}
         label.set_text("Move me")
         label.place.all_sides(0)
-        label.touch_enabled = true
+        label.interaction.touch_enabled = true
     }
 
-    label_pressed { origin = pointer_position.clone() }
+    label_pressed { origin = interaction.pointer_position.clone() }
 
     label_moved {
-        x = bounds.left + pointer_position.x - origin.x
-        y = bounds.top + pointer_position.y - origin.y
+        x = bounds.left + interaction.pointer_position.x - origin.x
+        y = bounds.top + interaction.pointer_position.y - origin.y
         position = Point { x: x y: y }
         place.left = x
         place.top = y

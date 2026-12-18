@@ -198,7 +198,7 @@ test slider_thumb_inside {
     scene.root.control.thumb_inside = true
     scene.root.control.track_thickness = 28
     scene.root.control.thumb_radius = 10
-    scene.root.control.thumb.shadow = ui.Shadow {}
+    scene.root.control.thumb.set_shadow(ui.Shadow {})
     scene.root.control.set_color(ui.Color {})
     scene.root.label.hidden = true
     scene.next_frame?

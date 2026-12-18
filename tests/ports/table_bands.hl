@@ -167,7 +167,7 @@ OverlayCard {
         hidden = true
         place.all_sides(0)
         set_color(ui.color(0, 0, 0).with_alpha(0.85))
-        card.radius = 16
+        card.appearance.radius = 16
         card.place.center(360, 160, 0)
         text.style = ui.Typography {}
         text.size = 28
@@ -205,7 +205,7 @@ ButtonsOnTableView: ui.View {
 
 ButtonsOnTableView {
     table_tapped {
-        i = table.index_at(pointer_position)
+        i = table.index_at(interaction.pointer_position)
         if i >= 0 {
             events.send("cell_selected: {i}");
         }

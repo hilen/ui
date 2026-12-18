@@ -5,7 +5,7 @@ HoverRow: ui.View {
 
 HoverRow {
     setup {
-        hover.enabled = true
+        interaction.hover.enabled = true
         caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
         caption.place.frame(20, 0, 200, 0)
         caption.place.bottom = 0
@@ -14,7 +14,7 @@ HoverRow {
         add.place.right = 20
         add.set_text("Add")
         add.style = ui.Typography { alignment: ui.TextAlignment.Left }
-        add.hover.enabled = true
+        add.interaction.hover.enabled = true
         within(false)
     }
 
@@ -92,12 +92,12 @@ test hover_within {
     scene.root.caption.set_text("")
     expect(hover_log(scene, 150, 90)? == "first row in")
     expect(hover_log(scene, 480, 90)? == "first row in")
-    expect(scene.root.first.hover.within)
+    expect(scene.root.first.interaction.hover.within)
     expect(hover_log(scene, 150, 90)? == "first row in")
     hover_log(scene, 480, 90)?
     expect(hover_log(scene, 480, 210)? == "first row in, first row out, second row in")
     expect(hover_log(scene, 300, 450)? == "first row in, first row out, second row in, second row out")
-    expect(not scene.root.first.hover.within and not scene.root.second.hover.within)
+    expect(not scene.root.first.interaction.hover.within and not scene.root.second.interaction.hover.within)
     scene.clear_hover_state()
 }
 
@@ -115,9 +115,9 @@ FrontRow {
         button.place.right = 20
         button.set_text("button")
         button.style = ui.Typography { alignment: ui.TextAlignment.Left }
-        button.hover.enabled = true
+        button.interaction.hover.enabled = true
         button.set_color(ui.color(1, 0, 0))
-        hover.enabled = true
+        interaction.hover.enabled = true
         set_color(ui.color(0, 0, 231.0 / 255))
     }
 
@@ -140,7 +140,7 @@ HoverViewport {
         clipped.place.frame(0, 80, 560, 160)
         clipped.caption.set_text("clipped row, its lower half is hidden")
         clipped.caption.place.frame(0, 0, 560, 80)
-        clipped.hover.enabled = true
+        clipped.interaction.hover.enabled = true
         clipped.set_color(ui.color(0, 0, 231.0 / 255))
         filler.place.frame(0, 400, 1, 1)
     }

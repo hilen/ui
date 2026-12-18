@@ -12,9 +12,9 @@ editor_box(title: Text, fill: ui.Color, edge: ui.Color) -> ui.Label {
     label = ui.Label { size: 14 style: ui.Typography {} }
     label.set_text(title)
     label.set_color(fill)
-    label.radius = 6
-    label.border = edge
-    label.border_width = 1
+    label.appearance.radius = 6
+    label.appearance.border = edge
+    label.appearance.border_width = 1
     label
 }
 
@@ -52,7 +52,7 @@ test code_editor_completions {
     scene.next_frame?
     scene.inject_key("ArrowUp")
     scene.inject_key("Escape")
-    expect(events.try_receive.value_or(picked) == 1 and scene.root.editor.floating.list.hidden and scene.root.editor.is_selected)
+    expect(events.try_receive.value_or(picked) == 1 and scene.root.editor.floating.list.hidden and scene.root.editor.interaction.is_selected)
     scene.root.editor.show_panel(ui.code_pos(3, 7), yellow_box("module plate()")?, 200, 36)
     scene.root.status.set_text("Enter picked the second row and Escape closed a second list, both with no change of the code. Now a yellow note of the app floats under plate in line 4")
     scene.next_frame?
@@ -226,10 +226,10 @@ test code_editor_note {
     editor_click(scene, 11, 5)?
     scene.root.editor.show_note(ui.code_pos(11, 0), yellow_box("note: plate()")?, 220, 30)
     scene.inject_key("Escape")
-    expect(not scene.root.editor.floating.has_note and scene.root.editor.is_selected)
+    expect(not scene.root.editor.floating.has_note and scene.root.editor.interaction.is_selected)
     scene.root.editor.show_note(ui.code_pos(11, 0), yellow_box("note: plate()")?, 220, 30)
     scene.inject_key("Escape")
     scene.inject_key("Escape")
-    expect(not scene.root.editor.floating.has_note and not scene.root.editor.is_selected)
+    expect(not scene.root.editor.floating.has_note and not scene.root.editor.interaction.is_selected)
     editor_status(scene, "a press gave the editor the keys: Escape closed a note and left the keys, a second Escape on a new note closed it, a third one ended the editing")?
 }

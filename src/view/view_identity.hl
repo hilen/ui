@@ -4,8 +4,11 @@ TextClipboard {
 }
 
 ViewIdentity {
-    clipboard: TextClipboard = TextClipboard {}
-    range: LabelRange = LabelRange {}
+    view_label: Text = ""
+    accessibility_label: Text? = None
+    tooltip: Text = ""
+    owner: Heap<WindowState>? = None
+    window: Weak<WindowState> = Weak.empty
     link: Text = ""
     attached: Bool = true
 }
@@ -21,13 +24,14 @@ InspectResponse {
 }
 
 inspect_view(root: T, command: InspectorCommand) -> InspectResponse {
+    root.ensure_window()
     command {
         Pause {
-            root.paused = true
+            root.identity.window.paused = true
             return Paused(render_frame)
         }
         Resume {
-            root.paused = false
+            root.identity.window.paused = false
             return Resumed
         }
     }

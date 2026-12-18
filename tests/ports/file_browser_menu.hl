@@ -21,7 +21,7 @@ BrowserActions {
         counter.hidden = true
     }
 
-    browser_secondary { browser.show_menu(menu, pointer_position) }
+    browser_secondary { browser.show_menu(menu, interaction.pointer_position) }
 
     picked = browser.selection.join(", ")
 
@@ -83,7 +83,7 @@ browser_empty(scene: T, right: Bool) -> Result {
 test file_browser_selection_event {
     scene = ui.new_test<BrowserActions>("file_browser_selection_event", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 0, 600, 520)
     scene.root.status.place.frame(12, 520, 576, 40)
     scene.root.status.set_text("picked:")
@@ -158,7 +158,7 @@ browser_name(scene: T, suffix: Text) -> Result {
 test file_browser_menu {
     scene = ui.new_test<BrowserActions>("file_browser_menu", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.source.writable = true
     scene.root.browser.extra_items = [ui.MenuItem { title: "Copy Path" action: "copy" }]
     scene.next_frame?

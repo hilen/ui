@@ -32,7 +32,7 @@ add_picture(page: RectOverPicture, column: I64, x: F64, y: F64) -> Result {
         page.images.append(photo)
     } else if column == 1 {
         ramp = ui.create<ui.Container>()?
-        ramp.gradient = Some(ui.Gradient { start: tint end: tint })
+        ramp.set_gradient(ui.Gradient { start: tint end: tint })
         ramp.place.frame(x, y, 150, 150)
         page.ramps.append(ramp)
     } else {
@@ -90,7 +90,7 @@ test rect_over_picture {
             inset = 45 + F64(row) * 0.5
             front.place.frame(x + inset, y + inset, 60, 60)
             if row == 0 {
-                front.radius = 30
+                front.appearance.radius = 30
             }
             scene.root.shapes.append(front)
         }

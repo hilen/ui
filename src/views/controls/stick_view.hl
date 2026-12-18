@@ -9,9 +9,15 @@ StickView: View {
 }
 
 StickView {
+    apply_styles(styles: Styles) -> Result {
+        base.set_image(image(embed_bytes("../../../icons/joystick.png"))?)
+        knob.set_image(image(embed_bytes("../../../icons/handle.png"))?)
+        Ok
+    }
+
     setup {
-        touch_enabled = true
-        clips = false
+        interaction.touch_enabled = true
+        appearance.clips = false
         base.place.all_sides(0)
     }
 

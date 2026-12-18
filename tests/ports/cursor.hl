@@ -4,7 +4,7 @@ CursorCapture: ui.View {
 }
 
 CursorCapture {
-    setup { keys.add("Escape", ui.Shortcut.Plain, "escape") }
+    setup { interaction.add_key("Escape", ui.Shortcut.Plain, "escape") }
     capture_changed(value: Bool) { captures.append(value) }
 
     key_action(action: Text) -> Bool {
@@ -21,7 +21,7 @@ CursorCapture {
         if count > 1 and captures[1] {
             return false
         }
-        mouse.captured == captured and captures.count == count and escapes == expected
+        identity.window.mouse.captured == captured and captures.count == count and escapes == expected
     }
 }
 
@@ -35,21 +35,21 @@ check_motion(point: ui.Point, x: F64, y: F64) -> Result {
 test cursor_capture {
     scene = ui.new_test<CursorCapture>("cursor_capture", 600, 600, 1)?
     expect(scene.root.state(false, 0, 0))
-    scene.root.mouse.move_by(10, -4)
-    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    scene.host.mouse.move_by(10, -4)
+    check_motion(scene.host.mouse.take_motion, 0, 0)?
     ui.capture_mouse(scene.root, true)
     expect(scene.root.state(true, 1, 0))
     ui.capture_mouse(scene.root, true)
     expect(scene.root.state(true, 1, 0))
-    scene.root.mouse.move_by(10, -4)
-    scene.root.mouse.move_by(5, 5)
-    check_motion(scene.root.mouse.take_motion, 15, 1)?
-    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    scene.host.mouse.move_by(10, -4)
+    scene.host.mouse.move_by(5, 5)
+    check_motion(scene.host.mouse.take_motion, 15, 1)?
+    check_motion(scene.host.mouse.take_motion, 0, 0)?
     scene.inject_key("Escape")
     expect(scene.root.state(false, 2, 0))
-    check_motion(scene.root.mouse.take_motion, 0, 0)?
-    scene.root.mouse.move_by(10, -4)
-    check_motion(scene.root.mouse.take_motion, 0, 0)?
+    check_motion(scene.host.mouse.take_motion, 0, 0)?
+    scene.host.mouse.move_by(10, -4)
+    check_motion(scene.host.mouse.take_motion, 0, 0)?
     scene.inject_key("Escape")
     expect(scene.root.state(false, 2, 1))
     ui.capture_mouse(scene.root, false)
@@ -73,8 +73,8 @@ CursorHidden {
     }
 
     matches(hide: Bool, capture: Bool) -> Bool {
-        state.set_text("hidden: {mouse.hidden}, captured: {mouse.captured}")
-        mouse.hidden == hide and mouse.captured == capture
+        state.set_text("hidden: {identity.window.mouse.hidden}, captured: {identity.window.mouse.captured}")
+        identity.window.mouse.hidden == hide and identity.window.mouse.captured == capture
     }
 }
 
@@ -82,14 +82,14 @@ test cursor_hidden {
     scene = ui.new_test<CursorHidden>("cursor_hidden", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     expect(scene.root.matches(false, false))
-    scene.root.mouse.hidden = true
+    scene.host.mouse.hidden = true
     expect(scene.root.matches(true, false))
     scene.capture?
     ui.capture_mouse(scene.root, true)
     expect(scene.root.matches(true, true))
     ui.capture_mouse(scene.root, false)
     expect(scene.root.matches(true, false))
-    scene.root.mouse.hidden = false
+    scene.host.mouse.hidden = false
     expect(scene.root.matches(false, false))
     scene.capture?
 }
@@ -124,7 +124,7 @@ Area {
     }
 
     ask(icon: ui.Cursor) {
-        hover.set_cursor(icon)
+        interaction.hover.set_cursor(icon)
         if icon == ui.Cursor.Hand {
             set_color(ui.color(0.2, 0.45, 0.8))
         } else {

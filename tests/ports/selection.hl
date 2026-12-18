@@ -2,7 +2,7 @@ Selectable: ui.View {}
 
 Selectable {
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         set_color(ui.color(0, 0, 0))
     }
 
@@ -64,11 +64,11 @@ ViewSelect {
     paint_selection {
         gray = ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255)
         green = ui.color(0, 1, 0)
-        first.set_color(if first.is_selected { green } else { gray })
-        second.set_color(if second.is_selected { green } else { gray })
-        if first.is_selected {
+        first.set_color(if first.interaction.is_selected { green } else { gray })
+        second.set_color(if second.interaction.is_selected { green } else { gray })
+        if first.interaction.is_selected {
             state.set_text("the first box is selected")
-        } else if second.is_selected {
+        } else if second.interaction.is_selected {
             state.set_text("the second box is selected")
         } else {
             state.set_text("no box is selected")
@@ -79,18 +79,18 @@ ViewSelect {
 test view_select {
     scene = ui.new_test<ViewSelect>("view_select", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    expect(not scene.root.first.is_selected and not scene.root.second.is_selected)
+    expect(not scene.root.first.interaction.is_selected and not scene.root.second.interaction.is_selected)
     scene.capture?
     ui.select_view(scene.root, "first")
-    expect(scene.root.first.is_selected and not scene.root.second.is_selected)
+    expect(scene.root.first.interaction.is_selected and not scene.root.second.interaction.is_selected)
     scene.root.paint_selection()
     scene.capture?
     ui.select_view(scene.root, "second")
-    expect(not scene.root.first.is_selected and scene.root.second.is_selected)
+    expect(not scene.root.first.interaction.is_selected and scene.root.second.interaction.is_selected)
     scene.root.paint_selection()
     scene.capture?
     ui.select_view(scene.root, "")
-    expect(not scene.root.first.is_selected and not scene.root.second.is_selected)
+    expect(not scene.root.first.interaction.is_selected and not scene.root.second.interaction.is_selected)
     scene.root.paint_selection()
     scene.capture?
 }

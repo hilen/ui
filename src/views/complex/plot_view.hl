@@ -52,10 +52,10 @@ PlotView: View {
 
 PlotView {
     setup {
-        touch_enabled = true
-        border_behind_children = true
+        interaction.touch_enabled = true
+        appearance.border_behind_children = true
     }
-    can_scroll = touch_enabled
+    can_scroll = interaction.touch_enabled
     units -> F64 = span / max(1.0, bounds.width)
     left_x -> F64 = center_x - span / 2
     right_x -> F64 = center_x + span / 2

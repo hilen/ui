@@ -43,7 +43,7 @@ HeatGrid {
             for i = 0..columns.count {
                 x = first + 3 + F64(i) * (width + 3)
                 label = chart_label("", rect(x, y, width, 32), 12, TextAlignment.Center, ink)
-                label.radius = 4
+                label.appearance.radius = 4
                 label.set_color(if dark_theme { color(44.0 / 255, 44.0 / 255, 48.0 / 255) } else { color(242.0 / 255, 242.0 / 255, 247.0 / 255) })
                 at = j * columns.count + i
                 if at < values.count {

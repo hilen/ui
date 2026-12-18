@@ -28,7 +28,7 @@ find_field(field: TextField, placeholder: Text, fill: ThemeColor, text: ThemeCol
     field.set_theme_fill(fill)
     field.ink = text
     field.hint = hint
-    field.radius = 4
+    field.appearance.radius = 4
 }
 
 FindBar {
@@ -45,7 +45,7 @@ FindBar {
         count.style = Typography {}
         count.set_theme_ink(hint)
         for text in ["Aa" "W" ".*" "Replace" "All"] {
-            label = Label { style: Typography {} size: 13 radius: 4 }
+            label = Label { style: Typography {} size: 13 appearance: ViewAppearance { radius: 4 } }
             label.set_theme_ink(ink)
             label.set_text(text.clone())
             toggles.append(label)
@@ -129,10 +129,10 @@ CodeEditor {
         search.hidden = false
         search.replacing = replacing
         search.query.set_text(query)
-        is_selected = false
+        interaction.is_selected = false
         replace = replacing and not search.query.text.is_empty
-        search.query.is_selected = not replace
-        search.replacement.is_selected = replace
+        search.query.interaction.is_selected = not replace
+        search.replacement.interaction.is_selected = replace
         run_search()
     }
 
@@ -150,16 +150,16 @@ CodeEditor {
         current = current_match
         span = match_at(current)
         search.hidden = true
-        search.query.is_selected = false
-        search.replacement.is_selected = false
+        search.query.interaction.is_selected = false
+        search.replacement.interaction.is_selected = false
         buffer.apply("close search", "", CodePos {}, CodePos {}, 0)
         if current >= 0 { select(code_pos(span.line, span.start), code_pos(span.line, span.end)) }
-        is_selected = true
+        interaction.is_selected = true
     }
 
     step_match(next: Bool) {
         buffer.apply("step", "", CodePos {}, CodePos {}, if next { 1 } else { -1 })
-        if is_selected and current_match >= 0 {
+        if interaction.is_selected and current_match >= 0 {
             span = match_at(current_match)
             select(code_pos(span.line, span.start), code_pos(span.line, span.end))
         }
@@ -175,7 +175,7 @@ CodeEditor {
 
     find_key(key: Text, held: Modifiers) -> Bool {
         if search.hidden { return false }
-        if not is_selected and not search.query.is_selected and not search.replacement.is_selected { return false }
+        if not interaction.is_selected and not search.query.interaction.is_selected and not search.replacement.interaction.is_selected { return false }
         if key == "Escape" {
             close_find()
             return true
@@ -184,7 +184,7 @@ CodeEditor {
             step_match(not held.shift)
             return true
         }
-        if search.query.is_selected {
+        if search.query.interaction.is_selected {
             if key == "Enter" {
                 step_match(not held.shift)
             } else {
@@ -193,7 +193,7 @@ CodeEditor {
             }
             return true
         }
-        if search.replacement.is_selected and key == "Enter" {
+        if search.replacement.interaction.is_selected and key == "Enter" {
             replace_match(held.command)
             return true
         }

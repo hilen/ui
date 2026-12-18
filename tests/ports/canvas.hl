@@ -13,12 +13,12 @@ prepare_canvas(page: T, size: F64) -> Result {
     page.status.size = size
     page.status.set_text_color(ui.rgb(27, 31, 36))
     page.status.place.frame(0, 0, 600, 44)
-    page.canvas.touch_enabled = true
-    page.canvas.clips = true
+    page.canvas.interaction.touch_enabled = true
+    page.canvas.appearance.clips = true
     page.canvas.set_color(ui.hex("#eef1f5")?)
-    page.canvas.border = ui.hex("#9aa4b2")?
-    page.canvas.border_width = 2
-    page.canvas.radius = 8
+    page.canvas.appearance.border = ui.hex("#9aa4b2")?
+    page.canvas.appearance.border_width = 2
+    page.canvas.appearance.radius = 8
     page.canvas.place.frame(12, 52, 576, 536)
     Ok
 }
@@ -28,7 +28,7 @@ map_button(button: ui.Button, title: Text, x: F64, y: F64, height: F64, fill: ui
     button.size = 18
     button.style.ink = ui.rgb(255, 255, 255)
     button.set_color(fill)
-    button.radius = 10
+    button.appearance.radius = 10
     button.place.frame(x, y, 120, height)
 }
 
@@ -47,9 +47,9 @@ ZoomScene: ui.CanvasView {
 ZoomScene {
     prepare -> Result {
         card.set_color(ui.hex("#2f6fed")?)
-        card.radius = 14
-        card.border_width = 3
-        card.border = ui.hex("#12357a")?
+        card.appearance.radius = 14
+        card.appearance.border_width = 3
+        card.appearance.border = ui.hex("#12357a")?
         card.place.frame(16, 16, 120, 70)
         card_title.style = ui.Typography {}
         card_title.size = 18
@@ -65,7 +65,7 @@ ZoomScene {
         zig.line_to(112, 40)
         path.add_stroke(zig, ui.hex("#e8590c")?, ui.StrokeStyle { width: 6 })
         path.set_color(ui.color(1, 1, 1))
-        path.radius = 6
+        path.appearance.radius = 6
         path.place.frame(16, 100, 120, 50)
         path_title.style = ui.Typography {}
         path_title.set_text("path")
@@ -73,9 +73,9 @@ ZoomScene {
         path_title.set_text_color(ui.rgb(27, 31, 36))
         path_title.place.frame(16, 150, 120, 20)
         pad.set_color(ui.hex("#c9d1db")?)
-        pad.radius = 6
+        pad.appearance.radius = 6
         pad.place.frame(150, 100, 120, 70)
-        pad.touch_enabled = true
+        pad.interaction.touch_enabled = true
         pad_title.style = ui.Typography {}
         pad_title.set_text("pad")
         pad_title.size = 18
@@ -85,7 +85,7 @@ ZoomScene {
     }
 
     button_tapped { taps++ }
-    pad_pressed { pad_touch = pointer_position.clone() }
+    pad_pressed { pad_touch = interaction.pointer_position.clone() }
 }
 
 CanvasZoom: ui.View {
@@ -140,14 +140,14 @@ PinchScene {
         links.add_stroke(wire, ui.hex("#5c6b7a")?, ui.StrokeStyle { width: 4 })
         links.place.all_sides(0)
         router.set_color(ui.hex("#e8590c")?)
-        router.radius = 24
+        router.appearance.radius = 24
         router.place.frame(86, 106, 48, 48)
         laptop.set_color(ui.hex("#2f6fed")?)
-        laptop.radius = 24
+        laptop.appearance.radius = 24
         laptop.place.frame(436, 106, 48, 48)
-        laptop.touch_enabled = true
+        laptop.interaction.touch_enabled = true
         map_button(node, "node", 228, 200, 60, ui.hex("#1f9d55")?)
-        node.radius = 12
+        node.appearance.radius = 12
         Ok
     }
 

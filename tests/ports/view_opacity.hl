@@ -9,10 +9,10 @@ OpacityCard {
     setup {
         black = ui.color(0, 0, 0)
         set_color(ui.color(1, 1, 1))
-        border = black
-        border_width = 4
-        radius = 12
-        shadow = ui.Shadow { y: 6 radius: 8 tint: black.with_alpha(0.6) }
+        appearance.border = black
+        appearance.border_width = 4
+        appearance.radius = 12
+        set_shadow(ui.Shadow { y: 6 radius: 8 tint: black.with_alpha(0.6) })
         title.place.frame(8, 8, 114, 40)
         title.style.alignment = ui.TextAlignment.Center
         title.set_text("card")
@@ -20,7 +20,7 @@ OpacityCard {
         title.size = 28
         image.place.frame(15, 56, 100, 70)
         ramp.place.frame(15, 136, 100, 40)
-        ramp.gradient = Some(ui.Gradient { start: ui.color(1, 0, 0) end: ui.color(0, 0, 231.0 / 255) })
+        ramp.set_gradient(ui.Gradient { start: ui.color(1, 0, 0) end: ui.color(0, 0, 231.0 / 255) })
         path.place.frame(15, 186, 100, 60)
         path.add_path([ui.Point { y: 60 } ui.Point { x: 50 } ui.Point { x: 100 y: 60 }], ui.color(0, 1, 0))
     }
@@ -41,9 +41,9 @@ ViewOpacity {
         band.set_color(ui.color(1, 1, 0))
         full.place.frame(14, 60, 130, 260)
         half.place.frame(160, 60, 130, 260)
-        half.opacity = 0.5
+        half.appearance.opacity = 0.5
         none.place.frame(306, 60, 130, 260)
-        none.opacity = 0
+        none.appearance.opacity = 0
         animated.place.frame(452, 60, 130, 260)
         names.place.frame(0, 340, 600, 40)
         names.style = ui.Typography {}
@@ -60,16 +60,16 @@ test view_opacity {
     scene.root.half.image.set_image(photo.clone())
     scene.root.none.image.set_image(photo.clone())
     scene.root.animated.image.set_image(photo)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     scene.check_pixels(embed_text("probes/view_opacity-01.txt"))?
     scene.root.animated.animate(ui.Property.Opacity, 1, 0, 1)
     scene.step_frames(30)?
-    halfway = scene.root.animated.opacity
+    halfway = scene.root.animated.appearance.opacity
     expect(halfway > 0.48 and halfway < 0.52)
     scene.check_pixels(embed_text("probes/view_opacity-02.txt"))?
     scene.step_frames(32)?
-    expect(scene.root.animated.opacity < 0.02)
+    expect(scene.root.animated.appearance.opacity < 0.02)
     scene.check_pixels(embed_text("probes/view_opacity-03.txt"))?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }

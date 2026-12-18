@@ -30,13 +30,13 @@ HoverHit {
 hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
     found = HoverHit {}
     inside = view.bounds.contains(point.x, point.y)
-    if view.hidden or (view.clips and not inside) {
+    if view.hidden or (view.appearance.clips and not inside) {
         return found
     }
-    if view.hover.enabled and inside {
+    if view.interaction.hover.enabled and inside {
         found.path = path.clone()
-        found.cursor = view.hover.cursor
-        found.tip = view.tooltip.clone()
+        found.cursor = view.interaction.hover.cursor
+        found.tip = view.identity.tooltip.clone()
         found.frame = rect(0, 0, view.bounds.width, view.bounds.height)
     }
     local = Point { x: point.x - view.bounds.left y: point.y - view.bounds.top }
@@ -105,14 +105,14 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
                                 here = "{path}.{field.name}"
                                 inside = selected == here
                                 within = inside or selected.starts_with("{here}.")
-                                if entering == inside and field.get(view).hover.inside != inside {
+                                if entering == inside and field.get(view).interaction.hover.inside != inside {
                                     field.get(view).set_hovered(inside)
                                     info.method(field.name + "_hovered") {
                                         Some(callback) callback.call(view, inside)
                                         None {}
                                     }
                                 }
-                                if entering == within and field.get(view).hover.within != within {
+                                if entering == within and field.get(view).interaction.hover.within != within {
                                     field.get(view).set_within(within)
                                     info.method(field.name + "_within") {
                                         Some(callback) callback.call(view, within)
@@ -132,7 +132,7 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
                                         for i = 0..field.get(view).count {
                                             here = "{path}.{field.name}.{i}"
                                             inside = selected == here
-                                            if entering == inside and field.get(view)[i].hover.inside != inside {
+                                            if entering == inside and field.get(view)[i].interaction.hover.inside != inside {
                                                 field.get(view)[i].set_hovered(inside)
                                                 info.method(field.name + "_hovered") {
                                                     Some(callback) callback.call(view, i, inside)
@@ -198,11 +198,12 @@ MouseState {
 }
 
 capture_mouse(view: T, active: Bool) {
-    if view.mouse.captured == active {
+    view.ensure_window()
+    if view.identity.window.mouse.captured == active {
         return
     }
-    view.mouse.captured = active
-    view.mouse.motion = Point {}
+    view.identity.window.mouse.captured = active
+    view.identity.window.mouse.motion = Point {}
     T.type {
         Struct(info) {
             info.method("capture_changed") {

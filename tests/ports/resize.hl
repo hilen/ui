@@ -6,7 +6,7 @@ PlacerClearTest: ui.View {
 PlacerClearTest {
     setup {
         target.set_color(ui.color(0, 0, 231.0 / 255))
-        target.place.custom.append(ui.rect(300, 200, 120, 120))
+        target.place.set_custom(ui.rect(300, 200, 120, 120))
         status.set_text("box: custom rule at 300, 200")
         status.set_color(ui.color(1, 1, 1))
         status.place.frame(20, 0, 400, 40)

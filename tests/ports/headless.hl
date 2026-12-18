@@ -13,9 +13,9 @@ WindowPage {
         title.style = ui.Typography {}
         title.size = 32
         title.place.frame(20, 0, 360, 40)
-        target.touch_enabled = true
+        target.interaction.touch_enabled = true
         target.place.frame(50, 50, 200, 100)
-        keys.add("k", ui.Shortcut.Plain, "count")
+        interaction.add_key("k", ui.Shortcut.Plain, "count")
     }
 
     configure(second: Bool) {
@@ -87,7 +87,7 @@ test tooltip_second_window {
     hosts.windows[i].root.target.set_color(ui.hex("#0000e7")?)
     hosts.windows[i].root.target.place.frame(50, 50, 100, 60)
     hosts.windows[i].root.target.set_tooltip("In the second window")
-    hosts.windows[i].clock.enter_stepped()
+    hosts.windows[i].host.clock.enter_stepped()
     hosts.next_frame?
     hosts.touches(number, "100 80 m")?
     for step = 0..32 { hosts.next_frame? }
@@ -177,15 +177,15 @@ test app_views_fit_screen {
     scene.next_frame?
     scene.root.fits(scene.safe_area)
     scene.capture?
-    scene.root.activity.set_orientations(ui.Orientations.Landscape)
+    scene.host.activity.set_orientations(ui.Orientations.Landscape)
     scene.root.status.set_text("landscape")
     scene.next_frame?
     scene.root.fits(scene.safe_area)
     scene.capture?
-    scene.root.activity.set_orientations(ui.Orientations.Portrait)
+    scene.host.activity.set_orientations(ui.Orientations.Portrait)
     scene.root.status.set_text("portrait")
     scene.next_frame?
     scene.root.fits(scene.safe_area)
     scene.capture?
-    scene.root.activity.set_orientations(ui.Orientations.Any)
+    scene.host.activity.set_orientations(ui.Orientations.Any)
 }

@@ -32,9 +32,9 @@ border_label(panel: BorderRow, title: Text, ink: ui.Rgb, size: F64, frame: ui.Fr
 }
 
 place_tile(tile: T, edge: ui.Color, x: F64, y: F64) {
-    tile.border = edge
-    tile.border_width = 1
-    tile.radius = 10
+    tile.appearance.border = edge
+    tile.appearance.border_width = 1
+    tile.appearance.radius = 10
     tile.place.frame(x, y, 110, 45)
 }
 
@@ -56,7 +56,7 @@ build_border_row(panel: BorderRow, style: BorderCase, y: F64) -> Result {
                 panel.rects.append(tile)
             } else if column == 1 {
                 ramp = ui.create<ui.Container>()?
-                ramp.gradient = Some(ui.Gradient { start: style.fill end: style.fill })
+                ramp.set_gradient(ui.Gradient { start: style.fill end: style.fill })
                 place_tile(ramp, style.edge, x, top)
                 panel.ramps.append(ramp)
             } else if column == 2 {
@@ -73,7 +73,7 @@ build_border_row(panel: BorderRow, style: BorderCase, y: F64) -> Result {
                 panel.images.append(photo)
             } else {
                 blur = ui.create<ui.BlurView>()?
-                blur.blur_radius = 4
+                blur.appearance.blur_radius = 4
                 blur.set_color(style.fill)
                 place_tile(blur, style.edge, x, top)
                 panel.blurs.append(blur)

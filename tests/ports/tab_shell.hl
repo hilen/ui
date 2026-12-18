@@ -97,7 +97,7 @@ shell_settled(scene: T, depth: I64) -> Result {
 
 test tab_shell_test {
     scene = ui.new_test<ShellExample>("tab_shell_test", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.tabs?
     scene.root.shell.bar.add_tab("Account", ui.image(embed_bytes("tab_account.svg"))?)
     colors = [ui.hex("#f4d6d6")? ui.hex("#d6f4da")? ui.hex("#d6def4")?]
@@ -144,7 +144,7 @@ test tab_shell_screen_edge {
 
 test navigation_shell_swipe {
     scene = ui.new_test<ShellExample>("navigation_shell_swipe", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.tabs?
     queue = scene.root.pushes.clone()
     scene.root.shell.build.append(swipe_tab(queue.clone()))

@@ -40,7 +40,7 @@ TableRowMoves {
     }
 
     table_tapped {
-        index = table.index_at(pointer_position)
+        index = table.index_at(interaction.pointer_position)
         taps += "{index};"
         show_order()
     }

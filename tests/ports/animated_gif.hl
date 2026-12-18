@@ -5,7 +5,7 @@ AnimatedGif: ui.View {
 
 AnimatedGif {
     setup {
-        anim.image_mode = ui.ImageMode.Fill
+        anim.appearance.image_mode = ui.ImageMode.Fill
         anim.place.frame(100, 100, 320, 200)
     }
 
@@ -24,7 +24,7 @@ test animated_gif {
     scene.check_pixels(embed_text("probes/animated_gif-02.txt"))?
     scene.root.anim.show_frame(32)
     scene.check_pixels(embed_text("probes/animated_gif-03.txt"))?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.anim.loop_count = 2
     scene.root.anim.show_frame(0)
     scene.root.anim.play()
@@ -51,5 +51,5 @@ test animated_gif {
     expect(not scene.root.anim.playing)
     expect(scene.root.anim.current_frame == 32)
     scene.check_pixels(embed_text("probes/animated_gif-08.txt"))?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }

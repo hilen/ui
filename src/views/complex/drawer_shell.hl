@@ -9,7 +9,7 @@ DrawerBar: View {
 }
 
 DrawerBar {
-    configure -> Result {
+    apply_styles(styles: Styles) -> Result {
         set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
         line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
         text = theme_pair("#1c1c1e", "#f2f2f7")?
@@ -52,8 +52,8 @@ DrawerShell: View {
 
 DrawerShell {
     setup {
-        side.touch_enabled = true
-        scrim.touch_enabled = true
+        side.interaction.touch_enabled = true
+        scrim.interaction.touch_enabled = true
         show = requests.clone()
         bar.menu.on_tap(show.send(true))
     }

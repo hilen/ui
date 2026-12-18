@@ -3,7 +3,7 @@ EarlyIcon: ui.View {
 }
 
 EarlyIcon {
-    has_size(waiting: Bool) -> Bool = icon.picture {
+    has_size(waiting: Bool) -> Bool = icon.appearance.picture {
         Some(value) (value.width == 1 and value.height == 1) == waiting
         None false
     }

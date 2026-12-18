@@ -10,10 +10,10 @@ LayoutShortcuts {
     setup {
         field.set_text("selected by a Cyrillic key")
         field.place.frame(20, 40, 560, 40)
-        keys.add("b", ui.Shortcut.Command, "bold")
-        keys.add("Z", ui.Shortcut.Plain, "fit")
-        keys.add("1", ui.Shortcut.Command, "first")
-        keys.add("ж", ui.Shortcut.Plain, "cyrillic")
+        interaction.add_key("b", ui.Shortcut.Command, "bold")
+        interaction.add_key("Z", ui.Shortcut.Plain, "fit")
+        interaction.add_key("1", ui.Shortcut.Command, "first")
+        interaction.add_key("ж", ui.Shortcut.Plain, "cyrillic")
     }
 
     key_action(action: Text) -> Bool {
@@ -31,7 +31,7 @@ LayoutShortcuts {
 }
 
 layout_key(scene: T, typed: Text, physical: Text) {
-    held = scene.root.modifiers
+    held = scene.host.modifiers
     expect(ui.dispatch_key(scene.root, typed, physical, held))
 }
 

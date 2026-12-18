@@ -44,7 +44,7 @@ MessageRow: ui.View {
 }
 
 message_row(index: I64, text: Text, recycled: Bool) -> MessageRow {
-    row = MessageRow { accent: ui.Container {} title: ui.Label {} detail: ui.Label {} number: ui.Label {} radius: 12 border: demo_border border_width: 1 }
+    row = MessageRow { accent: ui.Container {} title: ui.Label {} detail: ui.Label {} number: ui.Label {} appearance: ui.ViewAppearance { radius: 12 border: demo_border border_width: 1 } }
     row.set_color(if recycled and index % 2 == 1 { demo_alt } else { ui.color(1, 1, 1) })
     row.accent.hidden = not recycled
     row.accent.set_gradient(demo_ramp)
@@ -62,7 +62,7 @@ message_row(index: I64, text: Text, recycled: Bool) -> MessageRow {
     if recycled { value = "#" + value }
     row.number = demo_label(value, 11, ui.rgb(255, 255, 255), ui.rect(12, 13, if recycled { 92 } else { 44 }, 30))
     row.number.style.alignment = ui.TextAlignment.Center
-    row.number.radius = 9
+    row.number.appearance.radius = 9
     row.number.set_color(demo_accent)
     if recycled { row.number.place.right = 12 }
     row
@@ -113,11 +113,11 @@ ScrollTables {
     setup {
         shadow_style = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
         scroll.set_color(demo_alt)
-        scroll.border_behind_children = true
-        table.border_behind_children = true
-        scroll.border = demo_border
-        scroll.border_width = 1
-        scroll.shadow = shadow_style
+        scroll.appearance.border_behind_children = true
+        table.appearance.border_behind_children = true
+        scroll.appearance.border = demo_border
+        scroll.appearance.border_width = 1
+        scroll.set_shadow(shadow_style)
         scroll.heading.configure("SCROLLVIEW", "200 messages")
         rows = embed_text("demo-rows.txt").lines
         for i = 0..200 {
@@ -128,9 +128,9 @@ ScrollTables {
         }
         scroll.set_content_size(0, 12894)
         table.set_color(demo_alt)
-        table.border = demo_border
-        table.border_width = 1
-        table.shadow = shadow_style
+        table.appearance.border = demo_border
+        table.appearance.border_width = 1
+        table.set_shadow(shadow_style)
         table.header_height = 102
         table.spacing = 8
         table.left_margin = 10

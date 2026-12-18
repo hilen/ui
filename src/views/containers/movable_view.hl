@@ -14,8 +14,8 @@ MovableView {
         title.style = Typography {}
         title.set_theme_fill(ThemeColor { light: color(1, 1, 1) dark: color(42.0 / 255, 45.0 / 255, 51.0 / 255) })
         title.set_theme_ink(ThemeColor { light: color(0, 0, 0) dark: color(242.0 / 255, 242.0 / 255, 244.0 / 255) })
-        title.touch_enabled = true
-        corner.touch_enabled = true
+        title.interaction.touch_enabled = true
+        corner.interaction.touch_enabled = true
         corner.add_path([Point { x: 28 } Point { x: 28 y: 28 } Point { y: 28 }], corner_color.light)
     }
 
@@ -29,20 +29,20 @@ MovableView {
     start_drag {
         place = Placement {}
         place.frame(bounds.left, bounds.top, bounds.width, bounds.height)
-        origin = pointer_position.clone()
+        origin = interaction.pointer_position.clone()
     }
 
     title_pressed { start_drag() }
     corner_pressed { start_drag() }
 
     title_moved {
-        place.left = bounds.left + pointer_position.x - origin.x
-        place.top = bounds.top + pointer_position.y - origin.y
+        place.left = bounds.left + interaction.pointer_position.x - origin.x
+        place.top = bounds.top + interaction.pointer_position.y - origin.y
     }
 
     corner_moved {
-        place.width = bounds.width + pointer_position.x - origin.x
-        place.height = bounds.height + pointer_position.y - origin.y
+        place.width = bounds.width + interaction.pointer_position.x - origin.x
+        place.height = bounds.height + interaction.pointer_position.y - origin.y
         if place.width < 100 {
             place.width = 100
         }

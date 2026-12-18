@@ -129,7 +129,7 @@ VideoView {
         position = min(position, length)
         duration = length
         if pieces.is_empty {
-            picture = None
+            appearance.picture = None
             transition(VideoState.Empty)
         } else {
             if not is_playing {

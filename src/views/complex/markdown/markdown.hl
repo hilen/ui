@@ -55,6 +55,7 @@ MarkdownLink {
 }
 
 MarkdownView: View {
+    text_range: LabelRange = LabelRange {}
     copy_buttons: Bool = false
     copy_icon: Image? = None
     copied: Channel<Text> = Channel.new
@@ -93,7 +94,7 @@ MarkdownView: View {
 }
 
 MarkdownView {
-    configure_markdown -> Result {
+    apply_styles(styles: Styles) -> Result {
         ink = theme_pair("#1a1d24", "#eceff4")?
         link = theme_pair("#2f7df6", "#3d8bff")?
         inline_code = theme_pair("#b4491f", "#f0a070")?
@@ -332,7 +333,7 @@ MarkdownView {
                         add_copy(block.text.clone(), rect(left + style.inset + w - 21, y + 5, 16, 16))
                     }
                     h = label.size_for_width(inner).height
-                    box = View { radius: 8 }
+                    box = View { appearance: ViewAppearance { radius: 8 } }
                     box.set_theme_fill(code_fill)
                     box.place.frame(left + style.inset, y, w, h + 20)
                     backgrounds.append(box)
@@ -381,7 +382,7 @@ MarkdownView {
             plain = ""
             fragments = []
             height = layout_blocks(0, blocks.count, 0, width, 0, style.gap)
-            touch_enabled = selectable or not links.is_empty or not copy_targets.is_empty
+            interaction.touch_enabled = selectable or not links.is_empty or not copy_targets.is_empty
             if selectable { paint_range() }
         }
         height

@@ -28,6 +28,13 @@ TreeTable: View {
 }
 
 TreeTable {
+    apply_styles(styles: Styles) -> Result {
+        right = Some(image(embed_bytes("../../../icons/fb_chevron_right.svg"))?)
+        down = Some(image(embed_bytes("../../../icons/tree_chevron_down.svg"))?)
+        tint = theme_pair("#1c1c1e", "#f2f2f4")?
+        Ok
+    }
+
     setup { table.place.all_sides(0) }
 
     has_children(index: I64) -> Bool {
@@ -79,13 +86,13 @@ TreeTable {
     }
 
     table_tapped {
-        line = table.index_at(pointer_position)
+        line = table.index_at(interaction.pointer_position)
         if line < 0 or line >= shown.count {
             return
         }
         index = shown[line]
         left = F64(rows[index].level) * indent
-        arrow = pointer_position.x >= left and pointer_position.x < left + 28
+        arrow = interaction.pointer_position.x >= left and interaction.pointer_position.x < left + 28
         if (arrow or toggle_row) and (has_children(index) or rows[index].pending) {
             key = rows[index].key
             fold = has_children(index) and not is_folded(key)

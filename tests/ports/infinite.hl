@@ -25,8 +25,8 @@ InfiniteScrollTest {
         table.place.frame(0, 120, 600, 360)
         table.columns = 2
         table.drag_enabled = true
-        table.border = ui.color(0, 0, 0)
-        table.border_width = 5
+        table.appearance.border = ui.color(0, 0, 0)
+        table.appearance.border_width = 5
         table.set_source(total, 80, infinite_cell(a))
         requests = requested.clone()
         table.bottom_reached.append(requests.send(a))
@@ -56,7 +56,7 @@ InfiniteScrollTest {
     }
 
     table_tapped {
-        taps += "|{table.index_at(pointer_position)}|"
+        taps += "|{table.index_at(interaction.pointer_position)}|"
     }
 }
 

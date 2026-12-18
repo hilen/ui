@@ -161,7 +161,7 @@ drawer_tap(scene: T, x: I64, y: I64) -> Result {
 
 test drawer_shell_test {
     scene = ui.new_test<DrawerExample>("drawer_shell_test", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.prepare_shell?
     scene.next_frame?
     expect(not scene.root.shell.narrow)

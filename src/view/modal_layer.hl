@@ -7,14 +7,14 @@ ModalLayer: View {
 ModalLayer {
     setup {
         hidden = true
-        modal = true
-        touch_enabled = true
+        interaction.modal = true
+        interaction.touch_enabled = true
         place.all_sides(0)
     }
 
     present(width: F64, height: F64, dim: F64, cancel: Bool) {
         card.place.center(width, height, 0)
-        card.touch_enabled = true
+        card.interaction.touch_enabled = true
         set_color(color(0, 0, 0).with_alpha(dim))
         cancellable = cancel
         cancelled = false

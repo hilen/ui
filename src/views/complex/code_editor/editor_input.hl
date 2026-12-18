@@ -37,7 +37,7 @@ CodeEditor {
             selected = has_selection
             act("stop", false)
             if not selected {
-                is_selected = false
+                interaction.is_selected = false
                 selection_changed(false)
             }
         } else if key == "ArrowLeft" {
@@ -110,8 +110,8 @@ CodeEditor {
         if not has_selection or pos.line < start.line or pos.line > end.line or (pos.line == start.line and pos.byte < start.byte) or (pos.line == end.line and pos.byte > end.byte) {
             move_to(pos, false)
         }
-        menu.panel.keeps_selection = true
-        menu.keeps_selection = true
+        menu.panel.interaction.keeps_selection = true
+        menu.interaction.keeps_selection = true
         menu.show([
             MenuItem { title: "Undo" enabled: not read_only and can_undo }
             MenuItem { title: "Redo" enabled: not read_only and can_redo }
@@ -133,6 +133,6 @@ CodeEditor {
         if action == "Copy" { clipboard_key("c", clipboard); }
         if action == "Paste" { clipboard_key("v", clipboard); }
         if action == "Select All" { act("all", false) }
-        is_selected = true
+        interaction.is_selected = true
     }
 }

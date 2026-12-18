@@ -87,8 +87,9 @@ ThemeMode {
 }
 
 apply_theme(view: T) {
-    dark = view.theme_mode {
-        System view.system_dark
+    view.ensure_window()
+    dark = view.identity.window.theme_mode {
+        System view.identity.window.system_dark
         Light false
         Dark true
     }
@@ -108,12 +109,14 @@ apply_theme(view: T) {
 }
 
 set_theme_mode(view: T, mode: ThemeMode) {
-    view.theme_mode = mode
+    view.ensure_window()
+    view.identity.window.theme_mode = mode
     apply_theme(view)
 }
 
 set_system_dark(view: T, value: Bool) {
-    view.system_dark = value
+    view.ensure_window()
+    view.identity.window.system_dark = value
     apply_theme(view)
 }
 

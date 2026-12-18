@@ -143,12 +143,12 @@ test opened_link_test {
     scene.root.status.set_text("nobody listens, the link waits")
     scene.open_link("https://shopping.vladas.xyz/invite/cold")
     for i = 0..10 { scene.next_frame? }
-    expect(scene.clock.pending_links.count == 1)
+    expect(scene.host.clock.pending_links.count == 1)
     scene.capture?
     scene.root.listen("listener of the first screen")?
     scene.root.status.set_text("the first listener gets the waiting link")
     wait_for_link(scene, 1, "invite/cold")?
     for i = 0..10 { scene.next_frame? }
     expect(scene.root.children[0].shown == 1)
-    expect(scene.clock.pending_links.is_empty)
+    expect(scene.host.clock.pending_links.is_empty)
 }

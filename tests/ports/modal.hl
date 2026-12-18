@@ -9,10 +9,10 @@ NoticeLayer: ui.ModalLayer {
 NoticeLayer {
     show_notice(text: Text, alpha: F64, blur: F64) {
         present(260, 160, alpha, false)
-        blur_radius = blur
+        appearance.blur_radius = blur
         card.set_color(ui.color(1, 1, 1))
-        card.radius = 16
-        card.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        card.appearance.radius = 16
+        card.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
         title.style = ui.Typography {}
         title.size = 28
         title.set_text(text)
@@ -20,12 +20,12 @@ NoticeLayer {
         yes.set_text("Yes")
         yes.size = 32
         yes.set_color(ui.color(0, 1, 0))
-        yes.radius = 8
+        yes.appearance.radius = 8
         no.style = ui.Typography {}
         no.set_text("No")
         no.size = 32
         no.set_color(ui.color(1, 0, 0))
-        no.radius = 8
+        no.appearance.radius = 8
     }
 
     arrange {
@@ -150,7 +150,7 @@ test alert_over_modal {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.dialog.present(400, 400, 0, false)
     scene.root.dialog.card.set_color(ui.color(1, 1, 1))
-    scene.root.dialog.card.radius = 16
+    scene.root.dialog.card.appearance.radius = 16
     scene.root.dialog.title.style = ui.Typography { multiline: true ink: ui.rgb(0, 255, 0) }
     scene.root.dialog.title.size = 40
     scene.root.dialog.title.set_text("Busy busy busy dialog")
@@ -174,7 +174,7 @@ ResizingForm {
     open {
         present(320, 160, 0.3, false)
         card.set_color(ui.color(1, 1, 1))
-        card.radius = 12
+        card.appearance.radius = 12
         title.style = ui.Typography { alignment: ui.TextAlignment.Left }
         extra.style = ui.Typography { alignment: ui.TextAlignment.Left }
         extra.size = 18
@@ -249,7 +249,7 @@ DeepModal: ui.View {
 
 nest_box(box: NestedBox, remaining: I64) -> F64 {
     if remaining == 0 {
-        return box.z_position
+        return box.geometry.z_position
     }
     child = NestedBox {}
     child.place.all_sides(1)
@@ -263,12 +263,12 @@ test show_modally {
     scene.clear_color = ui.hex("#597c95")?
     background = F32(0.5) - F32(0.00001)
     screen = background - F32(0.0000002)
-    scene.root.z_position = F64(screen - F32(0.00001))
+    scene.root.geometry.z_position = F64(screen - F32(0.00001))
     first = NestedBox {}
     first.place.frame(1, 1, 400, 400)
     first.set_color(ui.color(0.3, 0.1, 0.6))
     index = ui.add_subview(scene.root, first)
-    start = scene.root.children[index].z_position
+    start = scene.root.children[index].geometry.z_position
     expect(abs(start - 0.49996975) < 0.00000011920928955078125)
     end = nest_box(scene.root.children[index], 199)
     expect(abs(end - 0.49797705) < 0.00000011920928955078125)

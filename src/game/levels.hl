@@ -39,6 +39,8 @@ Test {
 
     replace_root(view: T) {
         stop_level()
+        view.identity.owner = None
+        view.identity.window = host.weak
         root = view
         pointer = Pointer {}
         contacts = []

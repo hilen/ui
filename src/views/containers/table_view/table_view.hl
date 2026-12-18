@@ -96,7 +96,7 @@ TableView: View {
 
 TableView {
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         style_scroll_bar(bar)
         style_scroll_bar(horizontal)
     }
@@ -627,9 +627,12 @@ show_table_row(label: Label, row: TableRow) {
     label.size = row.size
     label.set_color(row.background)
     label.set_text_color(row.ink)
-    label.picture = row.image.clone()
-    label.segments = row.segments.clone()
-    label.border_width = row.border_width
-    label.border = row.border
-    label.radius = row.radius
+    label.appearance.picture = row.image.clone()
+    row.segments {
+        Some(parts) { label.appearance.segments = Some(Heap.new(parts.clone())) }
+        None { label.appearance.segments = None }
+    }
+    label.appearance.border_width = row.border_width
+    label.appearance.border = row.border
+    label.appearance.radius = row.radius
 }

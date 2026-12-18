@@ -24,9 +24,9 @@ LoginButton: View {
 LoginButton {
     configure(kind: LoginProvider) -> Result {
         provider = kind
-        radius = 4
-        border_width = 1
-        touch_enabled = true
+        appearance.radius = 4
+        appearance.border_width = 1
+        interaction.touch_enabled = true
         fill = theme_pair("#ffffff", "#131314")?
         edge = theme_pair("#747775", "#8e918f")?
         ink = theme_pair("#1f1f1f", "#e3e3e3")?
@@ -61,7 +61,7 @@ LoginButton {
         cancel.set_text("Cancel")
         cancel.size = 13
         cancel.style = Typography { alignment: Center theme_ink: Some(faint) }
-        cancel.touch_enabled = true
+        cancel.interaction.touch_enabled = true
         Ok
     }
 

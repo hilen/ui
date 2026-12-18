@@ -61,8 +61,8 @@ SelectableRows {
         }
         selection_label(role, title, 8, 20, 14)
         table.set_text_selectable(true)?
-        table.border = ui.hex("#bcbcbc")?
-        table.border_width = 1
+        table.appearance.border = ui.hex("#bcbcbc")?
+        table.appearance.border_width = 1
         table.place.frame(12, 32, 576, 380)
         table.drag_enabled = touch
         if touch {
@@ -82,7 +82,7 @@ SelectableRows {
     }
 
     table_released { table.show_selection_menu(menu) }
-    table_tapped { taps.append(table.index_at(pointer_position)) }
+    table_tapped { taps.append(table.index_at(interaction.pointer_position)) }
 
     point(row: I64, word: Text, after: Bool) -> ui.Point {
         for i = 0..table.indices.count {
@@ -109,7 +109,7 @@ test text_selection_hold {
     scene = ui.new_test<SelectableRows>("text_selection_hold", 600, 600, 1)?
     scene.root.prepare(true)?
     scene.probe_count = 96
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.next_frame?
     single = scene.root.point(2, "ngle line", false)
     scene.inject_touches("{single.x} {single.y} b")?
@@ -121,7 +121,7 @@ test text_selection_hold {
     scene.check_pixels(embed_text("probes/text_selection_hold-01.txt"))?
     copy = scene.root.menu.rows[0].bounds
     selection_click(scene, ui.Point { x: copy.center_x y: copy.center_y })?
-    scene.root.table.handle_selection_menu(scene.root.menu, scene.root.identity.clipboard)
+    scene.root.table.handle_selection_menu(scene.root.menu, scene.host.clipboard)
     expect(scene.root.menu.hidden and scene.root.clipboard_text == "single")
     expect(scene.root.show("tap on Copy, the word stays selected") == "single")
     other = scene.root.point(5, "text", false)
@@ -160,7 +160,7 @@ test table_text_selection {
     scene = ui.new_test<SelectableRows>("table_text_selection", 600, 600, 1)?
     scene.root.prepare(false)?
     scene.probe_count = 96
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.next_frame?
     scene.next_frame?
     expect(scene.root.table.indices[2] == 2 and not scene.root.table.prose[2].labels.is_empty)

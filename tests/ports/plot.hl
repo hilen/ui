@@ -48,8 +48,8 @@ test plot_huge_values {
 test plot_pan_zoom {
     scene = ui.new_test<PlotFixture>("plot_pan_zoom", 600, 600, 1)?
     scene.root.describe_range = true
-    scene.root.plot.border = ui.hex("#9AA4B2")?
-    scene.root.plot.border_width = 2
+    scene.root.plot.appearance.border = ui.hex("#9AA4B2")?
+    scene.root.plot.appearance.border_width = 2
     scene.root.plot.curves = [
         ui.PlotCurve { functions: [a * a / 2 - 3] tint: ui.hex("#1F5FBF")? }
         ui.PlotCurve { functions: [sin(a)] tint: ui.hex("#D7263D")? }
@@ -135,8 +135,8 @@ test plot_in_list {
     scene.root.scroll.place.frame(12, 52, 576, 536)
     scene.root.scroll.set_content_size(576, 1200)
     scene.root.scroll.cell.set_color(ui.hex("#DCE3EC")?)
-    scene.root.scroll.cell.radius = 8
-    scene.root.scroll.cell.touch_enabled = true
+    scene.root.scroll.cell.appearance.radius = 8
+    scene.root.scroll.cell.interaction.touch_enabled = true
     scene.root.scroll.cell.place.frame(12, 12, 420, 280)
     scene.root.scroll.cell.name.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(27, 31, 36) }
     scene.root.scroll.cell.name.set_text("cell, a tap counts")
@@ -146,7 +146,7 @@ test plot_in_list {
     scene.root.scroll.cell.plot.place.frame(8, 36, 404, 236)
     scene.root.scroll.cell.plot.set_x_range(-5, 5, 0)
     scene.root.scroll.cell.plot.curves = [ui.PlotCurve { functions: [sin(a)] tint: ui.hex("#1F5FBF")? }]
-    scene.root.scroll.cell.plot.touch_enabled = false
+    scene.root.scroll.cell.plot.interaction.touch_enabled = false
     scene.root.scroll.below.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(91, 100, 114) }
     scene.root.scroll.below.set_text("list content below the cell")
     scene.root.scroll.below.size = 14
@@ -161,7 +161,7 @@ test plot_in_list {
     expect(scene.root.scroll.taps == 1)
     scene.root.scroll.unchanged()
     scene.check_pixels(embed_text("probes/plot_in_list-03.txt"))?
-    scene.root.scroll.cell.plot.touch_enabled = true
+    scene.root.scroll.cell.plot.interaction.touch_enabled = true
     scene.inject_touches("200 200 m")?
     offset = scene.root.scroll.offset
     scene.inject_wheel(0, 60)

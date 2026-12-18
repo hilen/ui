@@ -18,8 +18,8 @@ ImageViewer: View {
 }
 
 viewer_button(button: Button, icon: Image) {
-    button.touch_enabled = true
-    button.radius = 22
+    button.interaction.touch_enabled = true
+    button.appearance.radius = 22
     button.size = 21
     button.set_color(color(0, 0, 0).with_alpha(0.55))
     button.style.ink = rgb(255, 255, 255)
@@ -29,18 +29,18 @@ viewer_button(button: Button, icon: Image) {
 ImageViewer {
     setup {
         hidden = true
-        modal = true
+        interaction.modal = true
         place.all_sides(0)
         set_color(color(0, 0, 0).with_alpha(0.88))
         page.place.all_sides(0)
-        page.touch_enabled = true
-        page.clips = true
+        page.interaction.touch_enabled = true
+        page.appearance.clips = true
         page.min_zoom = 1
         position.style = Typography {}
         position.size = 13
         position.set_text_color(rgb(255, 255, 255))
         position.set_color(color(0, 0, 0).with_alpha(0.55))
-        position.radius = 12
+        position.appearance.radius = 12
     }
 
     modal_closed = hidden
@@ -65,7 +65,7 @@ ImageViewer {
         position.set_text("{index + 1} / {pages.count}")
         page.zoom = 1
         page.offset = Point {}
-        page.is_selected = true
+        page.interaction.is_selected = true
         page.photo.set_image(pages[index].clone())
     }
 
@@ -91,7 +91,7 @@ ImageViewer {
         if hidden { return }
         hidden = true
         pages = []
-        page.photo.picture = None
+        page.photo.appearance.picture = None
         closed.send(true);
     }
 
@@ -99,14 +99,14 @@ ImageViewer {
     next_tapped { open_page(index + 1) }
     close_tapped { dismiss() }
 
-    page_pressed { down = pointer_position.clone() }
+    page_pressed { down = interaction.pointer_position.clone() }
     on_photo -> Bool {
-        point = page.content_point(pointer_position)
+        point = page.content_point(interaction.pointer_position)
         page.photo.bounds.contains(point.x, point.y)
     }
 
     page_tapped {
-        if down.distance_squared(pointer_position) <= 100 and not on_photo { dismiss() }
+        if down.distance_squared(interaction.pointer_position) <= 100 and not on_photo { dismiss() }
     }
 
     page_double {
@@ -116,7 +116,7 @@ ImageViewer {
             page.offset = Point {}
         } else {
             real = F64(pages[index].width) / page.photo.bounds.width
-            page.zoom_at(pointer_position, if real >= 1.5 { real } else { 2.5 })
+            page.zoom_at(interaction.pointer_position, if real >= 1.5 { real } else { 2.5 })
         }
     }
 }

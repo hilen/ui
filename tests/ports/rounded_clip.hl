@@ -8,14 +8,14 @@ ClipCard: ui.View {
 ClipCard {
     setup {
         set_color(ui.color(1, 1, 1))
-        border = ui.color(0, 0, 231.0 / 255)
-        border_width = 6
-        radius = 60
-        clips = true
+        appearance.border = ui.color(0, 0, 231.0 / 255)
+        appearance.border_width = 6
+        appearance.radius = 60
+        appearance.clips = true
         stripe.set_color(ui.color(1, 0, 0))
         stripe.place.width = 30
         stripe.place.bottom = 0
-        gradient_box.gradient = Some(ui.Gradient { start: ui.color(0, 1, 0) end: border })
+        gradient_box.set_gradient(ui.Gradient { start: ui.color(0, 1, 0) end: appearance.border })
         gradient_box.place.frame(0, 0, 160, 60)
         gradient_box.place.bottom = 0
         gradient_box.place.right = 0

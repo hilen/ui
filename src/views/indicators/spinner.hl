@@ -24,7 +24,7 @@ Spinner {
             x = (bounds.width - size) / 2 + side * 0.285 * cos(angle)
             y = (bounds.height - size) / 2 + side * 0.285 * sin(angle)
             dots[i].bounds = rect(x, y, size, size)
-            dots[i].radius = size / 2
+            dots[i].appearance.radius = size / 2
             dots[i].set_color(dot_color)
         }
     }

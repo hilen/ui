@@ -14,7 +14,7 @@ test qr_code_view_test {
     scene.root.title.set_text("a QR code of the link below")
     scene.root.title.place.frame(10, 10, 580, 40)
     scene.root.big.place.frame(40, 70, 360, 360)
-    scene.root.big.radius = 12
+    scene.root.big.appearance.radius = 12
     scene.root.big.set_text(link.clone())?
     scene.root.small.place.frame(430, 70, 130, 130)
     scene.root.small.set_text(link.clone())?
@@ -41,7 +41,7 @@ InspectHost {
         button.size = 24
         button.set_color(ui.color(1, 1, 1))
         button.place.frame(50, 60, 200, 100)
-        keys.add("k", ui.Shortcut.Plain, "count")
+        interaction.add_key("k", ui.Shortcut.Plain, "count")
     }
 
     secondary {

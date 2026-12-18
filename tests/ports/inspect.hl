@@ -10,9 +10,9 @@ InspectKeys: ui.View {
 
 InspectKeys {
     setup {
-        keys.add("p", ui.Shortcut.Plain, "plain")
-        keys.add("p", ui.Shortcut.Command, "cmd")
-        keys.add("Enter", ui.Shortcut.Command, "enter")
+        interaction.add_key("p", ui.Shortcut.Plain, "plain")
+        interaction.add_key("p", ui.Shortcut.Command, "cmd")
+        interaction.add_key("Enter", ui.Shortcut.Command, "enter")
         field.place.frame(20, 20, 300, 40)
     }
 
@@ -39,11 +39,11 @@ test inspect_keys {
     expect(send_inspect(scene, ui.InspectInput.Keys(["p"] free))? == "")
     expect(scene.root.counts(1, 0, 0))
     expect(send_inspect(scene, ui.InspectInput.Keys(["p"] held))? == "")
-    expect(scene.root.counts(1, 1, 0) and not scene.root.modifiers.command)
+    expect(scene.root.counts(1, 1, 0) and not scene.host.modifiers.command)
     expect(send_inspect(scene, ui.InspectInput.Keys(["p"] free))? == "")
     expect(scene.root.counts(2, 1, 0))
     expect(send_inspect(scene, ui.InspectInput.Keys(["Enter"] held))? == "")
-    expect(scene.root.counts(2, 1, 1) and not scene.root.modifiers.command)
+    expect(scene.root.counts(2, 1, 1) and not scene.host.modifiers.command)
     expect(send_inspect(scene, ui.InspectInput.Keys(["Enter"] free))? == "")
     expect(scene.root.counts(2, 1, 1))
     ui.select_view(scene.root, "field")
@@ -68,7 +68,7 @@ InspectTapModifiers {
     }
 
     button_tapped {
-        if modifiers.command { cmd++ } else { plain++ }
+        if identity.window.modifiers.command { cmd++ } else { plain++ }
     }
 
     button_secondary { secondary++ }
@@ -83,7 +83,7 @@ test inspect_tap_modifiers {
     expect(send_inspect(scene, ui.InspectInput.Tap("button" free false false))? == "")
     expect(scene.root.counts(1, 0, 0))
     expect(send_inspect(scene, ui.InspectInput.Tap("button" ui.Modifiers { meta: true } false false))? == "")
-    expect(scene.root.counts(1, 1, 0) and not scene.root.modifiers.command)
+    expect(scene.root.counts(1, 1, 0) and not scene.host.modifiers.command)
     expect(send_inspect(scene, ui.InspectInput.Tap("button" free false false))? == "")
     expect(scene.root.counts(2, 1, 0))
     expect(send_inspect(scene, ui.InspectInput.Tap("button" free true false))? == "")
@@ -177,11 +177,11 @@ InspectHover {
     setup {
         button.set_text("Hover me")
         button.place.frame(20, 20, 180, 60)
-        button.hover.set_cursor(ui.Cursor.Hand)
+        button.interaction.hover.set_cursor(ui.Cursor.Hand)
         button.set_tooltip("Inspector tooltip")
         cover.set_text("Cover")
         cover.place.frame(20, 20, 180, 60)
-        cover.hover.enabled = true
+        cover.interaction.hover.enabled = true
         cover.hidden = true
         invisible.place.frame(20, 120, 180, 60)
         invisible.hidden = true
@@ -205,7 +205,7 @@ test inspect_hover {
     first = send_inspect(scene, ui.InspectInput.Hover("button" 0))?
     expect(first.contains("button"))
     expect(scene.root.enters == 1 and scene.root.exits == 0 and scene.root.taps == 0)
-    expect(scene.root.button.hover.inside and scene.cursor == ui.Cursor.Hand)
+    expect(scene.root.button.interaction.hover.inside and scene.cursor == ui.Cursor.Hand)
     expect(not scene.root.tip.shown)
     second = send_inspect(scene, ui.InspectInput.Hover("button" 600))?
     expect(second.contains("button"))
@@ -214,13 +214,13 @@ test inspect_hover {
     scene.capture?
     expect(send_inspect(scene, ui.InspectInput.Hover("" 0))? == "hovered none")
     expect(scene.root.enters == 1 and scene.root.exits == 1 and scene.root.taps == 0)
-    expect(not scene.root.button.hover.inside and not scene.root.tip.shown)
+    expect(not scene.root.button.interaction.hover.inside and not scene.root.tip.shown)
     expect(scene.cursor == ui.Cursor.Arrow)
     scene.capture?
     scene.root.cover.hidden = false
     covered = send_inspect(scene, ui.InspectInput.Hover("button" 0))?
     expect(covered.contains("cover"))
-    expect(not scene.root.button.hover.inside and scene.root.cover.hover.inside)
+    expect(not scene.root.button.interaction.hover.inside and scene.root.cover.interaction.hover.inside)
     cleared = send_inspect(scene, ui.InspectInput.Hover("" 0))?
     scene.root.cover.hidden = true
     send_inspect(scene, ui.InspectInput.Hover("invisible" 0)) {
@@ -242,7 +242,7 @@ test inspect_hover {
     expect(send_inspect(scene, ui.InspectInput.Hover("plain" 0))? == "hovered none")
     scene.scale = 2
     scaled = send_inspect(scene, ui.InspectInput.Hover("button" 0))?
-    expect(scaled.contains("button") and scene.root.button.hover.inside)
+    expect(scaled.contains("button") and scene.root.button.interaction.hover.inside)
     expect(scene.pointer.position.x == scene.root.button.bounds.center_x and scene.pointer.position.y == scene.root.button.bounds.center_y)
     cleared = send_inspect(scene, ui.InspectInput.Hover("" 600))?
     expect(not scene.root.tip.shown)

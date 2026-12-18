@@ -37,7 +37,7 @@ PopoverPage {
         popover.action.set_text("Inside")
         popover.action.size = 14
         popover.action.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
-        popover.action.radius = 6
+        popover.action.appearance.radius = 6
         count = taps.clone()
         popover.action.on_tap(count.add(1) >= 0)
     }
@@ -92,7 +92,7 @@ settled_sheet(scene: T) -> Result {
 test popover_sheet {
     scene = ui.new_test<PopoverPage>("popover_sheet", 400, 700, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.bar.hidden = true
     scene.root.note.hidden = true
     scene.root.top.set_text("Open")

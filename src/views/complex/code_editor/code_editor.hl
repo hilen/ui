@@ -44,6 +44,7 @@ CodeLineStyle {
 }
 
 CodeEditor: View {
+    text_range: LabelRange = LabelRange {}
     buffer: EditorBuffer = EditorBuffer {}
     read_only: Bool = false
     changes: [I64 -> Bool] = []
@@ -106,10 +107,10 @@ CodeEditor: View {
 }
 
 CodeEditor {
-    configure_editor -> Result {
+    apply_styles(styles: Styles) -> Result {
         search.prepare_find?
-        touch_enabled = true
-        hover.enabled = true
+        interaction.touch_enabled = true
+        interaction.hover.enabled = true
         set_theme_fill(theme_pair("#ffffff", "#0d1117")?)
         palette = [
             theme_pair("#24292f", "#e6edf3")?
@@ -268,7 +269,7 @@ CodeEditor {
 
     update {
         update_rest()
-        active = is_selected or search.query.is_selected or search.replacement.is_selected
+        active = interaction.is_selected or search.query.interaction.is_selected or search.replacement.interaction.is_selected
         if editing and not active and resume_after.is_empty {
             for action in endings { action(text); }
         }
@@ -310,20 +311,20 @@ CodeEditor {
             dragging = true
             pos = position(point)
             time = if stepped_time { frame_seconds } else { monotonic }
-            if time - identity.range.last > 0.25 or point.distance_squared(identity.range.point) > 36 {
-                identity.range.clicks = 0
+            if time - text_range.last > 0.25 or point.distance_squared(text_range.point) > 36 {
+                text_range.clicks = 0
             }
-            identity.range.clicks++
-            identity.range.last = time
-            identity.range.point = point
-            if identity.range.clicks == 2 {
+            text_range.clicks++
+            text_range.last = time
+            text_range.point = point
+            if text_range.clicks == 2 {
                 apply_edit("word", "", pos, pos, 0)
-            } else if identity.range.clicks >= 3 {
+            } else if text_range.clicks >= 3 {
                 apply_edit("line", "", pos, pos, 0)
             } else {
-                move_to(pos, modifiers.shift)
-                dragging = not modifiers.command
-                for action in presses { action(CodePress { pos: pos command: modifiers.command }); }
+                move_to(pos, identity.window.modifiers.shift)
+                dragging = not identity.window.modifiers.command
+                for action in presses { action(CodePress { pos: pos command: identity.window.modifiers.command }); }
             }
         } else if action == PointerAction.Moved and dragging {
             move_to(position(point), true)

@@ -1,0 +1,145 @@
+ViewAppearance {
+    background: Color = Color {}
+    radius: F64 = 0
+    radii: Corners = Corners {}
+    border: Color = Color {}
+    border_width: F64 = 0
+    border_behind_children: Bool = false
+    blur_radius: F64 = 0
+    opacity: F64 = 1
+    group_opacity: Bool = false
+    clips: Bool = true
+    clips_shadow: Bool = false
+    picture: Image? = None
+    image_mode: ImageMode = Fill
+    flip_x: Bool = false
+    flip_y: Bool = false
+    dark_theme: Bool = false
+    shadow: Heap<Shadow>? = None
+    gradient: Heap<Gradient>? = None
+    segments: Heap<NineSegment>? = None
+    theme: Heap<ViewTheme>? = None
+}
+
+ViewTheme {
+    fill: ThemeColor? = None
+    border: ThemeColor? = None
+    icon: ThemeColor? = None
+}
+
+ViewAppearance {
+    ensure_theme {
+        theme {
+            Some(_) {}
+            None { theme = Some(Heap.new(ViewTheme {})) }
+        }
+    }
+}
+
+Gradient {
+    draw_ramp(canvas: Canvas, w: F64, h: F64) {
+        canvas.ramp(w, h, self)
+    }
+}
+
+View {
+    dark_theme = appearance.dark_theme
+
+    shadow -> Shadow = appearance.shadow {
+        Some(shade) Shadow { x: shade.x y: shade.y radius: shade.radius tint: shade.tint }
+        None Shadow {}
+    }
+
+    set_shadow(shade: Shadow) {
+        if shade.tint.alpha == 0 {
+            appearance.shadow = None
+        } else {
+            appearance.shadow = Some(Heap.new(shade))
+        }
+    }
+
+    fill_colors -> ThemeColor = appearance.theme {
+        Some(theme) theme.fill.value_or(fixed_color(appearance.background))
+        None fixed_color(appearance.background)
+    }
+
+    border_colors -> ThemeColor? = appearance.theme {
+        Some(theme) theme.border
+        None None
+    }
+
+    image_tint -> ThemeColor? = appearance.theme {
+        Some(theme) theme.icon
+        None None
+    }
+
+    set_dark(value: Bool) {
+        appearance.dark_theme = value
+        appearance.theme {
+            Some(theme) {
+                theme.fill {
+                    Some(pair) { appearance.background = pair.resolve(value) }
+                    None {}
+                }
+                theme.border {
+                    Some(pair) { appearance.border = pair.resolve(value) }
+                    None {}
+                }
+            }
+            None {}
+        }
+    }
+
+    set_theme_fill(pair: ThemeColor) {
+        appearance.ensure_theme()
+        appearance.gradient = None
+        appearance.theme!.fill = Some(pair)
+        appearance.background = pair.resolve(dark_theme)
+    }
+
+    set_theme_border(pair: ThemeColor) {
+        appearance.ensure_theme()
+        appearance.theme!.border = Some(pair)
+        appearance.border = pair.resolve(dark_theme)
+    }
+
+    set_icon_tint(pair: ThemeColor) {
+        appearance.ensure_theme()
+        appearance.theme!.icon = Some(pair)
+    }
+
+    set_icon(icon: Image, pair: ThemeColor) {
+        icon.tint = pair.resolve(dark_theme).bytes.packed
+        set_image(icon)
+        set_icon_tint(pair)
+    }
+
+    set_resizing_image(value: NineSegment) {
+        appearance.picture = None
+        appearance.background = Color {}
+        appearance.segments = Some(Heap.new(value))
+    }
+
+    set_image(value: Image) {
+        appearance.theme {
+            Some(theme) { theme.icon = None }
+            None {}
+        }
+        appearance.segments = None
+        appearance.picture = Some(value)
+    }
+
+    set_color(fill: Color) {
+        appearance.theme {
+            Some(theme) { theme.fill = None }
+            None {}
+        }
+        appearance.background = fill
+        appearance.gradient = None
+    }
+
+    set_gradient(ramp: Gradient) {
+        set_color(ramp.start)
+        appearance.gradient = Some(Heap.new(ramp))
+    }
+}

@@ -45,6 +45,14 @@ FrameClock {
     }
 }
 
+ViewAnimation {
+    motion: Motion = Motion {}
+    keep_frames: Bool = false
+    cycle: LoopAnimation = LoopAnimation { period: 0 }
+    repeats: [F64 -> Bool] = []
+    endless_warned: Bool = false
+}
+
 Property {
     X
     Y
@@ -101,14 +109,14 @@ continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
         clip.left = clip.left - box.left
         clip.top = clip.top - box.top
     }
-    if view.clips and box.width > 0 and box.height > 0 {
+    if view.appearance.clips and box.width > 0 and box.height > 0 {
         if limited {
             x = max(0.0, clip.left)
             y = max(0.0, clip.top)
             right = min(clip.right, box.width)
             bottom = min(clip.bottom, box.height)
             if right <= x or bottom <= y {
-                return view.motion.active
+                return view.animating
             }
             clip = rect(x, y, right - x, bottom - y)
         } else {
@@ -116,7 +124,7 @@ continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
             limited = true
         }
     }
-    if view.motion.active or view.keep_frames or not view.loops.is_empty or not view.repeats.is_empty {
+    if view.animation_running {
         return true
     }
     T.type {
@@ -167,33 +175,39 @@ continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
     false
 }
 
-update_frame(view: T, clock: FrameClock) -> Bool {
+update_frame(view: T, host: Weak<WindowState>) -> Bool {
+    if not view.identity.window.alive {
+        view.identity.window = host.clone()
+    }
     if view.hidden {
         return false
     }
-    view.frame_seconds = clock.seconds
-    view.stepped_time = clock.stepped
-    fading = view.motion.active and view.motion.property == Property.Opacity
-    finished = view.motion.advance(view.place, clock.elapsed)
+    finished = false
+    view.animation {
+        Some(state) {
+            fading = state.motion.active and state.motion.property == Property.Opacity
+            finished = state.motion.advance(view.place, host.clock.elapsed)
+            if fading {
+                view.appearance.opacity = state.motion.current
+            }
+            for callback in state.repeats {
+                callback(host.clock.seconds)
+            }
+        }
+        None {}
+    }
     if T.type == AnimatedImage.type {
-        if view.advance_image(clock.elapsed) {
+        if view.advance_image(host.clock.elapsed) {
             finished = true
         }
     }
-    if fading {
-        view.opacity = view.motion.current
-    }
     T.type {
         Struct(info) {
-            for callback in view.repeats { callback(clock.seconds) }
             info.method("loop_pose") {
                 Some(pose) {
-                    if not view.loops.is_empty {
-                        next = view.loops[0].advance_loop(clock.elapsed)
-                        next {
-                            Some(phase) pose.call(view, phase)
-                            None {}
-                        }
+                    view.advance_loop_phase(host.clock.elapsed) {
+                        Some(phase) pose.call(view, phase)
+                        None {}
                     }
                 }
                 None {}
@@ -219,7 +233,7 @@ update_frame(view: T, clock: FrameClock) -> Bool {
                                         select_view(view, field.name)
                                     }
                                 }
-                                done = update_frame(field.get(view), clock)
+                                done = update_frame(field.get(view), host.clone())
                                 if done {
                                     info.method(field.name + "_finished") {
                                         Some(callback) callback.call(view)
@@ -236,7 +250,7 @@ update_frame(view: T, clock: FrameClock) -> Bool {
                                 child.method("identify") {
                                     Some(_) {
                                         for i = 0..field.get(view).count {
-                                            update_frame(field.get(view)[i], clock)
+                                            update_frame(field.get(view)[i], host.clone())
                                         }
                                     }
                                     None {}
@@ -254,16 +268,18 @@ update_frame(view: T, clock: FrameClock) -> Bool {
     finished
 }
 
-advance_frame(view: T, clock: FrameClock) {
-    clock.tick()
-    while not clock.pending_links.is_empty {
-        link = OpenedLink { url: clock.pending_links[0].url.clone() }
+advance_frame(view: T) {
+    view.ensure_window()
+    host = view.identity.window.clone()
+    host.clock.tick()
+    while not host.clock.pending_links.is_empty {
+        link = OpenedLink { url: host.clock.pending_links[0].url.clone() }
         if not deliver_link(view, link) {
             break
         }
-        clock.pending_links.remove(0)
+        host.clock.pending_links.remove(0)
     }
-    update_frame(view, clock)
+    update_frame(view, host)
 }
 
 LoopAnimation {
@@ -295,20 +311,76 @@ LoopAnimation {
 }
 
 View {
-    run_loop(period: F64, changes: [F64]) {
-        loops = []
-        if period > 0 { loops.append(LoopAnimation { period: period changes: changes }) }
+    ensure_animation {
+        animation {
+            Some(_) {}
+            None { animation = Some(Heap.new(ViewAnimation {})) }
+        }
     }
 
-    loop_phase -> F64? {
-        if loops.is_empty { return None }
-        Some(loops[0].phase)
+    animating -> Bool = animation {
+        Some(state) state.motion.active
+        None false
+    }
+
+    animation_running -> Bool = animation {
+        Some(state) state.motion.active or state.keep_frames or not state.repeats.is_empty or state.cycle.period > 0
+        None false
+    }
+
+    set_keep_frames(value: Bool) {
+        if value {
+            ensure_animation()
+        }
+        animation {
+            Some(state) { state.keep_frames = value }
+            None {}
+        }
+    }
+
+    animate(property: Property, start: F64, end: F64, duration: F64) {
+        ensure_animation()
+        animation!.motion = Motion { property: property start: start end: end duration: duration active: true }
+    }
+
+    run_loop(period: F64, changes: [F64]) {
+        if period > 0 {
+            ensure_animation()
+            animation!.cycle = LoopAnimation { period: period changes: changes }
+        } else {
+            animation {
+                Some(state) { state.cycle = LoopAnimation { period: 0 } }
+                None {}
+            }
+        }
+    }
+
+    advance_loop_phase(delta: F64) -> F64? = animation {
+        Some(state) if state.cycle.period > 0 {
+            state.cycle.advance_loop(delta)
+        } else {
+            None
+        }
+        None None
+    }
+
+    loop_phase -> F64? = animation {
+        Some(state) if state.cycle.period > 0 {
+            Some(state.cycle.phase)
+        } else {
+            None
+        }
+        None None
     }
 
     repeat_animation(action: F64 -> Bool) {
-        repeats.append(action)
-        if not endless_warned {
-            endless_warned = true
+        ensure_animation()
+        animation {
+            Some(state) { state.repeats.append(action) }
+            None {}
+        }
+        if not animation!.endless_warned {
+            animation!.endless_warned = true
             eprint("a repeating animation keeps drawing frames, use run_loop")
         }
     }

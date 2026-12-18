@@ -22,7 +22,7 @@ PiecesPage {
         movie_note(list, 80, "ramp 10 to 15, ramp 50 to 55, blue for 0.5 s, ramp 30 to 35")
         movie_note(status, 320, "the first frame, ramp 10")
         video.place.frame(20, 120, 320, 180)
-        video.image_mode = ui.ImageMode.Fill
+        video.appearance.image_mode = ui.ImageMode.Fill
     }
 
     update {
@@ -65,7 +65,7 @@ test video_pieces {
     colors = ui.open_video("tests/ports/video/colors.mp4")?
     blue = ui.VideoPiece { clip: colors start: 2 end: 2.5 }
     scene.root.video.set_pieces([ramp_piece(ramp, 10, 16) ramp_piece(ramp, 50, 56) blue.clone() ramp_piece(ramp, 30, 36)])?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 1.1) < 0.001)
     check_cut(scene, "the first frame, ramp 10", 10)?
@@ -135,7 +135,7 @@ test video_pieces {
     expect(finished.try_receive.value_or(false))
     scene.root.video.set_pieces([])?
     expect(scene.root.video.state == ui.VideoState.Empty)
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 wait_piece(scene: T, target: F64, finish: Bool) -> Result {

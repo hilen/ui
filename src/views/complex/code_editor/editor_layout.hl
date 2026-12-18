@@ -125,7 +125,7 @@ CodeEditor {
                 selections[used].set_color(color(0.2, 0.5, 1).with_alpha(0.35))
                 selections[used].bounds = rect(left, y, right - left, pitch)
             }
-            if is_selected and i == pos.line {
+            if interaction.is_selected and i == pos.line {
                 caret_line.hidden = false
                 caret_line.bounds = rect(x + x_for(i, pos.byte) - 1, y + 1, 2, pitch - 2)
             }

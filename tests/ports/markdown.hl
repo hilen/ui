@@ -128,7 +128,7 @@ MarkdownMeasure {
 test markdown_one_layout {
     scene = ui.new_test<MarkdownMeasure>("markdown_one_layout", 400, 360, 1)?
     scene.probe_count = 96
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.set_color(ui.color(1, 1, 1))
     markdown_caption(scene.root.caption, "a text and its color lay out once\nthe tinted box is as high as the hidden view measured", 20, 12, 360)
     scene.root.measure.place.frame(0, 0, 10, 10)

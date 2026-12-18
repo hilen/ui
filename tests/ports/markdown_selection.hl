@@ -104,7 +104,7 @@ SelectableMarkdown {
     }
 
     body_secondary {
-        body.selection_menu(menu, pointer_position)
+        body.selection_menu(menu, interaction.pointer_position)
     }
 
     show(message: Text) -> Text {
@@ -156,7 +156,7 @@ test markdown_selection {
     row = scene.root.menu.rows[0].bounds
     sleep(0.3).join
     selection_click(scene, ui.Point { x: row.center_x y: row.center_y })?
-    scene.root.body.handle_menu(scene.root.menu, scene.root.identity.clipboard)
+    scene.root.body.handle_menu(scene.root.menu, scene.host.clipboard)
     expect(scene.root.menu.hidden and scene.root.body.selected_text == drawn)
     expect(scene.root.clipboard_text == drawn)
     link = scene.root.point("link to a page", "nk to a page", false)

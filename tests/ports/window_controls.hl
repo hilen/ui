@@ -26,7 +26,7 @@ test window_buttons_test {
     scene.root.note.set_text("strip with the window buttons")
     scene.root.note.place.frame(20, 80, 560, 30)
     scene.root.marker.set_color(ui.hex("#2a6fdb")?)
-    scene.root.marker.radius = 3
+    scene.root.marker.appearance.radius = 3
     scene.root.marker.hidden = true
     scene.next_frame?
     expect(scene.root.buttons.close.bounds.width > 0 and not scene.root.buttons.close.hidden)
@@ -34,14 +34,14 @@ test window_buttons_test {
     box = scene.root.buttons.bounds
     first = scene.root.buttons.minimize.bounds
     move_window_marker(scene, box.left + first.center_x, box.top + first.center_y)?
-    expect(scene.root.buttons.minimize.hover.inside)
+    expect(scene.root.buttons.minimize.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/window_buttons-minimize_lit.txt"))?
     last = scene.root.buttons.close.bounds
     move_window_marker(scene, box.left + last.center_x, box.top + last.center_y)?
-    expect(scene.root.buttons.close.hover.inside and not scene.root.buttons.minimize.hover.inside)
+    expect(scene.root.buttons.close.interaction.hover.inside and not scene.root.buttons.minimize.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/window_buttons-close_red.txt"))?
     move_window_marker(scene, 300, 400)?
-    expect(not scene.root.buttons.close.hover.inside)
+    expect(not scene.root.buttons.close.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/window_buttons-left.txt"))?
 }
 
@@ -51,9 +51,9 @@ OrientationPage: ui.View {
 
 OrientationPage {
     ask(value: ui.Orientations, text: Text) {
-        activity.set_orientations(value)
+        identity.window.activity.set_orientations(value)
         status.set_text(text)
-        expect(activity.orientations == value)
+        expect(identity.window.activity.orientations == value)
     }
 }
 
@@ -64,7 +64,7 @@ test screen_orientation {
     scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
     scene.root.status.size = 32
     scene.root.status.place.frame(20, 20, 560, 60)
-    expect(scene.root.activity.orientations == ui.Orientations.Any)
+    expect(scene.host.activity.orientations == ui.Orientations.Any)
     scene.root.ask(ui.Orientations.Landscape, "landscape")
     scene.capture?
     scene.root.ask(ui.Orientations.Portrait, "portrait")

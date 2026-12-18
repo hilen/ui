@@ -70,7 +70,7 @@ TrayPanel {
         number = hosts.open("Tray panel", width, height)?
         i = hosts.slot(number)?
         hosts.windows[i].transparent = true
-        hosts.windows[i].root.radius = 10
+        hosts.windows[i].root.appearance.radius = 10
         hosts.windows[i].root.set_theme_fill(ThemeColor {
             light: color(0.96, 0.96, 0.96).with_alpha(0.78)
             dark: color(0.16, 0.16, 0.17).with_alpha(0.78)
@@ -79,7 +79,7 @@ TrayPanel {
             light: color(0, 0, 0).with_alpha(0.12)
             dark: color(1, 1, 1).with_alpha(0.14)
         })
-        hosts.windows[i].root.border_width = 1
+        hosts.windows[i].root.appearance.border_width = 1
         Ok
     }
 

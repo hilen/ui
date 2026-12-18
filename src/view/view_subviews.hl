@@ -1,12 +1,17 @@
-subviews(view: T) -> [Text] {
-    names: [Text] = []
+child_name(name: Text, index: I64) -> Text = if index < 0 {
+    name.clone()
+} else {
+    "{name}[{index}]"
+}
+
+visit_children<T, U, V>(view: T, visitor: U, context: V) -> Void {
     T.type {
         Struct(info) {
             for field in info.fields {
                 field.type {
                     Struct(child) {
                         child.method("identify") {
-                            Some(_) names.append(field.get(view).view_label.clone())
+                            Some(_) visitor.visit_child(field.get(view), field.name, -1, context)
                             None {}
                         }
                     }
@@ -16,7 +21,7 @@ subviews(view: T) -> [Text] {
                                 child.method("identify") {
                                     Some(_) {
                                         for i = 0..field.get(view).count {
-                                            names.append(field.get(view)[i].view_label.clone())
+                                            visitor.visit_child(field.get(view)[i], field.name, i, context)
                                         }
                                     }
                                     None {}
@@ -31,13 +36,30 @@ subviews(view: T) -> [Text] {
         }
         _ {}
     }
-    names
+}
+
+ChildNames {
+    names: [Text] = []
+}
+
+ChildNames {
+    visit_child(child: T, name: Text, index: I64, parent: Text) {
+        names.append(child.identity.view_label.clone())
+    }
+}
+
+subviews(view: T) -> [Text] {
+    list = ChildNames {}
+    visit_children(view, list, "")
+    list.names
 }
 
 add_subview<T, U>(parent: T, child: U) -> I64 {
+    child.identity.owner = None
+    child.identity.window = parent.identity.window.clone()
     index = parent.children.count
-    if not child.custom_z {
-        child.z_position = F64(F32(parent.z_position) - F32(0.00001) - F32(index) * F32(0.0000002))
+    if not child.geometry.custom_z {
+        child.geometry.z_position = F64(F32(parent.geometry.z_position) - F32(0.00001) - F32(index) * F32(0.0000002))
     }
     parent.children.append(child)
     index

@@ -66,7 +66,7 @@ test scroll_keeps_end {
     scene = ui.new_test<ScrollKeepsEnd>("scroll_keeps_end", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.probe_count = 64
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(2)?
     expect(scene.root.plain.content.bounds.height > scene.root.plain.bounds.height)
     scene.root.plain.set_content_offset(-1000000)

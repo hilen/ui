@@ -1,3 +1,28 @@
+ViewGeometry {
+    stack: Stack = Stack {}
+    content_height: F64 = 0
+    measured: Frame = Frame {}
+    z_position: F64 = 0.5
+    custom_z: Bool = false
+}
+
+View {
+    set_bounds(box: Frame) { bounds = box }
+
+    size_updated -> Bool {
+        if geometry.measured.width == bounds.width and geometry.measured.height == bounds.height {
+            return false
+        }
+        geometry.measured = bounds
+        true
+    }
+
+    set_z_position(value: F64) {
+        geometry.z_position = value
+        geometry.custom_z = true
+    }
+}
+
 Frame {
     left: F64 = 0
     top: F64 = 0
@@ -50,6 +75,10 @@ Frame {
     }
 }
 
+LayoutRule {
+    resolve: (F64, F64) -> Frame
+}
+
 Placement {
     left: F64 = 0
     top: F64 = 0
@@ -69,7 +98,7 @@ Placement {
     fraction_h: F64 = 0
     fit_width: Bool = false
     fit_height: Bool = false
-    custom: [(F64, F64) -> Frame] = []
+    custom: LayoutRule? = None
 }
 
 Placement {
@@ -106,12 +135,19 @@ Placement {
     left_half { relative(0, 0, 0.5, 1) }
     right_half { relative(0.5, 0, 0.5, 1) }
 
+    set_custom(rule: (F64, F64) -> Frame) {
+        custom = Some(LayoutRule { resolve: rule })
+    }
+
     fit_text { fit_width = true fit_height = true }
 
     resolve(w: F64, h: F64) -> Frame {
-        if not custom.is_empty {
-            rule = custom[0].clone()
-            return rule(w, h)
+        custom {
+            Some(rule) {
+                resolve_box = rule.resolve.clone()
+                return resolve_box(w, h)
+            }
+            None {}
         }
         box = rect(left + fraction_x * w, top + fraction_y * h, width + fraction_w * w, height + fraction_h * h)
         if right >= 0 {
@@ -159,100 +195,69 @@ Placement {
 }
 
 layout(view: T, w: F64, h: F64) {
+    view.ensure_window()
     view.set_bounds(rect(0, 0, w, h))
     arrange_children(view)
+}
+
+ResolveChildren {
+    host: Weak<WindowState>
+    dark: Bool
+}
+
+ResolveChildren {
+    visit_child(child: T, name: Text, index: I64, parent: Frame) -> Void {
+        child.identity.window = host.clone()
+        child.set_dark(dark)
+        resolve_child(child, parent)
+    }
+}
+
+StackChildren {
+    width: F64
+    cursor: F64
+    bottom: F64 = 0
+    first: Bool = true
+}
+
+StackChildren {
+    visit_child(child: T, name: Text, index: I64, stack: Stack) -> Void {
+        if index >= 0 {
+            arrange_children(child)
+        } else if not child.hidden {
+            if not first {
+                cursor += stack.gap
+            }
+            first = false
+            stack_child(child, stack, width, cursor)
+            if stack.axis == StackAxis.Vertical {
+                cursor = child.bounds.bottom
+            } else if stack.axis == StackAxis.Horizontal {
+                cursor = child.bounds.right
+            }
+        }
+        if not child.hidden and child.bounds.bottom > bottom {
+            bottom = child.bounds.bottom
+        }
+    }
 }
 
 arrange_children(view: T) -> Void {
     T.type {
         Struct(info) {
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                field.get(view).set_dark(view.dark_theme)
-                                resolve_child(field.get(view), view.bounds)
-                            }
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            field.get(view)[i].set_dark(view.dark_theme)
-                                            resolve_child(field.get(view)[i], view.bounds)
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
+            resolve = ResolveChildren { host: view.identity.window.clone() dark: view.dark_theme }
+            parent_bounds = view.bounds.clone()
+            visit_children(view, resolve, parent_bounds)
             info.method("arrange") {
                 Some(method) method.call(view)
                 None {}
             }
-            cursor = view.stack.padding
-            bottom = 0.0
-            first = true
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                if not field.get(view).hidden {
-                                    if not first {
-                                        cursor += view.stack.gap
-                                    }
-                                    first = false
-                                    stack_child(field.get(view), view.stack, view.bounds.width, cursor)
-                                    frame = field.get(view).bounds
-                                    if frame.bottom > bottom {
-                                        bottom = frame.bottom
-                                    }
-                                    if view.stack.axis == StackAxis.Vertical {
-                                        cursor = frame.bottom
-                                    }
-                                    if view.stack.axis == StackAxis.Horizontal {
-                                        cursor = frame.right
-                                    }
-                                }
-                            }
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            arrange_children(field.get(view)[i])
-                                            if not field.get(view)[i].hidden and field.get(view)[i].bounds.bottom > bottom {
-                                                bottom = field.get(view)[i].bounds.bottom
-                                            }
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
-            view.content_height = bottom
-            if view.stack.axis != StackAxis.Free {
-                view.bounds.height = bottom + view.stack.padding
+            children = StackChildren { width: view.bounds.width cursor: view.geometry.stack.padding }
+            parent_stack = view.geometry.stack.clone()
+            visit_children(view, children, parent_stack)
+            view.geometry.content_height = children.bottom
+            if view.geometry.stack.axis != StackAxis.Free {
+                view.bounds.height = children.bottom + view.geometry.stack.padding
             }
             info.method("after_layout") {
                 Some(method) method.call(view)

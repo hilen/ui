@@ -11,8 +11,8 @@ MenuScreen: ui.View {
 
 MenuScreen {
     setup {
-        first.touch_enabled = true
-        second.touch_enabled = true
+        first.interaction.touch_enabled = true
+        second.interaction.touch_enabled = true
         first.place.frame(40, 40, 520, 60)
         first.set_color(ui.color(217.0 / 255, 230.0 / 255, 1))
         second.set_color(ui.color(1, 230.0 / 255, 217.0 / 255))
@@ -26,7 +26,7 @@ MenuScreen {
         if reopen {
             status.set_text("first")
         }
-        at = ui.Point { x: first.bounds.left + pointer_position.x y: first.bounds.top + pointer_position.y }
+        at = ui.Point { x: first.bounds.left + interaction.pointer_position.x y: first.bounds.top + interaction.pointer_position.y }
         menu.show(first_items.clone(), at)
     }
 
@@ -34,7 +34,7 @@ MenuScreen {
         if reopen {
             status.set_text("second")
         }
-        at = ui.Point { x: second.bounds.left + pointer_position.x y: second.bounds.top + pointer_position.y }
+        at = ui.Point { x: second.bounds.left + interaction.pointer_position.x y: second.bounds.top + interaction.pointer_position.y }
         menu.show(second_items.clone(), at)
     }
 
@@ -58,7 +58,7 @@ MenuScreen {
 
 test context_menu_test {
     scene = ui.new_test<MenuScreen>("context_menu_test", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.probe_count = 160
     scene.root.second.place.frame(540, 540, 60, 60)
@@ -372,7 +372,7 @@ test context_menu_style {
     for row in scene.root.menu.rows {
         expect(row.bounds.height == 40)
     }
-    expect(scene.root.menu.panel.blur_radius == 16)
+    expect(scene.root.menu.panel.appearance.blur_radius == 16)
     scene.check_pixels(embed_text("probes/context_menu_style-01.txt"))?
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
@@ -419,11 +419,11 @@ MenuKeys {
         anchor.set_text("the menu opens under this label")
         anchor.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         anchor.size = 20
-        anchor.radius = 10
+        anchor.appearance.radius = 10
         anchor.place.frame(40, 40, 360, 60)
         status.place.frame(10, 550, 580, 40)
         marker.set_color(ui.color(224.0 / 255, 69.0 / 255, 123.0 / 255))
-        marker.radius = 7
+        marker.appearance.radius = 7
         marker.hidden = true
     }
 
@@ -504,7 +504,7 @@ menu_pointer(scene: T, x: F64, y: F64) -> Result {
 
 test context_menu_keys {
     scene = ui.new_test<MenuKeys>("context_menu_keys", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     menu_pointer(scene, 560, 300)?
     scene.root.anchor_tapped()
@@ -534,7 +534,7 @@ test context_menu_keys {
 
 test key_focus_menu {
     scene = ui.new_test<MenuKeys>("key_focus_menu", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.enable_ring()
     scene.next_frame?
@@ -554,7 +554,7 @@ test key_focus_menu {
 
 test key_focus_pointer_menu {
     scene = ui.new_test<MenuKeys>("key_focus_pointer_menu", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.enable_ring()
     scene.next_frame?

@@ -57,13 +57,13 @@ AnimatedImage {
     play {
         if not frames.is_empty {
             playing = true
-            keep_frames = true
+            set_keep_frames(true)
         }
     }
 
     pause {
         playing = false
-        keep_frames = false
+        set_keep_frames(false)
     }
 
     show_frame(index: I64) {

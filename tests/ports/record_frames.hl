@@ -29,8 +29,8 @@ SlidePage {
     configure(brief: Bool) {
         short = brief
         card.place.frame(20, 120, 120, 120)
-        card.radius = 28
-        card.shadow = ui.Shadow { y: 14 radius: 24 tint: ui.color(0, 0, 0).with_alpha(0.55) }
+        card.appearance.radius = 28
+        card.set_shadow(ui.Shadow { y: 14 radius: 24 tint: ui.color(0, 0, 0).with_alpha(0.55) })
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
         status.size = 32
         button.hidden = not brief
@@ -41,7 +41,7 @@ SlidePage {
             button.set_color(ui.color(1, 1, 1))
             button.size = 32
             button.set_text("Tap me")
-            trail.radius = 6
+            trail.appearance.radius = 6
             percent.style = ui.Typography { alignment: ui.TextAlignment.Left }
             percent.size = 32
             percent.place.frame(20, 296, 560, 50)
@@ -139,7 +139,7 @@ test inspect_frames {
     scene.root.card.place.left = 20
     scene.next_frame?
     scene.next_frame?
-    expect(recorder.pause(scene) == 0 and scene.clock.stepped)
+    expect(recorder.pause(scene) == 0 and scene.host.clock.stepped)
     drawn = ui.render_frame
     ui.inspect_input(scene.root, scene.pointer, tap)?
     scene.next_frame?
@@ -165,7 +165,7 @@ test inspect_frames {
         Err(_) {}
     }
     recorder.resume(scene)
-    expect(not scene.clock.stepped)
+    expect(not scene.host.clock.stepped)
     recorder.step(scene, 1) {
         Ok(_) { expect(false) }
         Err(_) {}

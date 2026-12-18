@@ -14,8 +14,8 @@ FileNamePrompt {
     ask_name(old: Text, palette: [ThemeColor]) {
         present(340, 148, 0.25, true)
         original = old
-        card.radius = 10
-        card.border_width = 1
+        card.appearance.radius = 10
+        card.appearance.border_width = 1
         card.set_theme_fill(palette[0])
         card.set_theme_border(palette[3])
         heading.style = Typography { alignment: TextAlignment.Left }
@@ -26,21 +26,21 @@ FileNamePrompt {
         field.ink = palette[4]
         field.set_theme_fill(palette[2])
         field.set_theme_border(palette[3])
-        field.radius = 6
-        field.border_width = 1
+        field.appearance.radius = 6
+        field.appearance.border_width = 1
         field.set_text(if original.is_empty { "New Folder" } else { original.clone() })
-        field.is_selected = true
+        field.interaction.is_selected = true
         field.selection_changed(true)
         queue = answers.clone()
         field.submissions = []
         field.on_submit(queue.send(a.clone()))
         cancel.size = 13
-        cancel.radius = 6
+        cancel.appearance.radius = 6
         cancel.set_theme_fill(palette[9])
         cancel.style.theme_ink = Some(palette[4])
         cancel.set_text("Cancel")
         confirm.size = 13
-        confirm.radius = 6
+        confirm.appearance.radius = 6
         confirm.set_theme_fill(palette[7])
         confirm.style.theme_ink = Some(palette[8])
         confirm.set_text(if original.is_empty { "Create" } else { "Rename" })

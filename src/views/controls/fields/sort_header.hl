@@ -12,10 +12,10 @@ SortHeader: View {
 
 SortHeader {
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         place.height = 32
-        border_width = 1
-        theme_border = Some(ThemeColor {
+        appearance.border_width = 1
+        set_theme_border(ThemeColor {
             light: color(0.898, 0.898, 0.918)
             dark: color(0.227, 0.227, 0.235)
         })
@@ -24,7 +24,7 @@ SortHeader {
     add_column(title: Text, weight: F64) -> Result {
         button = create<ToolButton>()?
         button.fills_width = true
-        button.touch_enabled = false
+        button.interaction.touch_enabled = false
         buttons.append(button)
         titles.append(title)
         weights.append(max(0.01, weight))

@@ -61,7 +61,7 @@ test code_editor_typing {
     scene.root.editor.colors.append(scad_runs(a))
     scene.next_frame?
     editor_click(scene, 0, 15)?
-    expect(scene.root.editor.is_selected)
+    expect(scene.root.editor.interaction.is_selected)
     scene.root.show("a click after the brace, the caret is there")
     scene.next_frame?
     expect(scene.root.editor.text == source)
@@ -103,7 +103,7 @@ test code_editor_typing {
 
 test code_editor_selection {
     scene = ui.new_test<EditorPage>("code_editor_selection", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.probe_count = 64
     scene.root.scad(340)
     scene.next_frame?
@@ -131,11 +131,11 @@ test code_editor_selection {
     scene.inject_key("Escape")
     expect(scene.root.report_selection("Escape drops the selection, the editor keeps the keys").is_empty)
     scene.next_frame?
-    expect(scene.root.editor.is_selected)
+    expect(scene.root.editor.interaction.is_selected)
     scene.inject_key("Escape")
     expect(scene.root.report_selection("a second Escape ends the editing, the caret is gone").is_empty)
     scene.next_frame?
-    expect(not scene.root.editor.is_selected)
+    expect(not scene.root.editor.interaction.is_selected)
     scene.check_pixels(embed_text("probes/code_editor_selection-04.txt"))?
 }
 
@@ -168,7 +168,7 @@ test code_editor_read_only {
 }
 
 EditorPage {
-    editor_secondary { editor.open_menu(menu, pointer_position) }
+    editor_secondary { editor.open_menu(menu, interaction.pointer_position) }
 
     report_tail(step: Text) {
         lines: [Text] = []
@@ -218,12 +218,12 @@ test code_editor_clipboard {
         }
     }
     selection_click(scene, p)?
-    scene.root.editor.handle_menu(scene.root.menu, scene.root.identity.clipboard)
+    scene.root.editor.handle_menu(scene.root.menu, scene.host.clipboard)
     scene.root.report_tail("Paste of the menu puts the cut line back")
     scene.next_frame?
     end = scene.root.editor.line_count
     expect(scene.root.editor.line(end - 2) == "cube(size);" and scene.root.editor.line(end - 1) == "undefined_part();")
-    expect(scene.root.editor.is_selected)
+    expect(scene.root.editor.interaction.is_selected)
     scene.check_pixels(embed_text("probes/code_editor_clipboard-03.txt"))?
 }
 
@@ -264,7 +264,7 @@ EditorPage {
     }
 
     unchanged(open: Bool) -> Bool {
-        editor.text == embed_text("editor-scad.txt") and at(1, 4) and editor.is_selected and menu.hidden != open
+        editor.text == embed_text("editor-scad.txt") and at(1, 4) and editor.interaction.is_selected and menu.hidden != open
     }
 }
 

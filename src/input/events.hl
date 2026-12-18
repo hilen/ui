@@ -41,6 +41,7 @@ Events {
     key(physical: Bool) -> Text = hl_events_key(handle, physical)
 
     pump(root: T, pointer: Pointer, w: F64, h: F64) -> Result<Bool> {
+        root.ensure_window()
         dirty = false
         while true {
             kind = hl_events_next(handle)
@@ -59,8 +60,8 @@ Events {
             } else if kind == 2 {
                 dispatch_touch(root, pointer, End(x y), w, h, time)
             } else if kind == 3 {
-                if root.mouse.captured {
-                    root.mouse.move_by(hl_events_motion(handle, false), hl_events_motion(handle, true))
+                if root.identity.window.mouse.captured {
+                    root.identity.window.mouse.move_by(hl_events_motion(handle, false), hl_events_motion(handle, true))
                 } else {
                     dispatch_touch(root, pointer, Move(x y), w, h, time)
                 }
@@ -82,7 +83,7 @@ Events {
                     alt: hl_events_modifier(handle, 2)
                     shift: hl_events_modifier(handle, 3)
                 }
-                root.modifiers = held
+                root.identity.window.modifiers = held
                 if kind == 8 {
                     dispatch_key(root, key(false), key(true), held)
                 }
@@ -97,7 +98,7 @@ Events {
                 update_activity(root, Focused(false))
                 clear_hover(root, pointer)
                 capture_mouse(root, false)
-                root.modifiers = Modifiers {}
+                root.identity.window.modifiers = Modifiers {}
                 dispatch_touch(root, pointer, Cancel, w, h, time)
             } else if kind == 13 {
                 at = pointer.position.clone()

@@ -6,16 +6,16 @@ Chips: View {
 }
 
 Chips {
-    setup { touch_enabled = true }
+    setup { interaction.touch_enabled = true }
 
     set_texts(titles: [Text]) -> Result {
         items = []
         picked = -1
         for title in titles {
             chip = create<ToolButton>()?
-            chip.touch_enabled = false
-            chip.radius = 16
-            chip.border_width = 1
+            chip.interaction.touch_enabled = false
+            chip.appearance.radius = 16
+            chip.appearance.border_width = 1
             chip.label.set_text(title.clone())
             items.append(chip)
         }
@@ -90,11 +90,11 @@ Chips {
             items[i].bounds = rect(x, y, width, 32)
             x += width + gap
             if items[i].on {
-                items[i].border = items[i].on_tint.resolve(dark_theme)
+                items[i].appearance.border = items[i].on_tint.resolve(dark_theme)
             } else if dark_theme {
-                items[i].border = color(72.0 / 255, 72.0 / 255, 78.0 / 255)
+                items[i].appearance.border = color(72.0 / 255, 72.0 / 255, 78.0 / 255)
             } else {
-                items[i].border = color(209.0 / 255, 209.0 / 255, 214.0 / 255)
+                items[i].appearance.border = color(209.0 / 255, 209.0 / 255, 214.0 / 255)
             }
         }
         bounds.height = if items.is_empty { 0.0 } else { y + 32 }

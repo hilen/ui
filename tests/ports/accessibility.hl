@@ -22,13 +22,13 @@ AccessibilityTree {
         name.place.frame(10, 60, 300, 40)
         save.set_text("Save")
         save.place.frame(10, 110, 140, 40)
-        close.accessibility_label = Some("Delete")
+        close.identity.accessibility_label = Some("Delete")
         close.place.frame(170, 110, 0, 32)
-        sound.accessibility_label = Some("Sound on new alerts")
+        sound.identity.accessibility_label = Some("Sound on new alerts")
         sound.place.frame(10, 160, 30, 30)
-        lights.accessibility_label = Some("Grow lights")
+        lights.identity.accessibility_label = Some("Grow lights")
         lights.place.frame(10, 200, 60, 32)
-        level.accessibility_label = Some("Light level")
+        level.identity.accessibility_label = Some("Light level")
         level.horizontal = true
         level.set_range(0, 100)
         level.set_value(40)
@@ -36,8 +36,8 @@ AccessibilityTree {
         ghost.set_text("Ghost")
         ghost.place.frame(10, 300, 140, 40)
         ghost.hidden = true
-        card.accessibility_label = Some("Basil, zone 3")
-        card.touch_enabled = true
+        card.identity.accessibility_label = Some("Basil, zone 3")
+        card.interaction.touch_enabled = true
         card.place.frame(10, 350, 300, 60)
     }
 }

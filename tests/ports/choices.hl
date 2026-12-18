@@ -51,8 +51,8 @@ SegmentsPage {
         extra.style = ui.Typography { alignment: ui.TextAlignment.Left }
         extra.size = 14
         marker.set_color(ui.color(0, 0, 0))
-        marker.border_width = 2
-        marker.border = ui.color(1, 1, 1)
+        marker.appearance.border_width = 2
+        marker.appearance.border = ui.color(1, 1, 1)
         marker.hidden = true
     }
 }
@@ -125,7 +125,7 @@ segment_pointer(scene: T, x: I64, y: I64, text: Text) -> Result {
 
 test segmented_hover {
     scene = ui.new_test<SegmentsPage>("segmented_hover", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.set_color(ui.color(1, 1, 1))
     scene.root.status.set_text("pointer away, List picked")
     scene.root.picker.style.hover = ui.theme_pair("#b9ccff", "#33406a")?

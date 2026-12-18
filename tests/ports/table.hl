@@ -13,7 +13,7 @@ TableExample {
     }
 
     table_tapped {
-        i = table.index_at(pointer_position)
+        i = table.index_at(interaction.pointer_position)
         if i >= 0 {
             selected = "{selected}|{i}|"
         }

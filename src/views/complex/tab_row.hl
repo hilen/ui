@@ -50,8 +50,8 @@ TabCell: View {
 
 tab_cell(title: Text, closed: Bool) -> TabCell {
     cell = TabCell { name: Label {} mark: Label {} }
-    cell.hover.enabled = true
-    cell.mark.hover.enabled = true
+    cell.interaction.hover.enabled = true
+    cell.mark.interaction.hover.enabled = true
     cell.name.style = Typography { ellipsis: Ellipsis.Tail }
     cell.mark.style = Typography {}
     cell.name.set_text(title)
@@ -72,7 +72,7 @@ TabCell {
     }
 
     display(colors: TabColors, selected: Bool, closed: Bool) {
-        over = hover.inside or mark.hover.inside
+        over = interaction.hover.inside or mark.interaction.hover.inside
         fill = if selected {
             colors.selected
         } else if over {
@@ -95,7 +95,7 @@ TabCell {
         }
         set_theme_fill(fill)
         name.set_theme_ink(ink)
-        mark.set_theme_ink(if not closed and mark.hover.inside {
+        mark.set_theme_ink(if not closed and mark.interaction.hover.inside {
             colors.close_hover
         } else {
             ink
@@ -123,9 +123,14 @@ TabRow: View {
 }
 
 TabRow {
+    apply_styles(styles: Styles) -> Result {
+        colors = Some(default_tab_colors?)
+        Ok
+    }
+
     setup {
-        touch_enabled = true
-        high_priority = true
+        interaction.touch_enabled = true
+        interaction.high_priority = true
         add.style = Typography {}
         add.set_text("+")
     }
@@ -156,7 +161,7 @@ TabRow {
         u = unit
         pad = round(bounds.height * 0.05)
         height = max(0.0, bounds.height - 2 * pad)
-        radius = bounds.height * 0.0875
+        appearance.radius = bounds.height * 0.0875
         widths: [F64] = []
         total = 0.0
         closed: I64 = 0
@@ -165,7 +170,7 @@ TabRow {
             cells[i].unit = u
             cells[i].name.size = size
             cells[i].mark.size = size
-            cells[i].radii = Corners { tl: radius tr: radius }
+            cells[i].appearance.radii = Corners { tl: appearance.radius tr: appearance.radius }
             if tabs[i].closed {
                 closed++
                 widths.append(0)
@@ -227,7 +232,7 @@ TabRow {
                     carried[0].unit = u
                     carried[0].name.size = size
                     carried[0].mark.size = size
-                    carried[0].radii = cells[at].radii
+                    carried[0].appearance.radii = cells[at].appearance.radii
                     carried[0].display(palette, at == picked, false)
                 }
             }

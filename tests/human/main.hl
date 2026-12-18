@@ -1,5 +1,7 @@
 import C <events.h> {
     prepare_preview()
+    inspect_step(clean: Bool)
+    check_unmarked()
     step()
     schedule_end()
     consumed_step -> Bool
@@ -13,6 +15,23 @@ Panel: ui.View {
 Panel {
     setup { button.place.center(100, 44, 0) }
     button_tapped { taps++ }
+}
+
+test preview_probes {
+    prepare_preview()
+    scene = ui.new_test<ui.Container>("preview_probes", 320, 240, 2)?
+    scene.root.set_color(ui.hex("#112233")?)
+    before = ui.render_frame
+    inspect_step(false)
+    scene.check_pixels("40 40 - #122334\n100 40 - #112233")?
+    expect(ui.render_frame == before + 1)
+    check_unmarked()
+    points = [ui.probe(20, 20, 18, 35, 52) ui.probe(50, 20, 17, 34, 51)]
+    inspect_step(false)
+    scene.check_colors(points, 4)?
+    inspect_step(true)
+    scene.check_colors(points, 4)?
+    schedule_end()
 }
 
 test control_advances_preview {
@@ -43,7 +62,7 @@ InputPanel: ui.View {
 InputPanel {
     setup {
         button.place.center(100, 44, 0)
-        keys.add("b", ui.Shortcut.Command, "bold")
+        interaction.add_key("b", ui.Shortcut.Command, "bold")
     }
 
     key_action(action: Text) -> Bool {
@@ -68,7 +87,7 @@ test native_input_routes_into_the_view {
     screen.poll
     expect(events.pump(root, pointer, 320, 240)?)
     expect(root.log == "bold down move up tap right")
-    expect(root.pointer_position.x == 37)
-    expect(root.pointer_position.y == 23)
+    expect(root.interaction.pointer_position.x == 37)
+    expect(root.interaction.pointer_position.y == 23)
     expect(not events.pump(root, pointer, 320, 240)?)
 }

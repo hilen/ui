@@ -17,7 +17,7 @@ MovingBox {
 
 test frame_stepped_animation {
     scene = ui.new_test<MovingBox>("frame_stepped_animation", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.square.animate(ui.Property.Y, 0, 300, 0.5)
     scene.step_frames(15)?
     mid = scene.root.square.bounds.top
@@ -26,7 +26,7 @@ test frame_stepped_animation {
     scene.step_frames(16)?
     expect(scene.root.finishes == 1)
     expect(scene.root.square.bounds.top > 270)
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 AnimationEndsAtEnd: ui.View {
@@ -54,7 +54,7 @@ test animation_ends_at_end {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.line.set_color(ui.hex("#2f9e44")?)
     scene.root.square.set_color(ui.hex("#1971c2")?)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.square.animate(ui.Property.Y, 0, 200, 0.26)
     scene.step_frames(14)?
     expect(scene.root.square.bounds.top < 200)
@@ -65,7 +65,7 @@ test animation_ends_at_end {
     expect(finish != -1)
     expect(finish > 199.99 and finish < 200.01)
     scene.capture?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 test animation_drives_frames {

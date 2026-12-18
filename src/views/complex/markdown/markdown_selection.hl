@@ -10,7 +10,7 @@ MarkdownFragment {
 MarkdownView {
     set_selectable(on: Bool) {
         selectable = on
-        touch_enabled = on or not links.is_empty
+        interaction.touch_enabled = on or not links.is_empty
         stale = true
     }
 
@@ -42,9 +42,9 @@ MarkdownView {
         last = max(anchor, caret)
         for part in fragments {
             continues = first <= part.end and (last > part.end or (selection_continues and last == part.end))
-            labels[part.row].identity.range.continues = continues
+            labels[part.row].text_range.continues = continues
             log_range(labels[part.row], max(first, part.start) - part.start, min(last, part.end) - part.start)
-            if continues { labels[part.row].is_selected = true }
+            if continues { labels[part.row].interaction.is_selected = true }
         }
     }
 
@@ -78,8 +78,8 @@ MarkdownView {
     }
 
     selection_menu(menu: ContextMenu, point: Point) {
-        menu.panel.keeps_selection = true
-        menu.keeps_selection = true
+        menu.panel.interaction.keeps_selection = true
+        menu.interaction.keeps_selection = true
         menu.show([
             MenuItem { title: "Copy" enabled: not selected_text.is_empty }
             MenuItem { title: "Select All" }
@@ -108,16 +108,16 @@ MarkdownView {
         if action == PointerAction.Began {
             selection_continues = false
             time = monotonic
-            if time - identity.range.last > 0.25 or point.distance_squared(identity.range.point) > 36 {
-                identity.range.clicks = 0
+            if time - text_range.last > 0.25 or point.distance_squared(text_range.point) > 36 {
+                text_range.clicks = 0
             }
-            identity.range.clicks++
-            identity.range.last = time
-            identity.range.point = point
+            text_range.clicks++
+            text_range.last = time
+            text_range.point = point
             caret = text_position(point)
             anchor = caret
-            if identity.range.clicks >= 2 {
-                range = selection_around(plain, caret, identity.range.clicks >= 3)
+            if text_range.clicks >= 2 {
+                range = selection_around(plain, caret, text_range.clicks >= 3)
                 anchor = range.anchor
                 caret = range.caret
             }

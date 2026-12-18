@@ -25,7 +25,7 @@ RingSpinner {
         angle = turns - floor(turns)
         start_angle = angle
         if speed == 0 {
-            loops = []
+            run_loop(0, [])
         } else {
             run_loop(1 / abs(speed), [])
         }

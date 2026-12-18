@@ -380,7 +380,7 @@ FileBrowser {
         if action != PointerAction.Tap {
             return
         }
-        is_selected = rows_box.contains(point.x, point.y)
+        interaction.is_selected = rows_box.contains(point.x, point.y)
         for i = 0..controls.count {
             if controls[i].contains(point.x, point.y) {
                 if i == 0 {
@@ -428,7 +428,7 @@ FileBrowser {
             editing_path = true
             path_field.hidden = false
             path_field.set_text(folder.clone())
-            path_field.is_selected = true
+            path_field.interaction.is_selected = true
             path_field.selection_changed(true)
             return
         }
@@ -468,7 +468,7 @@ FileBrowser {
         }
         last_tap = time
         tapped_row = index
-        pick(index, modifiers.command or (open_on_tap and mode == FileMode.PickFiles), modifiers.shift)
+        pick(index, identity.window.modifiers.command or (open_on_tap and mode == FileMode.PickFiles), identity.window.modifiers.shift)
     }
 }
 
@@ -509,7 +509,7 @@ FileBrowser {
     edit_key(key: Text, held: Modifiers) -> Bool {
         if key == "ArrowLeft" or key == "ArrowRight" {
             if not grid {
-                is_selected = false
+                interaction.is_selected = false
                 return false
             }
         }

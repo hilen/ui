@@ -26,22 +26,22 @@ AnchorView: View {
 AnchorView {
     setup {
         set_color(color(1, 1, 1))
-        radius = 5
-        border_width = 2
-        border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+        appearance.radius = 5
+        appearance.border_width = 2
+        appearance.border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
         maximum.hidden = true
         maximum.style = Typography {}
         maximum.size = 59
         maximum.set_text("M")
         maximum.set_color(color(1, 1, 1))
-        maximum.radius = 20
+        maximum.appearance.radius = 20
         maximum.place.relative(0.3, 0.3, 0.4, 0.4)
     }
 
     bar(place: Placement, corner: F64) {
         line = Container {}
         line.place = place
-        line.radius = corner
+        line.appearance.radius = corner
         line.set_color(color(250.0 / 255, 68.0 / 255, 68.0 / 255))
         bars.append(line)
     }

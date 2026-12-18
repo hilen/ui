@@ -86,7 +86,7 @@ page_flick(scene: T, start: F64, end: F64, step: F64) -> Result {
 
 test page_view_drag {
     scene = ui.new_test<Pages>("page_view_drag", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     page_touch(scene, 300, 150, "b")?
     page_slide(scene, 150, 300, 200, 8)?
     expect(abs(scene.root.pager.offset + 84) < 0.01)
@@ -104,7 +104,7 @@ test page_view_drag {
 
 test page_view_turn {
     scene = ui.new_test<Pages>("page_view_turn", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     slow_turn(scene)?
     expect(scene.root.pager.current == 2)
     scene.check_pixels(embed_text("probes/page_view_turn-01.txt"))?
@@ -122,7 +122,7 @@ test page_view_turn {
 
 test page_view_wheel {
     scene = ui.new_test<Pages>("page_view_wheel", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.inject_touches("200 150 b\n200 150 e")?
     scene.next_frame?
     for i = 0..20 {
@@ -137,7 +137,7 @@ test page_view_wheel {
 
 test page_view_rubber {
     scene = ui.new_test<Pages>("page_view_rubber", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     page_touch(scene, 100, 150, "b")?
     page_slide(scene, 150, 100, 300, 8)?
     pull = (1 - 1 / (184 * 0.55 / 400 + 1)) * 400
@@ -160,7 +160,7 @@ test page_view_rubber {
 
 test page_view_catch {
     scene = ui.new_test<Pages>("page_view_catch", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     page_flick(scene, 300, 260, 8)?
     scene.step_frames(6)?
     gliding = scene.root.progress
@@ -177,7 +177,7 @@ test page_view_catch {
 
 test page_view_fast_swipes {
     scene = ui.new_test<Pages>("page_view_fast_swipes", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     for i = 0..3 {
         page_flick(scene, 300, 200, 16)?
         scene.step_frames(12)?
@@ -202,7 +202,7 @@ test page_view_fast_swipes {
 
 test page_view_turn_to {
     scene = ui.new_test<Pages>("page_view_turn_to", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     ui.layout(scene.root, 600, 600)
     scene.root.pager.turn_to(3, true)
     scene.step_frames(8)?
@@ -224,7 +224,7 @@ test page_view_turn_to {
 
 test page_view_lifecycle {
     scene = ui.new_test<Pages>("page_view_lifecycle", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     expect(scene.root.made.try_receive.value_or(0) == 1)
     expect(scene.root.made.try_receive.value_or(0) == 0 and scene.root.dropped.try_receive.value_or(0) == 0)
     slow_turn(scene)?
@@ -263,7 +263,7 @@ button_page(count: Atomic<I64>) -> ui.Page {
 
 test page_view_taps {
     scene = ui.new_test<PageButtons>("page_view_taps", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.pager.place.frame(0, 0, 400, 300)
     taps = scene.root.taps.clone()
     scene.root.pager.set_source(2, button_page(taps.clone()))

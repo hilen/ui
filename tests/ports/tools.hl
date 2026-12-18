@@ -223,19 +223,19 @@ test tool_button_look {
     scene.inject_touches("390 110 m")?
     scene.next_frame?
     expect(scene.root.first.on and not scene.root.second.on)
-    expect(scene.root.first.background.bytes.packed == ui.rgb(255, 255, 255).packed)
+    expect(scene.root.first.appearance.background.bytes.packed == ui.rgb(255, 255, 255).packed)
     expect(abs(scene.root.first.bounds.width - scene.root.first.fit_width) < 0.01)
     scene.check_pixels(embed_text("probes/tool_button_look-01.txt"))?
     x = scene.root.second.bounds.center_x
     y = scene.root.second.bounds.center_y
     scene.inject_touches("{x} {y} m")?
     scene.next_frame?
-    expect(scene.root.second.hover.inside)
-    expect(scene.root.second.background.bytes.packed == ui.rgb(230, 232, 236).packed)
+    expect(scene.root.second.interaction.hover.inside)
+    expect(scene.root.second.appearance.background.bytes.packed == ui.rgb(230, 232, 236).packed)
     scene.check_pixels(embed_text("probes/tool_button_look-02.txt"))?
     scene.inject_touches("{x} {y} b")?
     scene.next_frame?
-    expect(scene.root.second.background.bytes.packed == ui.rgb(217, 220, 226).packed)
+    expect(scene.root.second.appearance.background.bytes.packed == ui.rgb(217, 220, 226).packed)
     scene.inject_touches("{x} {y} e\n390 110 m")?
     scene.next_frame?
     expect(scene.root.second.on and not scene.root.first.on)
@@ -333,15 +333,15 @@ test tool_button_fill {
     scene.root.note.place.frame(360, 130, 260, 30)
     scene.root.marker.place.frame(292, 174, 16, 16)
     scene.root.marker.set_color(ui.color(0, 0, 0))
-    scene.root.marker.border = ui.color(1, 1, 1)
-    scene.root.marker.border_width = 3
+    scene.root.marker.appearance.border = ui.color(1, 1, 1)
+    scene.root.marker.appearance.border_width = 3
     scene.clear_hover_state()
     scene.next_frame?
     expect(scene.root.home.bounds.width == 300 and scene.root.open.bounds.width == 300 and scene.root.forum.bounds.width == 300)
     expect(abs(scene.root.plain.bounds.width - scene.root.plain.fit_width) < 0.5)
     scene.capture?
     scene.inject_touches("300 182 m")?
-    expect(scene.root.forum.hover.inside)
+    expect(scene.root.forum.interaction.hover.inside)
     scene.capture?
 }
 
@@ -381,27 +381,27 @@ hover_toolbar(scene: T, mode: ui.ThemeMode, blocks: [Text]) -> Result {
     scene.root.status.set_text("pointer away")
     scene.inject_touches("390 230 m")?
     scene.next_frame?
-    resting = scene.root.picked.background.bytes.packed
+    resting = scene.root.picked.appearance.background.bytes.packed
     scene.check_pixels(blocks[0])?
     box = scene.root.other.bounds
     hover_tool(scene, box, "pointer on Other, off, the plain hover fill")?
-    off = scene.root.other.background.bytes.packed
+    off = scene.root.other.appearance.background.bytes.packed
     scene.check_pixels(blocks[1])?
     picked = scene.root.picked.bounds
     hover_tool(scene, picked, "pointer on Picked, it keeps an on fill a step darker")?
-    expect(scene.root.picked.hover.inside)
-    fill = scene.root.picked.background
+    expect(scene.root.picked.interaction.hover.inside)
+    fill = scene.root.picked.appearance.background
     expect(fill.bytes.packed != off and fill.bytes.packed != resting and fill.alpha > 0)
     scene.check_pixels(blocks[2])?
     own = scene.root.own_hover.bounds
     hover_tool(scene, own, "pointer on Own hover, the on hover fill of the app")?
     pair = ui.theme_pair("#f0f1f4", "#555d71")?
-    expect(scene.root.own_hover.background.bytes.packed == pair.resolve(scene.root.dark_theme).bytes.packed)
+    expect(scene.root.own_hover.appearance.background.bytes.packed == pair.resolve(scene.root.dark_theme).bytes.packed)
     last = scene.root.own_fill.bounds
     hover_tool(scene, last, "pointer on Own fill, the on fill of the app stays")?
     expected = ui.theme_pair("#ffffff", "#4a5163")?
-    expect(scene.root.own_fill.hover.inside)
-    expect(scene.root.own_fill.background.bytes.packed == expected.resolve(scene.root.dark_theme).bytes.packed)
+    expect(scene.root.own_fill.interaction.hover.inside)
+    expect(scene.root.own_fill.appearance.background.bytes.packed == expected.resolve(scene.root.dark_theme).bytes.packed)
     scene.check_pixels(blocks[3])?
     Ok
 }
@@ -420,7 +420,7 @@ test tool_button_on_hover {
     scene.root.other.place.frame(24 + scene.root.picked.fit_width, 68, 0, 32)
     scene.root.track.set_theme_fill(ui.theme_pair("#e6e7ea", "#262a34")?)
     scene.root.track.place.frame(16, 150, 260, 40)
-    scene.root.track.radius = 8
+    scene.root.track.appearance.radius = 8
     on = ui.theme_pair("#ffffff", "#4a5163")?
     scene.root.own_hover.label.set_text("Own hover")
     scene.root.own_hover.on = true
@@ -434,7 +434,7 @@ test tool_button_on_hover {
     scene.root.own_fill.on_tint = ink
     scene.root.own_fill.place.frame(28 + scene.root.own_hover.fit_width, 154, 0, 32)
     scene.root.marker.set_theme_fill(ui.theme_pair("#e11d48", "#fb7185")?)
-    scene.root.marker.radius = 4
+    scene.root.marker.appearance.radius = 4
     hover_toolbar(scene, ui.ThemeMode.Light, [
         embed_text("probes/tool_button_on_hover-01.txt")
         embed_text("probes/tool_button_on_hover-02.txt")

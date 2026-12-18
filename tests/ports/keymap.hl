@@ -17,7 +17,7 @@ test keymap {
     scene = ui.new_test<KeymapPage>("keymap", 600, 600, 1)?
     count = scene.root.presses.clone()
     expect(count.load == 0)
-    scene.root.keys.add("g", ui.Shortcut.Plain, "press")
+    scene.root.interaction.add_key("g", ui.Shortcut.Plain, "press")
     expect(count.load == 0)
     scene.inject_key("a")
     expect(count.load == 0)
@@ -29,7 +29,7 @@ test keymap {
     expect(count.load == 1)
     scene.inject_key("g")
     expect(count.load == 2)
-    scene.root = ui.create<KeymapPage>()?
+    scene.replace_root(ui.create<KeymapPage>()?)
     scene.inject_key("g")
     expect(count.load == 2)
     scene.inject_key("g")
@@ -44,9 +44,9 @@ KeymapNamedKey: ui.View {
 
 KeymapNamedKey {
     setup {
-        keys.add("ArrowLeft", ui.Shortcut.Plain, "left")
-        keys.add("ArrowRight", ui.Shortcut.Plain, "right")
-        keys.add("g", ui.Shortcut.Plain, "chars")
+        interaction.add_key("ArrowLeft", ui.Shortcut.Plain, "left")
+        interaction.add_key("ArrowRight", ui.Shortcut.Plain, "right")
+        interaction.add_key("g", ui.Shortcut.Plain, "chars")
     }
 
     key_action(action: Text) -> Bool {
@@ -88,10 +88,10 @@ KeymapCombo: ui.View {
 
 KeymapCombo {
     setup {
-        keys.add("b", ui.Shortcut.Plain, "plain")
-        keys.add("b", ui.Shortcut.Command, "cmd")
-        keys.add("b", ui.Shortcut.CommandShift, "cmd_shift")
-        keys.add("Enter", ui.Shortcut.Command, "cmd_enter")
+        interaction.add_key("b", ui.Shortcut.Plain, "plain")
+        interaction.add_key("b", ui.Shortcut.Command, "cmd")
+        interaction.add_key("b", ui.Shortcut.CommandShift, "cmd_shift")
+        interaction.add_key("Enter", ui.Shortcut.Command, "cmd_enter")
     }
 
     key_action(action: Text) -> Bool {

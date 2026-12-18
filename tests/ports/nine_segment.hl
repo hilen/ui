@@ -27,7 +27,7 @@ test nine_segment {
     scene.root.segment.place.frame(100, 100, 140, 280)
     scene.check_pixels(embed_text("probes/nine_segment-03.txt"))?
     scene.check_pixels(embed_text("probes/nine_segment-04.txt"))?
-    scene.root.button.picture = None
+    scene.root.button.appearance.picture = None
     scene.root.button.set_resizing_image(button_segments?)
     scene.root.button.style.ink = ui.rgb(255, 255, 255)
     scene.check_pixels(embed_text("probes/nine_segment-05.txt"))?

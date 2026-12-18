@@ -6,7 +6,7 @@ LargeTable: ui.View {
 
 LargeTable {
     table_tapped {
-        selected = table.index_at(pointer_position)
+        selected = table.index_at(interaction.pointer_position)
         taps += "|{selected}|"
     }
 

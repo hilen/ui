@@ -30,7 +30,7 @@ test date_field_float_test {
     scene.root.date.set_date(time(2026, 11, 18, 12, 0, 0))
     green = ui.theme_pair("#2f9e44", "#2b8a3e")?
     scene.root.below.set_theme_fill(green)
-    scene.root.below.radius = 8
+    scene.root.below.appearance.radius = 8
     scene.root.below.place.frame(20, 110, 420, 120)
     scene.root.caption = stack_label("view below the field", 16, ui.rgb(255, 255, 255), 260, 120, 170, 24)
     scene.root.caption.set_theme_fill(green)

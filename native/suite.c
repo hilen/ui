@@ -1,6 +1,7 @@
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static jmp_buf failed;
 
@@ -30,7 +31,7 @@ static bool run_case(unsigned index) {
 int main(int argc, char **argv) {
     hilen_keep_args(argc, argv, 0);
     if (setenv("UI_TEST_VISIBLE", "1", 1) != 0) return 1;
-    unsetenv("UI_TEST_HUMAN");
+    if (argc > 1 && strcmp(argv[1], "--human") == 0 && setenv("UI_TEST_HUMAN", "1", 1) != 0) return 1;
     unsetenv("UI_TEST_SHOTS");
     unsetenv("UI_TEST_RECORD_COLORS");
     unsigned count = sizeof(tests) / sizeof(tests[0]);

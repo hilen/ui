@@ -7,7 +7,7 @@ test manual_z_position {
     container = ui.create<ui.Container>()?
     container.set_z_position(0.5)
     index = ui.add_subview(scene.root, container)
-    z = scene.root.children[index].z_position
+    z = scene.root.children[index].geometry.z_position
     delta = z - 0.5
     expect(delta > -0.00000011920928955078125 and delta < 0.00000011920928955078125)
 }

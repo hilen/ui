@@ -33,6 +33,60 @@ static void step(void) {
     push_key(SDL_EVENT_KEY_UP, SDL_SCANCODE_RCTRL);
 }
 
+static Uint32 pixel(SDL_Surface *surface, int x, int y) {
+    Uint8 r, g, b, a;
+    assert(SDL_ReadSurfacePixel(surface, x, y, &r, &g, &b, &a));
+    return (r << 16) | (g << 8) | b;
+}
+
+static SDL_Surface *preview_pixels(void) {
+    SDL_Window **windows = SDL_GetWindows(NULL);
+    assert(windows && windows[0]);
+    SDL_Renderer *renderer = SDL_GetRenderer(windows[0]);
+    SDL_free(windows);
+    SDL_Surface *surface = SDL_RenderReadPixels(renderer, NULL);
+    assert(surface && surface->w == 1200 && surface->h == 1000);
+    return surface;
+}
+
+static void inspect_preview(void *data) {
+    SDL_Surface *surface = preview_pixels();
+    assert(pixel(surface, 639, 479) == 0x112233);
+    assert(pixel(surface, 640, 479) == 0x597c95);
+    assert(pixel(surface, 639, 480) == 0x597c95);
+    assert(pixel(surface, 40, 40) == 0x112233);
+    if (getenv("UI_TEST_HUMAN_CLEAN")) {
+        assert(pixel(surface, 34, 40) == 0x112233);
+        assert(pixel(surface, 46, 26) == 0x112233);
+    } else {
+        assert(pixel(surface, 34, 40) == 0xffffff);
+        assert(pixel(surface, 35, 40) == 0);
+        assert(pixel(surface, 46, 26) == 0xffffff);
+        assert(pixel(surface, 47, 27) == 0x122334);
+        assert(pixel(surface, 94, 40) == 0xffffff);
+    }
+    SDL_DestroySurface(surface);
+    step();
+}
+
+static Uint32 queue_inspection(void *data, SDL_TimerID id, Uint32 interval) {
+    assert(SDL_RunOnMainThread(inspect_preview, NULL, false));
+    return 0;
+}
+
+static void inspect_step(bool clean) {
+    if (clean) assert(setenv("UI_TEST_HUMAN_CLEAN", "1", 1) == 0);
+    else assert(unsetenv("UI_TEST_HUMAN_CLEAN") == 0);
+    assert(SDL_AddTimer(40, queue_inspection, NULL));
+}
+
+static void check_unmarked(void) {
+    SDL_Surface *surface = preview_pixels();
+    assert(pixel(surface, 34, 40) == 0x112233);
+    assert(pixel(surface, 46, 26) == 0x112233);
+    SDL_DestroySurface(surface);
+}
+
 static Uint32 release_end(void *data, SDL_TimerID id, Uint32 interval) {
     atomic_store(&released, true);
     step();

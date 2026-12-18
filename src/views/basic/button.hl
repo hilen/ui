@@ -17,6 +17,14 @@ Button: View {
 }
 
 Button {
+    apply_styles(styles: Styles) -> Result {
+        styles.buttons {
+            Some(style) { style.apply(self) }
+            None {}
+        }
+        Ok
+    }
+
     content_size = style.measure(title, bounds.width, size)
 
     set_text(value: Text) { title = value }
@@ -33,7 +41,7 @@ Button {
             }
             style.theme_ink = normal_ink
         } else {
-            normal_fill = Some(theme_fill.value_or(fixed_color(background)))
+            normal_fill = Some(fill_colors)
             tint = style.ink
             normal_ink = Some(style.theme_ink.value_or(fixed_color(color(F64(tint.red) / 255, F64(tint.green) / 255, F64(tint.blue) / 255))))
             set_theme_fill(disabled_fill)
@@ -42,15 +50,15 @@ Button {
     }
 
     draw_button(canvas: Canvas, w: F64, h: F64) {
-        flat = gradient {
+        flat = appearance.gradient {
             Some(_) false
             None true
         }
-        has_image = picture {
+        has_image = appearance.picture {
             Some(_) true
             None false
         }
-        has_parts = segments {
+        has_parts = appearance.segments {
             Some(_) true
             None false
         }
@@ -74,7 +82,7 @@ Button {
                 }
             }
             None {
-                if background.alpha == 0 and flat and not plain and not has_image and not has_parts {
+                if appearance.background.alpha == 0 and flat and not plain and not has_image and not has_parts {
                     canvas.text(title, size, w, h, true)
                 } else {
                     style.draw(canvas, title, w, h, size, dark_theme)
@@ -96,7 +104,7 @@ ButtonStyle {
 ButtonStyle {
     apply(button: Button) {
         button.set_color(fill)
-        button.radius = radius
+        button.appearance.radius = radius
         button.size = size
         button.style.ink = ink
         frame {

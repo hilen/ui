@@ -229,7 +229,7 @@ Typography {
         gradient {
             Some(ramp) {
                 hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, -1, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, 0)
-                canvas.ramp(w, h, ramp)
+                ramp.draw_ramp(canvas, w, h)
                 canvas.restore()
                 return
             }
@@ -289,41 +289,19 @@ text_color(start: I64, end: I64, tint: Rgb) -> TextColor {
     TextColor { start: start end: end light: tint dark: tint }
 }
 
-set_default_font(view: T, font: [U8]) {
-    T.type {
-        Struct(info) {
-            if T.type == Label.type or T.type == Tile.type or T.type == Button.type {
-                view.style.inherited = font.clone()
-            }
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) { set_default_font(field.get(view), font) }
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            set_default_font(field.get(view)[i], font)
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
-        }
-        _ {}
+FontInheritance {}
+
+FontInheritance {
+    visit_child(child: T, name: Text, index: I64, font: [U8]) -> Void {
+        set_default_font(child, font)
     }
+}
+
+set_default_font(view: T, font: [U8]) -> Void {
+    if T.type == Label.type or T.type == Tile.type or T.type == Button.type {
+        view.style.inherited = font.clone()
+    }
+    visit_children(view, FontInheritance {}, font)
 }
 
 register_fallback(data: [U8]) -> Result {

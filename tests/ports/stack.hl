@@ -6,8 +6,8 @@ Card: ui.View {
 Card {
     setup {
         set_color(ui.color(1, 1, 1))
-        radius = 10
-        stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 6 padding: 12 }
+        appearance.radius = 10
+        geometry.stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 6 padding: 12 }
         title.set_text("Card title")
         detail.set_text("A second line in the card")
         title.size = 22
@@ -28,7 +28,7 @@ StackPage: ui.View {
 StackPage {
     setup {
         place.right = 0
-        stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 12 padding: 16 }
+        geometry.stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 12 padding: 16 }
         intro.set_text("A stack lays out its subviews top to bottom. This text wraps, so it gets taller when the page gets narrower, and everything under it moves down.")
         intro.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
         intro.size = 24
@@ -38,7 +38,7 @@ StackPage {
             i = row.items.count - 1
             row.items[i].set_text(word.clone())
             row.items[i].place.fit_text()
-            row.items[i].radius = 8
+            row.items[i].appearance.radius = 8
             row.items[i].style = ui.Typography {}
         }
         omitted.set_color(ui.color(1, 0, 0))
@@ -108,7 +108,7 @@ check_stack(scroll: ScrollPage, width: F64) -> Result<F64> {
     if scroll.page.bounds.height != bar.bottom + 16 {
         return Err("page height")
     }
-    if scroll.content_height != scroll.page.bounds.height {
+    if scroll.geometry.content_height != scroll.page.bounds.height {
         return Err("content height")
     }
     Ok(intro.height)

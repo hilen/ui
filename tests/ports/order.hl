@@ -23,14 +23,14 @@ test view_order {
     scene.root.set_color(ui.hex("#597c95")?)
     names = ui.subviews(scene.root)
     expect(names.count == 4)
-    expect(scene.root.view_1.view_label == "ViewOrder.view_1: Container")
-    expect(names[0] == scene.root.view_1.view_label)
-    expect(scene.root.view_2.view_label == "ViewOrder.view_2: Container")
-    expect(names[1] == scene.root.view_2.view_label)
-    expect(scene.root.view_3.view_label == "ViewOrder.view_3: Container")
-    expect(names[2] == scene.root.view_3.view_label)
-    expect(scene.root.view_4.view_label == "ViewOrder.view_4: Container")
-    expect(names[3] == scene.root.view_4.view_label)
+    expect(scene.root.view_1.identity.view_label == "ViewOrder.view_1: Container")
+    expect(names[0] == scene.root.view_1.identity.view_label)
+    expect(scene.root.view_2.identity.view_label == "ViewOrder.view_2: Container")
+    expect(names[1] == scene.root.view_2.identity.view_label)
+    expect(scene.root.view_3.identity.view_label == "ViewOrder.view_3: Container")
+    expect(names[2] == scene.root.view_3.identity.view_label)
+    expect(scene.root.view_4.identity.view_label == "ViewOrder.view_4: Container")
+    expect(names[3] == scene.root.view_4.identity.view_label)
     scene.check_pixels(embed_text("probes/view_order-01.txt"))?
 
 }
@@ -55,13 +55,13 @@ TouchOrder {
         view_4.set_color(ui.color(0, 0, 0).with_alpha(0.5))
     }
 
-    view_1_tapped { callbacks += view_1.view_label + "\n" }
+    view_1_tapped { callbacks += view_1.identity.view_label + "\n" }
 
-    view_2_tapped { callbacks += view_2.view_label + "\n" }
+    view_2_tapped { callbacks += view_2.identity.view_label + "\n" }
 
-    view_3_tapped { callbacks += view_3.view_label + "\n" }
+    view_3_tapped { callbacks += view_3.identity.view_label + "\n" }
 
-    view_4_tapped { callbacks += view_4.view_label + "\n" }
+    view_4_tapped { callbacks += view_4.identity.view_label + "\n" }
 }
 
 test touch_order {

@@ -10,16 +10,16 @@ HoverTest {
     setup {
         first.place.frame(20, 20, 100, 100)
         first.set_color(ui.color(0, 0, 231.0 / 255))
-        first.hover.enabled = true
+        first.interaction.hover.enabled = true
         second.place.frame(140, 20, 100, 100)
         second.set_color(ui.color(1, 0, 0))
-        second.hover.enabled = true
+        second.interaction.hover.enabled = true
         top.place.frame(40, 40, 60, 60)
         top.set_color(ui.color(1, 1, 0))
-        top.hover.enabled = true
+        top.interaction.hover.enabled = true
         ghost.place.frame(20, 300, 100, 100)
         ghost.hidden = true
-        ghost.hover.enabled = true
+        ghost.interaction.hover.enabled = true
     }
 
     first_hovered(entered: Bool) {
@@ -43,28 +43,28 @@ test hover_test {
     scene.root.log = []
     scene.inject_touches(embed_text("touches/hover_test-05.txt"))?
     expect(scene.root.log.join(", ") == "first true")
-    expect(scene.root.first.hover.inside)
-    expect(not scene.root.second.hover.inside)
+    expect(scene.root.first.interaction.hover.inside)
+    expect(not scene.root.second.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/hover_test-01.txt"))?
     scene.inject_touches(embed_text("touches/hover_test-06.txt"))?
     expect(scene.root.log.join(", ") == "first true, first false, top true")
-    expect(not scene.root.first.hover.inside)
-    expect(scene.root.top.hover.inside)
+    expect(not scene.root.first.interaction.hover.inside)
+    expect(scene.root.top.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/hover_test-02.txt"))?
     scene.inject_touches(embed_text("touches/hover_test-01.txt"))?
     expect(scene.root.log.join(", ") == "first true, first false, top true, top false, second true")
-    expect(scene.root.second.hover.inside)
+    expect(scene.root.second.interaction.hover.inside)
     scene.inject_touches(embed_text("touches/hover_test-02.txt"))?
     expect(scene.root.log.last.value_or("") == "second false")
-    expect(not scene.root.second.hover.inside)
+    expect(not scene.root.second.interaction.hover.inside)
     before = scene.root.log.count
     scene.inject_touches(embed_text("touches/hover_test-03.txt"))?
     expect(scene.root.log.count == before)
-    expect(not scene.root.ghost.hover.inside)
+    expect(not scene.root.ghost.interaction.hover.inside)
     scene.inject_touches(embed_text("touches/hover_test-04.txt"))?
     scene.clear_hover_state()
     expect(scene.root.log.last.value_or("") == "first false")
-    expect(not scene.root.first.hover.inside)
+    expect(not scene.root.first.interaction.hover.inside)
 
 
 }
@@ -78,10 +78,10 @@ HoverCursor {
     setup {
         handle.set_color(ui.color(0, 0, 231.0 / 255))
         handle.place.frame(20, 20, 20, 200)
-        handle.hover.set_cursor(ui.Cursor.Column)
+        handle.interaction.hover.set_cursor(ui.Cursor.Column)
         plain.set_color(ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
         plain.place.frame(100, 20, 100, 200)
-        plain.hover.enabled = true
+        plain.interaction.hover.enabled = true
     }
 }
 
@@ -115,13 +115,13 @@ HoverHost {
         row = ui.Container {}
         row.place.all_sides(0)
         row.set_color(ui.color(0, 0, 231.0 / 255))
-        row.hover.enabled = true
+        row.interaction.hover.enabled = true
         row.identify(name)
         rows.append(row)
     }
 
     rows_hovered(index: I64, entered: Bool) {
-        log.append("{rows[index].view_label} {entered}")
+        log.append("{rows[index].identity.view_label} {entered}")
         if entered {
             rows[index].set_color(ui.color(0, 1, 0))
         } else {

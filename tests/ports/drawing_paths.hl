@@ -73,7 +73,7 @@ DrawingPaths {
         area.close()
         drawing.add_fill(area, green.with_alpha(0.15), false)
         drawing.add_stroke(graph, green, ui.StrokeStyle { width: 2 join: 1 })
-        dot.radius = 5
+        dot.appearance.radius = 5
         dot.set_color(green)
         dot.place.frame(575, 452, 10, 10)
     }

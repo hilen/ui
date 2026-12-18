@@ -63,8 +63,8 @@ CameraView {
     set_camera(source: Camera?) {
         camera = source
         shown_frame = 0
-        picture = None
-        image_mode = ImageMode.AspectFit
+        appearance.picture = None
+        appearance.image_mode = ImageMode.AspectFit
     }
 
     wants_frames -> Bool = camera {
@@ -76,7 +76,7 @@ CameraView {
         camera {
             Some(device) {
                 if device.latest.alive and shown_frame != device.latest.number {
-                    picture = device.latest.image.clone()
+                    appearance.picture = device.latest.image.clone()
                     shown_frame = device.latest.number
                 }
             }

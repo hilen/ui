@@ -4,7 +4,7 @@ QuadClip: ui.View {
 
 QuadClip {
     setup {
-        clips = true
+        appearance.clips = true
         fill.place.all_sides(0)
         fill.set_color(ui.color(0, 0, 231.0 / 255))
     }
@@ -24,16 +24,16 @@ QuadDiagonal {
         rect.set_color(ui.color(1, 0, 0))
         rect.place.frame(40, 40, 100, 100)
         bordered.set_color(ui.color(0, 1, 0))
-        bordered.border = ui.color(1, 1, 1)
-        bordered.border_width = 4
-        bordered.radius = 20
+        bordered.appearance.border = ui.color(1, 1, 1)
+        bordered.appearance.border_width = 4
+        bordered.appearance.radius = 20
         bordered.place.frame(200, 40, 100, 100)
         yellow = ui.color(1, 1, 0)
-        ramp.gradient = Some(ui.Gradient { start: yellow end: yellow })
+        ramp.set_gradient(ui.Gradient { start: yellow end: yellow })
         ramp.place.frame(360, 40, 100, 100)
         image.place.frame(40, 200, 100, 100)
         clip.place.frame(200, 200, 100, 100)
-        blur.blur_radius = 10
+        blur.appearance.blur_radius = 10
         blur.set_color(ui.color(1, 1, 1))
         blur.place.frame(360, 200, 100, 100)
     }

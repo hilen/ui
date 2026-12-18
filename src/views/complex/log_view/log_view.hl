@@ -46,8 +46,8 @@ log_label(style: Typography, size: F64, ink: ThemeColor) -> Label {
 }
 
 LogView {
-    configure -> Result {
-        touch_enabled = true
+    apply_styles(styles: Styles) -> Result {
+        interaction.touch_enabled = true
         paper = theme_pair("#f6f8fa", "#0d1117")?
         set_theme_fill(paper)
         palette = [
@@ -71,11 +71,11 @@ LogView {
         ink = theme_pair("#24292f", "#e6edf3")?
         faint = theme_pair("#6e7781", "#8b949e")?
         style_scroll_bar(bar)
-        jump.high_priority = true
-        jump.touch_enabled = true
+        jump.interaction.high_priority = true
+        jump.interaction.touch_enabled = true
         jump.set_theme_fill(theme_pair("#ffffff", "#30363d")?)
-        jump.radius = 16
-        jump.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        jump.appearance.radius = 16
+        jump.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         arrow.set_icon(image(embed_bytes("../../../../icons/arrow_down.svg"))?, theme_pair("#57606a", "#c9d1d9")?)
         Ok
     }
@@ -267,7 +267,7 @@ LogView {
                 labels.append(log_label(style, size, ink))
                 prefixes.append(log_label(style, size, faint))
                 prefixes[slot].style.multiline = false
-                prefixes[slot].clips = false
+                prefixes[slot].appearance.clips = false
                 indices.append(-1)
             }
             if indices[slot] != i {

@@ -14,7 +14,7 @@ NavigationPage: View {
 NavigationPage {
     setup {
         back.hidden = true
-        back.high_priority = true
+        back.interaction.high_priority = true
     }
 
     scene_title -> Text {
@@ -102,7 +102,7 @@ NavigationView {
     }
 
     arrange {
-        touch_enabled = depth > 1 and not vertical
+        interaction.touch_enabled = depth > 1 and not vertical
         for i = 0..depth {
             top = i == depth - 1
             behind = i == depth - 2 and (dragging or sliding)
@@ -212,7 +212,7 @@ replace_view<T, U>(parent: T, child: U, animated: Bool) {
 finish_replacement(parent: T) {
     if parent.children.count > 1 {
         last = parent.children.count - 1
-        if not parent.children[last].motion.active {
+        if not parent.children[last].animating {
             parent.children[last].place.all_sides(0)
             parent.children.remove(0)
         }

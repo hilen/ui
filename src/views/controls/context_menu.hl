@@ -52,8 +52,8 @@ MenuRow {
     configure(item: MenuItem, style: MenuStyle, checks: Bool, icons: Bool, mark: Image) -> F64 {
         enabled = item.enabled
         action = if item.action.is_empty { item.title.clone() } else { item.action.clone() }
-        hover.enabled = enabled
-        radius = max(0.0, style.radius - 4)
+        interaction.hover.enabled = enabled
+        appearance.radius = max(0.0, style.radius - 4)
         ink = if not enabled { style.disabled } else if item.danger { style.danger } else { style.ink }
         label.style = Typography { alignment: TextAlignment.Left }
         label.size = style.text_size
@@ -121,12 +121,17 @@ ContextMenu: View {
 }
 
 ContextMenu {
+    apply_styles(styles: Styles) -> Result {
+        mark = Some(image(embed_bytes("../../../icons/check.svg"))?)
+        Ok
+    }
+
     setup {
         hidden = true
-        modal = true
-        touch_enabled = true
+        interaction.modal = true
+        interaction.touch_enabled = true
         place.all_sides(0)
-        panel.touch_enabled = true
+        panel.interaction.touch_enabled = true
     }
 
     modal_closed = hidden
@@ -198,14 +203,14 @@ ContextMenu {
         start = round(max(0.0, min(start, bounds.height - height)))
         frame = rect(x, start, width, height)
         panel.place.frame(x, start + top, width, height - arrow)
-        panel.radius = style.radius
+        panel.appearance.radius = style.radius
         panel.set_theme_fill(style.fill)
-        panel.theme_border = Some(style.edge)
-        panel.border_width = style.border_width
-        panel.blur_radius = style.blur
-        panel.shadow = Shadow {}
+        panel.set_theme_border(style.edge)
+        panel.appearance.border_width = style.border_width
+        panel.appearance.blur_radius = style.blur
+        panel.set_shadow(Shadow {})
         if style.shadow {
-            panel.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+            panel.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         }
         for i = 0..rows.count {
             rows[i].place.left += x
@@ -238,7 +243,7 @@ ContextMenu {
     }
 
     panel_tapped {
-        y = panel.bounds.top + pointer_position.y
+        y = panel.bounds.top + interaction.pointer_position.y
         for i = 0..rows.count {
             if y >= rows[i].bounds.top and y < rows[i].bounds.bottom {
                 choose(i)
@@ -279,7 +284,7 @@ ContextMenu {
     arrange {
         hovered: I64 = -1
         for i = 0..rows.count {
-            if rows[i].hover.inside and rows[i].enabled {
+            if rows[i].interaction.hover.inside and rows[i].enabled {
                 hovered = i
             }
         }

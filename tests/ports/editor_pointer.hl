@@ -70,7 +70,7 @@ move_code_pointer(scene: T, p: ui.Point) -> Result {
 
 test code_editor_pointer {
     scene = ui.new_test<CodePointer>("code_editor_pointer", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.marker.set_color(ui.hex("#e5484d")?)
     scene.next_frame?
     cube = scene.root.point(5, 8)
@@ -120,9 +120,9 @@ CodePointer {
                     told++
                     editor.show_scroll_panel(pos, 260, 110, 400)
                     editor.floating.scroll.set_color(ui.hex("#fff8c5")?)
-                    editor.floating.scroll.radius = 6
-                    editor.floating.scroll.border_width = 1
-                    editor.floating.scroll.border = ui.hex("#d4a72c")?
+                    editor.floating.scroll.appearance.radius = 6
+                    editor.floating.scroll.appearance.border_width = 1
+                    editor.floating.scroll.appearance.border = ui.hex("#d4a72c")?
                     lines: [Text] = []
                     for i = 1..21 { lines.append("line {i} of the text of the note") }
                     label = ui.Label { size: 14 style: ui.Typography { alignment: ui.TextAlignment.Left multiline: true line_height: 20 } }
@@ -155,10 +155,10 @@ panel_wait(scene: T, frames: I64) -> Result {
 
 test code_editor_panel_rest {
     scene = ui.new_test<CodePointer>("code_editor_panel_rest", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.marker.set_color(ui.hex("#e5484d")?)
-    scene.root.marker.z_position = 0.2
-    scene.root.marker.custom_z = true
+    scene.root.marker.geometry.z_position = 0.2
+    scene.root.marker.geometry.custom_z = true
     scene.root.editor.place.height = 180
     scene.next_frame?
     before = scene.root.point(5, 8)

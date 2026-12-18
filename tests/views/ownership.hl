@@ -1,0 +1,73 @@
+SharedWindow: ui.View {
+    label: ui.Label
+    children: [ui.Label] = []
+}
+
+test window_state_follows_the_window {
+    first = ui.new_test<SharedWindow>("first", 120, 80, 1)?
+    second = ui.new_test<SharedWindow>("second", 120, 80, 1)?
+    first.root.label.copy_text("one")
+    expect(first.root.clipboard_text == "one")
+    expect(second.root.clipboard_text.is_empty)
+    first.host.clock.enter_stepped()
+    first.step_frames(1)?
+    expect(first.root.label.stepped_time)
+    expect(first.root.label.frame_seconds == first.host.clock.seconds)
+    expect(not second.root.label.stepped_time)
+    index = ui.add_subview(first.root, ui.create<ui.Label>()?)
+    expect(first.root.children[index].clipboard_text == "one")
+    first.replace_root(ui.create<SharedWindow>()?)
+    first.next_frame?
+    expect(first.root.label.clipboard_text == "one")
+}
+
+StyledChild: ui.View {
+    ready: Bool = false
+}
+
+StyledChild {
+    setup { ready = true }
+
+    apply_styles(styles: ui.Styles) -> Result {
+        if not ready {
+            return Err("setup must run first")
+        }
+        Err("style error")
+    }
+}
+
+test widget_setup_propagates_errors {
+    ui.create<StyledChild>() {
+        Ok(_) expect(false)
+        Err(reason) expect(reason == "style error")
+    }
+}
+
+test empty_view_has_no_handlers_or_effects {
+    view = ui.View {}
+    view.interaction.taps {
+        Some(_) expect(false)
+        None {}
+    }
+    view.interaction.keys {
+        Some(_) expect(false)
+        None {}
+    }
+    view.appearance.gradient {
+        Some(_) expect(false)
+        None {}
+    }
+    view.appearance.shadow {
+        Some(_) expect(false)
+        None {}
+    }
+    view.animation {
+        Some(_) expect(false)
+        None {}
+    }
+    expect(not view.has_taps)
+    view.on_tap(true)
+    expect(view.fire_tap(ui.Point {}))
+    view.disable_touch()
+    expect(not view.has_taps)
+}

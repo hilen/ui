@@ -104,8 +104,8 @@ DiffPanel: View {
 }
 
 DiffPanel {
-    configure -> Result {
-        touch_enabled = true
+    apply_styles(styles: Styles) -> Result {
+        interaction.touch_enabled = true
         muted = theme_pair("#6e6e6e", "#7a7f8a")?
         ink = theme_pair("#1c1c1c", "#e4e6eb")?
         band = theme_pair("#ededed", "#181b24")?

@@ -74,11 +74,11 @@ FrameInspector {
 
     draw(scene: T) -> Result {
         if not running { return Err("No record runs") }
-        if scene.root.paused { return Err("paused") }
+        if scene.host.paused { return Err("paused") }
         due = started + F64(render_frame - start_frame) / 60
         delay = due - monotonic
         if delay > 0 { sleep(delay).join }
-        advance_frame(scene.root, scene.clock)
+        advance_frame(scene.root)
         canvas = scene.render?
         tree = inspect_tree(scene.root)
         keep(tree, canvas)
@@ -103,24 +103,24 @@ FrameInspector {
     }
 
     pause(scene: T) -> I64 {
-        scene.root.paused = true
-        scene.clock.enter_stepped()
-        scene.clock.frames
+        scene.host.paused = true
+        scene.host.clock.enter_stepped()
+        scene.host.clock.frames
     }
 
     step(scene: T, count: I64) -> Result<I64> {
         if count <= 0 { return Err("step needs a positive frame count") }
-        if not scene.root.paused { return Err("step needs a paused app") }
-        scene.root.paused = false
+        if not scene.host.paused { return Err("step needs a paused app") }
+        scene.host.paused = false
         result = scene.step_frames(count)
-        scene.root.paused = true
+        scene.host.paused = true
         result?
-        Ok(scene.clock.frames)
+        Ok(scene.host.clock.frames)
     }
 
     resume(scene: T) {
-        scene.clock.exit_stepped()
-        scene.root.paused = false
+        scene.host.clock.exit_stepped()
+        scene.host.paused = false
     }
 
     set_damage(view: T, surface: RetainedFrame, on: Bool) {

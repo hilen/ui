@@ -1,7 +1,7 @@
 import std.math
 
 style_scroll_bar(bar: Container) {
-    bar.radius = 2
+    bar.appearance.radius = 2
     bar.set_theme_fill(ThemeColor {
         light: color(0, 0, 0).with_alpha(0.35)
         dark: color(1, 1, 1).with_alpha(0.35)
@@ -73,8 +73,8 @@ scroll_offset(value: F64, extent: F64, side: F64) -> F64 {
 
 ScrollView {
     setup {
-        touch_enabled = true
-        clips_shadow = true
+        interaction.touch_enabled = true
+        appearance.clips_shadow = true
         style_scroll_bar(vertical)
         style_scroll_bar(horizontal)
     }
@@ -107,7 +107,7 @@ ScrollView {
         if height <= 0 {
             content.bounds = rect(0, 0, width, bounds.height)
             arrange_children(content)
-            height = content.content_height
+            height = content.geometry.content_height
         }
         if keeps_end and at_end {
             offset = bounds.height - height
@@ -125,7 +125,7 @@ ScrollView {
 wheel(view: T, pointer: Pointer, dx: F64, dy: F64) -> Bool {
     layer = active_layer(view, pointer)
     delta = Point { x: dx y: dy }
-    if view.modifiers.shift and dx == 0 {
+    if view.identity.window.modifiers.shift and dx == 0 {
         delta = Point { x: dy }
     }
     wheel_at(view, pointer.position, delta, layer)
@@ -235,7 +235,7 @@ deliver_wheel(view: T, dx: F64, dy: F64) -> Bool {
 }
 
 ScrollView {
-    scroll_bar_field(name: Text) -> Bool = name == "vertical" or name == "horizontal"
+    vertical_bar -> Text = "vertical"
     draw_scroll_bars(canvas: Canvas) {
         draw_child(vertical, canvas)
         draw_child(horizontal, canvas)
@@ -243,7 +243,7 @@ ScrollView {
 }
 
 TableView {
-    scroll_bar_field(name: Text) -> Bool = name == "bar" or name == "horizontal"
+    vertical_bar -> Text = "bar"
     draw_scroll_bars(canvas: Canvas) {
         draw_child(bar, canvas)
         draw_child(horizontal, canvas)

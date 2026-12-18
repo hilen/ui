@@ -7,7 +7,7 @@ RingPage: ui.View {
 test ring_spinner_test {
     scene = ui.new_test<RingPage>("ring_spinner_test", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     ring = ui.ThemeColor { light: ui.hex("#374151")? dark: ui.hex("#d1d5db")? }
     scene.root.card.set_theme_fill(ui.ThemeColor { light: ui.color(1, 1, 1) dark: ui.hex("#1f2329")? })
     scene.root.card.place.frame(20, 20, 300, 300)
@@ -50,7 +50,7 @@ SpinnerFrames: ui.View {
 
 test spinner_drives_frames {
     scene = ui.new_test<SpinnerFrames>("spinner_drives_frames", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.shown.dot_color = ui.hex("#00daff")?
     scene.root.shown.place.frame(40, 40, 200, 200)
@@ -93,10 +93,10 @@ test test_spinner {
     scene.root.content.place.frame(20, 20, 50, 50)
     scene.root.overlay.place.center(140, 140, 0)
     scene.root.overlay.set_color(ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255).with_alpha(0.8))
-    scene.root.overlay.radius = 20
+    scene.root.overlay.appearance.radius = 20
     scene.root.overlay.dot_color = ui.hex("#00daff")?
-    scene.root.overlay.modal = true
-    scene.root.overlay.touch_enabled = true
+    scene.root.overlay.interaction.modal = true
+    scene.root.overlay.interaction.touch_enabled = true
     scene.check_pixels(embed_text("probes/test_spinner-01.txt"))?
     scene.root.overlay.hidden = true
     scene.check_pixels(embed_text("probes/test_spinner-02.txt"))?

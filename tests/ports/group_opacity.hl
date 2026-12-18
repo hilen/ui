@@ -7,9 +7,9 @@ GroupCard: ui.View {
 GroupCard {
     setup {
         set_color(ui.color(1, 1, 1))
-        border = ui.color(0, 0, 0)
-        border_width = 4
-        radius = 16
+        appearance.border = ui.color(0, 0, 0)
+        appearance.border_width = 4
+        appearance.radius = 16
         red.place.frame(20, 20, 80, 80)
         red.set_color(ui.color(1, 0, 0))
         blue.place.frame(60, 60, 80, 80)
@@ -29,8 +29,8 @@ GroupHolder: ui.View {
 GroupHolder {
     setup {
         card.place.frame(0, 0, 160, 160)
-        card.group_opacity = true
-        card.opacity = 0.5
+        card.appearance.group_opacity = true
+        card.appearance.opacity = 0.5
     }
 }
 
@@ -48,18 +48,18 @@ GroupOpacity {
     setup {
         full.place.frame(20, 60, 160, 160)
         plain.place.frame(220, 60, 160, 160)
-        plain.opacity = 0.5
+        plain.appearance.opacity = 0.5
         grouped.place.frame(420, 60, 160, 160)
-        grouped.group_opacity = true
-        grouped.opacity = 0.5
+        grouped.appearance.group_opacity = true
+        grouped.appearance.opacity = 0.5
         solid.place.frame(20, 320, 160, 160)
-        solid.group_opacity = true
+        solid.appearance.group_opacity = true
         rounded.place.frame(220, 320, 160, 160)
-        rounded.radius = 60
-        rounded.clips = true
+        rounded.appearance.radius = 60
+        rounded.appearance.clips = true
         nested.place.frame(420, 320, 160, 160)
-        nested.group_opacity = true
-        nested.opacity = 0.5
+        nested.appearance.group_opacity = true
+        nested.appearance.opacity = 0.5
         names.place.frame(0, 520, 600, 60)
         names.style = ui.Typography {}
         names.set_text("full, plain fade, group fade")

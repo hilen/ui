@@ -113,7 +113,7 @@ browser_row(scene: T, name: Text) -> Result {
 test file_browser_select {
     scene = ui.new_test<BrowserStatus>("file_browser_select", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.next_frame?
     browser_row(scene, "main.rs")?
     expect(scene.root.picked == "main.rs")
@@ -154,7 +154,7 @@ browser_sort(scene: T, column: I64) -> Result {
 test file_browser_sort {
     scene = ui.new_test<BrowserStatus>("file_browser_sort", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.sidebar_hidden = true
     scene.root.show_sort()
     scene.next_frame?
@@ -220,7 +220,7 @@ browser_control(scene: T, index: I64) -> Result {
 test file_browser_navigate {
     scene = ui.new_test<BrowserStatus>("file_browser_navigate", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.show_path()
     scene.next_frame?
     browser_double(scene, "Photos")?
@@ -266,7 +266,7 @@ test file_browser_navigate {
 test file_browser_loading {
     scene = ui.new_test<BrowserStatus>("file_browser_loading", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     disk = sample_files
     disk.holding = true
     scene.root.browser.set_source(disk)
@@ -304,13 +304,13 @@ test file_browser_loading {
 test file_browser_search {
     scene = ui.new_test<BrowserStatus>("file_browser_search", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 40, 600, 520)
     scene.root.show_count()
     scene.next_frame?
     search = scene.root.browser.query.bounds
     browser_box(scene, search)?
-    expect(scene.root.browser.query.is_selected)
+    expect(scene.root.browser.query.interaction.is_selected)
     scene.type_text("ma")
     scene.next_frame?
     expect(scene.root.names == "Many, main.rs")
@@ -340,7 +340,7 @@ test file_browser_grid {
     scene = ui.new_test<BrowserStatus>("file_browser_grid", 600, 600, 1)?
     scene.root.status.hidden = true
     scene.root.browser.place.frame(0, 0, 600, 600)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.next_frame?
     browser_control(scene, 4)?
     expect(scene.root.browser.grid and scene.root.browser.entries.count == 10)
@@ -364,7 +364,7 @@ test file_browser_grid {
 test file_browser_keys {
     scene = ui.new_test<BrowserStatus>("file_browser_keys", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.next_frame?
     scene.inject_key("ArrowDown")
     expect(scene.root.browser.selection.is_empty)
@@ -423,7 +423,7 @@ test file_browser_keys {
 test file_browser_dark {
     scene = ui.new_test<BrowserStatus>("file_browser_dark", 600, 600, 1)?
     scene.clear_color = ui.hex("#101012")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.status.hidden = true
     scene.root.browser.place.frame(0, 0, 600, 600)
     scene.root.browser.set_mode(ui.FileMode.PickFolder)
@@ -453,7 +453,7 @@ BrowserStatus {
 test file_browser_pick {
     scene = ui.new_test<BrowserStatus>("file_browser_pick", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.set_mode(ui.FileMode.PickFolder)
     scene.root.status.set_text("nothing chosen yet")
     scene.next_frame?
@@ -502,7 +502,7 @@ test file_browser_pick {
 test file_browser_narrow {
     scene = ui.new_test<BrowserStatus>("file_browser_narrow", 360, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 0, 360, 560)
     scene.root.status.place.frame(12, 560, 336, 40)
     scene.root.browser.set_mode(ui.FileMode.PickFiles)
@@ -537,7 +537,7 @@ browser_type_path(scene: T, value: Text) -> Result {
 test file_browser_path {
     scene = ui.new_test<BrowserStatus>("file_browser_path", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 40, 600, 520)
     scene.root.browser.open("Disk/Projects/engine/source/views/buttons")
     scene.root.show_path()

@@ -1,7 +1,10 @@
 #include "hilen_ui.h"
 #include "keyboard.h"
 #include <CoreGraphics/CoreGraphics.h>
+#include <ctype.h>
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 
 static unsigned current, total;
@@ -13,30 +16,86 @@ static SDL_Texture *frame;
 static char name[256];
 static unsigned checks;
 static bool closed;
+static Uint64 last_frame;
+static double frame_ms;
 
-static bool draw(double x, double y) {
-    if (!SDL_RenderTexture(renderer, frame, NULL, NULL)) return false;
+typedef struct PreviewProbe {
+    int32_t x, y, color;
+} PreviewProbe;
+
+static PreviewProbe *probes;
+static size_t count, capacity;
+static SDL_FRect canvas_rect;
+
+bool hl_preview_probe(int32_t x, int32_t y, int32_t color) {
+    if (count == capacity) {
+        size_t next = capacity ? capacity * 2 : 64;
+        PreviewProbe *grown = SDL_realloc(probes, next * sizeof(*probes));
+        if (!grown) {
+            count = 0;
+            return SDL_OutOfMemory();
+        }
+        probes = grown;
+        capacity = next;
+    }
+    probes[count++] = (PreviewProbe){x, y, color};
+    return true;
+}
+
+static bool probe_outline(float x, float y, float side, Uint8 value) {
+    SDL_FRect box = {x, y, side, side};
+    return SDL_SetRenderDrawColor(renderer, value, value, value, 255) && SDL_RenderRect(renderer, &box);
+}
+
+static bool draw_probes(void) {
+    const char *clean = getenv("UI_TEST_HUMAN_CLEAN");
+    if (clean && strcmp(clean, "1") == 0) return true;
+    for (size_t i = 0; i < count; ++i) {
+        float x = probes[i].x, y = probes[i].y;
+        Uint32 color = probes[i].color;
+        SDL_FRect swatch = {x + 6, y - 14, 8, 8};
+        if (!probe_outline(x - 6, y - 6, 12, 255) || !probe_outline(x - 5, y - 5, 10, 0) ||
+            !SDL_SetRenderDrawColor(renderer, color >> 16, color >> 8, color, 255) ||
+            !SDL_RenderFillRect(renderer, &swatch) || !probe_outline(swatch.x, swatch.y, 8, 255)) return false;
+    }
+    return true;
+}
+
+static bool draw(double x, double y, bool show_probes) {
+    if (!SDL_SetRenderDrawColor(renderer, 0x59, 0x7c, 0x95, 255) || !SDL_RenderClear(renderer) ||
+        !SDL_RenderTexture(renderer, frame, NULL, &canvas_rect)) return false;
+    if (show_probes && !draw_probes()) return false;
     if (x >= 0 && y >= 0) {
-        int w, h, pw, ph;
-        if (!SDL_GetWindowSize(screen, &w, &h) || !SDL_GetRenderOutputSize(renderer, &pw, &ph)) return false;
-        float px = x * pw / w, py = y * ph / h;
-        SDL_FRect marker = {px - 10, py - 10, 20, 20};
-        if (!SDL_SetRenderDrawColor(renderer, 255, 40, 20, 255) || !SDL_RenderRect(renderer, &marker)) return false;
+        SDL_FRect marker = {(float)x - 2, (float)y - 2, 5, 5};
+        if (!SDL_SetRenderDrawColor(renderer, 255, 40, 20, 255) || !SDL_RenderFillRect(renderer, &marker)) return false;
     }
     return SDL_RenderPresent(renderer);
 }
 
+static bool size_window(int w, int h) {
+    float density = SDL_GetWindowPixelDensity(screen);
+    if (density <= 0) return false;
+    int width = (int)ceilf(w / density), height = (int)ceilf(h / density);
+    int current_w, current_h;
+    if (!SDL_GetWindowSize(screen, &current_w, &current_h)) return false;
+    if (width == current_w && height == current_h) return true;
+    return SDL_SetWindowSize(screen, width, height) && SDL_SyncWindow(screen);
+}
+
 static bool wait_for_step(const char *label, double x, double y, bool pause) {
     char title[384];
-    if (automatic) {
-        snprintf(title, sizeof(title), "%u / %u   %s   %s", current, total, test_name, label);
+    if (total) {
+        snprintf(title, sizeof(title), "%u / %u   %s   %s%s", current, total, test_name, label,
+                 !automatic && pause ? ", ctrl to continue" : "");
     } else {
-        snprintf(title, sizeof(title), "%s - %s%s", name, label, pause ? " - press Ctrl" : "");
+        snprintf(title, sizeof(title), "%s%s%s%s | %.2fms", name, strcmp(label, "OK") == 0 ? ": " : " ",
+                 label, pause ? ", ctrl to continue" : "", frame_ms);
     }
-    if (!SDL_SetWindowTitle(screen, title) || !draw(x, y)) return false;
+    if (!SDL_SetWindowTitle(screen, title) || !draw(x, y, pause)) return false;
     unsigned held = 0;
     Uint64 start = SDL_GetTicks();
-    unsigned duration = automatic ? (pause ? 650 : 55) : 180;
+    const char *delay = getenv("UI_TEST_HUMAN_DELAY");
+    unsigned duration = automatic ? (pause ? 650 : 55) : (delay ? strtoul(delay, NULL, 10) : 50);
     while ((pause && !automatic) || SDL_GetTicks() - start < duration) {
         SDL_Event event;
         if (!SDL_WaitEventTimeout(&event, 16)) continue;
@@ -44,16 +103,19 @@ static bool wait_for_step(const char *label, double x, double y, bool pause) {
             closed = true;
             return SDL_SetError("test preview closed");
         }
-        if (event.type == SDL_EVENT_WINDOW_EXPOSED && !draw(x, y)) return false;
-        if (!automatic && pause && hl_control_released(&held, &event)) return true;
+        if ((event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) &&
+            !draw(x, y, pause)) return false;
+        if (!automatic && pause && hl_control_released(&held, &event)) break;
     }
-    return draw(-1, -1);
+    last_frame = SDL_GetTicksNS();
+    return draw(-1, -1, false);
 }
 
 static void finish(void) {
-    if (!automatic && !closed && frame && !wait_for_step("end", -1, -1, true) && !closed)
+    if (!total && !closed && frame && !wait_for_step("OK", -1, -1, true) && !closed)
         fprintf(stderr, "%s\n", SDL_GetError());
     SDL_DestroyTexture(frame);
+    SDL_free(probes);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(screen);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -63,8 +125,11 @@ void hl_suite_begin(unsigned index, unsigned count, const char *test) {
     current = index;
     total = count;
     test_name = test;
-    automatic = true;
+    const char *manual = getenv("UI_TEST_HUMAN");
+    automatic = !manual || strcmp(manual, "1") != 0;
     checks = 0;
+    SDL_DestroyTexture(frame);
+    frame = NULL;
 }
 
 bool hl_suite_end(bool passed) {
@@ -78,7 +143,7 @@ const char *hl_preview_error(void) {
     return SDL_GetError();
 }
 
-bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause) {
+static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause) {
     int pw = CGBitmapContextGetWidth(canvas), ph = CGBitmapContextGetHeight(canvas);
     if (!screen) {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
@@ -88,20 +153,26 @@ bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double 
         }
         atexit(finish);
     }
+    Uint64 now = SDL_GetTicksNS();
+    if (last_frame) frame_ms = (now - last_frame) / 1000000.0;
+    last_frame = now;
     SDL_strlcpy(name, test, sizeof(name));
-    int old_w, old_h;
-    if (!SDL_GetWindowSize(screen, &old_w, &old_h)) return false;
-    if ((old_w != w || old_h != h) && !SDL_SetWindowSize(screen, w, h)) return false;
+    name[0] = (char)toupper((unsigned char)name[0]);
+    for (char *p = name; *p; ++p) {
+        if (*p == '_') *p = ' ';
+    }
+    if (!size_window(SDL_max(w, pw), SDL_max(h, ph))) return false;
+    canvas_rect = (SDL_FRect){0, 0, pw, ph};
     SDL_DestroyTexture(frame);
     frame = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STATIC, pw, ph);
     if (!frame || !SDL_UpdateTexture(frame, NULL, CGBitmapContextGetData(canvas), CGBitmapContextGetBytesPerRow(canvas))) return false;
     if (pause) {
         char label[48];
         snprintf(label, sizeof(label), "check %u", ++checks);
-        return wait_for_step(label, x, y, true);
+        return wait_for_step(label, -1, -1, true);
     }
     if (x >= 0 && y >= 0) return wait_for_step("tap", x, y, false);
-    if (automatic) {
+    if (total) {
         char title[384];
         snprintf(title, sizeof(title), "%u / %u   %s", current, total, test_name);
         if (!SDL_SetWindowTitle(screen, title)) return false;
@@ -113,5 +184,11 @@ bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double 
             }
         }
     }
-    return draw(-1, -1);
+    return draw(-1, -1, false);
+}
+
+bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause) {
+    bool ok = present(canvas, test, w, h, x, y, pause);
+    count = 0;
+    return ok;
 }

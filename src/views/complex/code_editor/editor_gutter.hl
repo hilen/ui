@@ -33,7 +33,7 @@ CodeEditor {
                 button = ToolButton { label: Label {} icon: ImageView {} }
                 button.fills_width = true
                 button.centered = true
-                button.radius = 4
+                button.appearance.radius = 4
                 button.hover_color = palette[15]
                 button.pressed_color = palette[16]
                 tools.append(button)

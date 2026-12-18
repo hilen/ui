@@ -13,7 +13,7 @@ style_icon(button: ui.Button, image: ui.Image, text: Text, fill: ui.ThemeColor, 
     button.size = 14
     button.style.theme_ink = Some(ink)
     button.set_theme_fill(fill)
-    button.radius = 8
+    button.appearance.radius = 8
     button.icon = Some(image)
 }
 

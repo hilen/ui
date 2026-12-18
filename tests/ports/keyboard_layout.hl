@@ -33,10 +33,10 @@ KeyboardShift {
 test screen_keyboard_shift {
     scene = ui.new_test<KeyboardShift>("screen_keyboard_shift", 600, 1000, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.inject_touches("300 925 b\n300 925 e")?
-    expect(scene.root.field.is_selected)
-    scene.root.keyboard.show(1000, 814, scene.root.field.bounds.bottom, scene.clock.seconds)
+    expect(scene.root.field.interaction.is_selected)
+    scene.root.keyboard.show(1000, 814, scene.root.field.bounds.bottom, scene.host.clock.seconds)
     scene.step_frames(16)?
     top = scene.root.keyboard.top
     shift = scene.root.keyboard.shift
@@ -46,8 +46,8 @@ test screen_keyboard_shift {
     expect(abs(scene.root.title.bounds.top - (20 - shift)) < 1)
     scene.capture?
     scene.inject_touches("300 420 b\n300 420 e")?
-    expect(not scene.root.field.is_selected)
-    scene.root.keyboard.hide(1000, scene.clock.seconds)
+    expect(not scene.root.field.interaction.is_selected)
+    scene.root.keyboard.hide(1000, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(scene.root.keyboard.shift == 0 and scene.root.field.bounds.bottom == 950)
     scene.check_pixels(embed_text("probes/screen_keyboard_shift-01.txt"))?
@@ -66,7 +66,7 @@ KeyboardScroll {
 test screen_keyboard_scroll {
     scene = ui.new_test<KeyboardScroll>("screen_keyboard_scroll", 600, 1000, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     field_title(scene.root.title, "a form that scrolls, tap here to end", 70)
     scene.root.scroll.place.frame(0, 120, 600, 880)
     for i = 0..30 {
@@ -84,9 +84,9 @@ test screen_keyboard_scroll {
         }
     }
     scene.inject_touches("300 925 b\n300 925 e")?
-    expect(scene.root.scroll.content.fields[0].is_selected)
+    expect(scene.root.scroll.content.fields[0].interaction.is_selected)
     frame = scene.root.scroll.content.fields[0].bounds
-    scene.root.keyboard.reveal(scene.root.scroll, frame, 1000, 814, scene.clock.seconds)
+    scene.root.keyboard.reveal(scene.root.scroll, frame, 1000, 814, scene.host.clock.seconds)
     scene.step_frames(16)?
     top = scene.root.keyboard.top
     scrolled = scene.root.scroll.offset
@@ -96,8 +96,8 @@ test screen_keyboard_scroll {
     expect(abs(scrolled + 958 - top) < 1)
     scene.capture?
     scene.inject_touches("300 83 b\n300 83 e")?
-    expect(not scene.root.scroll.content.fields[0].is_selected)
-    scene.root.keyboard.hide(1000, scene.clock.seconds)
+    expect(not scene.root.scroll.content.fields[0].interaction.is_selected)
+    scene.root.keyboard.hide(1000, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(abs(scene.root.scroll.offset - scrolled) < 0.5)
     scene.root.scroll.set_content_offset(0)
@@ -143,21 +143,21 @@ ComposePage {
 
 test screen_keyboard_compose {
     scene = ui.new_test<ComposePage>("screen_keyboard_compose", 600, 1000, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.next_frame?
     expect(scene.root.compose.bounds.bottom == 980)
     scene.inject_touches("300 955 b\n300 955 e")?
-    expect(scene.root.compose.is_selected)
-    scene.root.keyboard.show(1000, 814, 0, scene.clock.seconds)
+    expect(scene.root.compose.interaction.is_selected)
+    scene.root.keyboard.show(1000, 814, 0, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(scene.root.compose.bounds.bottom == scene.root.keyboard.top - 20)
     expect(scene.root.keyboard.shift == 0)
     expect(scene.root.chat.bounds.top == 60 and scene.root.chat.bounds.bottom == scene.root.keyboard.top - 90)
     scene.capture?
     scene.inject_touches("300 300 b\n300 300 e")?
-    expect(not scene.root.compose.is_selected)
-    scene.root.keyboard.hide(1000, scene.clock.seconds)
+    expect(not scene.root.compose.interaction.is_selected)
+    scene.root.keyboard.hide(1000, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(scene.root.compose.bounds.bottom == 980 and scene.root.chat.bounds.bottom == 910)
     scene.check_pixels(embed_text("probes/screen_keyboard_compose-01.txt"))?
@@ -166,12 +166,12 @@ test screen_keyboard_compose {
 move_chat_keyboard(scene: T, show: Bool, keep: Bool, offset: F64) -> Result {
     if show {
         scene.inject_touches("300 955 b\n300 955 e")?
-        expect(scene.root.compose.is_selected)
-        scene.root.keyboard.show(1000, 814, 0, scene.clock.seconds)
+        expect(scene.root.compose.interaction.is_selected)
+        scene.root.keyboard.show(1000, 814, 0, scene.host.clock.seconds)
     } else {
         scene.inject_touches("300 300 b\n300 300 e")?
-        expect(not scene.root.compose.is_selected)
-        scene.root.keyboard.hide(1000, scene.clock.seconds)
+        expect(not scene.root.compose.interaction.is_selected)
+        scene.root.keyboard.hide(1000, scene.host.clock.seconds)
     }
     for i = 0..16 {
         scene.next_frame?
@@ -187,7 +187,7 @@ move_chat_keyboard(scene: T, show: Bool, keep: Bool, offset: F64) -> Result {
 
 test screen_keyboard_keeps_end {
     scene = ui.new_test<ComposePage>("screen_keyboard_keeps_end", 600, 1000, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.title.set_text("a chat that keeps its end")
     scene.root.chat.hidden = true
@@ -223,15 +223,15 @@ test screen_keyboard_keeps_end {
 
 test screen_keyboard_first_letter {
     scene = ui.new_test<ComposePage>("screen_keyboard_first_letter", 600, 1000, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.title.set_text("the first letter in a compose box")
     scene.root.title.place.top = 47
     scene.root.compose.label.style.alignment = ui.TextAlignment.Left
     scene.root.compose.label.style.multiline = true
     scene.inject_touches("300 955 b\n300 955 e")?
-    expect(scene.root.compose.is_selected)
-    scene.root.keyboard.show(1000, 814, 0, scene.clock.seconds)
+    expect(scene.root.compose.interaction.is_selected)
+    scene.root.keyboard.show(1000, 814, 0, scene.host.clock.seconds)
     scene.step_frames(16)?
     place = scene.root.compose.bounds.bottom
     expect(place == scene.root.keyboard.top - 20)
@@ -256,8 +256,8 @@ test screen_keyboard_first_letter {
     }
     expect(moves.load == 0)
     scene.inject_touches("300 300 b\n300 300 e")?
-    expect(not scene.root.compose.is_selected)
-    scene.root.keyboard.hide(1000, scene.clock.seconds)
+    expect(not scene.root.compose.interaction.is_selected)
+    scene.root.keyboard.hide(1000, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(scene.root.compose.bounds.bottom == 980 and scene.root.compose.text == "A")
     scene.capture?
@@ -286,12 +286,12 @@ KeyboardButtons {
         keeps.set_text("button, keeps")
         keeps.size = 18
         keeps.set_color(green)
-        keeps.keeps_selection = true
+        keeps.interaction.keeps_selection = true
         keep_view.style = ui.Typography {}
         keep_view.set_text("view, keeps")
         keep_view.size = 18
         keep_view.set_color(green)
-        keep_view.keeps_selection = true
+        keep_view.interaction.keeps_selection = true
         ends.set_text("button, ends")
         ends.size = 18
         ends.set_color(ui.color(235.0 / 255, 180.0 / 255, 170.0 / 255))
@@ -318,11 +318,11 @@ KeyboardButtons {
 
 test screen_keyboard_kept_by_tap {
     scene = ui.new_test<KeyboardButtons>("screen_keyboard_kept_by_tap", 600, 1000, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.inject_touches("300 955 b\n300 955 e")?
-    expect(scene.root.compose.is_selected)
-    scene.root.keyboard.show(1000, 814, 0, scene.clock.seconds)
+    expect(scene.root.compose.interaction.is_selected)
+    scene.root.keyboard.show(1000, 814, 0, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(scene.root.compose.bounds.bottom == scene.root.keyboard.top - 20)
     scene.type_text("Hello")
@@ -334,7 +334,7 @@ test screen_keyboard_kept_by_tap {
     first = scene.root.keeps.bounds
     expect(scene.send_tap(first.center_x, first.center_y)?)
     scene.step_frames(60)?
-    expect(scene.root.keeps_taps == 1 and scene.root.compose.is_selected)
+    expect(scene.root.keeps_taps == 1 and scene.root.compose.interaction.is_selected)
     expect(moves.load == 0 and scene.root.keyboard.top == 814)
     scene.type_text(" you")
     expect(scene.root.compose.text == "Hello you")
@@ -342,13 +342,13 @@ test screen_keyboard_kept_by_tap {
     second = scene.root.keep_view.bounds
     expect(scene.send_tap(second.center_x, second.center_y)?)
     scene.step_frames(60)?
-    expect(scene.root.view_taps == 1 and scene.root.compose.is_selected)
+    expect(scene.root.view_taps == 1 and scene.root.compose.interaction.is_selected)
     expect(moves.load == 0 and scene.root.keyboard.top == 814)
     scene.capture?
     last = scene.root.ends.bounds
     expect(scene.send_tap(last.center_x, last.center_y)?)
-    expect(scene.root.ends_taps == 1 and not scene.root.compose.is_selected)
-    scene.root.keyboard.hide(1000, scene.clock.seconds)
+    expect(scene.root.ends_taps == 1 and not scene.root.compose.interaction.is_selected)
+    scene.root.keyboard.hide(1000, scene.host.clock.seconds)
     scene.step_frames(16)?
     expect(scene.root.compose.bounds.bottom == 980 and scene.root.compose.text == "Hello you")
     scene.capture?
@@ -382,11 +382,11 @@ KeyPad {
         key.set_text("key, keeps")
         key.size = 18
         key.set_color(green)
-        key.keeps_selection = true
+        key.interaction.keeps_selection = true
         hide.set_text("hide, keeps")
         hide.size = 18
         hide.set_color(green)
-        hide.keeps_selection = true
+        hide.interaction.keeps_selection = true
         other.set_text("button, takes")
         other.size = 18
         other.set_color(ui.color(235.0 / 255, 180.0 / 255, 170.0 / 255))
@@ -411,7 +411,7 @@ KeyPad {
     field_tapped { keyboard.show(bounds.height, 814, field.bounds.bottom, frame_seconds) }
 
     key_input(value: Text) {
-        if not pad.is_selected or not keyboard.visible {
+        if not pad.interaction.is_selected or not keyboard.visible {
             return
         }
         if value == "Backspace" {
@@ -429,7 +429,7 @@ KeyPad {
         keyboard.advance(frame_seconds)
         typed_line.set_text("typed: {typed}")
         counts.set_text("erases: {erases}, returns: {returns}, key taps: {key_taps}")
-        status.set_text("keyboard visible: {keyboard.visible}, pad selected: {pad.is_selected}")
+        status.set_text("keyboard visible: {keyboard.visible}, pad selected: {pad.interaction.is_selected}")
     }
 
     arrange {
@@ -444,17 +444,17 @@ KeyPad {
 
 test screen_keyboard_keys {
     scene = ui.new_test<KeyPad>("screen_keyboard_keys", 600, 1000, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.capture?
     expect(scene.send_tap(495, 958)?)
     scene.step_frames(16)?
-    expect(scene.root.field.is_selected and scene.root.keyboard.shift > 0)
+    expect(scene.root.field.interaction.is_selected and scene.root.keyboard.shift > 0)
     scene.capture?
     pad = scene.root.pad.bounds
     expect(scene.send_tap(pad.center_x, pad.center_y)?)
     scene.step_frames(16)?
-    expect(scene.root.pad.is_selected and not scene.root.field.is_selected)
+    expect(scene.root.pad.interaction.is_selected and not scene.root.field.interaction.is_selected)
     expect(scene.root.keyboard.visible and scene.root.keyboard.shift == 0)
     scene.capture?
     scene.type_text("ab")
@@ -466,24 +466,24 @@ test screen_keyboard_keys {
     first = scene.root.key.bounds
     expect(scene.send_tap(first.center_x, first.center_y)?)
     scene.step_frames(60)?
-    expect(scene.root.key_taps == 1 and scene.root.pad.is_selected and scene.root.keyboard.visible)
+    expect(scene.root.key_taps == 1 and scene.root.pad.interaction.is_selected and scene.root.keyboard.visible)
     scene.type_text("c")
     expect(scene.root.typed == "ac")
     scene.capture?
     hide = scene.root.hide.bounds
     expect(scene.send_tap(hide.center_x, hide.center_y)?)
     scene.step_frames(16)?
-    expect(scene.root.pad.is_selected and not scene.root.keyboard.visible)
+    expect(scene.root.pad.interaction.is_selected and not scene.root.keyboard.visible)
     scene.capture?
     current = scene.root.pad.bounds
     expect(scene.send_tap(current.center_x, current.center_y)?)
     scene.step_frames(16)?
-    expect(scene.root.pad.is_selected and scene.root.keyboard.visible)
+    expect(scene.root.pad.interaction.is_selected and scene.root.keyboard.visible)
     scene.capture?
     other = scene.root.other.bounds
     expect(scene.send_tap(other.center_x, other.center_y)?)
     scene.step_frames(16)?
-    expect(not scene.root.pad.is_selected and not scene.root.keyboard.visible)
+    expect(not scene.root.pad.interaction.is_selected and not scene.root.keyboard.visible)
     expect(scene.root.other_taps == 1 and scene.root.key_taps == 1)
     expect(scene.root.typed == "ac" and scene.root.erases == 1 and scene.root.returns == 1)
     scene.capture?

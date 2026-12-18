@@ -31,10 +31,10 @@ Switch: View {
 
 Switch {
     setup {
-        touch_enabled = true
-        clips = false
+        interaction.touch_enabled = true
+        appearance.clips = false
         track.place.all_sides(0)
-        knob.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        knob.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         set_on(false)
     }
 
@@ -70,7 +70,7 @@ Switch {
                 knob.set_color(Color {})
             }
             None {
-                knob.picture = None
+                knob.appearance.picture = None
                 knob.set_theme_fill(knob_color)
             }
         }
@@ -78,8 +78,8 @@ Switch {
 
     arrange {
         diameter = bounds.height - 2 * knob_inset
-        radius = bounds.height / 2
-        knob.radius = diameter / 2
+        appearance.radius = bounds.height / 2
+        knob.appearance.radius = diameter / 2
         x = if on {
             bounds.width - diameter - knob_inset
         } else {

@@ -72,7 +72,7 @@ DesignView {
             button = create<Button>()?
             button.set_color(color(1, 1, 1))
             button.size = 32
-            button.touch_enabled = true
+            button.interaction.touch_enabled = true
             buttons.append(button)
         } else if kind == "Switch" {
             slot = switches.count
@@ -136,7 +136,7 @@ DesignView {
         } else if method == "set_color" and kind == "Container" {
             panels[slot].set_color(hex(design_string(args)?)?)
         } else if method == "set_corner_radius" and kind == "Container" {
-            panels[slot].radius = design_number(args)?
+            panels[slot].appearance.radius = design_number(args)?
         } else if method == "set_color_runs" and kind == "Label" {
             labels[slot].set_colors(design_runs(args)?)
         } else if method == "set_background_runs" and kind == "Label" {

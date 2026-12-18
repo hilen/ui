@@ -4,7 +4,7 @@ ImagePage: ui.View {
 
 ImagePage {
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         image_view.place.frame(100, 100, 280, 280)
     }
 }
@@ -16,14 +16,14 @@ test image_view {
     scene.check_pixels(embed_text("probes/image_view-01.txt"))?
     scene.root.image_view.place.frame(100, 100, 400, 400)
     scene.check_pixels(embed_text("probes/image_view-02.txt"))?
-    scene.root.debug_frames = true
+    scene.host.debug_frames = true
     scene.root.image_view.place.frame(140, 140, 280, 200)
     scene.root.image_view.set_image(ui.image(embed_bytes("cat.png"))?)
     scene.check_pixels(embed_text("probes/image_view-03.txt"))?
-    scene.root.image_view.image_mode = ui.ImageMode.AspectFit
+    scene.root.image_view.appearance.image_mode = ui.ImageMode.AspectFit
     scene.root.image_view.place.frame(140, 140, 280, 200)
     scene.check_pixels(embed_text("probes/image_view-04.txt"))?
     scene.root.image_view.place.frame(140, 140, 100, 400)
     scene.check_pixels(embed_text("probes/image_view-05.txt"))?
-    scene.root.debug_frames = false
+    scene.host.debug_frames = false
 }

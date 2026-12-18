@@ -157,7 +157,7 @@ SurfacePlotView: View {
 }
 
 SurfacePlotView {
-    setup { touch_enabled = true }
+    setup { interaction.touch_enabled = true }
 
     set_function(sample: Point -> SurfaceValue) {
         mesh = surface_mesh(sample, 10, 80)

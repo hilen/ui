@@ -8,15 +8,15 @@ RadioOption {
     setup {
         ring.place.frame(0, 0, 20, 20)
         ring.place.center_y = true
-        ring.radius = 10
-        ring.border_width = 2
-        ring.theme_border = Some(ThemeColor {
+        ring.appearance.radius = 10
+        ring.appearance.border_width = 2
+        ring.set_theme_border(ThemeColor {
             light: color(0.557, 0.557, 0.576)
             dark: color(0.443, 0.443, 0.467)
         })
         dot.place.frame(5, 0, 10, 10)
         dot.place.center_y = true
-        dot.radius = 5
+        dot.appearance.radius = 5
         dot.set_theme_fill(ThemeColor {
             light: color(0, 0.478, 1)
             dark: color(0.039, 0.518, 1)
@@ -34,7 +34,7 @@ RadioGroup: View {
 }
 
 RadioGroup {
-    setup { touch_enabled = true }
+    setup { interaction.touch_enabled = true }
 
     set_values(values: [Text]) -> Result {
         options = []

@@ -12,8 +12,8 @@ AccentCard: View {
 
 AccentCard {
     setup {
-        radius = 8
-        clips = true
+        appearance.radius = 8
+        appearance.clips = true
     }
 
     content_left = bar_width + 8

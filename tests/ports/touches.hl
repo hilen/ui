@@ -127,7 +127,7 @@ HeldDrag {
     setup {
         pad.place.frame(40, 40, 400, 200)
         pad.set_color(ui.color(0, 0, 231.0 / 255))
-        pad.touch_enabled = true
+        pad.interaction.touch_enabled = true
         name.set_text("drag pad, no hold action")
         name.size = 32
         name.place.frame(40, 250, 400, 30)
@@ -174,11 +174,11 @@ SecondaryClick {
         target.place.frame(100, 100, 200, 200)
         other.set_color(ui.color(0, 1, 0))
         other.place.frame(100, 400, 200, 100)
-        other.touch_enabled = true
+        other.interaction.touch_enabled = true
     }
 
     target_tapped { taps++ }
-    target_secondary { secondary.append(pointer_position) }
+    target_secondary { secondary.append(interaction.pointer_position) }
 }
 
 test secondary_click {

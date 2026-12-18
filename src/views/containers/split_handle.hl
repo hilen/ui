@@ -9,14 +9,14 @@ SplitHandle: View {
 
 SplitHandle {
     setup {
-        touch_enabled = true
-        high_priority = true
-        hover.set_cursor(Column)
+        interaction.touch_enabled = true
+        interaction.high_priority = true
+        interaction.hover.set_cursor(Column)
     }
 
     lay_flat {
         vertical_motion = true
-        hover.set_cursor(Row)
+        interaction.hover.set_cursor(Row)
     }
 
     drag_value(point: Point) -> F64 {
@@ -29,7 +29,7 @@ SplitHandle {
     }
 
     arrange {
-        line.set_color(if dragging or hover.inside { active } else { idle })
+        line.set_color(if dragging or interaction.hover.inside { active } else { idle })
         if vertical_motion {
             line.bounds = rect(0, bounds.height / 2 - 1, bounds.width, 2)
         } else {

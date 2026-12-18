@@ -19,7 +19,7 @@ DialogScroll {
             }
             y = 2 + (track - length) * offset / (label.bounds.height - bounds.height)
             bar.bounds = rect(bounds.width - 6, y, 4, length)
-            bar.radius = 2
+            bar.appearance.radius = 2
             bar.set_theme_fill(ThemeColor {
                 light: color(0, 0, 0).with_alpha(0.35)
                 dark: color(1, 1, 1).with_alpha(0.35)
@@ -54,7 +54,7 @@ Alert {
         question = ask
         hidden = false
         answer = None
-        radius = 14
+        appearance.radius = 14
         set_theme_fill(ThemeColor { light: hex("#f9f9f9")? dark: hex("#2c2c2e")? })
         scroll.label.style = Typography { multiline: true }
         scroll.label.set_theme_ink(ThemeColor { light: hex("#1c1c1e")? dark: hex("#ffffff")? })
@@ -105,15 +105,15 @@ Alert {
         }
         scroll.bounds = rect(20, 20, 230, shown)
         scroll.place.frame(20, 20, 230, shown)
-        scroll.touch_enabled = full > shown
+        scroll.interaction.touch_enabled = full > shown
         scroll.label.place.frame(0, 0, 230, full)
         place.center(270, shown + 84, 0)
     }
 
-    scroll_pressed { drag_start = pointer_position.y + scroll.offset }
+    scroll_pressed { drag_start = interaction.pointer_position.y + scroll.offset }
 
     scroll_moved {
-        offset = drag_start - pointer_position.y
+        offset = drag_start - interaction.pointer_position.y
         limit = scroll.label.bounds.height - scroll.bounds.height
         if offset > limit {
             offset = limit

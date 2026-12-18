@@ -126,7 +126,7 @@ test code_editor_find_next {
     editor_at_match(scene, 3, "Shift Enter from the first: round to 4 of 4, line 98")?
     scene.inject_key("Escape")
     scene.next_frame?
-    expect(scene.root.editor.search.hidden and scene.root.editor.is_selected)
+    expect(scene.root.editor.search.hidden and scene.root.editor.interaction.is_selected)
     expect(scene.root.editor.start.line == 97 and scene.root.editor.start.byte == 4)
     expect(scene.root.editor.end.line == 97 and scene.root.editor.end.byte == 10)
     expect(scene.root.editor.match_count == 0)
@@ -172,7 +172,7 @@ test code_editor_replace {
     editor_status(scene, "Cmd Enter: Replace All, no size left")?
     scene.inject_key("Escape")
     scene.next_frame?
-    expect(scene.root.editor.search.hidden and scene.root.editor.is_selected)
+    expect(scene.root.editor.search.hidden and scene.root.editor.interaction.is_selected)
     field_command(scene, "z")
     expect(scene.root.editor.line(1) == "dims = [40, 30, 10];" and scene.root.editor.line(5) == "        cube(size);")
     editor_status(scene, "Cmd Z: the Replace All is back as 1 step, line 2 still dims")?

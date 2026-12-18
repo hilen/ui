@@ -63,7 +63,7 @@ test wheel_through_field {
     scene.root.page.content.fields.append(long)
     wheel_filler(scene.root.page)
     scene.root.marker.set_color(ui.color(0.85, 0.1, 0.1))
-    scene.root.marker.radius = 5
+    scene.root.marker.appearance.radius = 5
     scene.root.marker.place.frame(195, 335, 10, 10)
     scene.inject_touches("200 340 m")?
     scene.next_frame?

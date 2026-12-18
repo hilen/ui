@@ -38,30 +38,30 @@ GradientPage {
         plain_text.set_text_color(ui.rgb(255, 0, 0))
         equal_text.set_text_gradient(red, red)
         ramp_text.set_text_gradient(red, blue)
-        grad_1.gradient = Some(ui.Gradient { start: red end: green })
+        grad_1.set_gradient(ui.Gradient { start: red end: green })
         grad_1.place.frame(20, 254, 70, 70)
-        grad_2.gradient = Some(ui.Gradient { start: ui.color(0, 1, 1) end: purple })
-        grad_2.radius = 20
+        grad_2.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: purple })
+        grad_2.appearance.radius = 20
         grad_2.place.frame(0, 254, 70, 70)
-        grad_3.gradient = Some(ui.Gradient { start: white end: ui.color(0, 0, 0) })
-        grad_3.radius = 16
+        grad_3.set_gradient(ui.Gradient { start: white end: ui.color(0, 0, 0) })
+        grad_3.appearance.radius = 16
         grad_3.place.frame(0, 254, 120, 70)
-        angled.gradient = Some(ui.Gradient { start: red end: blue angle: 135 })
+        angled.set_gradient(ui.Gradient { start: red end: blue angle: 135 })
         angled.place.frame(0, 254, 70, 70)
-        bordered.gradient = Some(ui.Gradient { start: red end: blue })
-        bordered.radius = 12
-        bordered.border = green
-        bordered.border_width = 6
+        bordered.set_gradient(ui.Gradient { start: red end: blue })
+        bordered.appearance.radius = 12
+        bordered.appearance.border = green
+        bordered.appearance.border_width = 6
         bordered.place.frame(240, 344, 120, 60)
         button_container.place.frame(20, 344, 200, 60)
         button_container.button.place.all_sides(0)
         button_container.button.set_text("Button")
         button_container.button.size = 32
-        button_container.button.gradient = Some(ui.Gradient { start: white end: red })
-        button_container.button.radius = 24
-        radial_top.gradient = Some(ui.Gradient { start: purple end: ui.Color {} radial: true y: 0 stop: 0.6 })
-        radial_center.gradient = Some(ui.Gradient { start: purple end: ui.Color {} radial: true stop: 0.6 })
-        radial_corner.gradient = Some(ui.Gradient { start: purple end: ui.Color {} radial: true x: 0 y: 1 stop: 0.6 })
+        button_container.button.set_gradient(ui.Gradient { start: white end: red })
+        button_container.button.appearance.radius = 24
+        radial_top.set_gradient(ui.Gradient { start: purple end: ui.Color {} radial: true y: 0 stop: 0.6 })
+        radial_center.set_gradient(ui.Gradient { start: purple end: ui.Color {} radial: true stop: 0.6 })
+        radial_corner.set_gradient(ui.Gradient { start: purple end: ui.Color {} radial: true x: 0 y: 1 stop: 0.6 })
         radial_top.place.frame(20, 424, 170, 170)
         radial_center.place.frame(0, 424, 170, 170)
         radial_corner.place.frame(0, 424, 170, 170)
@@ -110,10 +110,10 @@ test gradient {
     inside = frame.pixel(300, 374)?
     expect(band.green > band.red and band.green > band.blue)
     expect(inside.green < inside.red or inside.green < inside.blue)
-    scene.root.bordered.border_width = 0
+    scene.root.bordered.appearance.border_width = 0
     clear = scene.render?
     borderless = clear.pixel(243, 374)?
     expect(borderless.green < band.green)
-    scene.root.bordered.border_width = 6
+    scene.root.bordered.appearance.border_width = 6
     scene.check_pixels(embed_text("probes/gradient-01.txt"))?
 }

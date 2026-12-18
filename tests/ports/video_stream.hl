@@ -87,7 +87,7 @@ StreamPage {
         status.size = 24
         status.place.height = 40
         video.place.frame(20, 100, 560, 350)
-        video.image_mode = ui.ImageMode.Fill
+        video.appearance.image_mode = ui.ImageMode.Fill
         video.sound_enabled = sound
         video.volume = 0
     }

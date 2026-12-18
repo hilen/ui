@@ -22,7 +22,7 @@ ImageCropPrompt {
         saving = false
         w = max(160.0, min(420.0, min(bounds.width - 24, bounds.height - 150)))
         present(w, w + 126, 0.4, true)
-        card.radius = 14
+        card.appearance.radius = 14
         card.set_theme_fill(theme_pair("#f9f9f9", "#2c2c2e")?)
         heading.style = Typography {}
         heading.set_theme_ink(theme_pair("#1c1c1e", "#ffffff")?)

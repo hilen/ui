@@ -26,15 +26,15 @@ WindowControl: View {
 
 WindowControl {
     setup {
-        hover.enabled = true
-        touch_enabled = true
+        interaction.hover.enabled = true
+        interaction.touch_enabled = true
         icon.place.center(16, 16, 0)
     }
 
     arrange {
-        background = if hover.inside { highlight.resolve(dark_theme) } else { Color {} }
-        icon.picture = if restored { alternate.clone() } else { normal.clone() }
-        icon.theme_icon = Some(if hover.inside { highlighted_icon } else { tint })
+        appearance.background = if interaction.hover.inside { highlight.resolve(dark_theme) } else { Color {} }
+        icon.appearance.picture = if restored { alternate.clone() } else { normal.clone() }
+        icon.set_icon_tint(if interaction.hover.inside { highlighted_icon } else { tint })
     }
 }
 

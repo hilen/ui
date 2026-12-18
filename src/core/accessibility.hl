@@ -78,12 +78,12 @@ Accessibility {
             node.label = view.title.clone()
             leaf = false
         } else {
-            view.accessibility_label {
+            view.identity.accessibility_label {
                 Some(_) {}
                 None { leaf = false }
             }
         }
-        node.label = view.accessibility_label.value_or(node.label)
+        node.label = view.identity.accessibility_label.value_or(node.label)
         visible = box.width > 0 and box.height > 0 and box.left < w and box.top < h and box.right > 0 and box.bottom > 0
         if node.role == AccessibleRole.TextBox or (visible and not node.label.is_empty) {
             nodes.append(node)
@@ -91,36 +91,10 @@ Accessibility {
         if leaf {
             return
         }
-        T.type {
-            Struct(info) {
-                for field in info.fields {
-                    field.type {
-                        Struct(child) {
-                            child.method("identify") {
-                                Some(_) visit(field.get(view), box.left, box.top, w, h)
-                                None {}
-                            }
-                        }
-                        Array(element) {
-                            element {
-                                Struct(child) {
-                                    child.method("identify") {
-                                        Some(_) {
-                                            for i = 0..field.get(view).count {
-                                                visit(field.get(view)[i], box.left, box.top, w, h)
-                                            }
-                                        }
-                                        None {}
-                                    }
-                                }
-                                _ {}
-                            }
-                        }
-                        _ {}
-                    }
-                }
-            }
-            _ {}
-        }
+        visit_children(view, self, rect(box.left, box.top, w, h))
+    }
+
+    visit_child(child: T, name: Text, index: I64, area: Frame) -> Void {
+        visit(child, area.left, area.top, area.width, area.height)
     }
 }

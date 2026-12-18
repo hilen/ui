@@ -12,21 +12,21 @@ ShadowTest {
         black = ui.color(0, 0, 0)
         plain.set_color(ui.color(0, 1, 0))
         plain.place.frame(60, 60, 120, 80)
-        plain.shadow = ui.Shadow { radius: 30 tint: black }
+        plain.set_shadow(ui.Shadow { radius: 30 tint: black })
         offset_card.set_color(ui.color(0, 0, 231.0 / 255))
         offset_card.place.frame(300, 60, 120, 80)
-        offset_card.shadow = ui.Shadow { x: 25 y: 25 radius: 20 tint: black }
+        offset_card.set_shadow(ui.Shadow { x: 25 y: 25 radius: 20 tint: black })
         round.set_color(ui.color(1, 1, 0))
         round.place.frame(60, 250, 100, 100)
-        round.radius = 40
-        round.shadow = ui.Shadow { radius: 25 tint: black.with_alpha(0.8) }
+        round.appearance.radius = 40
+        round.set_shadow(ui.Shadow { radius: 25 tint: black.with_alpha(0.8) })
         red_glow.set_color(ui.color(1, 1, 1))
         red_glow.place.frame(300, 250, 100, 100)
-        red_glow.shadow = ui.Shadow { radius: 30 tint: ui.color(1, 0, 0) }
+        red_glow.set_shadow(ui.Shadow { radius: 30 tint: ui.color(1, 0, 0) })
         under_ghost.place.frame(40, 430, 140, 140)
         ghost.set_color(ui.color(0, 1, 0))
         ghost.place.frame(60, 450, 100, 100)
-        ghost.shadow = ui.Shadow { radius: 30 tint: black }
+        ghost.set_shadow(ui.Shadow { radius: 30 tint: black })
         ghost.hidden = true
     }
 }

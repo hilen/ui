@@ -16,7 +16,7 @@ ExportPage {
         movie_note(title, 50, "a list of pieces written into an mp4 file")
         movie_note(list, 80, "ramp 50 to 55, then blue for 0.5 s, 128 by 72 at 30 a second")
         video.place.frame(20, 120, 320, 180)
-        video.image_mode = ui.ImageMode.Fill
+        video.appearance.image_mode = ui.ImageMode.Fill
         movie_note(status, 320, "the export starts")
         movie_note(second, 350, "")
     }

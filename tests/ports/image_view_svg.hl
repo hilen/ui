@@ -5,7 +5,7 @@ ImageViewSVG: ui.View {
 
 ImageViewSVG {
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         bin.place.frame(5, 5, 400, 400)
         settings.place.frame(0, 0, 150, 150)
     }

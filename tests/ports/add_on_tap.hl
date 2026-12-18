@@ -46,7 +46,7 @@ AddOnTap {
     button_tapped {
         ui.create<SomeView>() {
             Ok(child) {
-                child.image.picture = plus.clone()
+                child.image.appearance.picture = plus.clone()
                 children.append(child)
             }
             Err(reason) { error = reason }

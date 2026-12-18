@@ -87,14 +87,14 @@ test drop_down_style {
     scene.probe_count = 128
     scene.root.card.place.frame(40, 40, 300, 260)
     scene.root.card.set_color(ui.color(0.92, 0.94, 0.97))
-    scene.root.card.radius = 16
+    scene.root.card.appearance.radius = 16
     scene.root.first.place.frame(80, 70, 180, 40)
     scene.root.first.set_values(["One" "Two" "Three"])
     scene.root.first.ink = ui.fixed_color(ui.color(0.10, 0.12, 0.17))
     scene.root.first.size = 16
     scene.root.first.fill = ui.fixed_color(ui.color(0.98, 0.98, 1))
-    scene.root.first.radius = 10
-    scene.root.first.border_width = 1
+    scene.root.first.appearance.radius = 10
+    scene.root.first.appearance.border_width = 1
     scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
     scene.check_pixels(embed_text("probes/drop_down_style-01.txt"))?
     scene.inject_touches("170 90 b\n170 90 e")?
@@ -137,7 +137,7 @@ test drop_down_dark {
     scene.root.first.place.frame(16, 52, 220, 40)
     scene.root.first.set_values(["Work" "Holidays" "Family"])
     scene.next_frame?
-    fill = scene.root.first.background
+    fill = scene.root.first.appearance.background
     expect(fill.r < 0.3 and fill.g < 0.3 and fill.b < 0.3)
     scene.check_pixels(embed_text("probes/drop_down_dark-01.txt"))?
     scene.inject_touches("120 72 b\n120 72 e\n390 250 m")?
@@ -158,8 +158,8 @@ test drop_down_accent_test {
     expect(scene.root.first.set_value("Member"))
     scene.root.first.fill = ui.theme_pair("#ffffff", "#252a35")?
     scene.root.first.edge = ui.theme_pair("#d0d4dc", "#3a4150")?
-    scene.root.first.border_width = 1
-    scene.root.first.radius = 8
+    scene.root.first.appearance.border_width = 1
+    scene.root.first.appearance.radius = 8
     scene.root.first.ink = ink
     scene.root.first.accent = ui.theme_pair("#d9480f", "#ffa94d")?
     scene.root.first.place.frame(20, 90, 220, 40)
@@ -184,9 +184,9 @@ test text_drop_down_icons {
     scene.root.first.set_values(["Download" "Lists"])
     scene.root.first.icons = [ui.image(embed_bytes("tool_download.svg"))? ui.image(embed_bytes("tool_button_bytes.svg"))?]
     scene.root.first.accent = ui.fixed_color(ui.color(0.85, 0.35, 0.1))
-    scene.root.first.border_width = 1
+    scene.root.first.appearance.border_width = 1
     scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
-    scene.root.first.radius = 10
+    scene.root.first.appearance.radius = 10
     scene.root.first.place.frame(80, 70, 240, 44)
     scene.inject_touches("500 500 m")?
     scene.check_pixels(embed_text("probes/text_drop_down_icons-01.txt"))?
@@ -201,8 +201,8 @@ long_choice(drop: ui.DropDown, title: Text, x: F64, width: F64) -> Result {
     drop.set_values(["Nobody" title.clone()])
     expect(drop.set_value(title))
     drop.size = 16
-    drop.radius = 8
-    drop.border_width = 1
+    drop.appearance.radius = 8
+    drop.appearance.border_width = 1
     drop.edge = ui.theme_pair("#c8cdd5", "#48484a")?
     drop.place.frame(x, 20, width, 40)
     Ok
@@ -283,7 +283,7 @@ test drop_down_cells {
     scene.probe_count = 128
     scene.root.card.place.frame(40, 40, 320, 300)
     scene.root.card.set_color(ui.color(0.92, 0.94, 0.97))
-    scene.root.card.radius = 16
+    scene.root.card.appearance.radius = 16
     scene.root.first.set_values(["Cat" "Ball" "Palm"])
     scene.root.first.icons = [
         ui.image(embed_bytes("cat.png"))?
@@ -297,8 +297,8 @@ test drop_down_cells {
     scene.root.first.row_height = 44
     scene.root.first.size = 16
     scene.root.first.fill = ui.fixed_color(ui.color(0.98, 0.98, 1))
-    scene.root.first.radius = 10
-    scene.root.first.border_width = 1
+    scene.root.first.appearance.radius = 10
+    scene.root.first.appearance.border_width = 1
     scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
     scene.check_pixels(embed_text("probes/drop_down_cells-01.txt"))?
     scene.inject_touches("190 92 b\n190 92 e")?
@@ -321,8 +321,8 @@ test drop_down_box_hover {
     scene.root.first.cell_style = Some(ui.DropCellStyle { hover: ui.color(0.90, 0.95, 1) })
     box = ui.color(0.98, 0.98, 1)
     scene.root.first.fill = ui.fixed_color(box)
-    scene.root.first.radius = 12
-    scene.root.first.border_width = 1
+    scene.root.first.appearance.radius = 12
+    scene.root.first.appearance.border_width = 1
     scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
     scene.root.first.accent = ui.fixed_color(ui.color(0.85, 0.35, 0.1))
     scene.root.first.place.frame(80, 70, 240, 44)
@@ -330,12 +330,12 @@ test drop_down_box_hover {
     scene.check_pixels(embed_text("probes/drop_down_box_hover-01.txt"))?
     scene.inject_touches("150 92 m")?
     scene.next_frame?
-    expect(scene.root.first.hover.inside and not scene.root.first.label.hover.inside)
-    expect(scene.root.first.background.bytes.packed != box.bytes.packed)
+    expect(scene.root.first.interaction.hover.inside and not scene.root.first.label.interaction.hover.inside)
+    expect(scene.root.first.appearance.background.bytes.packed != box.bytes.packed)
     scene.check_pixels(embed_text("probes/drop_down_box_hover-02.txt"))?
     scene.inject_touches("500 500 m")?
     scene.next_frame?
-    expect(scene.root.first.background.bytes.packed == box.bytes.packed)
+    expect(scene.root.first.appearance.background.bytes.packed == box.bytes.packed)
     scene.inject_touches("150 92 b\n150 92 e\n150 190 m")?
     scene.check_pixels(embed_text("probes/drop_down_box_hover-03.txt"))?
     scene.inject_touches("500 500 b\n500 500 e")?
@@ -346,7 +346,7 @@ test drop_down_hover_under {
     scene.clear_color = ui.hex("#597c95")?
     field_title(scene.root.title, "a list with rows that take no hover, over a field", 30)
     scene.root.card.set_color(ui.color(0.9, 0.9, 0.92))
-    scene.root.card.hover.enabled = true
+    scene.root.card.interaction.hover.enabled = true
     scene.root.card.place.frame(80, 150, 400, 200)
     field_title(scene.root.caption, "field under the list, lit while hovered", 318)
     scene.root.caption.place.frame(92, 318, 380, 24)
@@ -357,13 +357,13 @@ test drop_down_hover_under {
     scene.root.first.cell_style = Some(ui.DropCellStyle { hover_enabled: false })
     scene.root.first.place.frame(80, 70, 240, 44)
     scene.inject_touches("560 560 m\n200 200 m")?
-    expect(scene.root.card.hover.inside)
+    expect(scene.root.card.interaction.hover.inside)
     scene.capture?
     scene.inject_touches("560 560 m\n150 92 b\n150 92 e\n200 200 m")?
-    expect(not scene.root.card.hover.inside)
+    expect(not scene.root.card.interaction.hover.inside)
     scene.capture?
     scene.inject_touches("420 300 m")?
-    expect(scene.root.card.hover.inside)
+    expect(scene.root.card.interaction.hover.inside)
     scene.capture?
     scene.inject_touches("560 560 b\n560 560 e")?
 }
@@ -444,7 +444,7 @@ test drop_down_clipped {
     field_title(scene.root.title, "clipping card with a drop down", 16)
     scene.root.title.place.width = 400
     scene.root.card.set_color(ui.color(40.0 / 255, 52.0 / 255, 72.0 / 255))
-    scene.root.card.radius = 12
+    scene.root.card.appearance.radius = 12
     scene.root.card.place.frame(20, 60, 300, 110)
     scene.root.card.note.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(220, 225, 235) }
     scene.root.card.note.size = 16
@@ -485,24 +485,24 @@ DropForm {
         card.set_color(ui.color(1, 1, 1))
         choice.set_values(["One" "Two" "Three"])
         choice.size = 16
-        choice.radius = 8
-        choice.border_width = 1
+        choice.appearance.radius = 8
+        choice.appearance.border_width = 1
         choice.edge = ui.fixed_color(ui.color(0, 0, 0).with_alpha(0.12))
         close.hidden = not escape
         if escape {
             present(340, 300, 0.3, true)
-            card.radius = 12
+            card.appearance.radius = 12
             field_title(title, "Escape closes the list first", 160)
             title.place.frame(140, 160, 320, 30)
             choice.place.frame(150, 200, 200, 40)
             close.place.frame(350, 390, 100, 40)
             close.set_text("Close")
             close.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
-            close.radius = 8
+            close.appearance.radius = 8
             close.size = 16
         } else {
             present(300, 260, 0.4, false)
-            card.radius = 16
+            card.appearance.radius = 16
             field_title(title, "the open list is white", 186)
             title.place.frame(174, 186, 252, 30)
             choice.ink = ui.fixed_color(ui.color(0.1, 0.12, 0.17))

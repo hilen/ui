@@ -37,9 +37,9 @@ test tab_focus {
         scene.inject_key("Tab");
     }
     scene.check_pixels(embed_text("probes/tab_focus-02.txt"))?
-    scene.root.modifiers.shift = true
+    scene.host.modifiers.shift = true
     scene.inject_key("Tab")
-    scene.root.modifiers.shift = false
+    scene.host.modifiers.shift = false
     scene.inject_key("z")
     scene.check_pixels(embed_text("probes/tab_focus-03.txt"))?
     for i = 0..10 {
@@ -72,7 +72,7 @@ FocusPage {
         button.set_text(name.clone())
         button.size = size
         button.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
-        button.radius = 10
+        button.appearance.radius = 10
         button.place.frame(box.left, box.top, box.width, box.height)
         queue = taps.clone()
         button.on_tap(queue.send(name.clone()))
@@ -112,7 +112,7 @@ test key_focus {
     scene.root.title.set_text("arrows move the ring, Enter taps")
     scene.root.background_area.set_color(ui.hex("#eef1f5")?)
     scene.root.background_area.place.frame(0, 60, 600, 480)
-    scene.root.background_area.touch_enabled = true
+    scene.root.background_area.interaction.touch_enabled = true
     for i = 0..6 {
         scene.root.add_button("{i + 1}", ui.rect(40 + F64(i % 3) * 180, 120 + F64(i / 3) * 110, 140, 70), 24)
     }
@@ -192,11 +192,11 @@ test key_focus_tab {
     }
     focus_press(scene, "Tab", 0)?
     scene.capture?
-    scene.root.modifiers.shift = true
+    scene.host.modifiers.shift = true
     for i = 0..3 {
         focus_press(scene, "Tab", 5 - i)?
     }
-    scene.root.modifiers.shift = false
+    scene.host.modifiers.shift = false
     scene.capture?
 }
 
@@ -232,8 +232,8 @@ FocusRows {
 
     button_tapped { taps++ }
     button_secondary { holds++ }
-    table_tapped { selected_row = table.index_at(pointer_position) }
-    table_secondary { held_row = table.index_at(pointer_position) }
+    table_tapped { selected_row = table.index_at(interaction.pointer_position) }
+    table_secondary { held_row = table.index_at(interaction.pointer_position) }
 
     focus_input(key: Text, reverse: Bool) -> Bool {
         if key == "Enter" and not ring.hidden {
@@ -296,7 +296,7 @@ test key_focus_table {
 }
 
 hold_enter(scene: T, duration: F64, repeats: I64) -> Result {
-    time = scene.clock.seconds
+    time = scene.host.clock.seconds
     scene.root.ring.key_down(time)
     for i = 0..repeats {
         scene.root.ring.key_down(time + duration * F64(i + 1) / F64(repeats + 1))
@@ -314,7 +314,7 @@ test key_focus_long_press {
     scene.root.button.hidden = false
     scene.root.button.set_text("tap or hold")
     scene.root.button.size = 22
-    scene.root.button.radius = 10
+    scene.root.button.appearance.radius = 10
     scene.root.button.set_color(ui.hex("#cfd8e3")?)
     scene.root.button.place.frame(60, 60, 480, 60)
     scene.root.table.place.frame(60, 140, 480, 390)
@@ -357,12 +357,12 @@ FocusModal {
         open.place.frame(40, 60, 240, 60)
         open.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         open.size = 20
-        open.radius = 10
+        open.appearance.radius = 10
         other.set_text("under the modal")
         other.place.frame(320, 60, 240, 60)
         other.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         other.size = 20
-        other.radius = 10
+        other.appearance.radius = 10
     }
 
     open_tapped {

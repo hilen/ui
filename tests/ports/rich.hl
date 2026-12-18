@@ -71,7 +71,7 @@ RichScreen {
         progress.set_color(ui.color(0, 0, 231.0 / 255))
         next.place.frame(190, 456, 220, 64)
         next.size = 32
-        next.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        next.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
         info.size = 32
         info.set_color(ui.color(1, 1, 1))
         info.place.frame(24, 532, 120, 44)
@@ -101,8 +101,8 @@ RichScreen {
                 progress.place.frame(24, 292, 150 * 0.4, 24)
                 number.set_value(13)
                 card.set_gradient(ui.Gradient { start: ui.color(0, 1, 0) end: ui.hex("#0000e7")? })
-                card.radius = 16
-                circle.radius = 30
+                card.appearance.radius = 16
+                circle.appearance.radius = 30
                 circle.place.frame(268, 280, 60, 60)
                 circle.set_color(ui.color(0, 1, 1))
                 slider.set_range(0, 50)
@@ -118,8 +118,8 @@ RichScreen {
                 progress.place.frame(24, 292, 150 * 0.7, 24)
                 number.set_value(42)
                 card.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: ui.color(1, 0, 1) })
-                card.radius = 12
-                circle.radius = 32
+                card.appearance.radius = 12
+                circle.appearance.radius = 32
                 circle.place.frame(268, 280, 64, 64)
                 circle.set_color(ui.color(1, 0, 1))
                 slider.set_range(0, 100)
@@ -134,10 +134,10 @@ RichScreen {
             subtitle.size = 22
             slider.place.frame(36, 280, 44, 160)
             slider.set_range(0, 10)
-            circle.radius = 36
+            circle.appearance.radius = 36
             circle.place.frame(140, 210, 72, 72)
             number.place.frame(120, 300, 60, 84)
-            card.radius = 20
+            card.appearance.radius = 20
             card.place.frame(420, 160, 130, 100)
             hint.place.frame(24, 536, 160, 40)
             if animate {
@@ -242,7 +242,7 @@ test transition_rich {
 test present_rich {
     scene = ui.new_test<RichHost>("present_rich", 600, 600, 1)?
     scene.probe_count = 160
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.animated = true
     scene.root.open(false)?
     scene.check_pixels(embed_text("probes/present_rich-01.txt"))?

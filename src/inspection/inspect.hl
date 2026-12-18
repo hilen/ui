@@ -68,44 +68,37 @@ inspect_nodes(view: T, tree: InspectTree, path: Text, x: F64, y: F64, hidden: Bo
                 }
             }
             tree.nodes.append(InspectNode {
-                shadow: view.shadow radius: view.radius ink_box: ink_box
+                shadow: view.shadow radius: view.appearance.radius ink_box: ink_box
                 path: path.clone() kind: info.name frame: box hidden: off enabled: view.enabled
-                text: text fill: view.background
+                text: text fill: view.appearance.background
                 placement: PlacementInfo {
                     left: view.place.left top: view.place.top right: view.place.right bottom: view.place.bottom
                     width: view.place.width height: view.place.height max_width: view.place.max_width max_height: view.place.max_height
                     center_x: view.place.center_x center_y: view.place.center_y
                 }
             })
-            for field in info.fields {
-                prefix = if path.is_empty { field.name.clone() } else { "{path}.{field.name}" }
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) inspect_nodes(field.get(view), tree, prefix, box.left, box.top, off)
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            inspect_nodes(field.get(view)[i], tree, "{prefix}[{i}]", box.left, box.top, off)
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
+            visit_children(view, tree, InspectParent { path: path x: box.left y: box.top hidden: off })
         }
         _ {}
+    }
+}
+
+InspectParent {
+    path: Text
+    x: F64
+    y: F64
+    hidden: Bool
+}
+
+InspectTree {
+    visit_child(child: T, name: Text, index: I64, parent: InspectParent) -> Void {
+        part = child_name(name, index)
+        path = if parent.path.is_empty {
+            part
+        } else {
+            "{parent.path}.{part}"
+        }
+        inspect_nodes(child, self, path, parent.x, parent.y, parent.hidden)
     }
 }
 
@@ -127,9 +120,9 @@ inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> 
     layout(view, w, h)
     command {
         Keys(keys held) {
-            previous = view.modifiers
+            previous = view.identity.window.modifiers
             for key in keys { dispatch_key(view, key, "", held); }
-            view.modifiers = previous
+            view.identity.window.modifiers = previous
             Ok("")
         }
         Tap(path held secondary force) {
@@ -144,11 +137,11 @@ inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> 
                 note = "{kind}.{actual} covers {path}"
                 if not force { return Err("{note}, use --force to tap anyway") }
             }
-            previous = view.modifiers
+            previous = view.identity.window.modifiers
             button = if secondary { MouseButton.Right } else { MouseButton.Left }
-            view.modifiers = held
+            view.identity.window.modifiers = held
             click(view, pointer, x, y, w, h, button, monotonic)
-            view.modifiers = previous
+            view.identity.window.modifiers = previous
             Ok(note)
         }
         Hover(path wait_ms) {
@@ -163,7 +156,7 @@ inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> 
             }
             if wait_ms > 0 {
                 sleep(F64(wait_ms) / 1000).join
-                advance_frame(view, FrameClock {})
+                advance_frame(view)
             }
             if pointer.hit.path.is_empty { return Ok("hovered none") }
             Ok("hovered {pointer.hit.path}")

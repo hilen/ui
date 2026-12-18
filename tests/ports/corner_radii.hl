@@ -22,20 +22,20 @@ CornerRadiiTest {
         red = ui.color(1, 0, 0)
         top_round.place.frame(20, 20, 140, 140)
         top_round.set_color(blue)
-        top_round.radii = ui.Corners { tl: 60 tr: 60 }
+        top_round.appearance.radii = ui.Corners { tl: 60 tr: 60 }
         mixed.place.frame(180, 20, 140, 140)
         mixed.set_color(ui.color(1, 1, 0))
-        mixed.radii = ui.Corners { tl: 60 br: 60 }
+        mixed.appearance.radii = ui.Corners { tl: 60 br: 60 }
         bordered.place.frame(340, 20, 140, 140)
         bordered.set_color(ui.color(0, 1, 0))
-        bordered.border = red
-        bordered.border_width = 6
-        bordered.radii = ui.Corners { bl: 50 br: 50 }
+        bordered.appearance.border = red
+        bordered.appearance.border_width = 6
+        bordered.appearance.radii = ui.Corners { bl: 50 br: 50 }
         image.place.frame(20, 180, 140, 140)
-        image.radii = ui.Corners { tl: 60 tr: 60 }
+        image.appearance.radii = ui.Corners { tl: 60 tr: 60 }
         grad.place.frame(180, 180, 140, 140)
-        grad.gradient = Some(ui.Gradient { start: red end: blue })
-        grad.radii = ui.Corners { bl: 60 br: 60 }
+        grad.set_gradient(ui.Gradient { start: red end: blue })
+        grad.appearance.radii = ui.Corners { bl: 60 br: 60 }
     }
 }
 

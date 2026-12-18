@@ -108,16 +108,16 @@ test keep_frames_while {
     scene.next_frame?
     expect(not ui.continuous(scene.root))
     scene.capture?
-    scene.root.counters[0].keep_frames = true
+    scene.root.counters[0].set_keep_frames(true)
     scene.root.state.set_text("the view asks for frames with no end")
     expect(ui.continuous(scene.root))
-    scene.root.counters[0].keep_frames = false
+    scene.root.counters[0].set_keep_frames(false)
     scene.root.state.set_text("a new condition that is off took its place")
     scene.next_frame?
     scene.next_frame?
     expect(not ui.continuous(scene.root))
     scene.capture?
-    scene.root.counters[0].keep_frames = true
+    scene.root.counters[0].set_keep_frames(true)
     scene.root.state.set_text("the view asks for frames with no end")
     expect(ui.continuous(scene.root))
     scene.root.counters.remove(0)

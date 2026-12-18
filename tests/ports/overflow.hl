@@ -24,7 +24,7 @@ test row_hides_overflow {
     for tint in ["#E07A5F" "#3D405B" "#81B29A" "#F2CC8F"] {
         scene.root.group.add(100, 30, ui.hex(tint)?)
         index = scene.root.group.items.count - 1
-        scene.root.group.items[index].radius = 15
+        scene.root.group.items[index].appearance.radius = 15
     }
     scene.check_pixels(embed_text("probes/row_hides_overflow-01.txt"))?
     check_row(scene.root.group, [0 1 2 3])?

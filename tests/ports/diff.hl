@@ -36,7 +36,7 @@ DiffExample {
     }
 
     panel_secondary {
-        panel.open_menu(menu, pointer_position)
+        panel.open_menu(menu, interaction.pointer_position)
     }
 
     serve -> Result {
@@ -106,7 +106,7 @@ diff_press(scene: T, x: I64, y: I64) -> Result {
 
 test diff_panel_menu {
     scene = ui.new_test<DiffExample>("diff_panel_menu", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.probe_count = 48
     scene.root.serve?
     scene.step_frames(2)?

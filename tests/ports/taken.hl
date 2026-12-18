@@ -63,7 +63,7 @@ TextFieldTakenKeys {
         another = endings.clone()
         chat.on_ended(done.send(a.clone()))
         name.on_ended(another.send(a.clone()))
-        keys.add("Escape", ui.Shortcut.Plain, "leave")
+        interaction.add_key("Escape", ui.Shortcut.Plain, "leave")
         show()
     }
 
@@ -165,18 +165,18 @@ test text_field_taken_keys {
     scene.inject_key("Tab")
     scene.next_frame?
     expect(scene.root.picked.join(" ") == "/clear" and scene.root.chat.text == "/clear")
-    expect(scene.root.chat.is_selected and not scene.root.name.is_selected and not scene.root.next.is_selected)
+    expect(scene.root.chat.interaction.is_selected and not scene.root.name.interaction.is_selected and not scene.root.next.interaction.is_selected)
     expect(scene.root.owner.is_empty)
     scene.check_pixels(embed_text("probes/text_field_taken_keys-03.txt"))?
     scene.root.open_list("chat")
     scene.inject_key("Enter")
     scene.next_frame?
     expect(scene.root.picked.join(" ") == "/clear /help" and scene.root.submits.is_empty)
-    expect(scene.root.chat.text == "/help" and scene.root.chat.is_selected)
+    expect(scene.root.chat.text == "/help" and scene.root.chat.interaction.is_selected)
     scene.root.open_list("chat")
     scene.inject_key("Escape")
     scene.next_frame?
-    expect(scene.root.owner.is_empty and scene.root.chat.is_selected)
+    expect(scene.root.owner.is_empty and scene.root.chat.interaction.is_selected)
     expect(scene.root.ended == 0 and scene.root.escapes == 0 and scene.root.taken == 6)
     scene.check_pixels(embed_text("probes/text_field_taken_keys-04.txt"))?
     scene.inject_key("Enter")
@@ -184,7 +184,7 @@ test text_field_taken_keys {
     expect(scene.root.submits.join(" ") == "/help")
     scene.inject_key("Escape")
     scene.next_frame?
-    expect(not scene.root.chat.is_selected and scene.root.ended == 1)
+    expect(not scene.root.chat.interaction.is_selected and scene.root.ended == 1)
     expect(scene.root.escapes == 1 and scene.root.taken == 6)
     scene.check_pixels(embed_text("probes/text_field_taken_keys-05.txt"))?
     ui.select_view(scene.root, "name")
@@ -200,24 +200,24 @@ test text_field_taken_keys {
     scene.check_pixels(embed_text("probes/text_field_taken_keys-06.txt"))?
     scene.inject_key("Enter")
     scene.next_frame?
-    expect(scene.root.name.text == "/model" and scene.root.name.is_selected)
+    expect(scene.root.name.text == "/model" and scene.root.name.interaction.is_selected)
     expect(scene.root.submits.join(" ") == "/help")
     scene.root.open_list("name")
     scene.inject_key("Tab")
     scene.next_frame?
-    expect(scene.root.name.is_selected and not scene.root.next.is_selected)
+    expect(scene.root.name.interaction.is_selected and not scene.root.next.interaction.is_selected)
     scene.root.open_list("name")
     scene.inject_key("Escape")
     scene.next_frame?
-    expect(scene.root.name.is_selected and scene.root.ended == 1 and scene.root.escapes == 1)
+    expect(scene.root.name.interaction.is_selected and scene.root.ended == 1 and scene.root.escapes == 1)
     scene.check_pixels(embed_text("probes/text_field_taken_keys-07.txt"))?
     scene.inject_key("Tab")
     scene.next_frame?
-    expect(scene.root.next.is_selected and not scene.root.name.is_selected)
+    expect(scene.root.next.interaction.is_selected and not scene.root.name.interaction.is_selected)
     scene.check_pixels(embed_text("probes/text_field_taken_keys-08.txt"))?
     ui.select_view(scene.root, "name")
     scene.inject_key("Enter")
     scene.next_frame?
-    expect(scene.root.submits.join(" ") == "/help /help" and not scene.root.name.is_selected)
+    expect(scene.root.submits.join(" ") == "/help /help" and not scene.root.name.interaction.is_selected)
     scene.check_pixels(embed_text("probes/text_field_taken_keys-09.txt"))?
 }

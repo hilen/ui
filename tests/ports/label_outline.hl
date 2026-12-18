@@ -32,7 +32,7 @@ LabelOutline {
         outlined.style.outline = 2
         shadowed.style.shadow = ui.Shadow { x: 3 y: 3 tint: ui.color(0, 0, 0) }
         faded.style.outline = 2
-        faded.opacity = 0.5
+        faded.appearance.opacity = 0.5
     }
 }
 

@@ -19,13 +19,13 @@ CodeEditor {
 
     update_rest {
         if rest_events.is_empty or pitch <= 0 { return }
-        if not floating.scroll.hidden and floating.scroll.hover.inside {
+        if not floating.scroll.hidden and floating.scroll.interaction.hover.inside {
             resting.leave_at = -1
             resting.pending = CodePos { line: -1 }
             return
         }
         at = CodePos { line: -1 }
-        if hover.inside {
+        if interaction.hover.inside {
             at = text_at(resting.point).value_or(CodePos { line: -1 })
         }
         if at.line != resting.pending.line or at.byte != resting.pending.byte {

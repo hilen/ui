@@ -19,15 +19,15 @@ Popover: View {
 Popover {
     setup {
         hidden = true
-        modal = true
-        touch_enabled = true
+        interaction.modal = true
+        interaction.touch_enabled = true
         place.all_sides(0)
-        panel.touch_enabled = true
+        panel.interaction.touch_enabled = true
         panel.set_theme_fill(ThemeColor { light: color(1, 1, 1) dark: color(0.173, 0.173, 0.18) })
-        panel.theme_border = Some(ThemeColor { light: color(0.82, 0.82, 0.84) dark: color(0.33, 0.33, 0.35) })
-        panel.border_width = 1
-        panel.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
-        handle.radius = 2.5
+        panel.set_theme_border(ThemeColor { light: color(0.82, 0.82, 0.84) dark: color(0.33, 0.33, 0.35) })
+        panel.appearance.border_width = 1
+        panel.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        handle.appearance.radius = 2.5
         handle.set_theme_fill(ThemeColor { light: color(0.78, 0.78, 0.8) dark: color(0.4, 0.4, 0.42) })
         action.hidden = true
     }
@@ -46,13 +46,13 @@ Popover {
                 light: color(0, 0, 0).with_alpha(0.2)
                 dark: color(0, 0, 0).with_alpha(0.4)
             })
-            panel.radius = 0
-            panel.radii = Corners { tl: 10 tr: 10 }
+            panel.appearance.radius = 0
+            panel.appearance.radii = Corners { tl: 10 tr: 10 }
             panel.animate(Property.Y, height + 20, 0, 0.25)
         } else {
             set_color(Color {})
-            panel.radius = 10
-            panel.radii = Corners {}
+            panel.appearance.radius = 10
+            panel.appearance.radii = Corners {}
         }
     }
 
@@ -67,13 +67,13 @@ Popover {
 
     panel_pressed {
         if sheet {
-            held_y = pointer_position.y
+            held_y = interaction.pointer_position.y
         }
     }
 
     panel_moved {
         if sheet {
-            shift += pointer_position.y - held_y
+            shift += interaction.pointer_position.y - held_y
             if shift < 0 {
                 shift = 0
             }
@@ -130,7 +130,7 @@ Popover {
             arrow_y = if below { frame.top } else { frame.bottom - 9 }
             arrow.bounds = rect(anchor.center_x - 8, arrow_y, 16, 9)
             arrow.paths = []
-            arrow.add_path([Point { y: 9 - tip } Point { x: 16 y: 9 - tip } Point { x: 8 y: tip }], panel.background)
+            arrow.add_path([Point { y: 9 - tip } Point { x: 16 y: 9 - tip } Point { x: 8 y: tip }], panel.appearance.background)
             content.bounds = panel.bounds
         }
         if not action.hidden {

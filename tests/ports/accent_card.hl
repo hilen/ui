@@ -40,11 +40,11 @@ test accent_card_test {
     scene.root.set_color(ui.hex("#11131a")?)
     scene.probe_count = 64
     scene.root.right.side = ui.BarSide.Right
-    scene.root.wide.radius = 16
+    scene.root.wide.appearance.radius = 16
     scene.root.wide.bar_width = 8
-    scene.root.outlined.border = ui.hex("#0a3c66")?
-    scene.root.outlined.border_width = 1
-    scene.root.square.radius = 0
+    scene.root.outlined.appearance.border = ui.hex("#0a3c66")?
+    scene.root.outlined.appearance.border_width = 1
+    scene.root.square.appearance.radius = 0
     accent_row(scene.root.left, scene.root.left_cap, "bar on the left, title cut", 20, 48, 80, true)?
     accent_row(scene.root.right, scene.root.right_cap, "bar on the right", 320, 48, 80, false)?
     accent_row(scene.root.wide, scene.root.wide_cap, "bar 8, radius 16", 20, 188, 80, true)?

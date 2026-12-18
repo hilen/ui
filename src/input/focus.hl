@@ -17,9 +17,9 @@ KeyFocus: View {
 KeyFocus {
     setup {
         hidden = true
-        border_width = 3
-        border = color(0.23, 0.56, 1)
-        radius = 12
+        appearance.border_width = 3
+        appearance.border = color(0.23, 0.56, 1)
+        appearance.radius = 12
     }
 
     point(pressed: Bool) {

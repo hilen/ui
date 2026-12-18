@@ -62,13 +62,13 @@ TextField: View {
 
 TextField {
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         set_color(color(1, 1, 1))
         label.style = Typography { alignment: TextAlignment.Left inset: 12 }
         label.place.all_sides(0)
         style_scroll_bar(bar)
         cursor_line.hidden = true
-        cursor_line.clips = false
+        cursor_line.appearance.clips = false
     }
 
     is_placeholding = text.is_empty and not placeholder.is_empty
@@ -79,7 +79,7 @@ TextField {
             caret = text.size
             selected_color {
                 Some(tint) {
-                    idle_color = Some(theme_fill.value_or(fixed_color(background)))
+                    idle_color = Some(fill_colors)
                     set_theme_fill(tint)
                 }
                 None {}
@@ -126,7 +126,7 @@ TextField {
         caret = start + replacement.size
         text = left + replacement + right
         follow_caret = true
-        if label.style.multiline and is_selected and bounds.width > 0 and caret < text.size {
+        if label.style.multiline and interaction.is_selected and bounds.width > 0 and caret < text.size {
             pitch = label.style.pitch("M", bounds.width, label.size)
             scroll_y = min(0.0, bounds.height - 8 - F64(line_count) * pitch)
             arrange()
@@ -147,7 +147,7 @@ TextField {
     }
 
     insert_text(value: Text) {
-        if not is_selected {
+        if not interaction.is_selected {
             caret = text.size
         }
         replace_range(selection_start, selection_end, value)
@@ -255,7 +255,7 @@ TextField {
                 }
             }
             if key == "Escape" or not label.style.multiline {
-                is_selected = false
+                interaction.is_selected = false
                 selection_changed(false)
             }
         } else if label.style.multiline and (key == "ArrowUp" or key == "ArrowDown") {
@@ -304,7 +304,7 @@ TextField {
                 range = selection_around(text, caret, false)
                 selection_anchor = range.anchor
                 caret = range.caret
-            } else if modifiers.shift {
+            } else if identity.window.modifiers.shift {
                 if selection_anchor < 0 {
                     selection_anchor = before
                 }
@@ -373,7 +373,7 @@ TextField {
                 label.set_text(text.clone())
             }
         }
-        if is_selected and selection_start != selection_end {
+        if interaction.is_selected and selection_start != selection_end {
             first = selection_start
             last = selection_end
             if secure {
@@ -383,9 +383,9 @@ TextField {
             label.style.backgrounds.append(text_color(first, last, rgb(184, 210, 255)))
         }
         bar.hidden = true
-        cursor_line.hidden = not is_selected
+        cursor_line.hidden = not interaction.is_selected
         label.style.top = label.style.multiline
-        if not is_selected and not label.style.multiline {
+        if not interaction.is_selected and not label.style.multiline {
             return
         }
         byte = caret
@@ -409,10 +409,10 @@ TextField {
             }
             y = 8 + F64(line) * pitch
             extent = 8 + F64(lines) * pitch
-            if is_selected and follow_caret and y + pitch + scroll_y > bounds.height {
+            if interaction.is_selected and follow_caret and y + pitch + scroll_y > bounds.height {
                 scroll_y = bounds.height - y - pitch
             }
-            if is_selected and follow_caret and y + scroll_y < 0 {
+            if interaction.is_selected and follow_caret and y + scroll_y < 0 {
                 scroll_y = if line == 0 { 0.0 } else { -y }
             }
             scroll_y = scroll_offset(scroll_y, extent, bounds.height)

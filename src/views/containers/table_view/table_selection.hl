@@ -199,7 +199,7 @@ TableView {
                 prose[i].selection_continues = index >= first.index and index < last.index
                 prose[i].paint_range()
             } else {
-                visible[i].identity.range.continues = index < last.index
+                visible[i].text_range.continues = index < last.index
                 log_range(visible[i], a, b)
             }
         }
@@ -210,8 +210,8 @@ TableView {
     show_selection_menu(menu: ContextMenu) {
         if selection.menu {
             selection.menu = false
-            menu.keeps_selection = true
-            menu.panel.keeps_selection = true
+            menu.interaction.keeps_selection = true
+            menu.panel.interaction.keeps_selection = true
             menu.show([
                 MenuItem { title: "Copy" enabled: not selected_text.is_empty }
                 MenuItem { title: "Select All" }

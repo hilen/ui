@@ -49,7 +49,7 @@ NavigationExample {
     }
 
     second {
-        page = ui.NavigationPage { back: ui.Button { high_priority: true touch_enabled: true } back_label: ui.Label {} }
+        page = ui.NavigationPage { back: ui.Button { interaction: ui.ViewInteraction { high_priority: true touch_enabled: true } } back_label: ui.Label {} }
         page.set_color(ui.color(0.30, 0.45, 0.85))
         page.labels.append(nav_title("second page", ui.color(0.75, 0.82, 0.95)))
         edge = ui.Button {}
@@ -67,7 +67,7 @@ NavigationExample {
         page.buttons.append(push)
         page.back.place.frame(420, 100, 160, 60)
         page.back.set_color(ui.color(0.2, 0.2, 0.2))
-        page.back.radius = 12
+        page.back.appearance.radius = 12
         page.back_label.place.frame(420, 100, 160, 60)
         page.back_label.set_text("back button")
         page.back_label.style = ui.Typography { ink: ui.rgb(242, 242, 242) }
@@ -139,7 +139,7 @@ nav_drag(y: I64, start: I64, end: I64, step: I64, lift: Bool) -> Text {
 
 test navigation_swipe {
     scene = ui.new_test<NavigationExample>("navigation_swipe", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.start()
     scene.inject_touches(nav_drag(450, 10, 400, 5, true))?
     expect(scene.root.nav.depth == 1 and not scene.root.nav.sliding)
@@ -178,7 +178,7 @@ test navigation_swipe {
 
 test navigation_events {
     scene = ui.new_test<NavigationExample>("navigation_events", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.start()
     push_second(scene)?
     scene.root.check_events(0)
@@ -209,7 +209,7 @@ test navigation_events {
 
 test navigation_escape {
     scene = ui.new_test<NavigationExample>("navigation_escape", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.start()
     scene.root.nav.pages[0].set_color(ui.hex("#27ae60")?)
     scene.root.nav.pages[0].labels[0].set_text("home")
@@ -232,7 +232,7 @@ test navigation_escape {
 
 test navigation_covered_keys {
     scene = ui.new_test<NavigationExample>("navigation_covered_keys", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.start()
     scene.inject_key("k")
     expect(scene.root.first_keys.try_receive.value_or("") == "k")
@@ -259,7 +259,7 @@ test navigation_covered_keys {
 
 test navigation_back_over_content_test {
     scene = ui.new_test<NavigationExample>("navigation_back_over_content_test", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     first = ui.create<ui.NavigationPage>()?
     first.set_color(ui.hex("#f7f7fa")?)
     title = nav_title("first page", ui.Color {})
@@ -269,11 +269,11 @@ test navigation_back_over_content_test {
     scene.next_frame?
     page = ui.create<ui.NavigationPage>()?
     page.back.hidden = false
-    page.back.touch_enabled = true
+    page.back.interaction.touch_enabled = true
     page.back.set_color(ui.hex("#4361ee")?)
     page.back.style.ink = ui.rgb(255, 255, 255)
     page.back.size = 16
-    page.back.radius = 8
+    page.back.appearance.radius = 8
     page.back.set_text("Back button")
     page.back.place.frame(20, 60, 180, 44)
     content = ui.Button {}
@@ -297,7 +297,7 @@ test navigation_back_over_content_test {
 
 test present_test_view {
     scene = ui.new_test<NavigationExample>("present_test_view", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.clear_color = ui.hex("#597c95")?
     scene.root.nav.push(ui.create<ui.NavigationPage>()?)
     scene.check_pixels(embed_text("probes/present_test_view-01.txt"))?
@@ -384,7 +384,7 @@ NavigationRich {
 
 test navigation_rich {
     scene = ui.new_test<NavigationRich>("navigation_rich", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.nav.place.all_sides(0)
     scene.root.open(false)?
     scene.check_pixels(embed_text("probes/navigation_rich-01.txt"))?

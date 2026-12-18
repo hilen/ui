@@ -28,15 +28,15 @@ theme_pair(light: Text, dark: Text) -> Result<ThemeColor> {
 
 ToolButton {
     setup {
-        radius = 6
-        touch_enabled = true
-        hover.enabled = true
+        appearance.radius = 6
+        interaction.touch_enabled = true
+        interaction.hover.enabled = true
         place.height = 32
         label.style = Typography {}
         label.size = 14
     }
 
-    default_colors -> Result {
+    apply_styles(styles: Styles) -> Result {
         tint = theme_pair("#1c1c1e", "#f2f2f4")?
         on_tint = theme_pair("#0a6cff", "#5aa5ff")?
         disabled_tint = theme_pair("#b4b4bc", "#5c5c64")?
@@ -54,13 +54,13 @@ ToolButton {
         if pressed {
             return pressed_color.resolve(dark_theme)
         }
-        if on and hover.inside {
+        if on and interaction.hover.inside {
             return on_hover_color.value_or(on_color.value_or(default_on_hover)).resolve(dark_theme)
         }
         if on {
             return on_color.value_or(default_on).resolve(dark_theme)
         }
-        if hover.inside {
+        if interaction.hover.inside {
             return hover_color.resolve(dark_theme)
         }
         Color {}
@@ -98,12 +98,12 @@ ToolButton {
         icon.hidden = icon_width == 0
         avatar {
             Some(photo) {
-                icon.radius = 12
+                icon.appearance.radius = 12
                 icon.set_image(photo.clone())
                 icon.bounds = rect(left - (24 - icon_size) / 2, (bounds.height - 24) / 2, 24, 24)
             }
             None {
-                icon.radius = 0
+                icon.appearance.radius = 0
                 symbol {
                     Some(image) {
                         color_pair = if enabled { icon_tint.value_or(ink) } else { ink }

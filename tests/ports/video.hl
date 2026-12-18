@@ -15,7 +15,7 @@ VideoPage {
         title.size = if center { 32 } else { 24 }
         title.set_text(text)
         video.place.frame(140, 100, 320, 200)
-        video.image_mode = ui.ImageMode.Fill
+        video.appearance.image_mode = ui.ImageMode.Fill
         state.place.frame(20, 320, 560, 40)
         state.style = ui.Typography { alignment: alignment }
         state.size = 32
@@ -32,7 +32,7 @@ test video_av1 {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.configure("an AV1 file, decoded by dav1d", true)
     scene.root.video.set_source("tests/ports/video/av1.mp4")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded)
     decoder = scene.root.video.pieces[0].clip.decoder
@@ -46,7 +46,7 @@ test video_av1 {
     scene.step_frames(120)?
     scene.check_pixels(embed_text("probes/video_av1-check_3.txt"))?
     scene.root.video.pause()
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 test video_speed {
@@ -54,7 +54,7 @@ test video_speed {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.configure("a 4 second video at double and half speed", false)
     scene.root.video.set_source("tests/ports/video/colors.mp4")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded)
     scene.root.video.set_speed(2)
@@ -75,7 +75,7 @@ test video_speed {
     expect(not scene.root.video.is_playing)
     end = scene.root.describe
     scene.capture?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 PlaybackPage: ui.View {
@@ -86,9 +86,9 @@ test video_playback {
     scene = ui.new_test<PlaybackPage>("video_playback", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.root.video.place.frame(100, 100, 320, 200)
-    scene.root.video.image_mode = ui.ImageMode.Fill
+    scene.root.video.appearance.image_mode = ui.ImageMode.Fill
     scene.root.video.set_source("tests/ports/video/colors.mp4")?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 4) < 0.01)
     expect(not scene.root.video.is_playing)
@@ -121,7 +121,7 @@ test video_playback {
     expect(not finished.try_receive.value_or(false) and scene.root.video.is_playing)
     scene.root.video.looping = false
     scene.root.video.pause()
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 MovieTitles: ui.View {
@@ -134,7 +134,7 @@ test video_label_over {
     scene = ui.new_test<MovieTitles>("video_label_over", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.root.video.place.frame(60, 60, 480, 360)
-    scene.root.video.image_mode = ui.ImageMode.Fill
+    scene.root.video.appearance.image_mode = ui.ImageMode.Fill
     scene.root.video.set_source("tests/ports/video/colors.mp4")?
     scene.root.title.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
     scene.root.title.size = 48
@@ -144,7 +144,7 @@ test video_label_over {
     scene.root.subtitle.size = 48
     scene.root.subtitle.set_text("Subtitle")
     scene.root.subtitle.place.frame(100, 300, 400, 80)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded)
     scene.check_pixels(embed_text("probes/video_label_over-over_red.txt"))?
@@ -152,7 +152,7 @@ test video_label_over {
     scene.step_frames(45)?
     scene.check_pixels(embed_text("probes/video_label_over-over_green.txt"))?
     scene.root.video.pause()
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 HdrPage: ui.View {
@@ -173,13 +173,13 @@ test video_hdr {
         scene.root.labels.append(label)
         video = ui.create<ui.VideoView>()?
         video.place.frame(200, top, 320, 120)
-        video.image_mode = ui.ImageMode.Fill
+        video.appearance.image_mode = ui.ImageMode.Fill
         video.set_source("tests/ports/video/{files[i]}.mp4")?
         scene.root.videos.append(video)
     }
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.step_frames(2)?
     for video in scene.root.videos { expect(video.is_loaded) }
     scene.check_pixels(embed_text("probes/video_hdr-bars.txt"))?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }

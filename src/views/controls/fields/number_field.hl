@@ -16,9 +16,18 @@ NumberField: View {
 }
 
 NumberField {
+    apply_styles(styles: Styles) -> Result {
+        defaults = default_date_style?
+        set_theme_fill(defaults.fill)
+        set_theme_border(defaults.edge)
+        field.ink = defaults.ink
+        unit.set_theme_ink(theme_pair("#6e6e73", "#a1a1a6")?)
+        Ok
+    }
+
     setup {
-        radius = 8
-        border_width = 1
+        appearance.radius = 8
+        appearance.border_width = 1
         place.height = 36
         minus.centered = true
         minus.label.set_text("-")

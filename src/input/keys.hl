@@ -67,13 +67,21 @@ Keymap {
     bindings: [Binding] = []
 }
 
-Keymap {
-    add(key: Text, combo: Shortcut, action: Text) {
-        bindings.append(Binding { key: key combo: combo action: action taking: false })
+ViewInteraction {
+    bind(key: Text, combo: Shortcut, action: Text, taking: Bool) {
+        binding = Binding { key: key combo: combo action: action taking: taking }
+        keys {
+            Some(map) { map.bindings.append(binding) }
+            None { keys = Some(Heap.new(Keymap { bindings: [binding] })) }
+        }
     }
 
-    take(key: Text, combo: Shortcut, action: Text) {
-        bindings.append(Binding { key: key combo: combo action: action taking: true })
+    add_key(key: Text, combo: Shortcut, action: Text) {
+        bind(key, combo, action, false)
+    }
+
+    take_key(key: Text, combo: Shortcut, action: Text) {
+        bind(key, combo, action, true)
     }
 }
 
@@ -91,11 +99,16 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
                 Some(callback) {
                     for alt_first in [true false] {
                         actions: [Text] = []
-                        for binding in view.keys.bindings {
-                            alt = binding.combo == Shortcut.Alt or binding.combo == Shortcut.AltShift
-                            if taking == binding.taking and alt_first == alt and binding.matches(key, held) {
-                                actions.append(binding.action.clone())
+                        view.interaction.keys {
+                            Some(map) {
+                                for binding in map.bindings {
+                                    alt = binding.combo == Shortcut.Alt or binding.combo == Shortcut.AltShift
+                                    if taking == binding.taking and alt_first == alt and binding.matches(key, held) {
+                                        actions.append(binding.action.clone())
+                                    }
+                                }
                             }
+                            None { return false }
                         }
                         if not actions.is_empty {
                             kept = false
@@ -117,9 +130,10 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
 }
 
 dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
+    view.ensure_window()
     if key == "Escape" and finish_drag(view, false) { return true }
-    view.modifiers = held
-    if key == "Escape" and view.mouse.captured {
+    view.identity.window.modifiers = held
+    if key == "Escape" and view.identity.window.mouse.captured {
         capture_mouse(view, false)
         return true
     }

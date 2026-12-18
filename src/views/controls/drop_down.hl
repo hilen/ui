@@ -33,9 +33,15 @@ DropDown: View {
 }
 
 DropDown {
+    apply_styles(styles: Styles) -> Result {
+        arrow_light = Some(image(embed_bytes("../../../icons/chevron_down.svg"))?)
+        arrow_dark = Some(image(embed_bytes("../../../icons/chevron_down_dark.svg"))?)
+        Ok
+    }
+
     setup {
-        touch_enabled = true
-        hover.enabled = true
+        interaction.touch_enabled = true
+        interaction.hover.enabled = true
         label.style = Typography { alignment: TextAlignment.Left inset: 0 ellipsis: Tail }
     }
 
@@ -73,13 +79,13 @@ DropDown {
     arrange {
         base = fill.resolve(dark_theme)
         tint = accent.resolve(dark_theme)
-        if hover.inside or opened.load {
+        if interaction.hover.inside or opened.load {
             remember_border()
-            border = tint
+            appearance.border = tint
         } else {
-            border = idle_border.value_or(edge.resolve(dark_theme))
+            appearance.border = idle_border.value_or(edge.resolve(dark_theme))
         }
-        if hover.inside {
+        if interaction.hover.inside {
             set_color(color(base.r * 0.92 + tint.r * 0.08, base.g * 0.92 + tint.g * 0.08, base.b * 0.92 + tint.b * 0.08))
         } else {
             set_color(base)
@@ -107,7 +113,7 @@ DropDown {
             }
             None {}
         }
-        arrow.picture = if dark_theme { arrow_dark.clone() } else { arrow_light.clone() }
+        arrow.appearance.picture = if dark_theme { arrow_dark.clone() } else { arrow_light.clone() }
         arrow.bounds = rect(bounds.width - 26, (bounds.height - 16) / 2, 16, 16)
     }
 }
@@ -127,7 +133,7 @@ DropRow {
             Some(style) {
                 if active {
                     set_color(style.selected)
-                } else if hover.inside {
+                } else if interaction.hover.inside {
                     set_color(style.hover)
                 } else {
                     set_color(Color {})
@@ -139,7 +145,7 @@ DropRow {
             }
             None {}
         }
-        if hover.inside {
+        if interaction.hover.inside {
             set_color(accent.with_alpha(0.14))
         } else if active {
             set_color(accent.with_alpha(0.08))
@@ -168,10 +174,10 @@ DropPanel: View {
 DropPanel {
     setup {
         hidden = true
-        touch_enabled = true
-        high_priority = true
-        hover.enabled = true
-        shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        interaction.touch_enabled = true
+        interaction.high_priority = true
+        interaction.hover.enabled = true
+        set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         style_scroll_bar(bar)
     }
 
@@ -196,14 +202,14 @@ DropPanel {
         row_height = control.row_height
         set_theme_fill(control.fill)
         control.remember_border()
-        border = control.idle_border.value_or(control.edge.resolve(control.dark_theme))
-        border_width = control.border_width
-        radius = control.radius
+        appearance.border = control.idle_border.value_or(control.edge.resolve(control.dark_theme))
+        appearance.border_width = control.appearance.border_width
+        appearance.radius = control.appearance.radius
         rows = []
         for i = 0..control.titles.count {
             item = DropRow { label: Label {} icon: ImageView {} mark: DrawingView {} }
-            item.hover.enabled = true
-            item.radius = 6
+            item.interaction.hover.enabled = true
+            item.appearance.radius = 6
             item.active = i == selection.load
             item.accent = control.accent.resolve(control.dark_theme)
             item.label.style = Typography { alignment: TextAlignment.Left inset: 0 ellipsis: Tail }
@@ -225,9 +231,9 @@ DropPanel {
             item.cell_style = control.cell_style
             control.cell_style {
                 Some(style) {
-                    item.radius = 0
+                    item.appearance.radius = 0
                     item.mark.hidden = true
-                    item.hover.enabled = style.hover_enabled
+                    item.interaction.hover.enabled = style.hover_enabled
                     item.label.style.inset = style.inset
                     item.label.set_theme_ink(control.ink)
                     if not item.icon.hidden {

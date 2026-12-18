@@ -67,9 +67,9 @@ test horizontal_scroll {
     scene.root.offsets(-100, 0)
     expect(scene.root.scroll.bounds.left + scene.root.scroll.content.bounds.left + scene.root.scroll.content.labels[0].bounds.left == -50)
     scene.check_pixels(embed_text("probes/horizontal_scroll-03.txt"))?
-    scene.root.modifiers.shift = true
+    scene.host.modifiers.shift = true
     scene.inject_wheel(0, -100)
-    scene.root.modifiers.shift = false
+    scene.host.modifiers.shift = false
     scene.root.status.set_text("Shift plus wheel, 100 more to the left, not down")
     scene.root.offsets(-200, 0)
     scene.check_pixels(embed_text("probes/horizontal_scroll-04.txt"))?
@@ -181,8 +181,8 @@ SidewaysWheel {
         grid.set_content_size(1200, 600)
         grid.set_color(ui.color(1, 1, 1))
         marker.set_color(ui.color(0, 0, 0))
-        marker.border_width = 3
-        marker.border = ui.color(1, 1, 1)
+        marker.appearance.border_width = 3
+        marker.appearance.border = ui.color(1, 1, 1)
         marker.place.frame(290, 115, 20, 20)
     }
 
@@ -216,9 +216,9 @@ test sideways_wheel {
     scene.root.status.set_text("plain wheel the other way by 100, the row moved right")
     scene.capture?
     scene.root.check_offsets(-600, 0, 0)
-    scene.root.modifiers.shift = true
+    scene.host.modifiers.shift = true
     scene.inject_wheel(0, 100)
-    scene.root.modifiers.shift = false
+    scene.host.modifiers.shift = false
     scene.root.status.set_text("Shift plus wheel by 100 on the row, right again")
     scene.capture?
     scene.root.check_offsets(-500, 0, 0)
@@ -232,9 +232,9 @@ test sideways_wheel {
     scene.root.status.set_text("plain wheel by 100 on the grid, it moved up only")
     scene.capture?
     scene.root.check_offsets(-300, 0, -100)
-    scene.root.modifiers.shift = true
+    scene.host.modifiers.shift = true
     scene.inject_wheel(0, -100)
-    scene.root.modifiers.shift = false
+    scene.host.modifiers.shift = false
     scene.root.status.set_text("Shift plus wheel by 100 on the grid, the grid moved left")
     scene.capture?
     scene.root.check_offsets(-300, -100, -100)

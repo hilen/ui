@@ -72,7 +72,7 @@ test declared_loop {
     scene = ui.new_test<DeclaredLoop>("declared_loop", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.root.status.set_text("frame path, phases on stepped time")
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.start_loops()
     scene.step_frames(15)?
     scene.check_pixels(embed_text("probes/loop_test-quarter_probes.txt"))?
@@ -82,19 +82,19 @@ test declared_loop {
     expect(scene.root.pictures.poses.count >= 2)
     for phase in scene.root.pictures.poses { expect(phase == 0 or phase == 0.5) }
     expect(ui.continuous(scene.root))
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
     scene.root.status.set_text("a view over the ring, the ring back on the frame")
     scene.root.cover.hidden = false
     scene.next_frame?
     scene.next_frame?
     expect(ui.continuous(scene.root))
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.start_loops()
     scene.step_frames(15)?
     scene.check_pixels(embed_text("probes/loop_test-covered_probes.txt"))?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
     scene.root.status.repeat_animation(a >= 0)
-    expect(scene.root.status.endless_warned)
+    expect(scene.root.status.animation!.endless_warned)
 }
 
 LoopMark: ui.View {
@@ -104,7 +104,7 @@ LoopMark: ui.View {
 LoopMark {
     setup {
         for i = 0..9 {
-            cell = ui.Container { radius: 2 }
+            cell = ui.Container { appearance: ui.ViewAppearance { radius: 2 } }
             cell.place.frame(13 * F64(i % 3), 13 * F64(i / 3), 10, 10)
             cells.append(cell)
         }
@@ -139,11 +139,11 @@ test shared_loop_pictures {
         mark.run_loop(2.4, [])
         scene.root.marks.append(mark)
     }
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     for i = 0..10 { scene.root.marks[i].run_loop(2.4, []) }
     scene.step_frames(36)?
     scene.check_pixels(embed_text("probes/loop_shared_test-quarter_probes.txt"))?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }
 
 LoopWindowPage: ui.View {
@@ -173,7 +173,7 @@ test loop_in_second_window {
     hosts.windows[i].root.title.place.height = 30
     content = hosts.windows[i].root.identity.weak
     expect(hosts.ready(number))
-    hosts.windows[i].clock.enter_stepped()
+    hosts.windows[i].host.clock.enter_stepped()
     hosts.windows[i].root.track.run_loop(1, [])
     for frame = 0..15 { hosts.next_frame? }
     first = hosts.screenshot(number)?
@@ -183,7 +183,7 @@ test loop_in_second_window {
     last = hosts.screenshot(number)?
     check_loop_bar(last, 0.75, hosts.windows[i].scale)
     expect(hosts.continuous_render)
-    hosts.windows[i].clock.exit_stepped()
+    hosts.windows[i].host.clock.exit_stepped()
     hosts.close(number)?
     hosts.next_frame?
     hosts.next_frame?

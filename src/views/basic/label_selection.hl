@@ -18,23 +18,23 @@ LabelRange {
 
 Label {
     set_selectable(enabled: Bool) {
-        identity.range = LabelRange { enabled: enabled }
-        touch_enabled = enabled or not tap_actions.is_empty
+        text_range = LabelRange { enabled: enabled }
+        interaction.touch_enabled = enabled or has_taps
     }
 
     selection_changed(active: Bool) {
         if not active {
-            identity.range.anchor = 0
-            identity.range.caret = 0
-            identity.range.clicks = 0
+            text_range.anchor = 0
+            text_range.caret = 0
+            text_range.clicks = 0
         }
     }
 
     selected_text -> Text {
-        if not is_selected or identity.range.first == identity.range.last_byte or identity.range.last_byte > title.size {
+        if not interaction.is_selected or text_range.first == text_range.last_byte or text_range.last_byte > title.size {
             return ""
         }
-        title.part(identity.range.first, identity.range.last_byte - 1).clone()
+        title.part(text_range.first, text_range.last_byte - 1).clone()
     }
 
     clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
@@ -89,35 +89,35 @@ Label {
     }
 
     press_at(action: PointerAction, point: Point) {
-        if not identity.range.enabled {
+        if not text_range.enabled {
             return
         }
         if action == PointerAction.Moved {
-            identity.range.caret = byte_at(point)
+            text_range.caret = byte_at(point)
         } else if action == PointerAction.Began {
             byte = byte_at(point)
             time = if stepped_time { frame_seconds } else { monotonic }
-            if time - identity.range.last > 0.25 or point.distance_squared(identity.range.point) > 36 {
-                identity.range.clicks = 0
+            if time - text_range.last > 0.25 or point.distance_squared(text_range.point) > 36 {
+                text_range.clicks = 0
             }
-            identity.range.clicks++
-            identity.range.last = time
-            identity.range.point = point
-            identity.range.caret = byte
-            if modifiers.shift {
+            text_range.clicks++
+            text_range.last = time
+            text_range.point = point
+            text_range.caret = byte
+            if identity.window.modifiers.shift {
                 return
             }
-            identity.range.anchor = byte
-            if identity.range.clicks >= 2 {
-                range = selection_around(title, byte, identity.range.clicks >= 3)
-                identity.range.anchor = range.anchor
-                identity.range.caret = range.caret
+            text_range.anchor = byte
+            if text_range.clicks >= 2 {
+                range = selection_around(title, byte, text_range.clicks >= 3)
+                text_range.anchor = range.anchor
+                text_range.caret = range.caret
             }
         }
     }
 
     draw_selection(canvas: Canvas) {
-        if not identity.range.enabled or not is_selected or (identity.range.anchor == identity.range.caret and not identity.range.continues) {
+        if not text_range.enabled or not interaction.is_selected or (text_range.anchor == text_range.caret and not text_range.continues) {
             return
         }
         pitch = style.pitch(title, bounds.width, size)
@@ -125,11 +125,11 @@ Label {
         for line = 0..style.line_count(title, bounds.width, size) {
             start = I64(style.metric(title, bounds.width, size, 7, line))
             end = I64(style.metric(title, bounds.width, size, 8, line))
-            if identity.range.first > end or identity.range.last_byte <= start {
+            if text_range.first > end or text_range.last_byte <= start {
                 continue
             }
-            first = max(start, identity.range.first)
-            last = min(end, identity.range.last_byte)
+            first = max(start, text_range.first)
+            last = min(end, text_range.last_byte)
             left = row_left(line)
             right = left
             if first > start {
@@ -138,7 +138,7 @@ Label {
             if last > start {
                 right += style.metric(title.part(start, last - 1), bounds.width, size, 5, last - start)
             }
-            if (end < title.size and title.byte(end) == 10 and identity.range.last_byte > end) or (end == title.size and identity.range.continues) {
+            if (end < title.size and title.byte(end) == 10 and text_range.last_byte > end) or (end == title.size and text_range.continues) {
                 right += pitch * 0.3
             }
             if right > left {

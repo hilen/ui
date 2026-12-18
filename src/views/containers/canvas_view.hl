@@ -15,8 +15,8 @@ CanvasView: View {
 
 CanvasView {
     setup {
-        clips = true
-        touch_enabled = true
+        appearance.clips = true
+        interaction.touch_enabled = true
     }
 
     can_scroll = true

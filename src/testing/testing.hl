@@ -6,6 +6,7 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_defer_failure -> Bool
     hl_canvas_clear(canvas: CanvasHandle, w: F64, h: F64)
     hl_preview_error -> CText
+    hl_preview_probe(x: I32, y: I32, color: I32) -> Bool
     hl_preview(canvas: CanvasHandle, test_name: Text, w: I32, h: I32, x: F64, y: F64, pause: Bool) -> Bool
     hl_canvas_rgb(canvas: CanvasHandle, x: I32, y: I32) -> I32
     hl_canvas_stability(canvas: CanvasHandle, x: I32, y: I32) -> I32
@@ -50,7 +51,7 @@ Test {
     probe_count: I64 = 32
     pointer: Pointer = Pointer {}
     contacts: [Contact] = []
-    clock: FrameClock = FrameClock {}
+    host: Heap<WindowState>
 }
 
 new_test<T>(name: Text, width: I32, height: I32, scale: I32) -> Result<Test<T>> {
@@ -64,7 +65,8 @@ styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) 
     if not valid_test_size(width, height, scale) {
         return Err("invalid test canvas")
     }
-    root = create_styled<T>(styles)?
+    host = Heap.new(WindowState {})
+    root = build_view<T>(styles, host.weak)?
     visible = test_mode("UI_TEST_HUMAN") or test_mode("UI_TEST_VISIBLE")
     recording = test_mode("UI_TEST_RECORD_COLORS")
     if visible and recording {
@@ -81,10 +83,10 @@ styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) 
         make_folder(shots)?
     }
     scene = Test {
-        root: root name: name width: width height: height scale: scale
+        root: root host: host name: name width: width height: height scale: scale
         visible: visible recording: recording shots: shots
     }
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
     scene.show(-1, -1)?
     Ok(scene)
 }
@@ -97,27 +99,27 @@ Test {
         pointer.hit.cursor
     }
 
-    open_link(url: Text) { clock.pending_links.append(OpenedLink { url: url }) }
+    open_link(url: Text) { host.clock.pending_links.append(OpenedLink { url: url }) }
 
     next_frame -> Result {
-        if root.paused {
+        if host.paused {
             return Ok
         }
-        advance_frame(root, clock)
-        process_pending(root, pointer, clock.seconds)
+        advance_frame(root)
+        process_pending(root, pointer, host.clock.seconds)
         if not pointer.hit.path.is_empty {
             layout(root, F64(width) / zoom, F64(height) / zoom)
             refresh_hover(root, pointer, false)
         }
         canvas = render?
-        if visible and not hl_preview(canvas.handle, window_title, width, height, -1, -1, false) {
+        if visible and not hl_preview(canvas.handle, window_title, screen_width, screen_height, -1, -1, false) {
             return Err(hl_preview_error)
         }
         Ok
     }
 
     step_frames(count: I64) -> Result {
-        if not clock.stepped {
+        if not host.clock.stepped {
             return Err("enter stepped time before advancing frames")
         }
         for i = 0..count { next_frame? }
@@ -126,7 +128,7 @@ Test {
 
     wait_for(signal: Atomic<Bool>, timeout: F64) -> Result {
         start = monotonic
-        clock.seconds = start
+        host.clock.seconds = start
         while not signal.load {
             if monotonic - start > timeout {
                 return Err("timed out waiting for an update")
@@ -140,11 +142,11 @@ Test {
     }
 
     run_until_idle(timeout: F64) -> Result {
-        if clock.stepped {
+        if host.clock.stepped {
             return Err("automatic frames need real time")
         }
         start = monotonic
-        clock.seconds = start
+        host.clock.seconds = start
         while continuous(root) {
             if monotonic - start > timeout {
                 return Err("timed out waiting for the frame loop")
@@ -184,11 +186,11 @@ Test {
     }
 
     inject_key(key: Text) {
-        held = root.modifiers
+        held = host.modifiers
         dispatch_key(root, key, "", held)
     }
 
-    inject_modifiers(held: Modifiers) { root.modifiers = held }
+    inject_modifiers(held: Modifiers) { host.modifiers = held }
 
     inject_touches(sequence: Text) -> Result {
         for line in sequence.lines {
@@ -224,8 +226,8 @@ Test {
         send_click(x, y, MouseButton.Left)
     }
 
-    input_time -> F64 = if clock.stepped {
-        clock.seconds
+    input_time -> F64 = if host.clock.stepped {
+        host.clock.seconds
     } else {
         monotonic
     }
@@ -242,7 +244,7 @@ Test {
             return Ok
         }
         canvas = render?
-        if not hl_preview(canvas.handle, window_title, width, height, x, y, false) {
+        if not hl_preview(canvas.handle, window_title, screen_width, screen_height, x * zoom * F64(scale), y * zoom * F64(scale), false) {
             return Err(hl_preview_error)
         }
         Ok
@@ -260,6 +262,10 @@ Test {
     checkpoint(x: F64, y: F64) -> Result<Canvas> = labeled_checkpoint(window_title, x, y)
 
     labeled_checkpoint(label: Text, x: F64, y: F64) -> Result<Canvas> {
+        checked_frame(label, x, y, [], 1)
+    }
+
+    checked_frame(label: Text, x: F64, y: F64, points: [Probe], factor: I32) -> Result<Canvas> {
         canvas = render?
         checks++
         if not shots.is_empty {
@@ -268,8 +274,15 @@ Test {
                 return Err("cannot save {path}")
             }
         }
-        if visible and not hl_preview(canvas.handle, label, width, height, x, y, true) {
-            return Err(hl_preview_error)
+        if visible {
+            for point in points {
+                if not hl_preview_probe(point.x * factor, point.y * factor, point.color.packed) {
+                    return Err(hl_preview_error)
+                }
+            }
+            if not hl_preview(canvas.handle, label, screen_width, screen_height, x, y, true) {
+                return Err(hl_preview_error)
+            }
         }
         Ok(canvas)
     }
@@ -318,17 +331,19 @@ Test {
     }
 
     check_color(x: I32, y: I32, expected: Rgb, tolerance: I32) -> Result {
-        canvas = checkpoint(F64(x), F64(y))?
+        point = Probe { x: x y: y color: expected }
+        canvas = checked_frame(window_title, -1, -1, [point], scale)?
         compare_color(canvas, x, y, expected, tolerance)
     }
 
     check_pixels(data: Text) -> Result {
-        canvas = checkpoint(-1, -1)?
         if recording {
+            canvas = checkpoint(-1, -1)?
             print_colors(name, checks, record_colors(canvas, width * scale, height * scale, 1, probe_count))
             return Ok
         }
         points = read_probes(data)?
+        canvas = checked_frame(window_title, -1, -1, points, 1)?
         if points.is_empty {
             return failure(canvas, -1, -1, "no colors recorded for {name} check {checks}")
         }
@@ -369,7 +384,7 @@ Test {
     }
 
     check_colors(points: [Probe], tolerance: I32) -> Result {
-        canvas = checkpoint(-1, -1)?
+        canvas = checked_frame(window_title, -1, -1, points, scale)?
         if recording {
             samples = record_colors(canvas, width, height, scale, probe_count)
             print_colors(name, checks, samples)

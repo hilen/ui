@@ -4,7 +4,7 @@ GroupPage: ui.View {
 
 GroupPage {
     setup {
-        group.clips = false
+        group.appearance.clips = false
         group.set_color(ui.color(0, 0, 0))
         group.place.frame(20, 20, 300, 0)
         group.gap = 10

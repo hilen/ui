@@ -52,9 +52,10 @@ AppActivity {
 }
 
 update_activity(view: T, change: ActivityChange) {
-    before = view.activity.active
-    view.activity.apply(change)
-    active = view.activity.active
+    view.ensure_window()
+    before = view.identity.window.activity.active
+    view.identity.window.activity.apply(change)
+    active = view.identity.window.activity.active
     if before == active { return }
     hl_screen_active(active)
     T.type {

@@ -78,7 +78,7 @@ report_label(label: Label, title: Text, size: F64, tint: ThemeColor) {
 
 report_field(field: TextField, prompt: Text, style: ReportStyle) {
     field.set_theme_fill(style.panel)
-    field.radius = 8
+    field.appearance.radius = 8
     field.ink = style.text
     field.selected_color = Some(style.selected)
     field.label.size = 15
@@ -117,11 +117,11 @@ ReportForm {
             "Screenshot (will be sent)"
         }
         report_label(shot_caption, shot_title, 12, style.muted)
-        screenshot.radius = 8
+        screenshot.appearance.radius = 8
         screenshot.set_theme_border(style.line)
         if not shot.is_empty {
             screenshot.set_image(image(shot)?)
-            screenshot.image_mode = ImageMode.AspectFit
+            screenshot.appearance.image_mode = ImageMode.AspectFit
         }
         report_label(log_caption, "Log (will be sent) - {log_bytes} bytes", 12, style.muted)
         style.check {
@@ -135,7 +135,7 @@ ReportForm {
         report_label(keys_note, "Only modifier combos and navigation keys are recorded, never typed text.", 11, style.muted)
         keys_note.style.multiline = true
         keys_panel.set_theme_fill(style.panel)
-        keys_panel.radius = 8
+        keys_panel.appearance.radius = 8
         preview = Label {}
         report_label(preview, report_preview(keys), 12, style.muted)
         preview.style.multiline = true
@@ -178,7 +178,7 @@ BugReport: View {
 BugReport {
     setup {
         hidden = true
-        modal = true
+        interaction.modal = true
         place.all_sides(0)
     }
 
@@ -190,7 +190,7 @@ BugReport {
         report_label(title, "Report a bug", 16, style.text)
         report_label(hint, "Cmd/Ctrl + Shift + R", 12, style.muted)
         close.set_icon(image(embed_bytes("../../icons/x.svg"))?, style.muted)
-        close.touch_enabled = true
+        close.interaction.touch_enabled = true
         top_line.set_theme_fill(style.line)
         bottom_line.set_theme_fill(style.line)
         form = create<ReportForm>()?
@@ -198,7 +198,7 @@ BugReport {
         send.set_enabled(true)
         send.size = 15
         send.set_text("Send")
-        send.radius = 8
+        send.appearance.radius = 8
         send.style = Typography { theme_ink: Some(style.accent_text) }
         send.set_theme_fill(style.accent)
         send.disabled_fill = style.disabled.value_or(send.disabled_fill)

@@ -35,7 +35,7 @@ DoubleTap {
         plain.place.frame(100, 385, 0, 200)
         plain.place.right = 100
         marker.set_color(ui.color(1, 0, 0))
-        marker.radius = 8
+        marker.appearance.radius = 8
         marker.hidden = true
         show()
     }
@@ -82,7 +82,7 @@ test double_tap {
     scene = ui.new_test<DoubleTap>("double_tap", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.root.plain.set_color(ui.hex("#bcbcbc")?)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     press_pad(scene, 300, 185)?
     check_counts(scene, 1, 0, 0, "1 tap: up_inside at once, the single tap still waits")?
     pass_the_wait(scene, 1)?
@@ -106,5 +106,5 @@ test double_tap {
     press_pad(scene, 300, 485)?
     expect(scene.root.plain_taps == 2)
     check_counts(scene, 8, 4, 2, "2 fast taps on the plain pad: 2 up_inside at once, no wait")?
-    scene.clock.exit_stepped()
+    scene.host.clock.exit_stepped()
 }

@@ -71,7 +71,7 @@ test auto_content_test {
     scene = ui.new_test<ScrollExample>("auto_content_test", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.root.scroll.place.frame(0, 0, 300, 300)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     for i = 0..10 {
         row = ui.Container {}
         row.place.frame(0, F64(i) * 50, 0, 50)
@@ -190,7 +190,7 @@ test drag_cancel {
     button.on_tap(counter.add(1) >= 0)
     scene.root.scroll.content.buttons.append(button)
     scene.next_frame?
-    expect(scene.root.scroll.content.buttons[0].touch_enabled)
+    expect(scene.root.scroll.content.buttons[0].interaction.touch_enabled)
     expect(scene.root.scroll.content.buttons[0].bounds.contains(150, 100))
     path = ui.target_at(scene.root, "", 150, 100, 600, 600)
     expect(path == "scroll.content.buttons[0]")
@@ -226,7 +226,7 @@ test fling_again {
     scene = ui.new_test<ScrollExample>("fling_again", 600, 600, 1)?
     scene.root.scroll.place.all_sides(0)
     scene.root.scroll.set_content_size(600, 100000)
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     flick_scroll(scene)?
     alone = settle_scroll(scene)?
     expect(alone > 20)
@@ -256,16 +256,16 @@ test scroll_clip_touch {
     scene = ui.new_test<ScrollButtonPage>("scroll_clip_touch", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.root.scroll.set_color(ui.color(0.92, 0.94, 0.97))
-    scene.root.scroll.radius = 16
-    scene.root.scroll.border_width = 1
-    scene.root.scroll.border = ui.color(0.8, 0.84, 0.9)
+    scene.root.scroll.appearance.radius = 16
+    scene.root.scroll.appearance.border_width = 1
+    scene.root.scroll.appearance.border = ui.color(0.8, 0.84, 0.9)
     scene.root.scroll.place.frame(20, 20, 300, 200)
     button = ui.Button {}
     button.set_text("Tap me")
     button.style.ink = ui.rgb(255, 255, 255)
     button.size = 20
-    button.radius = 14
-    button.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+    button.appearance.radius = 14
+    button.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
     button.set_gradient(ui.Gradient { start: ui.color(0.13, 0.80, 0.98) end: ui.color(0.55, 0.36, 0.96) })
     button.place.frame(60, 160, 180, 80)
     counter = scene.root.taps.clone()

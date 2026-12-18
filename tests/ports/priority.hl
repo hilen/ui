@@ -25,7 +25,7 @@ TouchHighPriority {
         high.size = 20
         high.set_color(ui.color(0.3, 0.5, 1))
         high.place.frame(400, 290, 140, 40)
-        high.high_priority = true
+        high.interaction.high_priority = true
         priority = names.clone()
         high.on_tap(priority.send("high"))
         status.size = 22

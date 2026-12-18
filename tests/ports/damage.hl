@@ -27,7 +27,7 @@ damage_label(label: ui.Label, text: Text, size: F64, x: F64, y: F64, width: F64,
 }
 
 damage_mark(x: F64, y: F64, side: F64) -> ui.Container {
-    mark = ui.Container { radius: 4 }
+    mark = ui.Container { appearance: ui.ViewAppearance { radius: 4 } }
     mark.set_color(ui.color(1, 0, 0))
     mark.place.frame(x, y, side, side)
     mark
@@ -44,24 +44,24 @@ PartialPage {
             rows.append(label)
         }
         card.set_color(ui.color(1, 1, 1))
-        card.radius = 12
-        card.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        card.appearance.radius = 12
+        card.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
         card.place.frame(410, 70, 160, 110)
         damage_label(card.text, "card, a shadow", 14, 0, 40, 160, 30)
         blue = ui.color(0, 0, 231.0 / 255)
         ramp.set_gradient(ui.Gradient { start: blue end: ui.color(0, 1, 0) })
-        ramp.radius = 8
+        ramp.appearance.radius = 8
         ramp.place.frame(410, 230, 160, 50)
         glass.set_color(blue.with_alpha(0.3))
         glass.place.frame(120, 130, 200, 90)
         clip.set_color(ui.color(1, 1, 1))
-        clip.radius = 24
-        clip.border = ui.color(0, 0, 0)
-        clip.border_width = 2
+        clip.appearance.radius = 24
+        clip.appearance.border = ui.color(0, 0, 0)
+        clip.appearance.border_width = 2
         clip.place.frame(20, 300, 260, 120)
         damage_label(clip.text, "a clip, a dot in it", 14, 60, 45, 190, 30)
         clip.dot.set_color(ui.color(1, 203.0 / 255, 0))
-        clip.dot.radius = 15
+        clip.dot.appearance.radius = 15
         clip.dot.place.frame(16, 16, 30, 30)
         marks.append(damage_mark(60, 65, 20))
         damage_label(status, "nothing changed yet", 18, 20, 540, 560, 40)
@@ -114,7 +114,7 @@ test partial_frames {
     damage_step(scene, kept, "the mark is gone")?
     scene.root.glass.set_color(ui.color(0, 0, 231.0 / 255).with_alpha(0.6))
     damage_step(scene, kept, "the glass is more solid")?
-    scene.root.card.shadow = ui.Shadow {}
+    scene.root.card.set_shadow(ui.Shadow {})
     damage_step(scene, kept, "the card has no shadow")?
     scene.check_pixels(embed_text("probes/partial-no_shadow.txt"))?
     added = ui.Container {}
@@ -168,7 +168,7 @@ flow_changes(scene: T, kept: ui.RetainedFrame) -> Result {
 
 test frames_over_a_flow {
     scene = ui.new_test<FlowPage>("frames_over_a_flow", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     gray = ui.hex("#e7e7e7")?
     scene.root.set_color(gray)
     scene.root.list.place.all_sides(0)

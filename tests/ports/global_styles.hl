@@ -30,6 +30,6 @@ test global_styles {
     scene.clear_color = ui.hex("#597c95")?
     scene.check_pixels(embed_text("probes/global_styles-01.txt"))?
     styles.buttons = Some(ui.ButtonStyle {})
-    scene.root = ui.create_styled<GlobalStyles>(styles)?
+    scene.replace_root(ui.create_styled<GlobalStyles>(styles)?)
     scene.check_pixels(embed_text("probes/global_styles-02.txt"))?
 }

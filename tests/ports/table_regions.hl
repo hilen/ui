@@ -15,7 +15,7 @@ RegionTable {
     }
 
     table_tapped {
-        selected += "|{table.index_at(pointer_position)}|"
+        selected += "|{table.index_at(interaction.pointer_position)}|"
     }
 
     check_row(index: I64, positions: [F64]) {

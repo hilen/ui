@@ -23,8 +23,8 @@ DragPicture {
         tile = ui.Label { size: 14 style: ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(28, 28, 30) } }
         tile.set_text("piece {piece}")
         tile.set_color(ui.color(1, 1, 1))
-        tile.border = board.pieces[piece].background
-        tile.border_width = 3
+        tile.appearance.border = board.pieces[piece].appearance.background
+        tile.appearance.border_width = 3
         tile.bounds = ui.rect(point.x - 40, point.y - 16, 80, 32)
         Some(ui.DragItem { data: ui.DragPayload.Number(piece) picture: tile })
     }
@@ -217,7 +217,7 @@ DragCards {
 
 test drag_drop_test {
     scene = ui.new_test<DragCards>("drag_drop_test", 600, 600, 1)?
-    scene.clock.enter_stepped()
+    scene.host.clock.enter_stepped()
     scene.root.set_color(ui.hex("#22252C")?)
     scene.root.text_box.set_color(ui.hex("#6B5A7A")?)
     scene.root.status.set_color(ui.hex("#E8E4D8")?)

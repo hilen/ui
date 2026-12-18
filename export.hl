@@ -1,3 +1,10 @@
+ViewAppearance
+ViewGeometry
+ViewInteraction
+LayoutRule
+TapHandlers
+ViewAnimation
+ViewTheme
 View
 Label
 Button
@@ -132,6 +139,7 @@ gif_source
 Styles
 ButtonStyle
 create_styled
+build_view
 styled_test
 RunsHandle
 Shaping
@@ -148,6 +156,7 @@ StateImages
 CheckColors
 CheckBox
 ViewIdentity
+WindowState
 InspectorCommand
 InspectResponse
 inspect_view
@@ -159,6 +168,7 @@ dialog_button
 touch_layers
 active_layer
 hl_preview
+hl_preview_probe
 hl_preview_error
 hl_canvas_png
 hl_defer_failure
@@ -518,3 +528,11 @@ SurfacePlotView
 SurfaceCamera
 RenderBatch
 UniformRect
+ResolveChildren
+StackChildren
+ChildNames
+visit_children
+child_name
+SelectChildren
+FontInheritance
+InspectParent

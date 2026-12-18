@@ -11,8 +11,15 @@ For example, [buttons](src/views/basic/button.hl) and [labels](src/views/basic/l
 are basic views. The [code editor](src/views/complex/code_editor) has its own folder.
 
 The [counter](examples/counter/main.hl) shows how to place views and handle a tap.
-Child views run their setup before their parent. A layout pass resolves their
-frames before drawing and hit testing.
+Child views run their setup before their parent. A widget can implement
+`apply_styles` to apply defaults after setup and report errors.
+Layout, drawing, selection and accessibility share [child traversal](src/view/view_subviews.hl).
+
+Use `place` and `bounds` for layout, `geometry` for stacks and depth,
+`appearance` for drawing and `interaction` for input. A window owns its
+[clock, clipboard and input state](src/window/window_state.hl).
+In a test, use `scene.host.clock` to control time and `scene.replace_root`
+to keep the window state when changing the root view.
 
 The Mac renderer draws into a bitmap. Rustybuzz positions glyphs and
 ab_glyph draws their outlines. Core Text handles simple system labels.
@@ -29,11 +36,20 @@ Run commands from the root of this repo so the script wrapping test can read its
 - `hl test tests/ports --list` lists the ported tests without running them.
 - `UI_PORT_NETWORK=1 hl test tests/ports --test-name rest_request` sends the
   network request during a headless run.
-- `make visible-ports` builds `target/visible-ports`. Run that executable to watch
-  the tests advance in one window. The title shows progress. Closing the window stops the run.
+- `make visible-ports` builds the preview runner. Run `target/visible-ports --human`
+  to advance with Control or `target/visible-ports` to advance automatically.
+  The title shows progress. Closing the window stops the run.
 - `make human TEST=outline` pauses at each check and at the end. Release Ctrl to advance.
 - `make shots TEST=outline` saves numbered frames under `target/shots`.
   A failed pixel check still allows later frames to be saved. The run reports failure.
+
+The preview draws the test canvas at the top left. Each canvas pixel occupies
+one screen pixel. At a color check, the outline marks the sampled pixel and
+the swatch shows its expected color. Set `UI_TEST_HUMAN_CLEAN=1` to hide the
+markers. The checks read the same frame without the overlay.
+
+After `make package`, run `hl run tests/memory` on macOS to measure the
+memory used by 1,000 empty views.
 
 The [ports](tests/ports) use the original pixel and touch data from
 [test-engine](https://github.com/hilen/test-engine/tree/19ce8f930c4a0ae1039a97890312c66bb6d8eac4).

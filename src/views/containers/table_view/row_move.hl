@@ -29,7 +29,7 @@ TableView {
                 move.start = point
                 move.finger = point.y
                 move.began = monotonic
-                keep_frames = move.from >= 0
+                set_keep_frames(move.from >= 0)
             }
             return false
         }
@@ -44,7 +44,7 @@ TableView {
                     lift_row()
                 } else if move.start.distance_squared(point) >= 100 {
                     move.from = -1
-                    keep_frames = false
+                    set_keep_frames(false)
                 }
             }
             if move.active {
@@ -65,7 +65,7 @@ TableView {
         move.tick = monotonic
         cell = Label { style: Typography {} }
         show_table_row(cell, rows[move.from])
-        cell.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        cell.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         lifted.append(cell)
     }
 
@@ -102,7 +102,7 @@ TableView {
         lifted = []
         move.active = false
         move.from = -1
-        keep_frames = false
+        set_keep_frames(false)
     }
 
     edit_key(key: Text, held: Modifiers) -> Bool {

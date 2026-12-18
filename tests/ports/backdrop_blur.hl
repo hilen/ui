@@ -26,9 +26,9 @@ BackdropBlurTest {
         text.set_text("Behind the blur")
         text.size = 40
         text.place.frame(220, 480, 360, 60)
-        header.blur_radius = 25
+        header.appearance.blur_radius = 25
         header.set_color(ui.color(1, 1, 1).with_alpha(0.25))
-        header.radius = 20
+        header.appearance.radius = 20
         header.place.frame(12, 12, 0, 160)
         header.place.right = 12
         header.title.style = ui.Typography {}

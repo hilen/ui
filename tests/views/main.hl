@@ -183,9 +183,9 @@ RoundedContent: ui.View {
 
 RoundedContent {
     setup {
-        radius = 50
-        border_width = 5
-        border = ui.color(0, 0, 1)
+        appearance.radius = 50
+        appearance.border_width = 5
+        appearance.border = ui.color(0, 0, 1)
         shade.place.all_sides(0)
         shade.set_color(ui.color(1, 0, 0).with_alpha(0.5))
         title.style = ui.Typography {}

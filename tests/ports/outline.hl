@@ -22,16 +22,16 @@ OutlinedShapes {
 test outline {
     scene = ui.new_test<OutlinedShapes>("outline", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
-    scene.root.square.border_width = 10
-    scene.root.square.border = ui.color(1, 0, 0)
+    scene.root.square.appearance.border_width = 10
+    scene.root.square.appearance.border = ui.color(1, 0, 0)
     scene.root.image.set_image(ui.image(embed_bytes("cat.png"))?)
-    scene.root.image.border_width = 5
-    scene.root.image.border = ui.color(0, 1, 0)
-    scene.root.wide.border_width = 25
-    scene.root.wide.border = ui.color(0, 0, 231.0 / 255)
+    scene.root.image.appearance.border_width = 5
+    scene.root.image.appearance.border = ui.color(0, 1, 0)
+    scene.root.wide.appearance.border_width = 25
+    scene.root.wide.appearance.border = ui.color(0, 0, 231.0 / 255)
     scene.check_pixels(embed_text("probes/outline-01.txt"))?
-    scene.root.square.radius = 15
-    scene.root.image.radius = 25
-    scene.root.wide.radius = 40
+    scene.root.square.appearance.radius = 15
+    scene.root.image.appearance.radius = 25
+    scene.root.wide.appearance.radius = 40
     scene.check_pixels(embed_text("probes/outline-02.txt"))?
 }

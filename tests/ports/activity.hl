@@ -144,10 +144,10 @@ test privacy_cover {
     scene.root.status.style = ui.Typography {}
     scene.root.status.size = 20
     scene.root.status.place.frame(20, 520, 560, 60)
-    scene.root.activity.privacy_cover = true
-    scene.root.activity.phone = false
+    scene.host.activity.privacy_cover = true
+    scene.host.activity.phone = false
     scene.root.status.set_text("active")
-    scene.root.overlay.modal = true
+    scene.root.overlay.interaction.modal = true
     scene.root.overlay.place.all_sides(0)
     scene.root.overlay.set_color(ui.color(0, 0, 0).with_alpha(0.25))
     scene.root.overlay.text.place.frame(120, 220, 360, 160)
@@ -158,24 +158,24 @@ test privacy_cover {
     scene.check_pixels(embed_text("probes/privacy-active.txt"))?
     scene.root.status.set_text("desktop, focus lost")
     ui.update_activity(scene.root, ui.ActivityChange.Focused(false))
-    expect(not scene.root.activity.covered)
+    expect(not scene.host.activity.covered)
     scene.check_pixels(embed_text("probes/privacy-desktop_focus_lost.txt"))?
     ui.update_activity(scene.root, ui.ActivityChange.Focused(true))
-    scene.root.activity.phone = true
+    scene.host.activity.phone = true
     scene.root.status.set_text("phone, resigned active")
     ui.update_activity(scene.root, ui.ActivityChange.Resumed(false))
-    expect(scene.root.activity.covered)
+    expect(scene.host.activity.covered)
     scene.check_pixels(embed_text("probes/privacy-covered.txt"))?
     scene.root.status.set_text("phone, active again")
     ui.update_activity(scene.root, ui.ActivityChange.Resumed(true))
-    expect(not scene.root.activity.covered)
+    expect(not scene.host.activity.covered)
     scene.check_pixels(embed_text("probes/privacy-active_again.txt"))?
-    scene.root.activity.privacy_cover = false
+    scene.host.activity.privacy_cover = false
     scene.root.status.set_text("cover off, resigned active")
     ui.update_activity(scene.root, ui.ActivityChange.Resumed(false))
-    expect(not scene.root.activity.covered)
+    expect(not scene.host.activity.covered)
     scene.check_pixels(embed_text("probes/privacy-cover_off.txt"))?
     scene.root.overlay.hidden = true
     ui.update_activity(scene.root, ui.ActivityChange.Resumed(true))
-    scene.root.activity.phone = false
+    scene.host.activity.phone = false
 }

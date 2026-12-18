@@ -80,12 +80,12 @@ collect_touches(view: T) -> [Text] {
                     Struct(child) {
                         child.method("identify") {
                             Some(_) {
-                                if not field.get(view).modal and not field.get(view).hidden {
+                                if not field.get(view).interaction.modal and not field.get(view).hidden {
                                     info.method(field.name + "_tapped") {
-                                        Some(_) names.append(field.get(view).view_label.clone())
+                                        Some(_) names.append(field.get(view).identity.view_label.clone())
                                         None {
-                                            if field.get(view).touch_enabled {
-                                                names.append(field.get(view).view_label.clone())
+                                            if field.get(view).interaction.touch_enabled {
+                                                names.append(field.get(view).identity.view_label.clone())
                                             }
                                         }
                                     }
@@ -103,8 +103,8 @@ collect_touches(view: T) -> [Text] {
                                 child.method("identify") {
                                     Some(_) {
                                         for i = 0..field.get(view).count {
-                                            if field.get(view)[i].touch_enabled {
-                                                names.append(field.get(view)[i].view_label.clone())
+                                            if field.get(view)[i].interaction.touch_enabled {
+                                                names.append(field.get(view)[i].identity.view_label.clone())
                                             }
                                             for name in collect_touches(field.get(view)[i]) {
                                                 names.append(name.clone())
@@ -211,7 +211,7 @@ HitTarget {
         if T.type == NumberView.type {
             inside = point.x >= box.left and point.y >= box.top and point.x <= box.right and point.y <= box.bottom
         }
-        if child.hidden or (not inside and child.clips) {
+        if child.hidden or (not inside and child.appearance.clips) {
             return
         }
         local = Point { x: point.x - box.left y: point.y - box.top }
@@ -225,15 +225,15 @@ HitTarget {
                     return
                 }
             } else {
-                if not callback and not child.touch_enabled {
+                if not callback and not child.interaction.touch_enabled {
                     return
                 }
                 if T.type == TabRow.type and not child.accepts(local) {
                     return
                 }
-                nested.high = child.high_priority
-                nested.keep = child.keeps_selection
-                nested.registered = child.touch_time
+                nested.high = child.interaction.high_priority
+                nested.keep = child.interaction.keeps_selection
+                nested.registered = child.interaction.touch_time
             }
             nested.path = name
         } else {
@@ -372,16 +372,13 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                     if field.get(view).hidden {
                                         return false
                                     }
-                                    view.pointer_position = Point { x: x - box.left y: y - box.top }
-                                    field.get(view).pointer_position = view.pointer_position.clone()
+                                    view.interaction.pointer_position = Point { x: x - box.left y: y - box.top }
+                                    field.get(view).interaction.pointer_position = view.interaction.pointer_position.clone()
                                     if not field.get(view).enabled {
                                         return true
                                     }
-                                    if field.type == TextField.type or field.type == Label.type or field.type == CodeEditor.type or field.type == FileBrowser.type {
-                                        field.get(view).modifiers = view.modifiers
-                                    }
                                     child.method("press_at") {
-                                        Some(press) press.call(field.get(view), action, view.pointer_position)
+                                        Some(press) press.call(field.get(view), action, view.interaction.pointer_position)
                                         None {}
                                     }
                                     child.method("drag_value") {
@@ -410,7 +407,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                                         None {}
                                                     }
                                                 }
-                                                number = drag.call(field.get(view), view.pointer_position)
+                                                number = drag.call(field.get(view), view.interaction.pointer_position)
                                                 info.method(field.name + "_changed") {
                                                     Some(callback) callback.call(view, number)
                                                     None {}
@@ -471,12 +468,12 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                                 }
                                                 None {}
                                             }
-                                            if field.get(view).fire_tap(view.pointer_position) {
+                                            if field.get(view).fire_tap(view.interaction.pointer_position) {
                                                 return true
                                             }
                                             child.method("pick_at") {
                                                 Some(pick) {
-                                                    if pick.call(field.get(view), view.pointer_position) {
+                                                    if pick.call(field.get(view), view.interaction.pointer_position) {
                                                         info.method(field.name + "_changed") {
                                                             Some(callback) {
                                                                 index = field.get(view).picked
@@ -537,7 +534,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                         }
                                         MiddleClick {
                                             if field.type == TabRow.type {
-                                                return field.get(view).middle_click(view.pointer_position)
+                                                return field.get(view).middle_click(view.interaction.pointer_position)
                                             }
                                         }
                                         Waits {
@@ -706,7 +703,7 @@ begin_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F
         hit = find_target(view, layer, pointer.position, false)
     }
     pointer.pressed_link = ""
-    if view.modifiers.command and not hit.link.is_empty and external_link(hit.link) {
+    if view.identity.window.modifiers.command and not hit.link.is_empty and external_link(hit.link) {
         pointer.pressed_link = hit.link.clone()
         pointer.target = ""
         pointer.holding = false

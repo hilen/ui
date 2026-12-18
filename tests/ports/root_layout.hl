@@ -6,7 +6,7 @@ RootLayoutView: ui.View {
 
 RootLayoutView {
     setup {
-        debug_frames = true
+        identity.window.debug_frames = true
         back.set_text("Back")
         style = ui.ButtonStyle {}
         style.apply(back)
@@ -34,5 +34,5 @@ test root_layout_view {
     scene = ui.new_test<RootLayoutView>("root_layout_view", 600, 600, 1)?
     scene.root.set_image(ui.image(embed_bytes("square.png"))?)
     scene.check_pixels(embed_text("probes/root_layout_view-01.txt"))?
-    scene.root.debug_frames = false
+    scene.host.debug_frames = false
 }

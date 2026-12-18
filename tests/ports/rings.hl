@@ -27,7 +27,7 @@ RingChartPage {
         status.set_theme_ink(ink)
         status.place.frame(10, 470, 580, 30)
         dot.set_color(ui.hex("#ff2d55")?)
-        dot.radius = 6
+        dot.appearance.radius = 6
         dot.hidden = true
         Ok
     }

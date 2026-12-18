@@ -19,8 +19,19 @@ NumberView: View {
 }
 
 NumberView {
+    apply_styles(styles: Styles) -> Result {
+        styles.numbers {
+            Some(style) apply_style(style)
+            None {
+                up.set_image(image(embed_bytes("../../../icons/up.png"))?)
+                down.set_image(image(embed_bytes("../../../icons/down.png"))?)
+            }
+        }
+        Ok
+    }
+
     setup {
-        touch_enabled = true
+        interaction.touch_enabled = true
         up.style = Typography {}
         down.style = Typography {}
         shown.style = Typography { alignment: TextAlignment.Left inset: 12 }
@@ -36,7 +47,7 @@ NumberView {
         up.set_text_color(style.ink)
         down.set_text_color(style.ink)
         set_gradient(style.ramp)
-        radius = style.radius
+        appearance.radius = style.radius
     }
 
     set_chevrons -> Result {
@@ -72,7 +83,7 @@ NumberView {
     }
 
     toggle_on_tap -> F64 {
-        if pointer_position.y < bounds.height / 2 {
+        if interaction.pointer_position.y < bounds.height / 2 {
             set_value(value + step)
         } else {
             set_value(value - step)

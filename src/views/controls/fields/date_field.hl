@@ -34,9 +34,9 @@ date_box(field: TextField, style: DateStyle, hint: Text) {
     field.ink = style.ink
     field.placeholder = hint
     field.set_theme_fill(style.fill)
-    field.theme_border = Some(style.edge)
-    field.radius = 8
-    field.border_width = 1
+    field.set_theme_border(style.edge)
+    field.appearance.radius = 8
+    field.appearance.border_width = 1
 }
 
 date_button(button: ToolButton, text: Text, style: DateStyle) {
@@ -61,18 +61,18 @@ CalendarPanel: View {
 CalendarPanel {
     setup {
         hidden = true
-        touch_enabled = true
-        high_priority = true
-        radius = 8
-        border_width = 1
-        shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        interaction.touch_enabled = true
+        interaction.high_priority = true
+        appearance.radius = 8
+        appearance.border_width = 1
+        set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         month.style = Typography {}
         month.size = 15
     }
 
     configure(style: DateStyle) -> Result {
         set_theme_fill(style.fill)
-        theme_border = Some(style.edge)
+        set_theme_border(style.edge)
         date_button(previous, "Previous", style)
         date_button(next, "Next", style)
         month.set_theme_ink(style.ink)
@@ -91,7 +91,7 @@ CalendarPanel {
             day.on_color = Some(style.picked)
             day.on_hover_color = Some(style.picked)
             day.on_tint = style.picked_ink
-            day.high_priority = true
+            day.interaction.high_priority = true
             selected = picks.clone()
             day.on_tap(selected.send(i))
             days.append(day)
@@ -164,8 +164,16 @@ DateField: View {
 }
 
 DateField {
+    apply_styles(styles: Styles) -> Result {
+        styles.dates {
+            Some(style) { configure(style)? }
+            None { configure(default_date_style?)? }
+        }
+        Ok
+    }
+
     setup {
-        clips = false
+        appearance.clips = false
         place.height = 36
     }
 
@@ -196,9 +204,9 @@ DateField {
         calendar.shown = date
         calendar.chosen = Some(date)
         value = date.text.part(0, 9).clone()
-        field.theme_border = Some(edge)
+        field.set_theme_border(edge)
         invalid = false
-        if not field.is_selected and format == "%b %-d" {
+        if not field.interaction.is_selected and format == "%b %-d" {
             names = ["Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"]
             field.set_text("{names[date.month - 1]} {date.day}")
         } else {
@@ -226,8 +234,8 @@ DateField {
             }
             None {}
         }
-        if editing != field.is_selected {
-            editing = field.is_selected
+        if editing != field.interaction.is_selected {
+            editing = field.interaction.is_selected
             if editing {
                 field.set_text(value.clone())
             } else {
@@ -245,7 +253,7 @@ DateField {
                     }
                 }
                 if invalid {
-                    field.theme_border = Some(error_edge)
+                    field.set_theme_border(error_edge)
                 }
             }
         }
