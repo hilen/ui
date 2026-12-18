@@ -3,7 +3,12 @@
 The [ui package](https://libs.hilen.dev) runs on Apple silicon Macs.
 Version 0.2.0 uses window 0.3.0 and gpu 0.3.0.
 Use a [Hilen compiler](https://github.com/hilen/hilen) that supports
-generic methods in binary packages and named tests.
+source folders under `src`, generic methods in binary packages and named tests.
+
+The [base view](src/view/view.hl) lives in [src/view](src/view) with setup,
+layout and child management. [src/views](src/views) groups widgets by purpose.
+For example, [buttons](src/views/basic/button.hl) and [labels](src/views/basic/label.hl)
+are basic views. The [code editor](src/views/complex/code_editor) has its own folder.
 
 The [counter](examples/counter/main.hl) shows how to place views and handle a tap.
 Child views run their setup before their parent. A layout pass resolves their

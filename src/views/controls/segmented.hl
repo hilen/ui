@@ -1,0 +1,73 @@
+SegmentedControl: View {
+    style: SegmentedStyle = SegmentedStyle {}
+    items: [ToolButton] = []
+    lines: [Container] = []
+    picked: I64 = 0
+}
+
+SegmentedControl {
+    setup { touch_enabled = true }
+
+    set_texts(titles: [Text]) -> Result {
+        items = []
+        lines = []
+        picked = 0
+        for title in titles {
+            item = create<ToolButton>()?
+            item.touch_enabled = false
+            item.centered = true
+            item.fills_width = true
+            item.label.set_text(title.clone())
+            items.append(item)
+            lines.append(Container {})
+        }
+        Ok
+    }
+
+    picked_text -> Text = if items.is_empty { "" } else { items[picked].label.title.clone() }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..items.count {
+            if i != picked and items[i].bounds.contains(point.x, point.y) {
+                picked = i
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        if items.is_empty {
+            return
+        }
+        bounds.height = style.height
+        radius = style.radius
+        set_color(style.track.resolve(dark_theme))
+        width = bounds.width / F64(items.count)
+        for i = 0..items.count {
+            on = i == picked
+            x = F64(i) * width
+            items[i].bounds = rect(x, 0, width, bounds.height)
+            items[i].label.size = style.text_size
+            if on and items[i].label.style.weight != style.picked_weight {
+                items[i].label.style.font = embed_bytes("../../../native/text/Roboto.ttf")
+                items[i].label.style.weight = style.picked_weight
+            } else if not on and items[i].label.style.weight != 0 {
+                items[i].label.style.font = []
+                items[i].label.style.weight = 0
+            }
+            items[i].tint = style.ink
+            items[i].on_tint = style.picked_ink.value_or(style.ink)
+            items[i].on_color = Some(style.picked)
+            items[i].on_hover_color = Some(style.picked)
+            items[i].hover_color = style.hover
+            items[i].border = style.line.resolve(dark_theme)
+            items[i].border_width = if on { style.ring_width } else { 0.0 }
+            items[i].radius = if on { style.radius } else { 0.0 }
+            items[i].on = on
+            lines[i].hidden = i == 0 or i == picked or i == picked + 1
+            lines[i].set_color(style.line.resolve(dark_theme))
+            lines[i].bounds = rect(x, style.line_inset, style.line_width, bounds.height - 2 * style.line_inset)
+        }
+    }
+}

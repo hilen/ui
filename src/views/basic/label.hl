@@ -1,0 +1,90 @@
+Label: View {
+    style: Typography = Typography { alignment: Automatic system_font: true ink: Rgb { red: 23 green: 20 blue: 46 } }
+    title: Text = ""
+    size: F64 = 20
+}
+
+Label {
+    use_styled_text {
+        if style.alignment == TextAlignment.Automatic {
+            style.alignment = TextAlignment.Left
+        }
+        style.system_font = false
+    }
+
+    set_theme_ink(pair: ThemeColor) {
+        use_styled_text()
+        style.gradient = None
+        style.theme_ink = Some(pair)
+    }
+
+    set_text_color(value: Rgb) {
+        style.theme_ink = None
+        use_styled_text()
+        style.ink = value
+        style.gradient = None
+    }
+
+    set_text_gradient(start: Color, end: Color) {
+        use_styled_text()
+        style.gradient = Some(Gradient { start: start end: end })
+    }
+
+    content_size = style.measure(title, bounds.width, size)
+
+    size_for_width(w: F64) = style.measure(title, w, size)
+
+    display_text(w: F64) = style.display(title, w, size)
+
+    set_text(value: Text) {
+        title = value
+        style.runs = []
+        style.fonts = []
+        style.rooms = []
+        style.backgrounds = []
+    }
+
+    cell_size -> Frame {
+        width = style.metric(" ", 0, size, 4, 0)
+        height = style.pitch(" ", 0, size)
+        rect(0, 0, width, F64(I64(height + 0.5)))
+    }
+
+    x_at(byte: I64) -> F64 = style.metric(title, bounds.width, size, 5, byte)
+
+    set_font_runs(values: [FontRun]) {
+        style.fonts = []
+        for span in values.sorted_by(a.start < b.start) {
+            if span.start < 0 or span.start >= title.size or span.end <= span.start {
+                continue
+            }
+            last = style.fonts.count - 1
+            if last >= 0 and style.fonts[last].end > span.start {
+                if style.fonts[last].start == span.start {
+                    style.fonts.remove(last)
+                } else {
+                    style.fonts[last].end = span.start
+                }
+            }
+            style.fonts.append(span)
+        }
+    }
+
+    set_colors(values: [TextColor]) {
+        style.runs = []
+        for run in values.sorted_by(a.start < b.start) {
+            if run.start < 0 or run.start >= title.size or run.end <= run.start {
+                continue
+            }
+            last = style.runs.count - 1
+            if last >= 0 and style.runs[last].end > run.start {
+                if style.runs[last].start == run.start {
+                    style.runs.remove(last)
+                } else {
+                    style.runs[last].end = run.start
+                }
+            }
+            style.runs.append(run)
+        }
+    }
+}

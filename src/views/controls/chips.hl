@@ -1,0 +1,102 @@
+Chips: View {
+    items: [ToolButton] = []
+    multiple: Bool = false
+    picked: I64 = -1
+    gap: F64 = 8
+}
+
+Chips {
+    setup { touch_enabled = true }
+
+    set_texts(titles: [Text]) -> Result {
+        items = []
+        picked = -1
+        for title in titles {
+            chip = create<ToolButton>()?
+            chip.touch_enabled = false
+            chip.radius = 16
+            chip.border_width = 1
+            chip.label.set_text(title.clone())
+            items.append(chip)
+        }
+        if not multiple and not items.is_empty {
+            set_on_indexes([0])
+        }
+        Ok
+    }
+
+    set_on_indexes(indices: [I64]) {
+        for i = 0..items.count {
+            items[i].on = false
+        }
+        picked = -1
+        for i in indices {
+            if i >= 0 and i < items.count {
+                picked = i
+                items[i].on = true
+                if not multiple {
+                    break
+                }
+            }
+        }
+    }
+
+    on_texts -> [Text] {
+        result: [Text] = []
+        for item in items {
+            if item.on {
+                result.append(item.label.title.clone())
+            }
+        }
+        result
+    }
+
+    on_indexes -> [I64] {
+        result: [I64] = []
+        for i = 0..items.count {
+            if items[i].on {
+                result.append(i)
+            }
+        }
+        result
+    }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..items.count {
+            if items[i].bounds.contains(point.x, point.y) {
+                if multiple {
+                    picked = i
+                    items[i].on = not items[i].on
+                } else if items[i].on {
+                    return false
+                } else {
+                    set_on_indexes([i])
+                }
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        x = 0.0
+        y = 0.0
+        for i = 0..items.count {
+            width = items[i].fit_width
+            if x > 0 and x + width > bounds.width {
+                x = 0.0
+                y += 32 + gap
+            }
+            items[i].bounds = rect(x, y, width, 32)
+            x += width + gap
+            if items[i].on {
+                items[i].border = items[i].on_tint.resolve(dark_theme)
+            } else if dark_theme {
+                items[i].border = color(72.0 / 255, 72.0 / 255, 78.0 / 255)
+            } else {
+                items[i].border = color(209.0 / 255, 209.0 / 255, 214.0 / 255)
+            }
+        }
+        bounds.height = if items.is_empty { 0.0 } else { y + 32 }
+    }
+}

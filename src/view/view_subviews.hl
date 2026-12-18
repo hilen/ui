@@ -1,0 +1,44 @@
+subviews(view: T) -> [Text] {
+    names: [Text] = []
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) names.append(field.get(view).view_label.clone())
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            names.append(field.get(view)[i].view_label.clone())
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    names
+}
+
+add_subview<T, U>(parent: T, child: U) -> I64 {
+    index = parent.children.count
+    if not child.custom_z {
+        child.z_position = F64(F32(parent.z_position) - F32(0.00001) - F32(index) * F32(0.0000002))
+    }
+    parent.children.append(child)
+    index
+}

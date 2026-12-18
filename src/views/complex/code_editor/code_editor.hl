@@ -1,0 +1,352 @@
+import std.math
+import std.text
+
+import C "hilen_ui" <hilen_ui.h> {
+    EditorHandle = HlEditor
+    hl_editor_new -> EditorHandle
+    hl_editor_drop EditorHandle
+    hl_editor_wrap(editor: EditorHandle, message: Text, room: I64) -> CText
+    hl_editor_text(editor: EditorHandle, line: I64) -> CText
+    hl_editor_info(editor: EditorHandle, key: I32, line: I64) -> I64
+    hl_editor_action(editor: EditorHandle, action: Text, value: Text, line: I64, byte: I64, last_line: I64, last_byte: I64, argument: I64)
+    hl_editor_scope(editor: EditorHandle, start: I64, end: I64, comment: Bool)
+}
+
+CodePos {
+    line: I64 = 0
+    byte: I64 = 0
+}
+
+code_pos(line: I64, byte: I64) -> CodePos = CodePos { line: line byte: byte }
+
+EditorBuffer {
+    handle: EditorHandle = hl_editor_new
+}
+
+EditorBuffer {
+    drop { hl_editor_drop(handle) }
+
+    info(key: I32, line: I64) -> I64 = hl_editor_info(handle, key, line)
+    read(index: I64) -> Text {
+        value: Text = hl_editor_text(handle, index)
+        value.clone()
+    }
+    apply(action: Text, value: Text, first: CodePos, last: CodePos, argument: I64) {
+        hl_editor_action(handle, action, value, first.line, first.byte, last.line, last.byte, argument)
+    }
+}
+
+CodeLineStyle {
+    colors: [TextColor] = []
+    backgrounds: [TextColor] = []
+    scopes: [CodeScope] = []
+    underlines: [EditorUnderline] = []
+}
+
+CodeEditor: View {
+    buffer: EditorBuffer = EditorBuffer {}
+    read_only: Bool = false
+    changes: [I64 -> Bool] = []
+    endings: [Text -> Bool] = []
+    editing: Bool = false
+    resume_after: Text = ""
+    colors: [Text -> [TextColor]] = []
+    decor: [CodeLineStyle] = []
+    scrolled: [F64 -> Bool] = []
+    told_top: F64 = 0
+    grounds_in_gutter: Bool = false
+    inlays: [CodeInlay] = []
+    marks: [EditorMark] = []
+    bands: [EditorBand] = []
+    lit_from: I64 = 0
+    lit_to: I64 = 0
+    numbers: [I64] = []
+    size: F64 = 14
+    spacing: F64 = 4
+    padding: F64 = 8
+    offset: F64 = 0
+    offset_x: F64 = 0
+    widest: F64 = 0
+    grounds: [Container] = []
+    selections: [Container] = []
+    rows: [Label] = []
+    messages: [Label] = []
+    bars: [Container] = []
+    gutter_fill: Container
+    gutter_patches: [Container] = []
+    digits: [Label] = []
+    caret_line: Container
+    measure: Label
+    icons: [EditorIcon] = []
+    tools: [ToolButton] = []
+    pressed_icon: I64 = -1
+    keep_icons: Bool = false
+    icon_events: [I64 -> Bool] = []
+    floating: EditorFloat
+    parent: Frame = Frame {}
+    marked: [I64 -> Bool] = []
+    picked: [I64 -> Bool] = []
+    search: FindBar
+    scroll_bar: Container
+    horizontal: Container
+    palette: [ThemeColor] = []
+    cell: F64 = 0
+    pitch: F64 = 0
+    start_x: F64 = 0
+    first: I64 = 0
+    dragging: Bool = false
+    presses: [CodePress -> Bool] = []
+    rest_events: [CodePos -> Bool] = []
+    resting: CodeRest = CodeRest {}
+    load_top: I64 = -1
+    reveal: Bool = false
+    measured_version: I64 = -1
+    language: Text = ""
+    syntax_colors: [ThemeColor] = []
+}
+
+CodeEditor {
+    configure_editor -> Result {
+        search.prepare_find?
+        touch_enabled = true
+        hover.enabled = true
+        set_theme_fill(theme_pair("#ffffff", "#0d1117")?)
+        palette = [
+            theme_pair("#24292f", "#e6edf3")?
+            theme_pair("#f6f8fa", "#161b22")?
+            theme_pair("#8c959f", "#6e7681")?
+            theme_pair("#0969da", "#58a6ff")?
+            theme_pair("#fff8c5", "#3b2e00")?
+            theme_pair("#cf222e", "#ff7b72")?
+            theme_pair("#ffebe9", "#3d1d1f")?
+            theme_pair("#9a6700", "#d29922")?
+            theme_pair("#fff1d6", "#3a2c12")?
+            theme_pair("#0969da", "#58a6ff")?
+            theme_pair("#ddf4ff", "#12233a")?
+            theme_pair("#656d76", "#8b949e")?
+            theme_pair("#eef1f4", "#1c2129")?
+            theme_pair("#fff1a8", "#4d3d00")?
+            theme_pair("#f9c513", "#9e6a03")?
+            theme_pair("#e4e8ec", "#262c36")?
+            theme_pair("#d0d7de", "#30363d")?
+            theme_pair("#ffffff", "#161b22")?
+            theme_pair("#d0d7de", "#30363d")?
+            theme_pair("#ddf4ff", "#1f3a5f")?
+        ]
+        gutter_fill.set_theme_fill(palette[1])
+        caret_line.set_theme_fill(palette[3])
+        measure.hidden = true
+        measure.style = Typography { font: embed_bytes("../../../../native/text/RobotoMono.ttf") grid: true alignment: TextAlignment.Left }
+        style_scroll_bar(scroll_bar)
+        style_scroll_bar(horizontal)
+        Ok
+    }
+
+    text = buffer.read(-1)
+    selected_text = buffer.read(-2)
+    line(index: I64) -> Text = buffer.read(index)
+    line_count = buffer.info(0, 0)
+    version = buffer.info(3, 0)
+    cursor = code_pos(buffer.info(1, 0), buffer.info(2, 0))
+    can_undo = buffer.info(4, 0) != 0
+    can_redo = buffer.info(5, 0) != 0
+    snippet_active = buffer.info(6, 0) != 0
+    has_selection = buffer.info(8, 0) >= 0
+    start = code_pos(buffer.info(8, 0), buffer.info(9, 0))
+    end = code_pos(buffer.info(10, 0), buffer.info(11, 0))
+    extent = line_top(line_count) + 12 + search.height
+
+    set_text(value: Text) {
+        buffer.apply("set", value, CodePos {}, CodePos {}, 0)
+        decor = []
+        icons = []
+        inlays = []
+        marks = []
+        bands = []
+        lit_from = 0
+        lit_to = 0
+        numbers = []
+        offset = 0
+        told_top = 0
+        offset_x = 0
+        load_top = -1
+        reveal = false
+    }
+
+    set_language(file: Text) {
+        buffer.apply("file", file, CodePos {}, CodePos {}, 0)
+    }
+
+    set_comments(file: Text) {
+        buffer.apply("comments", file, CodePos {}, CodePos {}, 0)
+    }
+
+    set_scopes(index: I64, scopes: [CodeScope]) {
+        while decor.count <= index { decor.append(CodeLineStyle {}) }
+        decor[index].scopes = scopes
+    }
+
+    set_colors(index: I64, runs: [TextColor]) {
+        while decor.count <= index { decor.append(CodeLineStyle {}) }
+        decor[index].colors = runs
+    }
+
+    runs(index: I64) -> [TextColor] {
+        if index < decor.count and not decor[index].colors.is_empty { return decor[index].colors.clone() }
+        if not colors.is_empty {
+            highlight = colors[0].clone()
+            return highlight(line(index))
+        }
+        []
+    }
+
+    apply_edit(action: Text, value: Text, a: CodePos, b: CodePos, argument: I64) {
+        old = version
+        row = cursor.line
+        hl_editor_scope(buffer.handle, -1, 0, false)
+        if row < decor.count {
+            for span in decor[row].scopes {
+                hl_editor_scope(buffer.handle, span.start, span.end, span.comment)
+            }
+        }
+        count = line_count
+        edit_line = if action == "replace" or action == "keep" or action == "joined" { a.line } else { row }
+        before = if inlays.is_empty { "" } else { line(edit_line) }
+        buffer.apply(action, value, a, b, argument)
+        reveal = true
+        if pitch > 0 and bounds.height > 0 and action != "keep" and action != "joined" { show_cursor() }
+        if version != old {
+            if not search.hidden { search.count.set_text(buffer.read(-4)) }
+            delta = line_count - count
+            if delta != 0 {
+                edit_line = min(edit_line, cursor.line)
+                for i = 0..icons.count {
+                    if icons[i].line > edit_line { icons[i].line += delta }
+                }
+                for i = 0..marks.count {
+                    if marks[i].line > edit_line { marks[i].line += delta }
+                }
+            }
+            if not inlays.is_empty { follow_inlays(edit_line, before, delta) }
+            if not language.is_empty { refresh_colors() }
+            for changed in changes { changed(version); }
+        }
+    }
+
+    act(action: Text, flag: Bool) {
+        apply_edit(action, "", CodePos {}, CodePos {}, if flag { 1 } else { 0 })
+    }
+
+    move_to(pos: CodePos, extend: Bool) {
+        apply_edit("move", "", pos, pos, if extend { 1 } else { 0 })
+    }
+
+    select(a: CodePos, b: CodePos) {
+        apply_edit("select", "", a, b, 0)
+    }
+
+    replace(a: CodePos, b: CodePos, value: Text) {
+        apply_edit("replace", value, a, b, 0)
+    }
+
+    replace_kept(a: CodePos, b: CodePos, value: Text, joined: I64) {
+        old_count = line_count
+        action = if joined < 0 { "keep" } else { "joined" }
+        apply_edit(action, value, a, b, joined)
+        if F64(b.line) * pitch <= -offset { offset = offset - F64(line_count - old_count) * pitch }
+        reveal = false
+    }
+
+    selection_changed(active: Bool) {
+        if active { editing = true }
+        if not active {
+            dragging = false
+            hide_completions()
+            hide_note()
+        }
+    }
+
+    update {
+        update_rest()
+        active = is_selected or search.query.is_selected or search.replacement.is_selected
+        if editing and not active and resume_after.is_empty {
+            for action in endings { action(text); }
+        }
+        editing = active or not resume_after.is_empty
+    }
+
+    x_for(index: I64, byte: I64) -> F64 {
+        value = shown_line(index)
+        at = shown_byte(index, byte, 0)
+        measure.style.metric(value, 0, size, 5, at)
+    }
+
+    point_of(pos: CodePos) -> Point {
+        Point { x: start_x + offset_x + x_for(pos.line, pos.byte) y: line_y(pos.line) + pitch / 2 }
+    }
+
+    position(point: Point) -> CodePos {
+        index = max(0, min(line_count - 1, line_at(point.y - offset - search.height)))
+        value = shown_line(index)
+        byte = nearest_byte(value, measure.style, widest + 16, size, 0, point.x - start_x - offset_x)
+        code_pos(index, original_byte(index, byte, false))
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if not floating.list.hidden and floating.list.bounds.contains(point.x, point.y) {
+            if action == PointerAction.Tap {
+                row = floating.list.top + I64((point.y - floating.list.bounds.top) / 24)
+                pick_completion(row)
+            }
+            return
+        }
+        if action == PointerAction.Began { hide_completions() }
+        if icon_gesture(action, point) { return }
+        if not search.hidden and point.y < search.height {
+            if action == PointerAction.Tap { find_press(point) }
+            return
+        }
+        if action == PointerAction.Began {
+            dragging = true
+            pos = position(point)
+            time = if stepped_time { frame_seconds } else { monotonic }
+            if time - identity.range.last > 0.25 or point.distance_squared(identity.range.point) > 36 {
+                identity.range.clicks = 0
+            }
+            identity.range.clicks++
+            identity.range.last = time
+            identity.range.point = point
+            if identity.range.clicks == 2 {
+                apply_edit("word", "", pos, pos, 0)
+            } else if identity.range.clicks >= 3 {
+                apply_edit("line", "", pos, pos, 0)
+            } else {
+                move_to(pos, modifiers.shift)
+                dragging = not modifiers.command
+                for action in presses { action(CodePress { pos: pos command: modifiers.command }); }
+            }
+        } else if action == PointerAction.Moved and dragging {
+            move_to(position(point), true)
+        } else if action == PointerAction.Ended {
+            dragging = false
+        }
+    }
+}
+
+CodeEditor {
+    highlight_file(file: Text) -> Result {
+        language = file
+        syntax_colors = syntax_palette?
+        refresh_colors()
+        Ok
+    }
+
+    refresh_colors {
+        parser = CodeHighlighter { handle: hl_syntax_new(language, true) palette: syntax_colors.clone() }
+        for i = 0..line_count {
+            spans = parser.runs(line(i))
+            set_colors(i, spans)
+            set_scopes(i, parser.scopes.clone())
+        }
+    }
+}

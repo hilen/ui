@@ -1,0 +1,395 @@
+import std.math
+import std.thread
+
+DiffLine {
+    kind: Text
+    text: Text
+    old: I64 = 0
+    new: I64 = 0
+    colors: [TextColor] = []
+}
+
+DiffHunk {
+    old: I64
+    new: I64
+    lines: [DiffLine]
+}
+
+DiffHunk {
+    header(target: I64) -> Text {
+        before: I64 = 0
+        after: I64 = 0
+        for i = 0..lines.count {
+            if target < 0 or i == target {
+                if lines[i].kind != "+" {
+                    before++
+                }
+            } else if lines[i].kind != "-" {
+                before++
+            }
+            if lines[i].kind != "-" {
+                after++
+            }
+        }
+        "@@ -{old},{before} +{new},{after} @@"
+    }
+
+    patch(file: Text, target: I64) -> Text {
+        out = "diff --git a/{file} b/{file}\n--- a/{file}\n+++ b/{file}\n{header(target)}\n"
+        for i = 0..lines.count {
+            mark = lines[i].kind.clone()
+            if target >= 0 and target != i {
+                if mark == "-" {
+                    continue
+                }
+                mark = " "
+            }
+            out += "{mark}{lines[i].text}\n"
+        }
+        out
+    }
+}
+
+DiffRow {
+    hunk: I64
+    left: I64 = -1
+    right: I64 = -1
+    top: F64
+}
+
+DiffRequest {
+    Load(Text)
+    Confirm(Text Text)
+    Discard(Text)
+    Report(Text)
+    Close
+    Mode(Bool)
+}
+
+diff_label(text: Text, size: F64, align: TextAlignment, ink: ThemeColor, box: Frame) -> Label {
+    label = Label { style: Typography { alignment: align } size: size }
+    label.set_theme_ink(ink)
+    label.set_text(text)
+    label.place.frame(box.left, box.top, box.width, box.height)
+    label
+}
+
+DiffPanel: View {
+    file: Text = ""
+    font: [U8] = []
+    hunks: [DiffHunk] = []
+    rows: [DiffRow] = []
+    runs: I64 = 0
+    split: Bool = false
+    discardable: Bool = false
+    pending_hunk: I64 = -1
+    pending_line: I64 = -1
+    requests: Channel<DiffRequest> = Channel.new
+    header: Container
+    border_line: Container
+    title: Label
+    mode: ImageView
+    close: ImageView
+    backgrounds: [Container] = []
+    labels: [Label] = []
+    unified_icon: Image? = None
+    split_icon: Image? = None
+    muted: ThemeColor = fixed_color(Color {})
+    ink: ThemeColor = fixed_color(Color {})
+    band: ThemeColor = fixed_color(Color {})
+    edge: ThemeColor = fixed_color(Color {})
+    laid: F64 = -1
+    offset: F64 = 0
+    height: F64 = 0
+}
+
+DiffPanel {
+    configure -> Result {
+        touch_enabled = true
+        muted = theme_pair("#6e6e6e", "#7a7f8a")?
+        ink = theme_pair("#1c1c1c", "#e4e6eb")?
+        band = theme_pair("#ededed", "#181b24")?
+        edge = theme_pair("#dcdcdc", "#262a35")?
+        set_theme_fill(theme_pair("#f6f6f6", "#11131a")?)
+        header.set_theme_fill(band)
+        border_line.set_theme_fill(edge)
+        title.style = Typography { alignment: TextAlignment.Left ellipsis: Ellipsis.Tail }
+        title.size = 12
+        title.set_theme_ink(ink)
+        unified_icon = Some(image(embed_bytes("../../../../icons/diff_unified.svg"))?)
+        split_icon = Some(image(embed_bytes("../../../../icons/diff_split.svg"))?)
+        close.set_icon(image(embed_bytes("../../../../icons/diff_close.svg"))?, muted)
+        Ok
+    }
+
+    show(path: Text, editable: Bool) {
+        file = path
+        discardable = editable
+        title.style.font = font.clone()
+        title.set_text(file.clone())
+        hunks = []
+        rebuild()
+        requests.send(DiffRequest.Load(file.clone()));
+    }
+
+    loaded(data: [DiffHunk]) -> Result {
+        hunks = data
+        old = code_highlighter(file, true)?
+        new = code_highlighter(file, true)?
+        runs = 0
+        for h = 0..hunks.count {
+            for i = 0..hunks[h].lines.count {
+                kind = hunks[h].lines[i].kind.clone()
+                text = hunks[h].lines[i].text.clone()
+                colors: [TextColor] = []
+                if kind != "+" {
+                    colors = old.runs(text)
+                }
+                if kind != "-" {
+                    colors = new.runs(text)
+                }
+                runs += colors.count
+                hunks[h].lines[i].colors = colors
+            }
+        }
+        rebuild()
+        Ok
+    }
+
+    set_split(value: Bool) {
+        split = value
+        rebuild()
+    }
+
+    mode_tapped {
+        set_split(not split)
+        requests.send(DiffRequest.Mode(split));
+    }
+
+    close_tapped { requests.send(DiffRequest.Close); }
+
+    rebuild {
+        laid = -1
+        height = 0
+        rows = []
+        for h = 0..hunks.count {
+            rows.append(DiffRow { hunk: h top: height })
+            height += 20
+            i: I64 = 0
+            lines = hunks[h].lines.count
+            while i < lines {
+                if not split or hunks[h].lines[i].kind == " " {
+                    rows.append(DiffRow { hunk: h left: i right: i top: height })
+                    height += 18
+                    i++
+                    continue
+                }
+                first = i
+                while i < lines and hunks[h].lines[i].kind == "-" { i++ }
+                adds = i
+                while i < lines and hunks[h].lines[i].kind == "+" { i++ }
+                if i == first {
+                    i++
+                    continue
+                }
+                for n = 0..max(adds - first, i - adds) {
+                    old = if first + n < adds {
+                        first + n
+                    } else {
+                        -1
+                    }
+                    new = if adds + n < i {
+                        adds + n
+                    } else {
+                        -1
+                    }
+                    rows.append(DiffRow { hunk: h left: old right: new top: height })
+                    height += 18
+                }
+            }
+        }
+    }
+
+    can_scroll = height > bounds.height - 32
+
+    wheel_by(dx: F64, dy: F64) {
+        offset = scroll_offset(offset + dy, height, bounds.height - 32)
+        laid = -1
+    }
+
+    discard_at(point: Point) -> I64 {
+        pending_hunk = -1
+        pending_line = -1
+        if not discardable or point.y < 32 or point.x < 0 or point.x >= bounds.width {
+            return -1
+        }
+        y = point.y - 32 - offset
+        for row in rows {
+            heading = row.left == -1 and row.right == -1
+            row_height = if heading {
+                20.0
+            } else {
+                18.0
+            }
+            if y >= row.top and y < row.top + row_height {
+                if heading {
+                    pending_hunk = row.hunk
+                    return -2
+                }
+                i = if split and point.x >= bounds.width / 2 {
+                    row.right
+                } else {
+                    row.left
+                }
+                if i >= 0 and hunks[row.hunk].lines[i].kind != " " {
+                    pending_hunk = row.hunk
+                    pending_line = i
+                    return i
+                }
+            }
+        }
+        -1
+    }
+
+    open_menu(menu: ContextMenu, point: Point) {
+        target = discard_at(point)
+        if target != -1 {
+            name = if target == -2 {
+                "Discard hunk"
+            } else {
+                "Discard line"
+            }
+            menu.show([MenuItem { title: name danger: true }], Point { x: bounds.left + point.x y: bounds.top + point.y })
+        }
+    }
+
+    request_discard {
+        if pending_hunk >= 0 {
+            kind = if pending_line < 0 {
+                "hunk"
+            } else {
+                "line"
+            }
+            requests.send(DiffRequest.Confirm("Discard this {kind} in '{file}'?\n\nThis cannot be undone." "Discard {kind}"));
+        }
+    }
+
+    confirm(yes: Bool) {
+        if yes and pending_hunk >= 0 {
+            patch = hunks[pending_hunk].patch(file, pending_line)
+            requests.send(DiffRequest.Discard(patch))
+        }
+        pending_hunk = -1
+    }
+
+    discarded {
+        message = if pending_line < 0 {
+            "Hunk discarded"
+        } else {
+            "Line discarded"
+        }
+        requests.send(DiffRequest.Report(message))
+        requests.send(DiffRequest.Load(file.clone()));
+    }
+}
+
+DiffPanel {
+    background_at(x: F64, y: F64, width: F64, h: F64, fill: ThemeColor) {
+        box = Container {}
+        box.set_theme_fill(fill)
+        box.place.frame(x, y, width, h)
+        backgrounds.append(box)
+    }
+
+    number_at(n: I64, x: F64, y: F64) {
+        if n > 0 {
+            labels.append(diff_label("{n}", 10, TextAlignment.Right, muted, rect(x, y, 40, 18)))
+        }
+    }
+
+    draw_half(h: I64, i: I64, x: F64, y: F64, width: F64, right: Bool) {
+        if i < 0 {
+            return
+        }
+        line = hunks[h].lines[i].clone()
+        gutter = if split {
+            40.0
+        } else {
+            80.0
+        }
+        if line.kind != " " {
+            added = line.kind == "+"
+            tint = if added {
+                color(0.063, 0.725, 0.506)
+            } else {
+                color(0.937, 0.267, 0.267)
+            }
+            background_at(x, y, width, 18, fixed_color(tint.with_alpha(0.1)))
+            labels.append(diff_label(line.kind.clone(), 12, TextAlignment.Center, fixed_color(tint), rect(x + gutter + 2, y, 16, 18)))
+        }
+        if not split {
+            number_at(line.old, x, y)
+            number_at(line.new, x + 40, y)
+        } else {
+            number_at(if right {
+                line.new
+            } else {
+                line.old
+            }, x, y)
+        }
+        room = if discardable and line.kind != " " {
+            68.0
+        } else {
+            4.0
+        }
+        box = rect(x + gutter + 20, y, max(0.0, width - gutter - 20 - room), 18)
+        label = diff_label(line.text, 12, TextAlignment.Left, ink, box)
+        label.style.font = font.clone()
+        label.style.runs = line.colors
+        labels.append(label)
+    }
+
+    arrange {
+        width = bounds.width
+        header.bounds = rect(0, 0, width, 32)
+        border_line.bounds = rect(0, 31, width, 1)
+        title.bounds = rect(4, 0, max(0.0, width - 164), 32)
+        mode.bounds = rect(width - 54, 7, 18, 18)
+        close.bounds = rect(width - 30, 5, 22, 22)
+        if laid == width {
+            return
+        }
+        laid = width
+        icon = if split {
+            split_icon.clone()
+        } else {
+            unified_icon.clone()
+        }
+        icon {
+            Some(symbol) { mode.set_icon(symbol, muted) }
+            None {}
+        }
+        labels = []
+        backgrounds = []
+        for n = 0..rows.count {
+            row = rows[n]
+            y = 32 + offset + row.top
+            if y + 20 <= 32 or y >= bounds.height {
+                continue
+            }
+            if row.left == -1 and row.right == -1 {
+                background_at(0, y, width, 20, band)
+                text = hunks[row.hunk].header(-1)
+                label = diff_label(text, 11, TextAlignment.Left, muted, rect(100, y, width - 104, 20))
+                label.style.font = font.clone()
+                labels.append(label)
+            } else if split {
+                draw_half(row.hunk, row.left, 0, y, width / 2, false)
+                draw_half(row.hunk, row.right, width / 2, y, width / 2, true)
+                background_at(width / 2 - 0.5, y, 1, 18, edge)
+            } else {
+                draw_half(row.hunk, row.left, 0, y, width, false)
+            }
+        }
+    }
+}

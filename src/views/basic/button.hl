@@ -1,0 +1,107 @@
+Button: View {
+    plain: Bool = false
+    icon: Image? = None
+    normal_fill: ThemeColor? = None
+    normal_ink: ThemeColor? = None
+    disabled_fill: ThemeColor = ThemeColor {
+        light: Color { r: 0.839 g: 0.839 b: 0.847 alpha: 1 }
+        dark: Color { r: 0.173 g: 0.173 b: 0.18 alpha: 1 }
+    }
+    disabled_ink: ThemeColor = ThemeColor {
+        light: Color { r: 0.557 g: 0.557 b: 0.576 alpha: 1 }
+        dark: Color { r: 0.443 g: 0.443 b: 0.467 alpha: 1 }
+    }
+    style: Typography = Typography {}
+    size: F64 = 17
+    title: Text = ""
+}
+
+Button {
+    content_size = style.measure(title, bounds.width, size)
+
+    set_text(value: Text) { title = value }
+
+    set_enabled(value: Bool) {
+        if enabled == value {
+            return
+        }
+        enabled = value
+        if enabled {
+            normal_fill {
+                Some(pair) { set_theme_fill(pair) }
+                None {}
+            }
+            style.theme_ink = normal_ink
+        } else {
+            normal_fill = Some(theme_fill.value_or(fixed_color(background)))
+            tint = style.ink
+            normal_ink = Some(style.theme_ink.value_or(fixed_color(color(F64(tint.red) / 255, F64(tint.green) / 255, F64(tint.blue) / 255))))
+            set_theme_fill(disabled_fill)
+            style.theme_ink = Some(disabled_ink)
+        }
+    }
+
+    draw_button(canvas: Canvas, w: F64, h: F64) {
+        flat = gradient {
+            Some(_) false
+            None true
+        }
+        has_image = picture {
+            Some(_) true
+            None false
+        }
+        has_parts = segments {
+            Some(_) true
+            None false
+        }
+        icon {
+            Some(image) {
+                side = F64(I64(size * 8 / 7 + 0.5))
+                text_width = content_size.width
+                gap = if text_width > 0 {
+                    6.0
+                } else {
+                    0.0
+                }
+                x = (w - side - gap - text_width) / 2
+                tinted = image.clone()
+                tinted.tint = style.resolved_ink(dark_theme).packed
+                segment_part(canvas, tinted, x, (h - side) / 2, side, side, false, false)
+                if text_width > 0 {
+                    canvas.clip(x + side + gap, 0, text_width, h)
+                    style.draw(canvas, title, text_width, h, size, dark_theme)
+                    canvas.restore()
+                }
+            }
+            None {
+                if background.alpha == 0 and flat and not plain and not has_image and not has_parts {
+                    canvas.text(title, size, w, h, true)
+                } else {
+                    style.draw(canvas, title, w, h, size, dark_theme)
+                }
+            }
+        }
+    }
+}
+
+
+ButtonStyle {
+    fill: Color = Color { r: 1 g: 1 b: 1 alpha: 1 }
+    radius: F64 = 0
+    size: F64 = 32
+    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    frame: Frame? = None
+}
+
+ButtonStyle {
+    apply(button: Button) {
+        button.set_color(fill)
+        button.radius = radius
+        button.size = size
+        button.style.ink = ink
+        frame {
+            Some(box) { button.place.frame(box.left, box.top, box.width, box.height) }
+            None {}
+        }
+    }
+}

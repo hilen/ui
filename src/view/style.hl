@@ -1,0 +1,6 @@
+Styles {
+    dates: DateStyle? = None
+    segments: SegmentedStyle? = None
+    numbers: NumberStyle? = None
+    buttons: ButtonStyle? = None
+}

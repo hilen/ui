@@ -1,0 +1,33 @@
+KeyboardView: View {
+    buttons: [Button] = []
+}
+
+KeyboardView {
+    setup {
+        for row in ["qwertyuiop" "asdfghjkl" "zxcvbnm"] {
+            for i = 0..row.size {
+                key = Button {}
+                key.set_text(row.part(i, i).clone())
+                key.set_color(color(1, 1, 1))
+                key.border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+                key.border_width = 1
+                key.touch_enabled = true
+                buttons.append(key)
+            }
+        }
+    }
+
+    arrange {
+        index: I64 = 0
+        height = bounds.height / 3
+        for row = 0..3 {
+            count: I64 = if row == 0 { 10 } else if row == 1 { 9 } else { 7 }
+            margin = if row == 0 { 0.0 } else if row == 1 { 20.0 } else { 80.0 }
+            width = (bounds.width - 2 * margin) / F64(count)
+            for i = 0..count {
+                buttons[index].bounds = rect(margin + F64(i) * width, height * F64(row), width, height)
+                index++
+            }
+        }
+    }
+}

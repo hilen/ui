@@ -1,0 +1,12 @@
+chart_ink(dark: Bool) -> Rgb = if dark { rgb(242, 242, 244) } else { rgb(28, 28, 30) }
+
+chart_label(text: Text, frame: Frame, size: F64, align: TextAlignment, ink: Rgb) -> Label {
+    label = Label { bounds: frame size: size style: Typography { alignment: align inset: 0 ink: ink } }
+    label.set_text(text)
+    label
+}
+
+chart_value(number: F64, formats: [F64 -> Text]) -> Text {
+    for format in formats { return format(number) }
+    "{number}"
+}

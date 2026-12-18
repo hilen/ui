@@ -1,0 +1,23 @@
+ResizeGrip: View {
+    triangle: DrawingView
+    fill: ThemeColor = ThemeColor {
+        light: color(60.0 / 255, 60.0 / 255, 60.0 / 255)
+        dark: color(208.0 / 255, 208.0 / 255, 208.0 / 255)
+    }
+}
+
+ResizeGrip {
+    setup {
+        place.frame(0, 0, 24, 24)
+        place.right = 0
+        place.bottom = 0
+        triangle.place.all_sides(0)
+    }
+
+    arrange {
+        w = bounds.width
+        h = bounds.height
+        triangle.paths = []
+        triangle.add_path([Point { x: w } Point { x: w y: h } Point { y: h }], fill.resolve(dark_theme))
+    }
+}

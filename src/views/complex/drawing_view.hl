@@ -1,0 +1,30 @@
+Polygon {
+    paint: PathPaint? = None
+    path: VectorPath = VectorPath {}
+    stroke: StrokeStyle = StrokeStyle { width: 0 }
+    even_odd: Bool = false
+    points: [Point]
+    tint: Color
+}
+
+DrawingView: View {
+    paths: [Polygon] = []
+}
+
+DrawingView {
+    add_path(points: [Point], tint: Color) {
+        paths.append(Polygon { points: points tint: tint })
+    }
+
+    add_fill(path: VectorPath, tint: Color, even_odd: Bool) {
+        paths.append(Polygon { points: [] tint: tint path: path even_odd: even_odd })
+    }
+
+    add_stroke(path: VectorPath, tint: Color, stroke: StrokeStyle) {
+        paths.append(Polygon { points: [] tint: tint path: path stroke: stroke })
+    }
+
+    add_paint(path: VectorPath, paint: PathPaint, stroke: StrokeStyle) {
+        paths.append(Polygon { points: [] tint: Color {} path: path paint: Some(paint) stroke: stroke })
+    }
+}

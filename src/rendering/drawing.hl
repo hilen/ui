@@ -1,0 +1,95 @@
+import C "hilen_ui" <hilen_ui.h> {
+    RampHandle = HlPathRamp
+    hl_ramp_new(count: I64) -> RampHandle?
+    hl_ramp_stop(handle: RampHandle, at: F64, r: F64, g: F64, b: F64, alpha: F64)
+    hl_ramp_draw(canvas: CanvasHandle, handle: RampHandle, kind: I32, x: F64, y: F64, u: F64, v: F64, grain: F64, width: F64, cap: I32, join: I32, even_odd: Bool)
+    hl_path_curve(handle: CanvasHandle, x1: F64, y1: F64, x2: F64, y2: F64, x: F64, y: F64)
+    hl_path_circle(handle: CanvasHandle, x: F64, y: F64, radius: F64)
+    hl_path_close(handle: CanvasHandle)
+    hl_path_finish(handle: CanvasHandle, width: F64, cap: I32, join: I32, even_odd: Bool, r: F64, g: F64, b: F64, alpha: F64)
+}
+
+PathStep {
+    Move(F64 F64)
+    Line(F64 F64)
+    Cubic(F64 F64 F64 F64 F64 F64)
+    Circle(F64 F64 F64)
+    Close
+}
+
+VectorPath {
+    steps: [PathStep] = []
+}
+
+VectorPath {
+    move_to(x: F64, y: F64) { steps.append(Move(x y)) }
+    line_to(x: F64, y: F64) { steps.append(Line(x y)) }
+    cubic_to(x1: F64, y1: F64, x2: F64, y2: F64, x: F64, y: F64) {
+        steps.append(Cubic(x1 y1 x2 y2 x y))
+    }
+    circle(x: F64, y: F64, radius: F64) { steps.append(Circle(x y radius)) }
+    close { steps.append(Close) }
+
+    trace(canvas: Canvas) {
+        for step in steps {
+            step {
+                Move(x y) hl_canvas_vertex(canvas.handle, x, y, true)
+                Line(x y) hl_canvas_vertex(canvas.handle, x, y, false)
+                Cubic(x1 y1 x2 y2 x y) hl_path_curve(canvas.handle, x1, y1, x2, y2, x, y)
+                Circle(x y radius) hl_path_circle(canvas.handle, x, y, radius)
+                Close hl_path_close(canvas.handle)
+            }
+        }
+    }
+}
+
+StrokeStyle {
+    width: F64
+    cap: I32 = 0
+    join: I32 = 0
+}
+
+PaintStop {
+    at: F64
+    tint: Color
+}
+
+PathPaint {
+    kind: I32
+    x: F64
+    y: F64
+    u: F64
+    v: F64 = 0
+    start: Color
+    end: Color
+    stops: [PaintStop] = []
+    grain: F64 = 0
+}
+
+PathPaint {
+    draw(canvas: Canvas, path: VectorPath, stroke: StrokeStyle, even_odd: Bool) {
+        hl_ramp_new(stops.count + 2) {
+            Some(handle) {
+                hl_ramp_stop(handle, 0, start.r, start.g, start.b, start.alpha)
+                for stop in stops {
+                    c = stop.tint
+                    hl_ramp_stop(handle, stop.at, c.r, c.g, c.b, c.alpha)
+                }
+                hl_ramp_stop(handle, 1, end.r, end.g, end.b, end.alpha)
+                path.trace(canvas)
+                hl_ramp_draw(canvas.handle, handle, kind, x, y, u, v, grain, stroke.width, stroke.cap, stroke.join, even_odd)
+            }
+            None {}
+        }
+    }
+}
+
+VectorPath {
+    rectangle(x: F64, y: F64, width: F64, height: F64) {
+        move_to(x, y)
+        line_to(x + width, y)
+        line_to(x + width, y + height)
+        line_to(x, y + height)
+        close()
+    }
+}

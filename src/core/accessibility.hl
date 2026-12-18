@@ -1,0 +1,126 @@
+import std.math
+
+AccessibleRole {
+    Text
+    TextBox
+    Button
+    CheckBox
+    Switch
+    Slider
+}
+
+AccessibleNode {
+    role: AccessibleRole = Button
+    label: Text = ""
+    frame: Frame
+    value: Text? = None
+    checked: Bool? = None
+}
+
+AccessibleNode {
+    activate(root: T, pointer: Pointer) -> Bool {
+        w = root.bounds.width
+        h = root.bounds.height
+        click(root, pointer, frame.center_x, frame.center_y, w, h, MouseButton.Left, monotonic)
+    }
+}
+
+Accessibility {
+    nodes: [AccessibleNode] = []
+    announcements: [Text -> Bool] = []
+}
+
+Accessibility {
+    announce(message: Text) {
+        for listener in announcements { listener(message) }
+    }
+
+    collect(root: T) {
+        nodes = []
+        w = root.bounds.width
+        h = root.bounds.height
+        visit(root, 0, 0, w, h)
+    }
+
+    visit(view: T, x: F64, y: F64, w: F64, h: F64) -> Void {
+        if view.hidden or not view.identity.attached {
+            return
+        }
+        box = view.bounds
+        box.left += x
+        box.top += y
+        node = AccessibleNode { frame: box }
+        leaf = true
+        if T.type == Button.type {
+            node.label = view.title.clone()
+        } else if T.type == ToolButton.type {
+            node.label = view.label.title.clone()
+            if view.on {
+                node.checked = Some(true)
+            }
+        } else if T.type == TextField.type {
+            node.role = AccessibleRole.TextBox
+            node.label = view.placeholder.clone()
+            if not view.secure {
+                node.value = Some(view.text.clone())
+            }
+        } else if T.type == CheckBox.type {
+            node.role = AccessibleRole.CheckBox
+            node.checked = Some(view.on)
+        } else if T.type == Switch.type {
+            node.role = AccessibleRole.Switch
+            node.checked = Some(view.on)
+        } else if T.type == Slider.type {
+            node.role = AccessibleRole.Slider
+            node.value = Some("{I64(round(view.value))}")
+        } else if T.type == Label.type {
+            node.role = AccessibleRole.Text
+            node.label = view.title.clone()
+            leaf = false
+        } else {
+            view.accessibility_label {
+                Some(_) {}
+                None { leaf = false }
+            }
+        }
+        node.label = view.accessibility_label.value_or(node.label)
+        visible = box.width > 0 and box.height > 0 and box.left < w and box.top < h and box.right > 0 and box.bottom > 0
+        if node.role == AccessibleRole.TextBox or (visible and not node.label.is_empty) {
+            nodes.append(node)
+        }
+        if leaf {
+            return
+        }
+        T.type {
+            Struct(info) {
+                for field in info.fields {
+                    field.type {
+                        Struct(child) {
+                            child.method("identify") {
+                                Some(_) visit(field.get(view), box.left, box.top, w, h)
+                                None {}
+                            }
+                        }
+                        Array(element) {
+                            element {
+                                Struct(child) {
+                                    child.method("identify") {
+                                        Some(_) {
+                                            for i = 0..field.get(view).count {
+                                                visit(field.get(view)[i], box.left, box.top, w, h)
+                                            }
+                                        }
+                                        None {}
+                                    }
+                                }
+                                _ {}
+                            }
+                        }
+                        _ {}
+                    }
+                }
+            }
+            _ {}
+        }
+    }
+}

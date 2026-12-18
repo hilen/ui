@@ -1,0 +1,30 @@
+BarSide {
+    Left
+    Right
+}
+
+AccentCard: View {
+    bar: Container
+    bar_width: F64 = 4
+    side: BarSide = Left
+    children: [Label] = []
+}
+
+AccentCard {
+    setup {
+        radius = 8
+        clips = true
+    }
+
+    content_left = bar_width + 8
+
+    arrange {
+        bar.hidden = bar_width <= 0
+        x = if side == BarSide.Right {
+            bounds.width - bar_width
+        } else {
+            0.0
+        }
+        bar.bounds = rect(x, 0, bar_width, bounds.height)
+    }
+}

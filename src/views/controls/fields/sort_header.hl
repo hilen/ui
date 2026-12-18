@@ -1,0 +1,62 @@
+import std.math
+import std.thread
+
+SortHeader: View {
+    titles: [Text] = []
+    weights: [F64] = []
+    buttons: [ToolButton] = []
+    picked: I64 = -1
+    descending: Bool = false
+    changes: Channel<Text> = Channel.new
+}
+
+SortHeader {
+    setup {
+        touch_enabled = true
+        place.height = 32
+        border_width = 1
+        theme_border = Some(ThemeColor {
+            light: color(0.898, 0.898, 0.918)
+            dark: color(0.227, 0.227, 0.235)
+        })
+    }
+
+    add_column(title: Text, weight: F64) -> Result {
+        button = create<ToolButton>()?
+        button.fills_width = true
+        button.touch_enabled = false
+        buttons.append(button)
+        titles.append(title)
+        weights.append(max(0.01, weight))
+        Ok
+    }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..buttons.count {
+            if buttons[i].bounds.contains(point.x, point.y) {
+                descending = i == picked and not descending
+                picked = i
+                order = if descending { "Down" } else { "Up" }
+                changes.send("{i} {order}")
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        total = 0.0
+        for weight in weights {
+            total += weight
+        }
+        x = 0.0
+        for i = 0..buttons.count {
+            width = bounds.width * weights[i] / total
+            buttons[i].bounds = rect(x, 0, width, 32)
+            buttons[i].on = i == picked
+            suffix = if i != picked { "" } else if descending { " ▼" } else { " ▲" }
+            buttons[i].label.set_text(titles[i] + suffix)
+            x += width
+        }
+    }
+}

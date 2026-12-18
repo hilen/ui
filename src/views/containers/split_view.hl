@@ -1,0 +1,58 @@
+import std.math
+
+SplitPanel: View {
+    labels: [Label] = []
+    buttons: [Button] = []
+}
+
+SplitView: View {
+    left: SplitPanel
+    center: SplitPanel
+    right: SplitPanel
+    leading: SplitHandle
+    trailing: SplitHandle
+    left_width: F64 = 0
+    right_width: F64 = 0
+    left_min: F64 = 0
+    center_min: F64 = 0
+    right_min: F64 = 0
+    drag_start: F64 = 0
+    resized: [F64 -> Bool] = []
+}
+
+SplitView {
+    arrange {
+        l = if left.hidden { 0.0 } else { left_width }
+        r = if right.hidden { 0.0 } else { right_width }
+        w = bounds.width
+        h = bounds.height
+        left.bounds = rect(0, 0, l, h)
+        center.bounds = rect(l, 0, max(0.0, w - l - r), h)
+        right.bounds = rect(w - r, 0, r, h)
+        leading.hidden = left.hidden
+        trailing.hidden = right.hidden
+        leading.bounds = rect(l - 5, 0, 10, h)
+        trailing.bounds = rect(w - r - 5, 0, 10, h)
+    }
+
+    leading_drag_began { drag_start = left.bounds.width }
+    trailing_drag_began { drag_start = right.bounds.width }
+
+    leading_changed(delta: F64) {
+        available = bounds.width - right.bounds.width - center_min
+        left_width = max(left_min, min(available, drag_start + delta))
+    }
+
+    trailing_changed(delta: F64) {
+        available = bounds.width - left.bounds.width - center_min
+        right_width = max(right_min, min(available, drag_start - delta))
+    }
+
+    leading_drag_ended {
+        for callback in resized { callback(left_width) }
+    }
+
+    trailing_drag_ended {
+        for callback in resized { callback(right_width) }
+    }
+}

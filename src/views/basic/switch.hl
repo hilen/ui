@@ -1,0 +1,90 @@
+StateImages {
+    active: Image
+    inactive: Image
+}
+
+StateImages {
+    selected(on: Bool) -> Image = if on {
+        active.clone()
+    } else {
+        inactive.clone()
+    }
+}
+
+Switch: View {
+    on: Bool = false
+    on_color: ThemeColor = ThemeColor {
+        light: Color { r: 0.034 g: 0.571 b: 0.1 alpha: 1 }
+        dark: Color { r: 0.03 g: 0.638 b: 0.098 alpha: 1 }
+    }
+    off_color: ThemeColor = ThemeColor {
+        light: Color { r: 0.815 g: 0.815 b: 0.819 alpha: 1 }
+        dark: Color { r: 0.041 g: 0.041 b: 0.047 alpha: 1 }
+    }
+    knob_color: ThemeColor = fixed_color(color(1, 1, 1))
+    knob_inset: F64 = 2
+    track_images: StateImages? = None
+    knob_images: StateImages? = None
+    track: ImageView
+    knob: ImageView
+}
+
+Switch {
+    setup {
+        touch_enabled = true
+        clips = false
+        track.place.all_sides(0)
+        knob.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        set_on(false)
+    }
+
+    set_on(value: Bool) {
+        on = value
+        refresh()
+    }
+
+    toggle_on_press -> Bool {
+        set_on(not on)
+        on
+    }
+
+    refresh {
+        track_images {
+            Some(pair) {
+                track.hidden = false
+                track.set_image(pair.selected(on))
+                set_color(Color {})
+            }
+            None {
+                track.hidden = true
+                if on {
+                    set_theme_fill(on_color)
+                } else {
+                    set_theme_fill(off_color)
+                }
+            }
+        }
+        knob_images {
+            Some(pair) {
+                knob.set_image(pair.selected(on))
+                knob.set_color(Color {})
+            }
+            None {
+                knob.picture = None
+                knob.set_theme_fill(knob_color)
+            }
+        }
+    }
+
+    arrange {
+        diameter = bounds.height - 2 * knob_inset
+        radius = bounds.height / 2
+        knob.radius = diameter / 2
+        x = if on {
+            bounds.width - diameter - knob_inset
+        } else {
+            knob_inset
+        }
+        knob.bounds = rect(x, knob_inset, diameter, diameter)
+    }
+}

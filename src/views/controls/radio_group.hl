@@ -1,0 +1,83 @@
+RadioOption: View {
+    ring: Container
+    dot: Container
+    label: Label
+}
+
+RadioOption {
+    setup {
+        ring.place.frame(0, 0, 20, 20)
+        ring.place.center_y = true
+        ring.radius = 10
+        ring.border_width = 2
+        ring.theme_border = Some(ThemeColor {
+            light: color(0.557, 0.557, 0.576)
+            dark: color(0.443, 0.443, 0.467)
+        })
+        dot.place.frame(5, 0, 10, 10)
+        dot.place.center_y = true
+        dot.radius = 5
+        dot.set_theme_fill(ThemeColor {
+            light: color(0, 0.478, 1)
+            dark: color(0.039, 0.518, 1)
+        })
+        label.style = Typography { alignment: TextAlignment.Left }
+        label.place.all_sides(0)
+        label.place.left = 24
+    }
+}
+
+RadioGroup: View {
+    options: [RadioOption] = []
+    picked: I64 = 0
+    size: F64 = 20
+}
+
+RadioGroup {
+    setup { touch_enabled = true }
+
+    set_values(values: [Text]) -> Result {
+        options = []
+        picked = 0
+        for title in values {
+            option = create<RadioOption>()?
+            option.label.set_text(title.clone())
+            options.append(option)
+        }
+        Ok
+    }
+
+    set_value(value: Text) -> Bool {
+        for i = 0..options.count {
+            if options[i].label.title == value {
+                picked = i
+                return true
+            }
+        }
+        false
+    }
+
+    value -> Text = if options.is_empty { "" } else { options[picked].label.title.clone() }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..options.count {
+            if i != picked and options[i].bounds.contains(point.x, point.y) {
+                picked = i
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        if options.is_empty {
+            return
+        }
+        height = bounds.height / F64(options.count)
+        for i = 0..options.count {
+            options[i].bounds = rect(0, F64(i) * height, bounds.width, height)
+            options[i].label.size = size
+            options[i].dot.hidden = i != picked
+        }
+    }
+}

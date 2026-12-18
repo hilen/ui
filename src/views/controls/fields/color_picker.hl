@@ -1,0 +1,115 @@
+import std.math
+import std.thread
+import std.text
+
+ColorPicker: View {
+    sample: Container
+    names: [Label] = []
+    red: Slider
+    green: Slider
+    blue: Slider
+    code: TextField
+    presets: [Container] = []
+    edits: Channel<Text> = Channel.new
+    changes: Channel<Text> = Channel.new
+    picked: I64 = -1
+}
+
+color_slider(slider: Slider, top: F64) {
+    slider.set_range(0, 255)
+    slider.horizontal = true
+    slider.clips = false
+    slider.place.frame(120, top, 0, 32)
+    slider.place.right = 0
+}
+
+ColorPicker {
+    setup {
+        touch_enabled = true
+        place.height = 164
+        clips = false
+        sample.place.frame(0, 0, 88, 88)
+        sample.radius = 8
+        sample.border_width = 1
+        color_slider(red, 0)
+        color_slider(green, 32)
+        color_slider(blue, 64)
+        code.place.frame(0, 98, 88, 32)
+        queue = edits.clone()
+        code.on_ended(queue.send(a.clone()))
+    }
+
+    configure(style: DateStyle) {
+        date_box(code, style, "")
+        code.label.size = 14
+        sample.theme_border = Some(style.edge)
+        for text in ["R" "G" "B"] {
+            name = Label { style: Typography {} size: 13 }
+            name.set_text(text.clone())
+            name.set_theme_ink(style.ink)
+            name.place.frame(96, F64(names.count) * 32, 20, 32)
+            names.append(name)
+        }
+        set_value(color(1, 1, 1))
+    }
+
+    add_preset(tint: Color) {
+        dot = Container {}
+        dot.set_color(tint)
+        dot.radius = 14
+        dot.border_width = 1
+        dot.theme_border = sample.theme_border
+        dot.place.frame(36 * F64(presets.count), 136, 28, 28)
+        presets.append(dot)
+    }
+
+    set_value(tint: Color) {
+        bytes = tint.bytes
+        sample.set_color(tint)
+        red.set_value(F64(bytes.red))
+        green.set_value(F64(bytes.green))
+        blue.set_value(F64(bytes.blue))
+        code.set_text(bytes.hex_text.uppercase)
+    }
+
+    change(tint: Color) {
+        old = sample.background.bytes.packed
+        set_value(tint)
+        if old != tint.bytes.packed {
+            changes.send(tint.bytes.hex_text);
+        }
+    }
+
+    slid {
+        tint = color(round(red.value) / 255, round(green.value) / 255, round(blue.value) / 255)
+        change(tint)
+    }
+
+    red_changed(value: F64) { slid() }
+    green_changed(value: F64) { slid() }
+    blue_changed(value: F64) { slid() }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..presets.count {
+            if presets[i].bounds.contains(point.x, point.y) {
+                picked = i
+                tint = presets[i].background
+                change(tint)
+                return true
+            }
+        }
+        false
+    }
+
+    update {
+        edits.try_receive {
+            Some(value) {
+                hex(value) {
+                    Ok(tint) { change(tint) }
+                    Err(_) { code.set_text(sample.background.bytes.hex_text.uppercase) }
+                }
+            }
+            None {}
+        }
+    }
+}

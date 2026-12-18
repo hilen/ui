@@ -1,0 +1,54 @@
+import std.thread
+import std.text
+
+TimeField: View {
+    field: TextField
+    changes: Channel<Text> = Channel.new
+    edits: Channel<Text> = Channel.new
+    value: Text = ""
+    bad: ThemeColor = fixed_color(Color {})
+    edge: ThemeColor = fixed_color(Color {})
+}
+
+TimeField {
+    setup {
+        field.place.all_sides(0)
+        place.height = 36
+        queue = edits.clone()
+        field.on_ended(queue.send(a.clone()))
+    }
+
+    configure(style: DateStyle) {
+        date_box(field, style, "HH:MM")
+        bad = style.invalid
+        edge = style.edge
+    }
+
+    set_time(hour: I64, minute: I64) {
+        value = "{hour / 10}{hour % 10}:{minute / 10}{minute % 10}"
+        field.set_text(value.clone())
+        field.theme_border = Some(edge)
+    }
+
+    update {
+        edits.try_receive {
+            Some(text) {
+                digits = text.split(":").join("")
+                if digits.size == 4 {
+                    hour = I64(digits.part(0, 1).number.value_or(-1))
+                    minute = I64(digits.part(2, 3).number.value_or(-1))
+                    if hour >= 0 and hour < 24 and minute >= 0 and minute < 60 {
+                        old = value.clone()
+                        set_time(hour, minute)
+                        if old != value {
+                            changes.send("{value}:00");
+                        }
+                        return
+                    }
+                }
+                field.theme_border = Some(bad)
+            }
+            None {}
+        }
+    }
+}

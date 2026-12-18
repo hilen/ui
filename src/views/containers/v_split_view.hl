@@ -1,0 +1,34 @@
+import std.math
+
+VSplitView: View {
+    top: SplitPanel
+    bottom: SplitPanel
+    handle: SplitHandle
+    top_min: F64 = 0
+    bottom_min: F64 = 0
+    bottom_height: F64 = 0
+    drag_start: F64 = 0
+    resized: [F64 -> Bool] = []
+}
+
+VSplitView {
+    setup { handle.lay_flat() }
+
+    arrange {
+        h = if bottom.hidden { 0.0 } else { min(bottom_height, max(0.0, bounds.height - top_min)) }
+        top.bounds = rect(0, 0, bounds.width, bounds.height - h)
+        bottom.bounds = rect(0, bounds.height - h, bounds.width, h)
+        handle.hidden = bottom.hidden
+        handle.bounds = rect(0, bounds.height - h - 5, bounds.width, 10)
+    }
+
+    handle_drag_began { drag_start = bottom.bounds.height }
+
+    handle_changed(delta: F64) {
+        bottom_height = max(bottom_min, min(bounds.height - top_min, drag_start - delta))
+    }
+
+    handle_drag_ended {
+        for callback in resized { callback(bottom_height) }
+    }
+}

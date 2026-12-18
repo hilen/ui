@@ -1,0 +1,272 @@
+import std.math
+import std.thread
+
+import C "hilen_ui" <hilen_ui.h> {
+    VideoHandle = HlVideo
+    hl_video_open(path: Text, track: I32) -> VideoHandle?
+    hl_video_drop VideoHandle
+    hl_video_retain VideoHandle
+    hl_video_decoder VideoHandle -> CText
+    hl_video_info(handle: VideoHandle, field: I32) -> F64
+    hl_video_frame(handle: VideoHandle, index: I64, width: I32, height: I32) -> ImageHandle?
+}
+
+VideoClip {
+    path: Text
+    handle: VideoHandle
+}
+
+open_video(path: Text) -> Result<VideoClip> = hl_video_open(path, -1) {
+    Some(handle) Ok(VideoClip { path: path.clone() handle: handle })
+    None Err("cannot open video {path}")
+}
+
+VideoClip {
+    clone { hl_video_retain(handle) }
+
+    drop { hl_video_drop(handle) }
+
+    width = I32(hl_video_info(handle, 0))
+
+    height = I32(hl_video_info(handle, 1))
+
+    frame_rate = hl_video_info(handle, 2)
+
+    duration = hl_video_info(handle, 3)
+
+    count = I64(hl_video_info(handle, 4))
+
+    audio_frames = I64(hl_video_info(handle, 5))
+
+    decoder -> Text = hl_video_decoder(handle)
+
+    frame(index: I64, w: I32, h: I32) -> Result<Image> {
+        factor = if w <= 0 or h <= 0 {
+            1.0
+        } else {
+            min(1.0, min(F64(w) / F64(width), F64(h) / F64(height)))
+        }
+        hl_video_frame(handle, index, I32(round(factor * F64(width))), I32(round(factor * F64(height)))) {
+            Some(data) Ok(Image { handle: data })
+            None Err("cannot read video frame {index}")
+        }
+    }
+}
+
+VideoPiece {
+    clip: VideoClip
+    start: F64
+    end: F64
+}
+
+VideoState {
+    Empty
+    Loading
+    Paused
+    Playing
+    Buffering
+    Finished
+    Failed
+}
+
+VideoView: View {
+    pieces: [VideoPiece] = []
+    position: F64 = 0
+    duration: F64 = 0
+    speed: F64 = 1
+    looping: Bool = false
+    volume: F64 = 1
+    sound_enabled: Bool = false
+    transfers: [VideoTransfer] = []
+    tracks: VideoTracks = VideoTracks {}
+    output: SoundOutput? = None
+    state: VideoState = Empty
+    previous_time: F64 = 0
+    displayed_piece: I64 = -1
+    displayed_frame: I64 = -1
+    finishes: Channel<Bool> = Channel.new
+    changes: Channel<VideoState> = Channel.new
+    error: Text = ""
+}
+
+VideoView {
+    is_loaded = not pieces.is_empty and state != VideoState.Failed
+
+    is_playing = state == VideoState.Playing or state == VideoState.Buffering
+
+    wants_frames = is_playing or not tracks.loading.is_empty or state == VideoState.Loading
+
+    transition(next: VideoState) {
+        if state == next {
+            return
+        }
+        state = next
+        changes.send(next);
+    }
+
+    set_source(path: Text) -> Result {
+        transition(VideoState.Loading)
+        clip = open_video(path)?
+        if clip.audio_frames > 0 {
+            tracks.read(path)?
+        }
+        length = clip.duration
+        position = 0
+        set_pieces([VideoPiece { clip: clip start: 0 end: length }])
+    }
+
+    set_pieces(list: [VideoPiece]) -> Result {
+        length = 0.0
+        for part in list {
+            if part.start < 0 or part.end <= part.start or part.end > part.clip.duration + 0.001 {
+                return Err("invalid video range")
+            }
+            length += part.end - part.start
+        }
+        pieces = list
+        displayed_piece = -1
+        displayed_frame = -1
+        position = min(position, length)
+        duration = length
+        if pieces.is_empty {
+            picture = None
+            transition(VideoState.Empty)
+        } else {
+            if not is_playing {
+                transition(VideoState.Paused)
+            }
+            display_frame?
+        }
+        Ok
+    }
+
+    play {
+        if not is_loaded {
+            return
+        }
+        if position + 1e-9 >= duration {
+            position = 0
+        }
+        previous_time = if stepped_time {
+            frame_seconds
+        } else {
+            monotonic
+        }
+        if buffering {
+            transition(VideoState.Buffering)
+        } else {
+            start_audio()
+            transition(VideoState.Playing)
+        }
+    }
+
+    pause {
+        output = None
+        if is_playing {
+            transition(VideoState.Paused)
+        }
+    }
+
+    seek_to(seconds: F64) {
+        position = min(duration, max(0.0, seconds))
+        previous_time = if stepped_time {
+            frame_seconds
+        } else {
+            monotonic
+        }
+        if state == VideoState.Buffering and not buffering {
+            transition(VideoState.Playing)
+        }
+        if is_playing {
+            start_audio()
+        }
+        if state == VideoState.Finished {
+            transition(VideoState.Paused)
+        }
+    }
+
+    display_frame -> Result {
+        cursor = 0.0
+        slack = if is_playing and not pieces.is_empty {
+            0.5 / pieces[0].clip.frame_rate
+        } else {
+            0.0
+        }
+        for i = 0..pieces.count {
+            rate = pieces[i].clip.frame_rate
+            length = pieces[i].end - pieces[i].start
+            start = I64(round(pieces[i].start * rate))
+            count = max(1, I64(ceil(length * rate - 0.5)))
+            end = cursor + length
+            if i + 1 == pieces.count or position + slack < end {
+                at = max(0, I64(floor((position + slack - cursor) * rate + 1e-8)))
+                index = min(pieces[i].clip.count - 1, start + min(count - 1, at))
+                if displayed_piece != i or displayed_frame != index {
+                    frame = pieces[i].clip.frame(index, 0, 0)?
+                    set_image(frame)
+                    displayed_piece = i
+                    displayed_frame = index
+                }
+                break
+            }
+            cursor = end
+        }
+        Ok
+    }
+
+    update {
+        pump_stream {
+            Ok {}
+            Err(reason) {
+                error = reason
+                transition(VideoState.Failed)
+                return
+            }
+        }
+        poll_audio()
+        if not is_loaded {
+            return
+        }
+        if state == VideoState.Playing {
+            output {
+                Some(sound) { position = sound.position }
+                None { position += max(0.0, frame_seconds - previous_time) * speed }
+            }
+            if buffering {
+                position = transfers[0].available
+                output = None
+                transition(VideoState.Buffering)
+            } else if position + 1e-9 >= duration {
+                if looping {
+                    position = position - floor(position / duration) * duration
+                } else {
+                    position = duration
+                    output = None
+                    transition(VideoState.Finished)
+                    finishes.send(true);
+                }
+            }
+        }
+        previous_time = frame_seconds
+        tracks.show(position)
+        display_frame {
+            Ok {}
+            Err(reason) {
+                error = reason
+                transition(VideoState.Failed)
+            }
+        }
+    }
+}
+
+VideoView {
+    set_speed(value: F64) {
+        if value <= 0 or value == speed {
+            return
+        }
+        speed = value
+        if is_playing {
+            start_audio()
+        }
+    }
+}

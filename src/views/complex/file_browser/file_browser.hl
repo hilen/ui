@@ -1,0 +1,588 @@
+import std.math
+import std.thread
+import std.text
+
+FileMode {
+    Browse
+    PickFolder
+    PickFile
+    PickFiles
+}
+
+FileBrowser: View {
+    source: MemoryFiles = MemoryFiles { root: "" }
+    folder: Text = ""
+    mode: FileMode = Browse
+    choose_title: Text = "Choose"
+    grid: Bool = false
+    sidebar_hidden: Bool = false
+    hidden_files: Bool = false
+    open_on_tap: Bool = false
+    search: Text = ""
+    extensions: [Text] = []
+    sort_key: FileSort = Name
+    ascending: Bool = true
+    history: [Text] = []
+    at: I64 = -1
+    listing: FileListing = FileListing { folder: "" }
+    entries: [FileEntry] = []
+    selected: [Text] = []
+    anchor: I64 = -1
+    current: I64 = -1
+    offset: F64 = 0
+    prefix: Text = ""
+    typed_at: F64 = -1
+    last_tap: F64 = -1
+    tapped_row: I64 = -1
+    request: I64 = 0
+    loading: Bool = false
+    status: Text = ""
+    path_box: Frame = Frame {}
+    submitted: Channel<Text> = Channel.new
+    editing_path: Bool = false
+    paths: Channel<Text> = Channel.new
+    selections: Channel<Text> = Channel.new
+    cancelled: Channel<Bool> = Channel.new
+    chosen: Channel<Text> = Channel.new
+    extra_items: [MenuItem] = []
+    menu_action: Channel<Text> = Channel.new
+    menu_index: I64 = -1
+    opened: Channel<Text> = Channel.new
+    palette: [ThemeColor] = []
+    icons: [Image] = []
+    panels: [Container] = []
+    pictures: [ImageView] = []
+    captions: [Label] = []
+    viewport: FileRows
+    names: [Label] = []
+    bar: Container
+    query: TextField
+    path_field: TextField
+    controls: [Frame] = []
+    crumbs: [Text] = []
+    crumb_paths: [Text] = []
+    crumb_boxes: [Frame] = []
+    headers: [Frame] = []
+    place_boxes: [Frame] = []
+    rows_box: Frame = Frame {}
+    columns: I64 = 1
+}
+
+FileBrowser {
+    set_source(value: MemoryFiles) {
+        source = value
+        history = []
+        at = -1
+        open(source.root.clone())
+    }
+
+    set_mode(value: FileMode) {
+        mode = value
+        clear_selection()
+    }
+
+    can_back = at > 0
+
+    can_forward = at + 1 < history.count
+
+    can_up = folder != source.root
+
+    multi = mode == FileMode.Browse or mode == FileMode.PickFiles
+
+    lookup(name: Text) -> I64 {
+        for i = 0..entries.count {
+            if entries[i].name == name {
+                return i
+            }
+        }
+        -1
+    }
+
+    entry_names -> [Text] {
+        values: [Text] = []
+        for entry in entries { values.append(entry.name.clone()) }
+        values
+    }
+
+    selection -> [Text] {
+        result: [Text] = []
+        for entry in entries {
+            if has_file_name(selected, entry.name) {
+                result.append(entry.name.clone())
+            }
+        }
+        result
+    }
+
+    choice -> [Text] {
+        result: [Text] = []
+        for entry in entries {
+            if has_file_name(selected, entry.name) and entry.folder == (mode == FileMode.PickFolder) {
+                result.append(entry.path)
+            }
+        }
+        if result.is_empty and mode == FileMode.PickFolder {
+            result.append(folder.clone())
+        }
+        result
+    }
+
+    choice_text -> Text {
+        picked = choice
+        if picked.is_empty {
+            return ""
+        }
+        if picked.count == 1 {
+            return picked[0].clone()
+        }
+        "{picked.count} files"
+    }
+
+    choose {
+        value = choice
+        if not value.is_empty {
+            chosen.send(value.join(", "));
+        }
+    }
+
+    tell_selection { selections.send(selection.join(", ")); }
+
+    clear_selection {
+        anchor = -1
+        current = -1
+        if not selected.is_empty {
+            selected = []
+            tell_selection()
+        }
+    }
+
+    set_search(value: Text) {
+        search = value
+        query.set_text(search.clone())
+        filter_entries()
+    }
+
+    filter_entries {
+        shown: [FileEntry] = []
+        for entry in listing.entries {
+            if entry.hidden and not hidden_files {
+                continue
+            }
+            if not search.is_empty and not entry.name.lowercase.contains(search.lowercase) {
+                continue
+            }
+            if not entry.folder and not extensions.is_empty and not has_file_name(extensions, entry.extension) {
+                continue
+            }
+            shown.append(entry.clone())
+        }
+        key = sort_key
+        up = ascending
+        previous = if current >= 0 and current < entries.count {
+            entries[current].name.clone()
+        } else {
+            ""
+        }
+        entries = shown.sorted_by(file_before(a, b, key, up))
+        current = lookup(previous)
+        anchor = current
+        keep = selection
+        if keep.count != selected.count {
+            selected = keep
+            tell_selection()
+        }
+        offset = 0
+        status = listing.error.clone()
+        if loading {
+            status = "Loading"
+        }
+        else if status.is_empty and entries.is_empty {
+            status = if listing.entries.is_empty {
+                "This folder is empty"
+            } else {
+                "No matches"
+            }
+        }
+    }
+
+    set_extensions(names: [Text]) {
+        extensions = []
+        for name in names { extensions.append(name.lowercase) }
+        filter_entries()
+    }
+
+    sort(key: FileSort) {
+        ascending = key != sort_key or not ascending
+        sort_key = key
+        filter_entries()
+    }
+
+    receive(reply: FileListing) {
+        if reply.request != request {
+            return
+        }
+        listing = reply
+        loading = false
+        filter_entries()
+    }
+
+    reload {
+        request++
+        reply = source.list(folder.clone(), request)
+        if source.holding {
+            source.waiting.append(reply)
+            loading = true
+            listing = FileListing { folder: folder.clone() }
+            filter_entries()
+        } else {
+            receive(reply)
+        }
+    }
+
+    answer_held {
+        while not source.waiting.is_empty {
+            last = source.waiting.count - 1
+            reply = source.waiting[last].clone()
+            source.waiting.remove(last)
+            receive(reply)
+        }
+    }
+
+    show_folder(path: Text) {
+        folder = path
+        clear_selection()
+        search = ""
+        query.set_text("")
+        prefix = ""
+        editing_path = false
+        tapped_row = -1
+        reload()
+        paths.send(folder.clone());
+    }
+
+    open(path: Text) {
+        while history.count > at + 1 { history.remove(history.count - 1) }
+        history.append(path.clone())
+        at++
+        show_folder(path)
+    }
+
+    back {
+        if can_back {
+            at = at - 1
+            show_folder(history[at].clone())
+        }
+    }
+
+    forward {
+        if can_forward {
+            at++
+            show_folder(history[at].clone())
+        }
+    }
+
+    up {
+        if can_up {
+            parts = folder.split("/")
+            child = parts[parts.count - 1].clone()
+            open(parent_folder(folder))
+            index = lookup(child)
+            if index >= 0 {
+                pick(index, false, false)
+            }
+        }
+    }
+
+    pick(index: I64, toggle: Bool, extend: Bool) {
+        if index < 0 or index >= entries.count {
+            return
+        }
+        if mode == FileMode.PickFolder and not entries[index].folder {
+            return
+        }
+        name = entries[index].name.clone()
+        if toggle and multi {
+            kept: [Text] = []
+            for item in selected {
+                if item != name {
+                    kept.append(item.clone())
+                }
+            }
+            if kept.count == selected.count {
+                kept.append(name.clone())
+            }
+            selected = kept
+            anchor = index
+        } else if extend and multi and anchor >= 0 {
+            selected = []
+            low = min(index, anchor)
+            high = max(index, anchor)
+            for i = low..high + 1 { selected.append(entries[i].name.clone()) }
+        } else {
+            selected = [name]
+            anchor = index
+        }
+        current = index
+        tell_selection()
+        scroll_to(index)
+    }
+
+    activate(index: I64) {
+        if index < 0 or index >= entries.count {
+            return
+        }
+        path = entries[index].path
+        if entries[index].folder {
+            open(path)
+        } else if mode == FileMode.Browse {
+            opened.send(path);
+        } else if mode != FileMode.PickFolder {
+            if not has_file_name(selected, entries[index].name) {
+                pick(index, false, false)
+            }
+            choose()
+        }
+    }
+}
+
+FileRows: View {
+    tiles: [FileTile] = []
+}
+
+FileTile: View {
+    number: I64 = -1
+    icon: ImageView
+    title: Label
+    size_label: Label
+    kind_label: Label
+    date_label: Label
+}
+
+FileBrowser {
+    scroll_to(index: I64) {
+        row = index / columns
+        top = F64(row) * pitch + offset
+        bottom = top + if grid {
+            92.0
+        } else {
+            30.0
+        }
+        if top < 0 {
+            offset = offset - top
+        } else if bottom > rows_box.height {
+            offset = min(0.0, offset - (bottom - rows_box.height))
+        }
+    }
+}
+
+FileBrowser {
+    press_at(action: PointerAction, point: Point) {
+        if action != PointerAction.Tap {
+            return
+        }
+        is_selected = rows_box.contains(point.x, point.y)
+        for i = 0..controls.count {
+            if controls[i].contains(point.x, point.y) {
+                if i == 0 {
+                    back()
+                }
+                if i == 1 {
+                    forward()
+                }
+                if i == 2 {
+                    up()
+                }
+                if i == 3 {
+                    hidden_files = not hidden_files
+                    filter_entries()
+                }
+                if i == 4 {
+                    grid = not grid
+                    offset = 0
+                }
+                if i == 5 {
+                    choose()
+                }
+                if i == 6 {
+                    cancelled.send(true);
+                }
+                if i == 7 {
+                    reload()
+                }
+                return
+            }
+        }
+        for i = 0..place_boxes.count {
+            if place_boxes[i].contains(point.x, point.y) {
+                open(source.places[i].path.clone())
+                return
+            }
+        }
+        for i = 0..crumb_boxes.count {
+            if crumb_boxes[i].contains(point.x, point.y) {
+                open(crumb_paths[i].clone())
+                return
+            }
+        }
+        if path_box.contains(point.x, point.y) {
+            editing_path = true
+            path_field.hidden = false
+            path_field.set_text(folder.clone())
+            path_field.is_selected = true
+            path_field.selection_changed(true)
+            return
+        }
+        if point.y >= rows_box.top - 26 and point.y < rows_box.top and not grid {
+            sort_keys = [FileSort.Name FileSort.Size FileSort.Kind FileSort.Modified]
+            for i = 0..headers.count {
+                if headers[i].contains(point.x - rows_box.left, point.y - rows_box.top + 26) {
+                    sort(sort_keys[i])
+                    return
+                }
+            }
+        }
+        if not rows_box.contains(point.x, point.y) {
+            return
+        }
+        index: I64 = -1
+        for tile in viewport.tiles {
+            if tile.bounds.contains(point.x - rows_box.left, point.y - rows_box.top) {
+                index = tile.number
+                break
+            }
+        }
+        if index < 0 {
+            tapped_row = -1
+            clear_selection()
+            return
+        }
+        time = if stepped_time {
+            frame_seconds
+        } else {
+            monotonic
+        }
+        if (open_on_tap and (entries[index].folder or mode == FileMode.Browse)) or (tapped_row == index and time - last_tap <= 0.25) {
+            tapped_row = -1
+            activate(index)
+            return
+        }
+        last_tap = time
+        tapped_row = index
+        pick(index, modifiers.command or (open_on_tap and mode == FileMode.PickFiles), modifiers.shift)
+    }
+}
+
+FileBrowser {
+    row_box(index: I64) -> Frame {
+        for tile in viewport.tiles {
+            if tile.number == index {
+                box = tile.bounds
+                return rect(box.left + rows_box.left, box.top + rows_box.top, box.width, box.height)
+            }
+        }
+        Frame {}
+    }
+
+    pitch = if grid {
+        96.0
+    } else {
+        30.0
+    }
+
+    list_height = F64((entries.count + columns - 1) / columns) * pitch + 8
+
+    can_scroll = list_height > rows_box.height
+
+    wheel_by(dx: F64, dy: F64) {
+        offset = scroll_offset(offset + dy, list_height, rows_box.height)
+    }
+
+    visible_entry(name: Text) -> Bool {
+        for tile in viewport.tiles {
+            if entries[tile.number].name == name {
+                return true
+            }
+        }
+        false
+    }
+
+    edit_key(key: Text, held: Modifiers) -> Bool {
+        if key == "ArrowLeft" or key == "ArrowRight" {
+            if not grid {
+                is_selected = false
+                return false
+            }
+        }
+        if key == "Backspace" or (held.command and key == "ArrowUp") {
+            up()
+            return true
+        }
+        if key == "Enter" or (held.command and key == "ArrowDown") {
+            if current >= 0 and has_file_name(selected, entries[current].name) {
+                activate(current)
+            } else if mode != FileMode.Browse {
+                choose()
+            }
+            return true
+        }
+        if held.command and key.lowercase == "a" and multi {
+            selected = entry_names
+            tell_selection()
+            return true
+        }
+        if entries.is_empty {
+            return false
+        }
+        delta: I64 = 0
+        if key == "ArrowDown" {
+            delta = columns
+        }
+        else if key == "ArrowUp" {
+            delta = -columns
+        }
+        else if key == "ArrowLeft" {
+            delta = -1
+        }
+        else if key == "ArrowRight" {
+            delta = 1
+        }
+        else if key == "Home" {
+            delta = -entries.count
+        }
+        else if key == "End" {
+            delta = entries.count
+        }
+        if delta != 0 {
+            target = min(entries.count - 1, max(0, current + delta))
+            if current < 0 {
+                target = if delta < 0 {
+                    entries.count - 1
+                } else {
+                    0
+                }
+            }
+            pick(target, false, held.shift)
+            return true
+        }
+        if held.command or key.is_empty or next_boundary(key, 0) != key.size {
+            return false
+        }
+        now = if stepped_time {
+            frame_seconds
+        } else {
+            monotonic
+        }
+        if now - typed_at > 1 {
+            prefix = ""
+        }
+        typed_at = now
+        prefix += key.lowercase
+        for i = 0..entries.count {
+            if entries[i].name.lowercase.starts_with(prefix) and (mode != FileMode.PickFolder or entries[i].folder) {
+                pick(i, false, false)
+                break
+            }
+        }
+        true
+    }
+}

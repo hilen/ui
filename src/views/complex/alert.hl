@@ -1,0 +1,136 @@
+DialogScroll: View {
+    label: Label
+    bar: Container
+    offset: F64 = 0
+}
+
+DialogScroll {
+    arrange {
+        label.bounds.top = -offset
+        bar.hidden = label.bounds.height <= bounds.height or bounds.height <= 4
+        if not bar.hidden {
+            track = bounds.height - 4
+            length = track * bounds.height / label.bounds.height
+            if length < 20 {
+                length = 20
+            }
+            if length > track {
+                length = track
+            }
+            y = 2 + (track - length) * offset / (label.bounds.height - bounds.height)
+            bar.bounds = rect(bounds.width - 6, y, 4, length)
+            bar.radius = 2
+            bar.set_theme_fill(ThemeColor {
+                light: color(0, 0, 0).with_alpha(0.35)
+                dark: color(1, 1, 1).with_alpha(0.35)
+            })
+        }
+    }
+}
+
+Alert: View {
+    scroll: DialogScroll
+    separator: Container
+    button_separator: Container
+    ok_button: Button
+    cancel_button: Button
+    answer: Bool? = None
+    drag_start: F64 = 0
+    question: Bool = false
+}
+
+dialog_button(button: Button, title: Text, ink: ThemeColor) {
+    button.set_text(title)
+    button.size = 17
+    button.style.theme_ink = Some(ink)
+    button.plain = true
+    button.place.frame(0, 0, 0, 44)
+    button.place.right = 0
+    button.place.bottom = 0
+}
+
+Alert {
+    prepare(message: Text, ask: Bool) -> Result {
+        question = ask
+        hidden = false
+        answer = None
+        radius = 14
+        set_theme_fill(ThemeColor { light: hex("#f9f9f9")? dark: hex("#2c2c2e")? })
+        scroll.label.style = Typography { multiline: true }
+        scroll.label.set_theme_ink(ThemeColor { light: hex("#1c1c1e")? dark: hex("#ffffff")? })
+        scroll.label.set_text(message)
+        scroll.label.size = if ask {
+            17.0
+        } else {
+            15.0
+        }
+        scroll.offset = 0
+        edge = ThemeColor { light: hex("#c6c6c8")? dark: hex("#38383a")? }
+        separator.set_theme_fill(edge)
+        separator.place.frame(0, 0, 0, 1)
+        separator.place.right = 0
+        separator.place.bottom = 44
+        button_separator.set_theme_fill(edge)
+        button_separator.place.frame(0, 0, 1, 44)
+        button_separator.place.center_x = true
+        button_separator.place.bottom = 0
+        button_separator.hidden = not ask
+        cancel_button.hidden = not ask
+        ink = ThemeColor { light: hex("#007aff")? dark: hex("#0a84ff")? }
+        dialog_button(ok_button, "OK", ink)
+        if ask {
+            dialog_button(cancel_button, "No", ink)
+            cancel_button.place.width = 135
+            cancel_button.place.right = -1
+            ok_button.set_text("Yes")
+            ok_button.place.width = 135
+        }
+        Ok
+    }
+
+    fit(height: F64) {
+        full = scroll.label.size_for_width(230).height
+        if full < 22 {
+            full = 22
+        }
+        shown = full
+        if shown > 400 {
+            shown = 400
+        }
+        if shown > height - 164 {
+            shown = height - 164
+        }
+        if shown < 22 {
+            shown = 22
+        }
+        scroll.bounds = rect(20, 20, 230, shown)
+        scroll.place.frame(20, 20, 230, shown)
+        scroll.touch_enabled = full > shown
+        scroll.label.place.frame(0, 0, 230, full)
+        place.center(270, shown + 84, 0)
+    }
+
+    scroll_pressed { drag_start = pointer_position.y + scroll.offset }
+
+    scroll_moved {
+        offset = drag_start - pointer_position.y
+        limit = scroll.label.bounds.height - scroll.bounds.height
+        if offset > limit {
+            offset = limit
+        }
+        if offset < 0 {
+            offset = 0
+        }
+        scroll.offset = offset
+    }
+
+    ok_button_tapped {
+        answer = Some(true)
+        hidden = true
+    }
+
+    cancel_button_tapped {
+        answer = Some(false)
+        hidden = true
+    }
+}

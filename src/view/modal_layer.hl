@@ -1,0 +1,61 @@
+ModalLayer: View {
+    cancellable: Bool = false
+    cancelled: Bool = false
+    card: Container
+}
+
+ModalLayer {
+    setup {
+        hidden = true
+        modal = true
+        touch_enabled = true
+        place.all_sides(0)
+    }
+
+    present(width: F64, height: F64, dim: F64, cancel: Bool) {
+        card.place.center(width, height, 0)
+        card.touch_enabled = true
+        set_color(color(0, 0, 0).with_alpha(dim))
+        cancellable = cancel
+        cancelled = false
+        hidden = false
+    }
+
+    dismiss {
+        if cancellable {
+            cancelled = true
+            hidden = true
+        }
+    }
+
+    outside_tap { dismiss() }
+    modal_closed = hidden
+}
+
+dismiss_modal(view: T, layer: Text) -> Bool {
+    if layer.is_empty {
+        return false
+    }
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("dismiss") {
+                            Some(action) {
+                                if field.name == layer {
+                                    action.call(field.get(view))
+                                    return true
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}

@@ -1,0 +1,25 @@
+HighlightView: View {
+    top: Container
+    bottom: Container
+    left: Container
+    right: Container
+}
+
+HighlightView {
+    setup {
+        border = color(0, 0, 0)
+        border_width = 1
+        top.place.frame(0, 0, 150, 40)
+        bottom.place.frame(0, 110, 150, 40)
+        left.place.frame(0, 0, 40, 150)
+        right.place.frame(110, 0, 40, 150)
+    }
+
+    highlight(point: Point, expected: Color, actual: Color) {
+        place.frame(point.x - 75, point.y - 75, 150, 150)
+        top.set_color(expected)
+        bottom.set_color(expected)
+        left.set_color(expected)
+        right.set_color(actual)
+    }
+}

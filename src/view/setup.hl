@@ -1,0 +1,141 @@
+create<T> -> Result<T> = create_styled<T>(Styles {})
+
+create_styled<T>(styles: Styles) -> Result<T> = T.type {
+    Struct(info) {
+        info.method("view_frame") {
+            Some(_) {}
+            None refuse("expected a view")
+        }
+        draft = info.builder
+        for field in info.fields {
+            field.type {
+                Struct(child) {
+                    child.field("place") {
+                        Some(slot) {
+                            if slot.type != Placement.type {
+                                continue
+                            }
+                        }
+                        None { continue }
+                    }
+                    child.method("view_frame") {
+                        Some(_) draft.set(field, create_styled(styles.clone())?)
+                        None {}
+                    }
+                }
+                _ {}
+            }
+        }
+        draft.build {
+            Some(made) {
+                for field in info.fields {
+                    field.type {
+                        Struct(child) {
+                            child.method("identify") {
+                                Some(_) field.get(made).identify("{info.name}.{field.name}: {child.name}")
+                                None {}
+                            }
+                        }
+                        _ {}
+                    }
+                }
+                if T.type == Button.type {
+                    styles.buttons {
+                        Some(style) { style.apply(made) }
+                        None {}
+                    }
+                }
+                info.method("setup") {
+                    Some(setup) setup.call(made)
+                    None {}
+                }
+                if T.type == SegmentedControl.type {
+                    styles.segments {
+                        Some(style) { made.style = style }
+                        None {}
+                    }
+                }
+                if T.type == MarkdownView.type {
+                    made.configure_markdown?
+                }
+                if T.type == RingChart.type {
+                    made.configure_rings?
+                }
+                if T.type == FileBrowser.type {
+                    made.configure_browser?
+                }
+                if T.type == CodeEditor.type {
+                    made.configure_editor?
+                }
+                if T.type == NumberField.type {
+                    style = default_date_style?
+                    made.set_theme_fill(style.fill)
+                    made.theme_border = Some(style.edge)
+                    made.field.ink = style.ink
+                    made.unit.set_theme_ink(theme_pair("#6e6e73", "#a1a1a6")?)
+                }
+                if T.type == TimeField.type {
+                    styles.dates {
+                        Some(style) { made.configure(style) }
+                        None { made.configure(default_date_style?) }
+                    }
+                }
+                if T.type == ColorPicker.type {
+                    made.configure(default_date_style?)
+                }
+                if T.type == TabRow.type {
+                    made.colors = Some(default_tab_colors?)
+                }
+                if T.type == DiffPanel.type {
+                    made.configure?
+                }
+                if T.type == LogView.type {
+                    made.configure?
+                }
+                if T.type == TabBar.type {
+                    made.configure?
+                }
+                if T.type == DrawerBar.type {
+                    made.configure?
+                }
+                if T.type == TreeTable.type {
+                    made.right = Some(image(embed_bytes("../../icons/fb_chevron_right.svg"))?)
+                    made.down = Some(image(embed_bytes("../../icons/tree_chevron_down.svg"))?)
+                    made.tint = theme_pair("#1c1c1e", "#f2f2f4")?
+                }
+                if T.type == DateField.type {
+                    styles.dates {
+                        Some(style) { made.configure(style)? }
+                        None { made.configure(default_date_style?)? }
+                    }
+                }
+                if T.type == ContextMenu.type {
+                    made.mark = Some(image(embed_bytes("../../icons/check.svg"))?)
+                }
+                if T.type == DropDown.type {
+                    made.arrow_light = Some(image(embed_bytes("../../icons/chevron_down.svg"))?)
+                    made.arrow_dark = Some(image(embed_bytes("../../icons/chevron_down_dark.svg"))?)
+                }
+                if T.type == ToolButton.type {
+                    made.default_colors?
+                }
+                if T.type == StickView.type {
+                    made.base.set_image(image(embed_bytes("../../icons/joystick.png"))?)
+                    made.knob.set_image(image(embed_bytes("../../icons/handle.png"))?)
+                }
+                if T.type == NumberView.type {
+                    styles.numbers {
+                        Some(style) made.apply_style(style)
+                        None {
+                            made.up.set_image(image(embed_bytes("../../icons/up.png"))?)
+                            made.down.set_image(image(embed_bytes("../../icons/down.png"))?)
+                        }
+                    }
+                }
+                Ok(made)
+            }
+            None Err("missing required field in {info.name}")
+        }
+    }
+    _ refuse("expected a view")
+}

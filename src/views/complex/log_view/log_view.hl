@@ -1,0 +1,291 @@
+import std.math
+
+LogLine {
+    prefix: Text = ""
+    text: Text
+}
+
+LogView: View {
+    anchor: LogPosition = LogPosition {}
+    caret: LogPosition = LogPosition {}
+    lines: [LogLine] = []
+    source: [I64 -> LogLine] = []
+    size: F64 = 12
+    padding: F64 = 4
+    prefix_gap: F64 = 0
+    prefix_width: F64 = 0
+    prefix_chars: I64 = 0
+    counts: [I64] = []
+    tops: [F64] = []
+    heights: [F64] = []
+    measured_rows: [Bool] = []
+    following: Bool = true
+    offset: F64 = 0
+    extent: F64 = 0
+    laid_width: F64 = 0
+    pitch: F64 = 0
+    advance: F64 = 0
+    margin: F64 = 0
+    style: Typography = Typography { alignment: TextAlignment.Left top: true multiline: true }
+    palette: [ThemeColor] = []
+    paper: ThemeColor = fixed_color(Color {})
+    ink: ThemeColor = fixed_color(Color {})
+    faint: ThemeColor = fixed_color(Color {})
+    indices: [I64] = []
+    prefixes: [Label] = []
+    labels: [Label] = []
+    bar: Container
+    jump: Container
+    arrow: ImageView
+}
+
+log_label(style: Typography, size: F64, ink: ThemeColor) -> Label {
+    label = Label { style: style.clone() size: size }
+    label.set_theme_ink(ink)
+    label
+}
+
+LogView {
+    configure -> Result {
+        touch_enabled = true
+        paper = theme_pair("#f6f8fa", "#0d1117")?
+        set_theme_fill(paper)
+        palette = [
+            theme_pair("#24292f", "#484f58")?
+            theme_pair("#cf222e", "#ff7b72")?
+            theme_pair("#116329", "#3fb950")?
+            theme_pair("#9a6700", "#d29922")?
+            theme_pair("#0969da", "#58a6ff")?
+            theme_pair("#8250df", "#bc8cff")?
+            theme_pair("#1b7c83", "#39c5cf")?
+            theme_pair("#6e7781", "#b1bac4")?
+            theme_pair("#57606a", "#6e7681")?
+            theme_pair("#a40e26", "#ffa198")?
+            theme_pair("#1a7f37", "#56d364")?
+            theme_pair("#7d4e00", "#e3b341")?
+            theme_pair("#218bff", "#79c0ff")?
+            theme_pair("#a475f9", "#d2a8ff")?
+            theme_pair("#3192aa", "#56d4dd")?
+            theme_pair("#8c959f", "#ffffff")?
+        ]
+        ink = theme_pair("#24292f", "#e6edf3")?
+        faint = theme_pair("#6e7781", "#8b949e")?
+        style_scroll_bar(bar)
+        jump.high_priority = true
+        jump.touch_enabled = true
+        jump.set_theme_fill(theme_pair("#ffffff", "#30363d")?)
+        jump.radius = 16
+        jump.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        arrow.set_icon(image(embed_bytes("../../../../icons/arrow_down.svg"))?, theme_pair("#57606a", "#c9d1d9")?)
+        Ok
+    }
+
+    text_left = if prefix_width > 0 {
+        padding + prefix_width + prefix_gap
+    } else {
+        padding
+    }
+    text_width = max(1.0, bounds.width - text_left - padding - 8)
+    can_scroll = extent > bounds.height
+
+    get_line(index: I64) -> LogLine {
+        if source.is_empty {
+            return lines[index].clone()
+        }
+        fetch = source[0].clone()
+        fetch(index)
+    }
+
+    set_source(count: I64, fetch: I64 -> LogLine) {
+        source = [fetch]
+        reload(count)
+    }
+
+    reload(count: I64) {
+        clear_selection()
+        heights = []
+        tops = []
+        measured_rows = []
+        extent = padding * 2
+        counts = []
+        prefix_chars = 0
+        prefix_width = 0
+        laid_width = 0
+        indices = []
+        labels = []
+        prefixes = []
+        lines_added(count)
+    }
+
+    lines_added(count: I64) {
+        if count < counts.count {
+            reload(count)
+            return
+        }
+        for i = counts.count..count {
+            line = get_line(i)
+            counts.append(ansi_plain(line.text).count)
+            prefix = ansi_plain(line.prefix)
+            if prefix.count > prefix_chars {
+                prefix_chars = prefix.count
+                prefix_width = max(prefix_width, style.measure(prefix, 100000, size).width)
+                laid_width = 0
+            }
+        }
+        if bounds.width > 0 {
+            measure_lines()
+        }
+    }
+
+    line_at(y: F64) -> I64 {
+        low: I64 = 0
+        high = tops.count
+        while low < high {
+            mid = (low + high) / 2
+            if tops[mid] <= y {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        max(0, low - 1)
+    }
+
+    measure_lines {
+        first = line_at(-offset)
+        old = if tops.is_empty {
+            0.0
+        } else {
+            tops[first] + offset
+        }
+        rewrap = bounds.width != laid_width
+        if rewrap {
+            once = style.measure("MMMMMMMMMM", 100000, size)
+            twice = style.measure("MMMMMMMMMMMMMMMMMMMM", 100000, size)
+            pitch = once.height
+            advance = max(1.0, (twice.width - once.width) / 10)
+            margin = max(0.0, once.width - 10 * advance)
+            heights = []
+            measured_rows = []
+            tops = []
+            extent = padding * 2
+            laid_width = bounds.width
+        }
+        per_row = max(1.0, floor((text_width - margin) / advance))
+        for i = heights.count..counts.count {
+            height = max(1.0, ceil(F64(counts[i]) / per_row)) * pitch
+            tops.append(extent - padding)
+            heights.append(height)
+            measured_rows.append(false)
+            extent = F64(F32(extent - 2 * padding) + F32(height)) + 2 * padding
+        }
+        if rewrap {
+            place_lines()
+        }
+        if first < tops.count and not following {
+            offset = old - tops[first]
+        }
+        align_end()
+    }
+
+    align_end {
+        if following {
+            offset = min(0.0, bounds.height - extent)
+        } else {
+            offset = scroll_offset(offset, extent, bounds.height)
+        }
+    }
+
+    settle {
+        for pass = 0..4 {
+            first = line_at(-offset)
+            last = min(counts.count, line_at(bounds.height - offset) + 3)
+            changed = false
+            for i = first..last {
+                if not measured_rows[i] {
+                    line = get_line(i)
+                    height = max(pitch, style.measure(ansi_plain(line.text), text_width, size).height)
+                    measured_rows[i] = true
+                    if abs(height - heights[i]) > 0.01 {
+                        heights[i] = height
+                        changed = true
+                    }
+                }
+            }
+            if not changed {
+                break
+            }
+            y = tops[first]
+            for i = first..heights.count {
+                tops[i] = y
+                y = F64(F32(y - padding) + F32(heights[i])) + padding
+            }
+            extent = y + padding
+            align_end()
+        }
+    }
+
+    wheel_by(dx: F64, dy: F64) {
+        offset = scroll_offset(offset + dy, extent, bounds.height)
+        following = extent + offset <= bounds.height + 1
+    }
+
+    jump_tapped {
+        following = true
+        align_end()
+    }
+
+    arrange {
+        if bounds.width <= 0 or bounds.height <= 0 {
+            return
+        }
+        if laid_width != bounds.width or heights.count != counts.count {
+            measure_lines()
+        }
+        align_end()
+        settle()
+        position_scroll_bar(bar, bounds, extent, offset, false, false)
+        jump.hidden = following
+        arrow.hidden = following
+        jump.bounds = rect(bounds.width - 44, bounds.height - 44, 32, 32)
+        arrow.bounds = rect(bounds.width - 37, bounds.height - 37, 18, 18)
+        place_lines()
+    }
+
+    place_lines {
+        slot: I64 = 0
+        extra: I64 = 2
+        for i = line_at(-offset)..tops.count {
+            y = tops[i] + offset
+            if y >= bounds.height {
+                if extra == 0 {
+                    break
+                }
+                extra = extra - 1
+            }
+            if slot == labels.count {
+                labels.append(log_label(style, size, ink))
+                prefixes.append(log_label(style, size, faint))
+                prefixes[slot].style.multiline = false
+                prefixes[slot].clips = false
+                indices.append(-1)
+            }
+            if indices[slot] != i {
+                line = get_line(i)
+                indices[slot] = i
+                prefixes[slot].hidden = line.prefix.is_empty
+                ansi_label(prefixes[slot], line.prefix, faint, paper, palette)
+                ansi_label(labels[slot], line.text, ink, paper, palette)
+            }
+            prefixes[slot].bounds = rect(padding, y, prefix_width, heights[i])
+            labels[slot].bounds = rect(text_left, y, text_width, heights[i])
+            show_selection(slot)
+            slot++
+        }
+        while labels.count > slot {
+            labels.remove(labels.count - 1)
+            prefixes.remove(prefixes.count - 1)
+            indices.remove(indices.count - 1)
+        }
+    }
+}

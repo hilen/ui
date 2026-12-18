@@ -1,0 +1,37 @@
+import std.math
+
+StickView: View {
+    base: ImageView
+    knob: ImageView
+    direction: Point = Point {}
+    dragging: Bool = false
+    keep_position: Bool = false
+}
+
+StickView {
+    setup {
+        touch_enabled = true
+        clips = false
+        base.place.all_sides(0)
+    }
+
+    drag_value(point: Point) -> Point {
+        dx = F32(point.x - bounds.width / 2)
+        dy = F32(point.y - bounds.height / 2)
+        length = F32(sqrt(F64(dx * dx + dy * dy)))
+        limit = F32(bounds.height / 2)
+        if length > 0 and length >= limit {
+            ratio = limit / length
+            dx = dx * ratio
+            dy = dy * ratio
+        }
+        direction = Point { x: F64(dx) y: F64(dy) }
+        Point { x: F64(dx * F32(0.1)) y: F64(dy * F32(0.1)) }
+    }
+
+    arrange {
+        w = bounds.width / 2
+        h = bounds.height / 2
+        knob.bounds = rect(w / 2 + direction.x, h / 2 + direction.y, w, h)
+    }
+}

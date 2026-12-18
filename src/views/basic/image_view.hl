@@ -1,0 +1,7 @@
+ImageView: View {}
+
+ImageView {
+    set_cut(axis: CutAxis, start: F64, end: F64) {
+        image_cut = Some(ImageCut { axis: axis start: start end: end })
+    }
+}

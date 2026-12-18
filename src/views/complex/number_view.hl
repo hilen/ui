@@ -1,0 +1,92 @@
+NumberStyle {
+    up: Text
+    down: Text
+    ink: Rgb
+    size: F64
+    ramp: Gradient
+    radius: F64
+}
+
+NumberView: View {
+    value: F64 = 1
+    step: F64 = 1
+    minimum: F64 = -3.40282347e38
+    maximum: F64 = 3.40282347e38
+    up: Label
+    down: Label
+    separator: Container
+    shown: Label
+}
+
+NumberView {
+    setup {
+        touch_enabled = true
+        up.style = Typography {}
+        down.style = Typography {}
+        shown.style = Typography { alignment: TextAlignment.Left inset: 12 }
+        shown.hidden = true
+        separator.set_color(color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+    }
+
+    apply_style(style: NumberStyle) {
+        up.set_text(style.up)
+        down.set_text(style.down)
+        up.size = style.size
+        down.size = style.size
+        up.set_text_color(style.ink)
+        down.set_text_color(style.ink)
+        set_gradient(style.ramp)
+        radius = style.radius
+    }
+
+    set_chevrons -> Result {
+        up.set_image(image(embed_bytes("../../../icons/chevron_up.svg"))?)
+        down.set_image(image(embed_bytes("../../../icons/chevron_down.svg"))?)
+        Ok
+    }
+
+    set_bevel(light: Color, dark: Color) {
+        mid = color((light.r + dark.r) / 2, (light.g + dark.g) / 2, (light.b + dark.b) / 2)
+        up.set_gradient(Gradient { start: light end: mid })
+        down.set_gradient(Gradient { start: mid end: dark })
+    }
+
+    set_min(low: F64) {
+        minimum = low
+        set_value(low)
+    }
+
+    set_value(number: F64) {
+        value = number
+        if value < minimum {
+            value = minimum
+        }
+        if value > maximum {
+            value = maximum
+        }
+        if value > -9.0e18 and value < 9.0e18 and F64(I64(value)) == value {
+            shown.set_text("{I64(value)}")
+        } else {
+            shown.set_text("{value}")
+        }
+    }
+
+    toggle_on_tap -> F64 {
+        if pointer_position.y < bounds.height / 2 {
+            set_value(value + step)
+        } else {
+            set_value(value - step)
+        }
+        value
+    }
+
+    arrange {
+        width = if shown.hidden { bounds.width } else { 28.0 }
+        x = bounds.width - width
+        half = bounds.height / 2
+        up.bounds = rect(x, 0, width, half)
+        down.bounds = rect(x, half, width, half)
+        separator.bounds = rect(x + width * 0.125, half - 1, width * 0.75, 2)
+        shown.bounds = rect(0, 0, x, bounds.height)
+    }
+}

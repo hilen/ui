@@ -1,0 +1,7 @@
+DialogStyle {
+    background: ThemeColor
+    ink: ThemeColor
+    edge: ThemeColor
+    button: ThemeColor
+    destructive: ThemeColor
+}

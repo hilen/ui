@@ -1,0 +1,26 @@
+PointView: View {
+    x: NumberView
+    y: NumberView
+    multiplier: F64 = 1
+    actions: [Point -> Bool] = []
+}
+
+PointView {
+    point = Point { x: x.value y: y.value }
+
+    arrange {
+        width = (bounds.width - 30) / 2
+        x.bounds = rect(10, 10, width, bounds.height - 20)
+        y.bounds = rect(20 + width, 10, width, bounds.height - 20)
+    }
+
+    changed {
+        value = Point { x: x.value * multiplier y: y.value * multiplier }
+        for callback in actions {
+            callback(value)
+        }
+    }
+
+    x_changed(value: F64) { changed() }
+    y_changed(value: F64) { changed() }
+}

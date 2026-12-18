@@ -1,0 +1,60 @@
+ScrimView: View {
+    palette: DialogStyle? = None
+    alert: Alert
+}
+
+ScrimView {
+    setup {
+        hidden = true
+        modal = true
+        touch_enabled = true
+        place.all_sides(0)
+        set_color(color(0, 0, 0).with_alpha(0.25))
+    }
+
+    present(message: Text, ask: Bool) -> Result {
+        alert.prepare(message, ask)?
+        palette {
+            Some(style) {
+                alert.set_theme_fill(style.background)
+                alert.scroll.label.set_theme_ink(style.ink)
+                alert.separator.set_theme_fill(style.edge)
+                alert.button_separator.set_theme_fill(style.edge)
+                alert.ok_button.style.theme_ink = Some(style.button)
+                alert.cancel_button.style.theme_ink = Some(style.button)
+            }
+            None {}
+        }
+        hidden = false
+        Ok
+    }
+
+    arrange {
+        if alert.hidden {
+            hidden = true
+            return
+        }
+        alert.fit(bounds.height)
+        alert.bounds = alert.view_frame(bounds.width, bounds.height)
+    }
+
+    modal_closed -> Bool { alert.hidden }
+
+    dismiss {
+        alert.cancel_button_tapped()
+        hidden = true
+    }
+
+    ask(message: Text, cancel: Text, accept: Text, destructive: Bool) -> Result {
+        present(message, true)?
+        alert.ok_button.set_text(accept)
+        alert.cancel_button.set_text(cancel)
+        if destructive {
+            palette {
+                Some(style) { alert.ok_button.style.theme_ink = Some(style.destructive) }
+                None { alert.ok_button.style.theme_ink = Some(fixed_color(hex("#ff3b30")?)) }
+            }
+        }
+        Ok
+    }
+}

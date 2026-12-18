@@ -1,0 +1,39 @@
+SplitHandle: View {
+    line: Container
+    vertical_motion: Bool = false
+    dragging: Bool = false
+    start: F64 = 0
+    idle: Color = Color {}
+    active: Color = color(0, 218.0 / 255, 1)
+}
+
+SplitHandle {
+    setup {
+        touch_enabled = true
+        high_priority = true
+        hover.set_cursor(Column)
+    }
+
+    lay_flat {
+        vertical_motion = true
+        hover.set_cursor(Row)
+    }
+
+    drag_value(point: Point) -> F64 {
+        coordinate = if vertical_motion { bounds.top + point.y } else { bounds.left + point.x }
+        if not dragging {
+            start = coordinate
+            dragging = true
+        }
+        coordinate - start
+    }
+
+    arrange {
+        line.set_color(if dragging or hover.inside { active } else { idle })
+        if vertical_motion {
+            line.bounds = rect(0, bounds.height / 2 - 1, bounds.width, 2)
+        } else {
+            line.bounds = rect(bounds.width / 2 - 1, 0, 2, bounds.height)
+        }
+    }
+}

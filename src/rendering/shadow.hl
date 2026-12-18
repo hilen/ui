@@ -1,0 +1,6 @@
+Shadow {
+    x: F64 = 0
+    y: F64 = 0
+    radius: F64 = 0
+    tint: Color = Color {}
+}
