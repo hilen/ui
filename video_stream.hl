@@ -1,0 +1,126 @@
+import std.math
+import std.file
+import std.process
+import std.thread
+import std.text
+
+VideoTransfer {
+    url: Text
+    headers: [Text]
+    path: Text
+    process: Child
+    size: I64 = 0
+    decoded: I64 = 0
+    updated: F64 = 0
+    available: F64 = 0
+    complete: Bool = false
+    decoding: [Thread<Result<VideoClip>>] = []
+    last: Bool = false
+}
+
+start_transfer(url: Text, headers: [Text]) -> Result<VideoTransfer> {
+    fields = ""
+    for field in headers {
+        if field.contains("\n") or field.contains(letter(13)) or not field.contains(":") {
+            return Err("invalid video header")
+        }
+        fields += field + "\n"
+    }
+    file = temp_path(false)?
+    args = ["-q" "--silent" "--fail" "--max-time" "30" "--proto" "=http,https" "--globoff" "--no-buffer" "--header" "@-" "--output" file.clone() "--" url.clone()]
+    child = start_process("/usr/bin/curl", args)?
+    if not fields.is_empty { child.write(fields.bytes).join? }
+    child.close_input()
+    Ok(VideoTransfer { url: url headers: headers path: file process: child })
+}
+
+VideoTransfer {
+    poll(track: I32) -> Result<VideoClip?> {
+        if complete { return Ok(None) }
+        status = process.poll?
+        status {
+            Some(code) {
+                if code != 0 { return Err("video download exited with {code}") }
+            }
+            None {}
+        }
+        length = file_info(path)?.size
+        if length != size {
+            updated = monotonic
+            size = length
+        }
+        if not decoding.is_empty {
+            if not decoding[0].finished { return Ok(None) }
+            decoded_clip = decoding[0].join
+            decoding = []
+            decoded_clip {
+                Ok(clip) {
+                    available = F64(clip.count) / clip.frame_rate
+                    complete = last
+                    return Ok(Some(clip))
+                }
+                Err(message) {
+                    if last { return Err(message) }
+                }
+            }
+        }
+        if status != None or (size > decoded and monotonic - updated > 0.1) {
+            decoded = size
+            last = status != None
+            request = TrackRequest { path: path.clone() track: track }
+            decoding = [Thread.spawn(request, open_track)]
+        }
+        Ok(None)
+    }
+
+    close -> Result {
+        if process.poll? == None {
+            process.terminate?
+            code = process.wait.join?
+        }
+        if file_exists(path) { remove_file(path)? }
+        Ok
+    }
+}
+
+VideoView {
+    stream(url: Text, headers: [Text]) -> Result {
+        close_stream?
+        position = 0
+        pieces = []
+        transition(VideoState.Loading)
+        transfers.append(start_transfer(url, headers)?)
+        Ok
+    }
+
+    close_stream -> Result {
+        for i = 0..transfers.count { transfers[i].close? }
+        transfers = []
+        Ok
+    }
+
+    pump_stream -> Result {
+        if transfers.is_empty or transfers[0].complete { return Ok }
+        next = transfers[0].poll(tracks.selected)?
+        next {
+            Some(clip) {
+                duration = clip.duration
+                if pieces.is_empty and clip.audio_frames > 0 { tracks.read(clip.path)? }
+                pieces = [VideoPiece { clip: clip start: 0 end: duration }]
+                displayed_piece = -1
+                if state == VideoState.Loading { transition(VideoState.Paused) }
+                if state == VideoState.Buffering and position < transfers[0].available {
+                    previous_time = frame_seconds
+                    transition(VideoState.Playing)
+                }
+                if state == VideoState.Playing { start_audio() }
+            }
+            None {}
+        }
+        Ok
+    }
+
+    buffering -> Bool {
+        not transfers.is_empty and not transfers[0].complete and position >= transfers[0].available
+    }
+}

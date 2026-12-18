@@ -1,0 +1,9 @@
+## Exponents
+
+Cardano solved $x^{3} = 15x + 4$ in 1545. De Moivre found $(\cos a + i\sin a)^{n} = \cos(na) + i\sin(na)$.
+
+$$x = \frac{-b \pm \sqrt{b^{2} - 4ac}}{2a}$$
+
+Wallis wrote $x^{-n} = \frac{1}{x^{n}}$ and $x^{1/n} = \sqrt[n]{x}$, and $\frac{a}$ is broken.
+
+$$\sum_{n=1}^{\infty} \frac{1}{n^{2}} = \frac{\pi^{2}}{6} \qquad \int_{0}^{1} x^{2}\,dx = \frac{1}{3}$$

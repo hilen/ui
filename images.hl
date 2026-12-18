@@ -4,6 +4,7 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_image_raw(bytes: [U8], w: I32, h: I32) -> ImageHandle?
     hl_render_frame(advance: Bool) -> I64
     hl_image_cached(image: ImageHandle, w: I32, h: I32) -> Bool
+    hl_image_set_svg(handle: ImageHandle, bytes: [U8]) -> Bool
     hl_image_retain ImageHandle
     hl_image_drop ImageHandle
     hl_image_dimension(image: ImageHandle, vertical: Bool) -> I32
@@ -128,3 +129,31 @@ NineSegment {
 render_frame -> I64 = hl_render_frame(false)
 
 begin_frame -> I64 = hl_render_frame(true)
+
+IconStore {
+    names: [Text] = []
+    images: [Image] = []
+}
+
+IconStore {
+    request(name: Text) -> Result<Image> {
+        for i = 0..names.count {
+            if names[i] == name {
+                return Ok(images[i].clone())
+            }
+        }
+        clear: [U8] = [0 0 0 0]
+        pending = raw_image(clear, 1, 1)?
+        names.append(name)
+        images.append(pending.clone())
+        Ok(pending)
+    }
+
+    store(name: Text, bytes: [U8]) -> Result {
+        icon = request(name.clone())?
+        if not hl_image_set_svg(icon.handle, bytes) {
+            return Err("cannot decode icon {name}")
+        }
+        Ok
+    }
+}

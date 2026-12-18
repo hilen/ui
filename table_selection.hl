@@ -1,0 +1,227 @@
+import std.math
+import std.text
+
+TableSelection {
+    enabled: Bool = false
+    tracking: Bool = false
+    by_word: Bool = false
+    moved: Bool = false
+    menu: Bool = false
+    from: LogPosition = LogPosition {}
+    to: LogPosition = LogPosition {}
+    finger: Point = Point {}
+    last: F64 = 0
+}
+
+TableSelection {
+    start -> LogPosition = if from.before(to) { from } else { to }
+    end -> LogPosition = if from.before(to) { to } else { from }
+}
+
+TableView {
+    set_text_selectable(value: Bool) -> Result {
+        selection = TableSelection { enabled: value }
+        readers = []
+        if value {
+            reader = create<MarkdownView>()?
+            reader.set_selectable(true)
+            reader.hidden = true
+            readers.append(reader)
+        }
+        Ok
+    }
+
+    text_row(index: I64) -> TableRow {
+        if not sources.is_empty {
+            make = sources[0].clone()
+            return make(index, columns)
+        }
+        if not items.is_empty and not loaded[index] {
+            build = items[index].build.clone()
+            return build(index, rows[index].height)
+        }
+        rows[index].clone()
+    }
+
+    row_text(index: I64) -> Text {
+        row = text_row(index)
+        if not row.markdown { return row.title.clone() }
+        readers[0].set_text(row.title)
+        h = readers[0].height_for_width(max(40.0, cell_width))
+        readers[0].plain.clone()
+    }
+
+    selected_text -> Text {
+        start = selection.start
+        end = selection.end
+        if start.index < 0 or end.index >= row_count or not start.before(end) { return "" }
+        parts: [Text] = []
+        for i = start.index..end.index + 1 {
+            line = row_text(i)
+            first = if i == start.index { start.byte } else { 0 }
+            last = if i == end.index { min(end.byte, line.size) } else { line.size }
+            if last > first {
+                parts.append(line.part(first, last - 1).clone())
+            } else {
+                parts.append("")
+            }
+        }
+        parts.join("\n")
+    }
+
+    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+        if not selection.enabled or row_count == 0 { return false }
+        if key == "a" {
+            selection.from = LogPosition { index: 0 }
+            selection.to = LogPosition { index: row_count - 1 byte: row_text(row_count - 1).size }
+            return true
+        }
+        if key == "c" {
+            clipboard.value = selected_text
+            return not clipboard.value.is_empty
+        }
+        false
+    }
+
+    text_hit(point: Point) -> LogPosition {
+        local = Point { x: point.x y: max(1.0, min(point.y, bounds.height - 1)) }
+        index = index_at(local)
+        for i = 0..indices.count {
+            if indices[i] != index { continue }
+            box = visible[i].bounds
+            at = Point { x: local.x - box.left y: local.y - box.top }
+            byte = if visible[i].hidden { prose[i].text_position(at) } else { visible[i].byte_at(at) }
+            return LogPosition { index: index byte: byte }
+        }
+        LogPosition {}
+    }
+
+    follow_text {
+        hit = text_hit(selection.finger)
+        if hit.index < 0 { return }
+        if selection.by_word {
+            range = selection_around(row_text(hit.index), hit.byte, false)
+            hit.byte = if hit.before(selection.from) { range.first } else { range.last_byte }
+        }
+        selection.to = hit
+    }
+
+    select_gesture(action: PointerAction, point: Point) -> Bool {
+        if action == PointerAction.Tap and (selection.by_word or selection.moved) { return true }
+        if action == PointerAction.Began {
+            selection = TableSelection { enabled: true finger: point last: frame_seconds }
+            if not drag_enabled {
+                selection.tracking = true
+                selection.from = text_hit(point)
+                selection.to = selection.from
+            }
+        } else if action == PointerAction.Secondary and drag_enabled and held and not dragging {
+            hit = text_hit(point)
+            if hit.index >= 0 {
+                range = selection_around(row_text(hit.index), hit.byte, false)
+                selection.from = LogPosition { index: hit.index byte: range.first }
+                selection.to = LogPosition { index: hit.index byte: range.last_byte }
+                selection.tracking = true
+                selection.by_word = true
+                held = false
+            }
+        } else if selection.tracking and action == PointerAction.Moved {
+            selection.moved = true
+            selection.finger = point
+            follow_text()
+            return true
+        } else if selection.tracking and action == PointerAction.Ended {
+            selection.tracking = false
+            selection.menu = selection.by_word
+            selection.finger = point
+            if selection.moved { follow_text() }
+        }
+        false
+    }
+
+    scroll_selection {
+        passed = min(0.05, max(0.0, frame_seconds - selection.last))
+        selection.last = frame_seconds
+        top = 24 - selection.finger.y
+        bottom = selection.finger.y - bounds.height + 24
+        if top > 0 or bottom > 0 {
+            speed = min(2400.0, max(60.0, max(top, bottom) * 14))
+            scroll(if top > 0 { speed * passed } else { -speed * passed })
+        }
+    }
+
+    show_text(slot: I64, row: TableRow) {
+        if prose.count <= slot {
+            template = readers[0]
+            child = MarkdownView {
+                toast: Label { hidden: true }
+                ink: template.ink dim: template.dim link: template.link inline_code: template.inline_code
+                code_fill: template.code_fill table_head: template.table_head line_color: template.line_color
+                palette: template.palette.clone() selectable: true
+            }
+            prose.append(child)
+            annotations.append(Label { size: 14 })
+        }
+        box = visible[slot].bounds
+        box.height += row.inset_y
+        visible[slot].bounds = box
+        visible[slot].style.alignment = TextAlignment.Left
+        visible[slot].style.top = true
+        visible[slot].hidden = row.markdown
+        prose[slot].hidden = not row.markdown
+        if row.markdown {
+            prose[slot].bounds = box
+            if prose[slot].original_text != row.title { prose[slot].set_text(row.title.clone()) }
+            h = prose[slot].height_for_width(box.width)
+        }
+        annotations[slot].hidden = row.annotation.is_empty
+        if not row.annotation.is_empty {
+            annotations[slot].set_text(row.annotation.clone())
+            annotations[slot].style.alignment = TextAlignment.Right
+            annotations[slot].style.top = true
+            annotations[slot].set_text_color(row.annotation_ink)
+            annotations[slot].bounds = rect(0, box.top + row.annotation_top - row.inset_y, row.annotation_width, row.annotation_height)
+        }
+    }
+
+    paint_text_selection {
+        first = selection.start
+        last = selection.end
+        for i = 0..indices.count {
+            index = indices[i]
+            length = if visible[i].hidden { prose[i].plain.size } else { visible[i].title.size }
+            a = if first.index == index { first.byte } else { 0 }
+            b = if last.index == index { last.byte } else { length }
+            if index < first.index or index > last.index { b = a }
+            if visible[i].hidden {
+                prose[i].anchor = a
+                prose[i].caret = b
+                prose[i].selection_continues = index >= first.index and index < last.index
+                prose[i].paint_range()
+            } else {
+                visible[i].identity.range.continues = index < last.index
+                log_range(visible[i], a, b)
+            }
+        }
+    }
+}
+
+TableView {
+    show_selection_menu(menu: ContextMenu) {
+        if selection.menu {
+            selection.menu = false
+            menu.keeps_selection = true
+            menu.panel.keeps_selection = true
+            menu.show([
+                MenuItem { title: "Copy" enabled: not selected_text.is_empty }
+                MenuItem { title: "Select All" }
+            ], Point { x: bounds.left + selection.finger.x y: bounds.top + selection.finger.y })
+        }
+    }
+
+    handle_selection_menu(menu: ContextMenu, clipboard: TextClipboard) {
+        action = menu.picked.try_receive.value_or("")
+        if action == "Copy" { clipboard_key("c", clipboard); }
+        if action == "Select All" { clipboard_key("a", clipboard); }
+    }
+}

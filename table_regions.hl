@@ -1,0 +1,54 @@
+TableRegion {
+    left: F64
+    width: F64
+    top: F64 = 0
+    bottom: F64 = 0
+    content_width: F64 = 0
+    title: Text
+    size: F64
+    background: Color
+    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    radius: F64 = 0
+}
+
+TableRegionView: View {
+    label: Label
+    row: I64 = 0
+    column: I64 = 0
+}
+
+TableRegionView {
+    contains_visible(point: Point) -> Bool {
+        bounds.contains(point.x, point.y) and label.bounds.contains(point.x - bounds.left, point.y - bounds.top)
+    }
+
+    content_left = bounds.left + label.bounds.left
+}
+
+TableView {
+    position_regions(index: I64, box: Frame, first: I64) -> I64 {
+        slot = first
+        for i = 0..rows[index].regions.count {
+            region = rows[index].regions[i].clone()
+            if slot == regions.count {
+                regions.append(TableRegionView { label: Label { style: Typography {} } })
+            }
+            regions[slot].row = index
+            regions[slot].column = i
+            h = box.height - region.top - region.bottom
+            regions[slot].bounds = rect(box.left + region.left, box.top + region.top, region.width, h)
+            sliding = region.content_width > 0
+            x = if sliding { offset_x } else { 0.0 }
+            w = if sliding { region.content_width } else { region.width }
+            regions[slot].label.place.frame(x, 0, w, h)
+            regions[slot].label.style.alignment = if sliding { TextAlignment.Left } else { TextAlignment.Center }
+            regions[slot].label.set_text(region.title.clone())
+            regions[slot].label.set_text_color(region.ink)
+            regions[slot].label.set_color(region.background)
+            regions[slot].label.size = region.size
+            regions[slot].label.radius = region.radius
+            slot++
+        }
+        slot
+    }
+}

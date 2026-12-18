@@ -1,0 +1,80 @@
+import std.thread
+
+StickImages: ui.View {
+    plain_title: ui.Label
+    plain: ui.StickView
+    own_title: ui.Label
+    own: ui.StickView
+}
+
+test stick_images {
+    scene = ui.new_test<StickImages>("stick_images", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.plain_title.style = ui.Typography {}
+    scene.root.plain_title.size = 32
+    scene.root.plain_title.place.frame(20, 40, 280, 40)
+    scene.root.plain_title.set_text("default stick")
+    scene.root.plain.place.frame(60, 100, 200, 200)
+    scene.root.own_title.style = ui.Typography {}
+    scene.root.own_title.size = 32
+    scene.root.own_title.place.frame(300, 40, 280, 40)
+    scene.root.own_title.set_text("own ring and knob")
+    scene.root.own.place.frame(340, 100, 200, 200)
+    scene.root.own.base.set_image(ui.image(embed_bytes("stick_ring.svg"))?)
+    scene.root.own.knob.set_image(ui.image(embed_bytes("stick_knob.svg"))?)
+    scene.check_pixels(embed_text("probes/stick_images-01.txt"))?
+    scene.inject_touches(embed_text("touches/stick_images-01.txt"))?
+    scene.check_pixels(embed_text("probes/stick_images-02.txt"))?
+    scene.inject_touches("500 200 e")?
+}
+
+StickExample: ui.View {
+    stick: ui.StickView
+    dx: F32 = 0
+    dy: F32 = 0
+}
+
+StickExample {
+    setup { stick.place.frame(50, 50, 280, 280) }
+
+    stick_changed(value: ui.Point) {
+        dx += F32(value.x)
+        dy += F32(value.y)
+    }
+}
+
+test stick_view_test {
+    scene = ui.new_test<StickExample>("stick_view_test", 600, 600, 1)?
+    scene.inject_touches(embed_text("touches/stick_view_test-01.txt"))?
+    expect(scene.root.dx == F32(-0.08444512))
+    expect(scene.root.dy == F32(49.880524))
+}
+
+PointExample: ui.View {
+    control: ui.PointView
+    label: ui.Label
+}
+
+test point_test_view {
+    scene = ui.new_test<PointExample>("point_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.control.place.frame(100, 100, 200, 200)
+    scene.root.label.place.frame(195, 545, 400, 50)
+    points: Channel<ui.Point> = Channel.new
+    events = points.clone()
+    scene.root.control.actions.append(events.send(a))
+    scene.inject_touches(embed_text("touches/point_test_view-01.txt"))?
+    total = ui.Point {}
+    while true {
+        points.try_receive {
+            Some(p) {
+                total.x += p.x
+                total.y += p.y
+                scene.root.label.set_text("{p.x}, {p.y}")
+            }
+            None { break }
+        }
+    }
+    expect(scene.root.control.point.x == 16 and scene.root.control.point.y == -7)
+    expect(total.x == 143 and total.y == -133)
+}

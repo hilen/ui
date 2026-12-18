@@ -1,0 +1,281 @@
+import std.math
+import std.thread
+
+number_page(index: I64) -> ui.Page {
+    colors = [ui.color(0.20, 0.47, 0.96) ui.color(0.95, 0.45, 0.20) ui.color(0.18, 0.70, 0.42) ui.color(0.62, 0.33, 0.85) ui.color(0.90, 0.25, 0.40)]
+    page = ui.Page {}
+    page.set_color(colors[index - 1])
+    label = ui.Label {}
+    label.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+    label.set_text("Page {index}")
+    label.size = 44
+    label.place.all_sides(0)
+    page.labels.append(label)
+    page
+}
+
+Pages: ui.View {
+    pager: ui.PageView
+    wills: Channel<I64> = Channel.new
+    turns: Channel<ui.PageTurn> = Channel.new
+    made: Channel<I64> = Channel.new
+    dropped: Channel<I64> = Channel.new
+}
+
+Pages {
+    setup {
+        set_color(ui.color(0.1, 0.1, 0.12))
+        pager.place.frame(0, 0, 400, 300)
+        pager.set_source(5, number_page(a))
+        ahead = wills.clone()
+        done = turns.clone()
+        added = made.clone()
+        gone = dropped.clone()
+        pager.will_turn.append(ahead.send(a))
+        pager.turned.append(done.send(a))
+        pager.made.append(added.send(a))
+        pager.dropped.append(gone.send(a))
+        pager.set_page(1)
+    }
+
+    progress = F64(pager.current - 1) * 400 - pager.offset
+
+    expect_turn(index: I64, complete: Bool) {
+        turn = turns.try_receive.value_or(ui.PageTurn { index: 0 completed: false })
+        expect(turn.index == index and turn.completed == complete)
+    }
+
+    no_turns {
+        turn = turns.try_receive.value_or(ui.PageTurn { index: 0 completed: false })
+        expect(turn.index == 0)
+    }
+}
+
+page_touch(scene: T, x: F64, y: F64, phase: Text) -> Result {
+    scene.inject_touches("{x} {y} {phase}")?
+    scene.next_frame?
+    Ok
+}
+
+page_slide(scene: T, y: F64, start: F64, end: F64, step: F64) -> Result {
+    x = start
+    while abs(x - end) > 0.01 {
+        if end > x {
+            x = min(end, x + step)
+        } else {
+            x = max(end, x - step)
+        }
+        page_touch(scene, x, y, "m")?
+    }
+    Ok
+}
+
+slow_turn(scene: T) -> Result {
+    page_touch(scene, 330, 150, "b")?
+    page_slide(scene, 150, 330, 90, 8)?
+    scene.step_frames(5)?
+    page_touch(scene, 90, 150, "e")?
+    scene.step_frames(70)
+}
+
+page_flick(scene: T, start: F64, end: F64, step: F64) -> Result {
+    page_touch(scene, start, 150, "b")?
+    page_slide(scene, 150, start, end, step)?
+    page_touch(scene, end, 150, "e")
+}
+
+test page_view_drag {
+    scene = ui.new_test<Pages>("page_view_drag", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    page_touch(scene, 300, 150, "b")?
+    page_slide(scene, 150, 300, 200, 8)?
+    expect(abs(scene.root.pager.offset + 84) < 0.01)
+    expect(scene.root.wills.try_receive.value_or(0) == 2)
+    expect(scene.root.wills.try_receive.value_or(0) == 0)
+    scene.check_pixels(embed_text("probes/page_view_drag-01.txt"))?
+    scene.step_frames(5)?
+    page_touch(scene, 200, 150, "e")?
+    scene.step_frames(70)?
+    expect(scene.root.pager.offset == 0 and scene.root.pager.current == 1)
+    scene.root.expect_turn(1, false)
+    scene.root.no_turns()
+    scene.check_pixels(embed_text("probes/page_view_drag-02.txt"))?
+}
+
+test page_view_turn {
+    scene = ui.new_test<Pages>("page_view_turn", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    slow_turn(scene)?
+    expect(scene.root.pager.current == 2)
+    scene.check_pixels(embed_text("probes/page_view_turn-01.txt"))?
+    page_flick(scene, 300, 260, 8)?
+    scene.step_frames(70)?
+    expect(scene.root.pager.current == 3)
+    page_flick(scene, 300, 260, 4)?
+    scene.step_frames(70)?
+    expect(scene.root.pager.current == 3)
+    scene.root.expect_turn(2, true)
+    scene.root.expect_turn(3, true)
+    scene.root.expect_turn(3, false)
+    scene.root.no_turns()
+}
+
+test page_view_wheel {
+    scene = ui.new_test<Pages>("page_view_wheel", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.inject_touches("200 150 b\n200 150 e")?
+    scene.next_frame?
+    for i = 0..20 {
+        scene.inject_wheel(-12, 0)
+        scene.next_frame?
+    }
+    expect(abs(scene.root.progress - 240) < 0.01)
+    scene.step_frames(70)?
+    expect(scene.root.pager.current == 2)
+    expect(scene.root.pager.offset == 0)
+}
+
+test page_view_rubber {
+    scene = ui.new_test<Pages>("page_view_rubber", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    page_touch(scene, 100, 150, "b")?
+    page_slide(scene, 150, 100, 300, 8)?
+    pull = (1 - 1 / (184 * 0.55 / 400 + 1)) * 400
+    expect(abs(scene.root.pager.offset - pull) < 0.01)
+    scene.step_frames(5)?
+    page_touch(scene, 300, 150, "e")?
+    scene.step_frames(70)?
+    expect(scene.root.pager.offset == 0)
+    scene.root.pager.set_page(5)
+    scene.next_frame?
+    page_touch(scene, 300, 150, "b")?
+    page_slide(scene, 150, 300, 100, 8)?
+    expect(abs(scene.root.pager.offset + pull) < 0.01)
+    scene.step_frames(5)?
+    page_touch(scene, 100, 150, "e")?
+    scene.step_frames(70)?
+    expect(scene.root.wills.try_receive.value_or(0) == 0)
+    scene.root.no_turns()
+}
+
+test page_view_catch {
+    scene = ui.new_test<Pages>("page_view_catch", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    page_flick(scene, 300, 260, 8)?
+    scene.step_frames(6)?
+    gliding = scene.root.progress
+    expect(gliding > 24 and gliding < 400)
+    page_touch(scene, 200, 150, "b")?
+    scene.step_frames(10)?
+    held = scene.root.progress
+    expect(abs(held - gliding) < 1)
+    page_touch(scene, 200, 150, "e")?
+    scene.step_frames(70)?
+    nearest: I64 = if held > 200 { 2 } else { 1 }
+    expect(scene.root.pager.current == nearest and scene.root.pager.offset == 0)
+}
+
+test page_view_fast_swipes {
+    scene = ui.new_test<Pages>("page_view_fast_swipes", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    for i = 0..3 {
+        page_flick(scene, 300, 200, 16)?
+        scene.step_frames(12)?
+        expect(abs(scene.root.pager.offset) < 200)
+    }
+    expect(scene.root.pager.current == 4)
+    scene.check_pixels(embed_text("probes/page_view_fast_swipes-01.txt"))?
+    scene.step_frames(70)?
+    expect(scene.root.pager.current == 4 and scene.root.pager.offset == 0)
+    for i = 2..5 {
+        expect(scene.root.wills.try_receive.value_or(0) == i)
+    }
+    expect(scene.root.wills.try_receive.value_or(0) == 0)
+    scene.root.expect_turn(4, true)
+    scene.root.no_turns()
+    page_flick(scene, 300, 200, 16)?
+    scene.step_frames(4)?
+    page_flick(scene, 100, 140, 8)?
+    scene.step_frames(70)?
+    expect(scene.root.pager.current == 4)
+}
+
+test page_view_turn_to {
+    scene = ui.new_test<Pages>("page_view_turn_to", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    ui.layout(scene.root, 600, 600)
+    scene.root.pager.turn_to(3, true)
+    scene.step_frames(8)?
+    moved = scene.root.progress
+    toward = if scene.root.pager.current == 3 { moved - 400 } else { moved }
+    expect(toward > 0 and toward < 400)
+    expect(scene.root.wills.try_receive.value_or(0) == 3)
+    expect(scene.root.wills.try_receive.value_or(0) == 0)
+    scene.check_pixels(embed_text("probes/page_view_turn_to-01.txt"))?
+    scene.step_frames(70)?
+    expect(scene.root.pager.current == 3)
+    scene.root.expect_turn(3, true)
+    scene.root.no_turns()
+    scene.root.pager.set_page(5)
+    scene.next_frame?
+    expect(scene.root.pager.current == 5 and scene.root.pager.offset == 0)
+    scene.root.no_turns()
+}
+
+test page_view_lifecycle {
+    scene = ui.new_test<Pages>("page_view_lifecycle", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    expect(scene.root.made.try_receive.value_or(0) == 1)
+    expect(scene.root.made.try_receive.value_or(0) == 0 and scene.root.dropped.try_receive.value_or(0) == 0)
+    slow_turn(scene)?
+    expect(scene.root.made.try_receive.value_or(0) == 2)
+    expect(scene.root.dropped.try_receive.value_or(0) == 1)
+    scene.root.pager.set_page(2)
+    scene.next_frame?
+    expect(scene.root.made.try_receive.value_or(0) == 0 and scene.root.dropped.try_receive.value_or(0) == 0)
+    scene.root.pager.set_page(4)
+    scene.next_frame?
+    expect(scene.root.made.try_receive.value_or(0) == 4)
+    expect(scene.root.dropped.try_receive.value_or(0) == 2)
+    scene.root.pager.clear()
+    scene.next_frame?
+    expect(scene.root.pager.current == 0)
+    expect(scene.root.dropped.try_receive.value_or(0) == 4)
+    expect(scene.root.dropped.try_receive.value_or(0) == 0)
+}
+
+PageButtons: ui.View {
+    pager: ui.PageView
+    taps: Atomic<I64> = Atomic.new(0)
+}
+
+button_page(count: Atomic<I64>) -> ui.Page {
+    page = ui.Page {}
+    page.set_color(ui.color(0.2, 0.47, 0.96))
+    button = ui.Button {}
+    button.set_text("tap")
+    button.set_color(ui.color(1, 0.9, 0.5))
+    button.place.frame(100, 50, 200, 80)
+    button.on_tap(count.add(1) >= 0)
+    page.buttons.append(button)
+    page
+}
+
+test page_view_taps {
+    scene = ui.new_test<PageButtons>("page_view_taps", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.pager.place.frame(0, 0, 400, 300)
+    taps = scene.root.taps.clone()
+    scene.root.pager.set_source(2, button_page(taps.clone()))
+    scene.root.pager.set_page(1)
+    page_touch(scene, 200, 90, "b")?
+    page_touch(scene, 200, 90, "e")?
+    expect(scene.root.taps.load == 1)
+    page_touch(scene, 200, 160, "b")?
+    for i = 1..6 {
+        page_slide(scene, 160 + F64(i) * 8, 200, 206, 6)?
+    }
+    page_touch(scene, 206, 200, "e")?
+    scene.step_frames(30)?
+    expect(scene.root.pager.offset == 0 and scene.root.pager.current == 1)
+}

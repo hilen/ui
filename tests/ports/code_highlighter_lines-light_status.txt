@@ -1,0 +1,2 @@
+light theme. In the first diff the 3 comment lines are all gray.
+In the second one the line `let total` is colored as code.

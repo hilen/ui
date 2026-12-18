@@ -1,0 +1,96 @@
+import std.thread
+import std.system
+import std.math
+
+ThumbnailPage: ui.View {
+    title: ui.Label
+    colors_note: ui.Label
+    colors: [ui.ImageView] = []
+    ramp_note: ui.Label
+    ramp: [ui.ImageView] = []
+    status: ui.Label
+}
+
+ThumbnailPage {
+    setup {
+        movie_note(title, 50, "pictures of a video with no video view")
+        movie_note(colors_note, 90, "colors.mp4 at 0.2, 1.2, 2.2, 3.2 s: red, green, blue, yellow")
+        movie_note(ramp_note, 280, "ramp.mp4 frames 0, 20, 40, 59: black to light gray")
+        movie_note(status, 420, "colors: not open, 0 pictures\nramp: not open, 0 pictures")
+        status.style.multiline = true
+        status.place.height = 70
+        for i = 0..4 {
+            first = ui.ImageView {}
+            first.place.frame(20 + 140 * F64(i), 130, 128, 128)
+            colors.append(first)
+            second = ui.ImageView {}
+            second.place.frame(20 + 140 * F64(i), 320, 128, 72)
+            ramp.append(second)
+        }
+    }
+}
+
+thumbnail_info(load: ui.ThumbnailLoad) -> Result<Text> {
+    load.clip {
+        Some(clip) Ok("{I64(round(clip.duration))} s, {clip.width} by {clip.height}, {I64(round(clip.frame_rate))} fps")
+        None Err("no video info")
+    }
+}
+
+test video_thumbnails {
+    scene = ui.new_test<ThumbnailPage>("video_thumbnails", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    cache = ui.ThumbnailCache {}
+    path = "tests/ports/video/colors.mp4"
+    colors = ui.load_thumbnails(path.clone(), [0.2 1.2 2.2 3.2], 64, 64)
+    frames: [I64] = [40 0 59 20]
+    times: [F64] = []
+    for frame in frames { times.append(F64(frame) / 30) }
+    ramp = ui.load_thumbnails("tests/ports/video/ramp.mp4", times, 0, 0)
+    deadline = ui.monotonic + 10
+    while not colors.ready or not ramp.ready {
+        expect(ui.monotonic < deadline)
+        colors.poll(cache)
+        ramp.poll(cache)
+        sleep(0.01).join
+    }
+    expect(colors.failure.is_empty and ramp.failure.is_empty)
+    ramp.clip {
+        Some(info) {
+            expect(info.width == 128 and info.height == 72)
+            expect(abs(info.duration - 2) < 0.01 and abs(info.frame_rate - 30) < 0.01)
+            expect(info.audio_frames > 0)
+        }
+        None { expect(false) }
+    }
+    order: [I64] = [1 3 0 2]
+    expect(ramp.pictures.count == 4 and colors.pictures.count == 4)
+    for i = 0..4 {
+        stamp = ramp.pictures[i].stamp
+        expect(stamp.index == order[i])
+        expect(abs(stamp.seconds - F64(frames[stamp.index]) / 30) < 0.001)
+        scene.root.ramp[i].set_image(ramp.pictures[i].image.clone())
+        scene.root.colors[colors.pictures[i].stamp.index].set_image(colors.pictures[i].image.clone())
+    }
+    first = thumbnail_info(colors)?
+    second = thumbnail_info(ramp)?
+    scene.root.status.set_text("colors: {first}, {colors.pictures.count} pictures\nramp: {second}, {ramp.pictures.count} pictures")
+    scene.check_pixels(embed_text("probes/video_frames-pictures.txt"))?
+    again = ui.load_thumbnails(path.clone(), [0.2 1.2 2.2 3.2], 64, 64)
+    while not again.ready {
+        expect(ui.monotonic < deadline)
+        again.poll(cache)
+        sleep(0.01).join
+    }
+    expect(again.pictures.count == colors.pictures.count)
+    for i = 0..4 { expect(again.pictures[i].image.same_image(colors.pictures[i].image)) }
+    cancelled = ui.load_thumbnails(path, [0.7 1.7], 32, 32)
+    cancelled.cancel()
+    sleep(0.3).join
+    cancelled.poll(cache)
+    expect(not cancelled.ready and cancelled.pictures.is_empty)
+    cancelled.clip {
+        Some(_) { expect(false) }
+        None {}
+    }
+}

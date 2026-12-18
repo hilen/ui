@@ -1,0 +1,234 @@
+import std.math
+import std.text
+
+CodeMatch {
+    line: I64
+    start: I64
+    end: I64
+}
+
+FindBar: View {
+    query: TextField
+    replacement: TextField
+    count: Label
+    toggles: [Label] = []
+    icons: [ImageView] = []
+    replacing: Bool = false
+    sensitive: Bool = false
+    whole: Bool = false
+    regex: Bool = false
+    on: ThemeColor = fixed_color(Color {})
+}
+
+find_field(field: TextField, placeholder: Text, fill: ThemeColor, text: ThemeColor, hint: ThemeColor) {
+    field.placeholder = placeholder
+    field.label.style.font = embed_bytes("native/text/RobotoMono.ttf")
+    field.label.style.alignment = TextAlignment.Left
+    field.label.size = 14
+    field.set_theme_fill(fill)
+    field.ink = text
+    field.hint = hint
+    field.radius = 4
+}
+
+FindBar {
+    prepare_find -> Result {
+        hidden = true
+        set_theme_fill(theme_pair("#eaeef2", "#21262d")?)
+        on = theme_pair("#b6e3ff", "#1f6feb")?
+        ink = theme_pair("#24292f", "#e6edf3")?
+        hint = theme_pair("#8c959f", "#6e7681")?
+        fill = theme_pair("#ffffff", "#0d1117")?
+        find_field(query, "Find", fill, ink, hint)
+        find_field(replacement, "Replace", fill, ink, hint)
+        count.size = 13
+        count.style = Typography {}
+        count.set_theme_ink(hint)
+        for text in ["Aa" "W" ".*" "Replace" "All"] {
+            label = Label { style: Typography {} size: 13 radius: 4 }
+            label.set_theme_ink(ink)
+            label.set_text(text.clone())
+            toggles.append(label)
+        }
+        for data in [embed_bytes("icons/fb_arrow_up.svg") embed_bytes("icons/arrow_down.svg") embed_bytes("icons/x.svg")] {
+            icon = ImageView {}
+            icon.set_icon(image(data)?, ink)
+            icons.append(icon)
+        }
+        Ok
+    }
+
+    flags -> I64 {
+        bits: I64 = 0
+        if sensitive { bits += 1 }
+        if whole { bits += 2 }
+        if regex { bits += 4 }
+        bits
+    }
+
+    height -> F64 = if hidden { 0 } else if replacing { 68 } else { 36 }
+
+    arrange {
+        width = bounds.width
+        x = width - 264
+        query.bounds = rect(4, 4, max(0.0, x - 8), 28)
+        count.bounds = rect(width - 176, 4, 84, 28)
+        active = [sensitive whole regex]
+        for i = 0..3 {
+            toggles[i].bounds = rect(x + F64(i) * 28, 4, 28, 28)
+            toggles[i].set_color(if active[i] { on.resolve(dark_theme) } else { Color {} })
+            icons[i].bounds = rect(width - 82 + F64(i) * 28, 10, 16, 16)
+        }
+        replacement.hidden = not replacing
+        replacement.bounds = rect(4, 36, max(0.0, width - 124), 28)
+        toggles[3].hidden = not replacing
+        toggles[4].hidden = not replacing
+        toggles[3].bounds = rect(width - 116, 36, 68, 28)
+        toggles[4].bounds = rect(width - 44, 36, 40, 28)
+    }
+}
+
+CodeEditor {
+    current_match = buffer.info(28, 0)
+    match_count = buffer.info(20, 0)
+
+    match_at(index: I64) -> CodeMatch {
+        CodeMatch { line: buffer.info(21, index) start: buffer.info(22, index) end: buffer.info(23, index) }
+    }
+
+    find(query: Text, flags: I64) -> Result<[CodeMatch]> {
+        buffer.apply("lookup", query, CodePos {}, CodePos {}, flags)
+        error = buffer.read(-5)
+        if not error.is_empty { return Err(error) }
+        found: [CodeMatch] = []
+        for i = 0..buffer.info(24, 0) {
+            found.append(CodeMatch { line: buffer.info(25, i) start: buffer.info(26, i) end: buffer.info(27, i) })
+        }
+        Ok(found)
+    }
+
+    reveal_match {
+        search.count.set_text(buffer.read(-4))
+        if current_match < 0 { return }
+        span = match_at(current_match)
+        y = line_y(span.line)
+        if y < search.height {
+            offset += search.height - y
+        } else if y + pitch > bounds.height - 12 {
+            offset = offset - (y + pitch - bounds.height + 12)
+        }
+        reveal = false
+    }
+
+    run_search {
+        buffer.apply("search", search.query.text.clone(), CodePos {}, CodePos {}, search.flags)
+        reveal_match()
+    }
+
+    show_find(query: Text, replacing: Bool) {
+        search.hidden = false
+        search.replacing = replacing
+        search.query.set_text(query)
+        is_selected = false
+        replace = replacing and not search.query.text.is_empty
+        search.query.is_selected = not replace
+        search.replacement.is_selected = replace
+        run_search()
+    }
+
+    start_search(replacing: Bool) {
+        value = search.query.text.clone()
+        if has_selection and start.line == end.line {
+            value = selected_text
+            pos = start
+            move_to(pos, false)
+        }
+        show_find(value, replacing)
+    }
+
+    close_find {
+        current = current_match
+        span = match_at(current)
+        search.hidden = true
+        search.query.is_selected = false
+        search.replacement.is_selected = false
+        buffer.apply("close search", "", CodePos {}, CodePos {}, 0)
+        if current >= 0 { select(code_pos(span.line, span.start), code_pos(span.line, span.end)) }
+        is_selected = true
+    }
+
+    step_match(next: Bool) {
+        buffer.apply("step", "", CodePos {}, CodePos {}, if next { 1 } else { -1 })
+        if is_selected and current_match >= 0 {
+            span = match_at(current_match)
+            select(code_pos(span.line, span.start), code_pos(span.line, span.end))
+        }
+        reveal_match()
+    }
+
+    replace_match(all: Bool) {
+        if read_only { return }
+        action = if all { "replace matches" } else { "replace match" }
+        apply_edit(action, search.replacement.text.clone(), CodePos {}, CodePos {}, 0)
+        reveal_match()
+    }
+
+    find_key(key: Text, held: Modifiers) -> Bool {
+        if search.hidden { return false }
+        if not is_selected and not search.query.is_selected and not search.replacement.is_selected { return false }
+        if key == "Escape" {
+            close_find()
+            return true
+        }
+        if held.command and key_lower(key) == "g" {
+            step_match(not held.shift)
+            return true
+        }
+        if search.query.is_selected {
+            if key == "Enter" {
+                step_match(not held.shift)
+            } else {
+                search.query.edit_key(key, held)
+                run_search()
+            }
+            return true
+        }
+        if search.replacement.is_selected and key == "Enter" {
+            replace_match(held.command)
+            return true
+        }
+        false
+    }
+
+    find_press(p: Point) {
+        for i = 0..search.toggles.count {
+            if not search.toggles[i].hidden and search.toggles[i].bounds.contains(p.x, p.y) {
+                if i == 0 { search.sensitive = not search.sensitive }
+                if i == 1 { search.whole = not search.whole }
+                if i == 2 { search.regex = not search.regex }
+                if i <= 2 { run_search() } else { replace_match(i == 4) }
+                return
+            }
+        }
+        for i = 0..3 {
+            if abs(p.x - search.icons[i].bounds.center_x) <= 14 and p.y <= 32 {
+                if i == 2 { close_find() } else { step_match(i == 1) }
+                return
+            }
+        }
+    }
+
+    find_colors(index: I64) -> [TextColor] {
+        matches: [TextColor] = []
+        if search.hidden or buffer.info(29, index) == 0 { return matches }
+        for i = 0..match_count {
+            span = match_at(i)
+            if span.line > index { break }
+            if span.line == index {
+                tint = if i == current_match { palette[14] } else { palette[13] }
+                matches.append(TextColor { start: span.start end: span.end light: tint.light.bytes dark: tint.dark.bytes })
+            }
+        }
+        matches
+    }
+}

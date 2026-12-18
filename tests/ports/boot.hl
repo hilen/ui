@@ -1,0 +1,245 @@
+import std.thread
+import std.text
+import std.json
+import std.system
+
+BootPanel: ui.View {
+    spinner: ui.Spinner
+    label: ui.Label
+    progress: ui.ProgressView
+}
+
+BootPanel {
+    setup {
+        spinner.place.center(200, 200, 0)
+        spinner.dot_color = ui.color(0.24, 0.62, 1)
+        label.place.center(200, 40, -140)
+        label.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(107, 117, 133) }
+        label.size = 32
+        label.set_text("Loading...")
+        progress.fill.set_color(ui.color(0.13, 0.55, 0.98))
+        progress.place.frame(0, 0, 0, 4)
+        progress.place.right = 0
+        progress.place.bottom = 0
+    }
+}
+
+BootHome: ui.View {
+    bar: ui.Container
+    menu: ui.Button
+    title: ui.Label
+}
+
+BootHome {
+    setup {
+        bar.set_color(ui.color(1, 1, 1))
+        bar.place.frame(0, 0, 0, 56)
+        bar.place.right = 0
+        menu.set_color(ui.color(0.13, 0.55, 0.98))
+        menu.radius = 10
+        menu.style.ink = ui.rgb(255, 255, 255)
+        menu.size = 14
+        menu.set_text("Menu")
+        menu.place.frame(12, 12, 70, 32)
+        title.set_text("Home")
+        title.size = 20
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left font: embed_bytes("RussoOne-Regular.ttf") ink: ui.rgb(26, 31, 43) }
+        title.place.frame(96, 13, 492, 30)
+    }
+}
+
+LoadingPage: ui.View {
+    loading: [BootPanel] = []
+    home: [BootHome] = []
+    ready: Bool = false
+    assets: [ui.LoadedAsset] = []
+}
+
+test loading_view {
+    scene = ui.new_test<LoadingPage>("loading_view", 600, 600, 1)?
+    scene.clear_color = ui.color(0.96, 0.97, 0.99)
+    panel = ui.create<BootPanel>()?
+    panel.place.all_sides(0)
+    old = panel.identity.weak
+    scene.root.loading.append(panel)
+    paths: [Text] = []
+    for name in embed_text("boot-files.txt").lines {
+        if not name.is_empty { paths.append(name.clone()) }
+    }
+    batch = ui.AssetBatch { paths: paths }
+    worker = Thread.spawn(batch.clone(), ui.load_batch(a))
+    scene.capture?
+    while not scene.root.ready {
+        while true {
+            batch.progress.try_receive {
+                Some(part) { scene.root.loading[0].progress.value = part }
+                None { break }
+            }
+        }
+        scene.next_frame?
+        if worker.finished {
+            assets = worker.join?
+            while true {
+                batch.progress.try_receive {
+                    Some(part) { scene.root.loading[0].progress.value = part }
+                    None { break }
+                }
+            }
+            expect(scene.root.loading[0].progress.value == 1)
+            batch.progress.close()
+            home = ui.create<BootHome>()?
+            home.place.all_sides(0)
+            replacement = ui.create<LoadingPage>()?
+            replacement.assets = assets
+            replacement.home.append(home)
+            scene.replace_root(replacement)
+            scene.root.ready = true
+
+        }
+    }
+    expect(not old.alive and scene.root.assets.count == 83 and scene.root.home.count == 1)
+    scene.capture?
+}
+
+RemoteUser {
+    id: I64
+    name: Text
+}
+
+async user_count -> Result<I64> {
+    bytes = ui.fetch_bytes("https://jsonplaceholder.typicode.com/users", []).await?
+    users: [RemoteUser] = from_json(Text.from_bytes(bytes)?)?
+    if users.count != 10 { return Err("expected 10 users, got {users.count}") }
+    Ok(users.count)
+}
+
+RequestPage: ui.View {
+    button: ui.Button
+    label: ui.Label
+    spinner: ui.Spinner
+    pending: [DetachedTask<Result<I64>>] = []
+    error: Text = ""
+}
+
+RequestPage {
+    setup {
+        button.place.frame(50, 50, 100, 100)
+        button.size = 32
+        button.set_text("Send")
+        button.set_color(ui.color(1, 1, 1))
+        label.place.frame(200, 50, 100, 100)
+        label.size = 32
+        label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        label.set_text("Label")
+        spinner.place.center(100, 100, 0)
+        spinner.hidden = true
+    }
+
+    button_tapped {
+        if not pending.is_empty { return }
+        spinner.hidden = false
+        pending.append(detach user_count)
+    }
+
+    update {
+        if pending.is_empty or not pending[0].finished { return }
+        pending[0].join {
+            Ok(count) { label.set_text("{count}") }
+            Err(message) { error = message }
+        }
+        pending = []
+        spinner.hidden = true
+    }
+}
+
+test rest_request {
+    scene = ui.new_test<RequestPage>("rest_request", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    if scene.visible or ui.test_mode("UI_PORT_NETWORK") {
+        scene.inject_touches("111 63 b\n111 63 e")?
+        scene.run_until_idle(20)?
+        expect(scene.root.error.is_empty)
+        expect(scene.root.label.title == "10")
+        scene.capture?
+    }
+}
+
+TitleBarPage: ui.View {
+    strip: ui.Container
+    row: ui.TabRow
+    buttons: ui.WindowButtons
+    state: ui.Label
+    minimize: ui.Button
+    maximize: ui.Button
+    added: I64 = 0
+}
+
+TitleBarPage {
+    setup {
+        activity.own_title_bar = true
+        strip.place.frame(0, 0, 0, 38)
+        strip.place.right = 0
+        strip.touch_enabled = true
+        buttons.place.frame(0, 0, 138, 38)
+        buttons.place.right = 0
+        buttons.hidden = true
+        row.place.frame(0, 0, 0, 38)
+        row.place.right = 0
+        row.set_tabs([ui.RowTab { title: "zsh" } ui.RowTab { title: "cargo build" } ui.RowTab { title: "htop" closed: true }])
+        row.set_selected(0)
+        state.size = 14
+        state.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        state.place.frame(16, 54, 568, 60)
+        minimize.set_text("Minimize")
+        minimize.place.frame(16, 128, 140, 36)
+        maximize.place.frame(170, 128, 140, 36)
+    }
+
+    strip_pressed { activity.dragging_title = true }
+    minimize_tapped { activity.minimized = true }
+    maximize_tapped { activity.maximized = not activity.maximized }
+
+    update {
+        while true {
+            row.events.try_receive {
+                Some(event) {
+                    tabs = row.tabs.clone()
+                    event {
+                        Add {
+                            added++
+                            tabs.append(ui.RowTab { title: "new {added}" })
+                            row.set_tabs(tabs)
+                        }
+                        Close(i) {
+                            tabs[i].closed = true
+                            row.set_tabs(tabs)
+                        }
+                        Restore(i) {
+                            tabs[i].closed = false
+                            row.set_tabs(tabs)
+                        }
+                        Pick(i) row.set_selected(i)
+                        Move(_ _) {}
+                    }
+                }
+                None { break }
+            }
+        }
+        state.set_text("buttons of the system: none\nmaximized: {activity.maximized}, full screen: {activity.fullscreen}")
+        maximize.set_text(if activity.maximized { "Restore" } else { "Maximize" })
+    }
+}
+
+test own_title_bar {
+    scene = ui.new_test<TitleBarPage>("own_title_bar", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    colors = ui.default_tab_colors?
+    scene.root.strip.set_theme_fill(colors.row)
+    scene.root.buttons.configure(colors)?
+    scene.next_frame?
+    own = scene.root.activity.own_title_bar
+    maximized = scene.root.activity.maximized
+    scene.capture?
+    scene.root.activity.own_title_bar = false
+    expect(own and not maximized)
+}

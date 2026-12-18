@@ -1,4 +1,12 @@
+TextClipboard {
+    image: ClipboardImage? = None
+    value: Text = ""
+}
+
 ViewIdentity {
+    clipboard: TextClipboard = TextClipboard {}
+    range: LabelRange = LabelRange {}
+    link: Text = ""
     attached: Bool = true
 }
 
@@ -32,4 +40,17 @@ remove_subview(parent: T, index: I64) -> Result {
     parent.children[index].identity.attached = false
     parent.children.remove(index)
     Ok
+}
+
+ClipboardImage {
+    png: [U8]
+    width: I32
+    height: I32
+}
+
+clipboard_image(bytes: [U8], width: I32, height: I32) -> Result<ClipboardImage> {
+    picture = raw_image(bytes, width, height)?
+    canvas = new_canvas(width, height, F64(width), F64(height))?
+    draw_image(canvas, picture, F64(width), F64(height), ImageMode.Fill, false, false)
+    Ok(ClipboardImage { png: canvas.png? width: width height: height })
 }

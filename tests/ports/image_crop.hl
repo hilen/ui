@@ -1,0 +1,136 @@
+import std.math
+
+quarters_png -> Result<[U8]> = quarter_image(600, 400)
+
+quarter_image(w: I32, h: I32) -> Result<[U8]> {
+    canvas = ui.new_canvas(w, h, F64(w), F64(h))?
+    colors = [ui.hex("#e03131")? ui.hex("#1c7ed6")? ui.hex("#2f9e44")? ui.hex("#f59f00")?]
+    for i = 0..4 {
+        canvas.translate(F64(i % 2) * F64(w) / 2, F64(i / 2) * F64(h) / 2)
+        canvas.fill(F64(w) / 2, F64(h) / 2, colors[i])
+        canvas.restore()
+    }
+    canvas.png
+}
+
+ImageCrop: ui.View {
+    status: ui.Label
+    crop: ui.ImageCropView
+}
+
+ImageCrop {
+    after_layout {
+        if not crop.has_photo { return }
+        box = crop.cut
+        value = I64(round(crop.zoom * 100))
+        decimal = value % 100
+        digits = if decimal < 10 { "0{decimal}" } else { "{decimal}" }
+        status.set_text("zoom {value / 100}.{digits}   cut {I64(round(box.left))} {I64(round(box.top))} side {I64(round(box.width))}")
+    }
+
+    expect_cut(x: F64) {
+        box = crop.cut
+        expect(box.left == x and box.top == 0 and box.width == 400 and box.height == 400)
+    }
+}
+
+crop_pixel(canvas: ui.Canvas, x: I32, y: I32, r: U8, g: U8, b: U8) {
+    expect(ui.hl_canvas_rgb(canvas.handle, x, y) == ui.rgb(r, g, b).packed)
+    expect(canvas.alpha_at(x, y) == 255)
+}
+
+test image_crop {
+    scene = ui.new_test<ImageCrop>("image_crop", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.status.style = ui.Typography {}
+    scene.root.status.size = 20
+    scene.root.status.set_text_color(ui.rgb(27, 31, 36))
+    scene.root.status.set_text("reading the photo")
+    scene.root.status.place.frame(0, 0, 600, 44)
+    scene.root.crop.set_color(ui.hex("#20242a")?)
+    scene.root.crop.place.frame(100, 60, 400, 400)
+    scene.root.crop.set_photo(quarters_png?)?
+    scene.next_frame?
+    expect(scene.root.crop.has_photo)
+    scene.root.expect_cut(100)
+    scene.check_pixels(embed_text("probes/image_crop-01.txt"))?
+    scene.inject_touches("300 260 b\n345 260 m\n345 260 e")?
+    scene.root.expect_cut(50)
+    scene.inject_touches("480 260 b\n110 260 m\n110 260 e")?
+    scene.root.expect_cut(200)
+    scene.check_pixels(embed_text("probes/image_crop-02.txt"))?
+    scene.inject_touches("300 260 m")?
+    scene.inject_wheel(0, 60)
+    wheel = exp(0.12)
+    expect(abs(scene.root.crop.zoom - wheel) < 0.01)
+    expect(scene.inject_pinch(300, 260, 2))
+    expect(abs(scene.root.crop.zoom - wheel * 2) < 0.01)
+    scene.check_pixels(embed_text("probes/image_crop-03.txt"))?
+    scene.inject_touches("300 260 b\n300 260 e")?
+    before = scene.root.crop.cut
+    scene.inject_key("ArrowRight")
+    scale = 360.0 / 400 * scene.root.crop.zoom
+    expect(abs(scene.root.crop.cut.left - (before.left - 10 / scale)) < 0.01)
+    zoom = scene.root.crop.zoom
+    scene.inject_key("-")
+    expect(abs(scene.root.crop.zoom - zoom / 1.15) < 0.01)
+    scene.inject_key("+")
+    expect(abs(scene.root.crop.zoom - zoom) < 0.01)
+    scene.inject_key("Enter")
+    saved = scene.root.crop.cut
+    scene.inject_key("ArrowRight")
+    now = scene.root.crop.cut
+    expect(now.left == saved.left and now.top == saved.top and now.width == saved.width and now.height == saved.height)
+    scene.root.crop.shape = ui.CropShape.Square
+    scene.root.crop.set_zoom(1)
+    scene.inject_touches("480 260 b\n110 260 m\n110 260 e")?
+    scene.root.expect_cut(200)
+    scene.check_pixels(embed_text("probes/image_crop-04.txt"))?
+    png = scene.root.crop.cut_png(64)?
+    decoded = ui.image(png)?
+    expect(decoded.width == 64 and decoded.height == 64)
+    canvas = ui.new_canvas(64, 64, 64, 64)?
+    ui.draw_image(canvas, decoded, 64, 64, ui.ImageMode.Fill, false, false)
+    crop_pixel(canvas, 4, 4, 224, 49, 49)
+    crop_pixel(canvas, 48, 16, 28, 126, 214)
+    crop_pixel(canvas, 4, 60, 47, 158, 68)
+    crop_pixel(canvas, 48, 48, 245, 159, 0)
+}
+
+ImageCropPromptTest: ui.View {
+    status: ui.Label
+    prompt: ui.ImageCropPrompt
+}
+
+test image_crop_prompt_test {
+    scene = ui.new_test<ImageCropPromptTest>("image_crop_prompt_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.status.style = ui.Typography {}
+    scene.root.status.size = 20
+    scene.root.status.set_text("the page under the prompt")
+    scene.root.status.place.frame(0, 0, 600, 44)
+    scene.next_frame?
+    scene.root.prompt.open_crop(quarters_png?, 64)?
+    expect(scene.root.prompt.crop.has_photo)
+    scene.check_pixels(embed_text("probes/image_crop_prompt_test-01.txt"))?
+    scene.inject_touches("472 491 b\n472 491 e")?
+    scene.next_frame?
+    zoom = scene.root.prompt.crop.zoom
+    slider = scene.root.prompt.slider.value
+    expect(abs(zoom - 1.25) < 0.01 and abs(slider - zoom) < 0.01)
+    scene.check_pixels(embed_text("probes/image_crop_prompt_test-02.txt"))?
+    scene.inject_touches("405 548 b\n405 548 e")?
+    result = scene.root.prompt.take_image?
+    result {
+        Some(bytes) {
+            saved = ui.image(bytes)?
+            expect(saved.width == 64 and saved.height == 64)
+        }
+        None { expect(false) }
+    }
+    scene.root.prompt.open_crop(quarters_png?, 64)?
+    expect(scene.root.prompt.crop.has_photo)
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.prompt.cancelled and scene.root.prompt.hidden)
+}

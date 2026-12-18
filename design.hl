@@ -1,0 +1,224 @@
+import std.text
+
+DesignLink {
+    target: I64
+    value: Text
+}
+
+DesignPart {
+    name: Text
+    kind: Text
+    slot: I64
+    place: Placement = Placement {}
+    below: I64 = -1
+    box: Frame = Frame {}
+    link: DesignLink? = None
+}
+
+DesignView: View {
+    parts: [DesignPart] = []
+    labels: [Label] = []
+    panels: [Container] = []
+    buttons: [Button] = []
+    switches: [Switch] = []
+    error_line: I64 = 0
+}
+
+design_string(text: Text) -> Result<Text> {
+    split = text.split("\"")
+    if split.count < 3 { return Err("expected quoted text") }
+    Ok(split[1].clone())
+}
+
+design_number(text: Text) -> Result<F64> = text.trim.number {
+    Some(number) Ok(number)
+    None Err("invalid number {text}")
+}
+
+design_runs(text: Text) -> Result<[TextColor]> {
+    runs: [TextColor] = []
+    for pair in text.split("), (") {
+        pieces = pair.replace("[(", "").split(", Color::hex")
+        if pieces.count != 2 { return Err("invalid color run") }
+        range = pieces[0].split("..")
+        if range.count != 2 { return Err("expected a byte range") }
+        start = I64(design_number(range[0])?)
+        end = I64(design_number(range[1].replace("=", ""))?)
+        if range[1].starts_with("=") { end++ }
+        tint = hex(design_string(pieces[1])?)?
+        runs.append(text_color(start, end, tint.bytes))
+    }
+    Ok(runs)
+}
+
+DesignView {
+    find_part(name: Text) -> Result<I64> {
+        for i = 0..parts.count {
+            if parts[i].name == name { return Ok(i) }
+        }
+        Err("unknown view {name}")
+    }
+
+    add_part(name: Text, kind: Text) -> Result {
+        slot: I64 = 0
+        if kind == "Label" {
+            slot = labels.count
+            labels.append(Label { size: 32 style: Typography { alignment: Left } })
+        } else if kind == "Container" {
+            slot = panels.count
+            panels.append(Container {})
+        } else if kind == "Button" {
+            slot = buttons.count
+            button = create<Button>()?
+            button.set_color(color(1, 1, 1))
+            button.size = 32
+            button.touch_enabled = true
+            buttons.append(button)
+        } else if kind == "Switch" {
+            slot = switches.count
+            switches.append(create<Switch>()?)
+        } else {
+            return Err("unknown view type {kind}")
+        }
+        parts.append(DesignPart { name: name kind: kind slot: slot })
+        Ok
+    }
+
+    bind(index: I64, line: Text) -> Result {
+        closure = line.split("|")
+        if closure.count != 3 { return Err("invalid action") }
+        action = closure[2].trim
+        target = find_part(action.split(".")[0])?
+        if parts[index].kind == "Button" and action.contains(".set_text(") and parts[target].kind == "Label" {
+            parts[index].link = Some(DesignLink { target: target value: design_string(action)? })
+        } else if parts[index].kind == "Switch" and action.contains(".set_hidden(") and parts[target].kind == "Container" {
+            parts[index].link = Some(DesignLink { target: target value: "" })
+        } else {
+            return Err("unsupported action {action}")
+        }
+        Ok
+    }
+
+    buttons_item_tapped(index: I64) {
+        for part in parts {
+            if part.kind != "Button" or part.slot != index { continue }
+            part.link {
+                Some(link) { labels[parts[link.target].slot].set_text(link.value.clone()) }
+                None {}
+            }
+        }
+    }
+
+    switches_item_pressed(index: I64) {
+        on = switches[index].toggle_on_press
+        for part in parts {
+            if part.kind != "Switch" or part.slot != index { continue }
+            part.link {
+                Some(link) { panels[parts[link.target].slot].hidden = on }
+                None {}
+            }
+        }
+    }
+
+    apply_call(index: I64, method: Text, args: Text) -> Result {
+        kind = parts[index].kind
+        slot = parts[index].slot
+        if method == "place" { return Ok }
+        if method == "set_text" and kind == "Label" {
+            labels[slot].set_text(design_string(args)?)
+        } else if method == "set_text" and kind == "Button" {
+            buttons[slot].set_text(design_string(args)?)
+        } else if method == "set_text_size" and kind == "Label" {
+            labels[slot].size = design_number(args)?
+        } else if method == "set_text_color" and kind == "Label" {
+            tint = hex(design_string(args)?)?
+            labels[slot].set_text_color(tint.bytes)
+        } else if method == "set_color" and kind == "Container" {
+            panels[slot].set_color(hex(design_string(args)?)?)
+        } else if method == "set_corner_radius" and kind == "Container" {
+            panels[slot].radius = design_number(args)?
+        } else if method == "set_color_runs" and kind == "Label" {
+            labels[slot].set_colors(design_runs(args)?)
+        } else if method == "set_background_runs" and kind == "Label" {
+            labels[slot].style.backgrounds = design_runs(args)?
+        } else if method == "anchor" {
+            values = args.split(",")
+            if values.count != 3 or values[0].trim != "Top" { return Err("expected a top anchor") }
+            anchor = find_part(values[1].trim)?
+            if anchor >= index { return Err("anchor must refer to an earlier view") }
+            parts[index].below = anchor
+            parts[index].place.top = design_number(values[2])?
+        } else if method == "size" {
+            values = args.split(",")
+            if values.count != 2 { return Err("expected width and height") }
+            parts[index].place.width = design_number(values[0])?
+            parts[index].place.height = design_number(values[1])?
+        } else if method == "t" {
+            parts[index].place.top = design_number(args)?
+        } else if method == "l" or method == "lr" {
+            gap = design_number(args)?
+            parts[index].place.left = gap
+            if method == "lr" { parts[index].place.right = gap }
+        } else if method == "h" {
+            parts[index].place.height = design_number(args)?
+        } else {
+            return Err("unsupported method {method} on {kind}")
+        }
+        Ok
+    }
+
+    statement(line: Text) -> Result {
+        if line.starts_with("for ") or line.starts_with("while ") { return Err("loops are unsupported") }
+        if line.contains(".add_view::<") {
+            tail = line.split(".add_view::<")[1].clone()
+            kind = tail.split(">")[0].clone()
+            name = if line.starts_with("let ") { line.words[1].clone() } else { "" }
+            add_part(name, kind)?
+            return Ok
+        }
+        if line.starts_with("let ") { return Ok }
+        if line.starts_with("self.set_color(") {
+            set_color(hex(design_string(line)?)?)
+            return Ok
+        }
+        name = line.split(".")[0].clone()
+        index = find_part(name)?
+        if line.contains(".on_tap(") or line.contains(".selected.val(") {
+            bind(index, line)?
+            return Ok
+        }
+        if not line.ends_with(");") or line.size < name.size + 4 { return Err("invalid statement") }
+        body = line.part(name.size + 1, line.size - 3)
+        for call in body.split(").") {
+            method = call.split("(")[0].clone()
+            args = if call.size > method.size + 1 { call.part(method.size + 1, call.size - 1).clone() } else { "" }
+            apply_call(index, method, args)?
+        }
+        Ok
+    }
+
+    build(source: Text) -> Result {
+        error_line = 0
+        for line in source.lines {
+            error_line++
+            if not line.trim.is_empty { statement(line.trim)? }
+        }
+        error_line = 0
+        Ok
+    }
+
+    arrange {
+        for i = 0..parts.count {
+            box = parts[i].place.resolve(bounds.width, bounds.height)
+            anchor = parts[i].below
+            if anchor >= 0 { box.top += parts[anchor].box.bottom }
+            parts[i].box = box
+            slot = parts[i].slot
+            kind = parts[i].kind.clone()
+            if kind == "Label" { labels[slot].bounds = box }
+            if kind == "Button" { buttons[slot].bounds = box }
+            if kind == "Container" { panels[slot].bounds = box }
+            if kind == "Switch" { switches[slot].bounds = box }
+        }
+    }
+}

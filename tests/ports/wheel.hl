@@ -1,0 +1,138 @@
+WheelHost: ui.View {
+    back: ui.ScrollView
+}
+
+WheelOverlay: ui.View {
+    host: WheelHost
+    front: ui.ScrollView
+}
+
+wheel_filler(view: ui.ScrollView) {
+    filler = ui.Container {}
+    filler.place.frame(0, 1500, 1, 1)
+    view.content.items.append(filler)
+}
+
+test wheel_overlay {
+    scene = ui.new_test<WheelOverlay>("wheel_overlay", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.host.place.frame(20, 20, 400, 400)
+    scene.root.host.back.place.all_sides(0)
+    scene.root.host.back.set_color(ui.color(0.85, 0.9, 0.95))
+    wheel_filler(scene.root.host.back)
+    scene.root.front.place.frame(20, 220, 400, 200)
+    scene.root.front.set_color(ui.color(0.55, 0.36, 0.96))
+    wheel_filler(scene.root.front)
+    scene.inject_touches("200 300 b\n200 300 e")?
+    for i = 0..3 {
+        scene.inject_wheel(0, -40)
+    }
+    expect(scene.root.front.offset < 0 and scene.root.host.back.offset == 0)
+    scene.inject_touches("200 100 b\n200 100 e")?
+    for i = 0..3 {
+        scene.inject_wheel(0, -40)
+    }
+    expect(scene.root.host.back.offset < 0)
+}
+
+WheelFields: ui.View {
+    page: ui.ScrollView
+    marker: ui.Container
+}
+
+test wheel_through_field {
+    scene = ui.new_test<WheelFields>("wheel_through_field", 600, 600, 1)?
+    scene.root.page.place.all_sides(0)
+    scene.root.page.set_color(ui.color(0.85, 0.90, 0.95))
+    title = ui.Label {}
+    field_title(title, "a page that scrolls, with 2 text fields", 20)
+    scene.root.page.content.labels.append(title)
+    empty = ui.create<ui.TextField>()?
+    empty.label.style.multiline = true
+    empty.placeholder = "empty field, the wheel scrolls the page"
+    empty.place.frame(20, 60, 400, 160)
+    scene.root.page.content.fields.append(empty)
+    long = ui.create<ui.TextField>()?
+    long.label.style.multiline = true
+    lines: [Text] = []
+    for i = 1..31 {
+        lines.append("line {i} of the long field")
+    }
+    long.set_text(lines.join("\n"))
+    long.place.frame(20, 260, 400, 160)
+    scene.root.page.content.fields.append(long)
+    wheel_filler(scene.root.page)
+    scene.root.marker.set_color(ui.color(0.85, 0.1, 0.1))
+    scene.root.marker.radius = 5
+    scene.root.marker.place.frame(195, 335, 10, 10)
+    scene.inject_touches("200 340 m")?
+    scene.next_frame?
+    scene.inject_wheel(0, -120)
+    scene.next_frame?
+    expect(scene.root.page.content.fields[1].can_scroll)
+    expect(scene.root.page.content.fields[1].scroll_y < 0)
+    expect(scene.root.page.offset == 0)
+    scene.capture?
+    scene.root.marker.place.top = 135
+    scene.inject_touches("200 140 m")?
+    scene.inject_wheel(0, -120)
+    scene.next_frame?
+    expect(scene.root.page.offset < 0)
+    scene.capture?
+    scene.root.marker.place.frame(555, 555, 10, 10)
+    scene.inject_touches("560 560 m")?
+}
+
+NestedScroll: ui.ScrollView {
+    inner: ui.ScrollView
+}
+
+WheelScroll: ui.View {
+    under: ui.ScrollView
+    outer: NestedScroll
+    scrim: ui.ScrimView
+}
+
+WheelScroll {
+    setup {
+        under.set_content_size(300, 1200)
+        under.place.frame(300, 0, 300, 600)
+        outer.set_content_size(600, 1200)
+        outer.place.all_sides(0)
+        outer.inner.set_content_size(200, 800)
+        outer.inner.place.frame(50, 50, 200, 200)
+    }
+
+    offsets(back: F64, front: F64, nested: F64) {
+        expect(under.offset == back and outer.offset == front and outer.inner.offset == nested)
+    }
+}
+
+test wheel_scroll_test {
+    scene = ui.new_test<WheelScroll>("wheel_scroll_test", 600, 600, 1)?
+    scene.inject_touches("150 150 m")?
+    scene.inject_wheel(0, -100)
+    scene.root.offsets(0, 0, -100)
+    scene.inject_touches("450 400 m")?
+    scene.inject_wheel(0, -100)
+    scene.root.offsets(0, -100, -100)
+    scene.root.scrim.present("wheel", false)?
+    scene.next_frame?
+    scene.inject_wheel(0, -100)
+    scene.root.offsets(0, -100, -100)
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_wheel(0, -100)
+    scene.root.offsets(0, -200, -100)
+    scene.root.outer.hidden = true
+    scene.inject_touches("450 400 m")?
+    scene.inject_wheel(0, -100)
+    scene.root.offsets(-100, -200, -100)
+    scene.inject_touches("150 150 m")?
+    scene.inject_wheel(0, -100)
+    scene.root.offsets(-100, -200, -100)
+    scene.root.outer.hidden = false
+    scene.root.under.hidden = true
+    scene.inject_touches("450 400 b\n450 300 m")?
+    scene.root.offsets(-100, -300, -100)
+    scene.inject_touches("450 300 e")?
+}

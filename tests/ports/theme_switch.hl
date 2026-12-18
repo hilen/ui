@@ -34,6 +34,7 @@ test theme_switch {
     scene.root.themed.set_theme_fill(bg)
     scene.root.themed.set_theme_border(edge)
     scene.root.label.set_theme_fill(bg)
+    scene.root.label.style.alignment = ui.TextAlignment.Center
     scene.root.label.set_theme_ink(ink)
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
     ui.set_system_dark(scene.root, false)

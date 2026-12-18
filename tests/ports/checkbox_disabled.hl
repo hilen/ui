@@ -12,6 +12,7 @@ CheckBoxDisabled: ui.View {
 
 box_column(box: ui.CheckBox, label: ui.Label, title: Text, left: F64, ink: ui.ThemeColor) {
     box.place.frame(left, 60, 90, 90)
+    label.style.alignment = ui.TextAlignment.Center
     label.set_text(title)
     label.size = 16
     label.set_theme_ink(ink)
@@ -43,6 +44,7 @@ CheckBoxDisabled {
         disabled_on.set_enabled(false)
         disabled_off.set_enabled(false)
         status.set_text("light, 2 boxes disabled")
+        status.style.alignment = ui.TextAlignment.Center
         status.size = 18
         status.style.font = embed_bytes("Roboto.ttf")
         status.style.weight = 700

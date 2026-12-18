@@ -1,0 +1,279 @@
+import std.json
+import std.text
+
+InspectKeys: ui.View {
+    field: ui.TextField
+    plain: I64 = 0
+    cmd: I64 = 0
+    enter: I64 = 0
+}
+
+InspectKeys {
+    setup {
+        keys.add("p", ui.Shortcut.Plain, "plain")
+        keys.add("p", ui.Shortcut.Command, "cmd")
+        keys.add("Enter", ui.Shortcut.Command, "enter")
+        field.place.frame(20, 20, 300, 40)
+    }
+
+    key_action(action: Text) -> Bool {
+        if action == "plain" { plain++ }
+        if action == "cmd" { cmd++ }
+        if action == "enter" { enter++ }
+        false
+    }
+
+    counts(p: I64, c: I64, e: I64) -> Bool = plain == p and cmd == c and enter == e
+}
+
+send_inspect(scene: T, command: ui.InspectInput) -> Result<Text> {
+    ui.inspect_input(scene.root, scene.pointer, command)
+}
+
+test inspect_keys {
+    scene = ui.new_test<InspectKeys>("inspect_keys", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    held = ui.Modifiers { meta: true }
+    free = ui.Modifiers {}
+    expect(send_inspect(scene, ui.InspectInput.Keys(["p"] free))? == "")
+    expect(scene.root.counts(1, 0, 0))
+    expect(send_inspect(scene, ui.InspectInput.Keys(["p"] held))? == "")
+    expect(scene.root.counts(1, 1, 0) and not scene.root.modifiers.command)
+    expect(send_inspect(scene, ui.InspectInput.Keys(["p"] free))? == "")
+    expect(scene.root.counts(2, 1, 0))
+    expect(send_inspect(scene, ui.InspectInput.Keys(["Enter"] held))? == "")
+    expect(scene.root.counts(2, 1, 1) and not scene.root.modifiers.command)
+    expect(send_inspect(scene, ui.InspectInput.Keys(["Enter"] free))? == "")
+    expect(scene.root.counts(2, 1, 1))
+    ui.select_view(scene.root, "field")
+    expect(send_inspect(scene, ui.InspectInput.Keys(["a" "b" "c"] free))? == "")
+    expect(scene.root.field.text == "abc")
+    expect(send_inspect(scene, ui.InspectInput.Keys(["Backspace" "Enter" "z"] free))? == "")
+    expect(scene.root.field.text == "ab")
+    scene.capture?
+}
+
+InspectTapModifiers: ui.View {
+    button: ui.Button
+    plain: I64 = 0
+    cmd: I64 = 0
+    secondary: I64 = 0
+}
+
+InspectTapModifiers {
+    setup {
+        button.set_text("Tap")
+        button.place.frame(20, 20, 120, 44)
+    }
+
+    button_tapped {
+        if modifiers.command { cmd++ } else { plain++ }
+    }
+
+    button_secondary { secondary++ }
+    counts(p: I64, c: I64, s: I64) -> Bool = plain == p and cmd == c and secondary == s
+}
+
+test inspect_tap_modifiers {
+    scene = ui.styled_test<InspectTapModifiers>("inspect_tap_modifiers", 600, 600, 1, ui.Styles { buttons: Some(ui.ButtonStyle {}) })?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    free = ui.Modifiers {}
+    expect(send_inspect(scene, ui.InspectInput.Tap("button" free false false))? == "")
+    expect(scene.root.counts(1, 0, 0))
+    expect(send_inspect(scene, ui.InspectInput.Tap("button" ui.Modifiers { meta: true } false false))? == "")
+    expect(scene.root.counts(1, 1, 0) and not scene.root.modifiers.command)
+    expect(send_inspect(scene, ui.InspectInput.Tap("button" free false false))? == "")
+    expect(scene.root.counts(2, 1, 0))
+    expect(send_inspect(scene, ui.InspectInput.Tap("button" free true false))? == "")
+    expect(scene.root.counts(2, 1, 1))
+    scene.capture?
+}
+
+InspectTapCovered: ui.View {
+    target: ui.Button
+    cover: ui.Button
+    free: ui.Button
+    counts: ui.Label
+    blue: I64 = 0
+    red: I64 = 0
+    green: I64 = 0
+}
+
+InspectTapCovered {
+    setup {
+        target.set_text("target")
+        target.size = 24
+        target.set_color(ui.color(0.2, 0.4, 1))
+        target.place.frame(40, 60, 300, 120)
+        cover.set_text("cover")
+        cover.size = 24
+        cover.set_color(ui.color(0.9, 0.2, 0.2))
+        cover.place.frame(140, 90, 300, 60)
+        free.set_text("free")
+        free.size = 24
+        free.set_color(ui.color(0.2, 0.7, 0.3))
+        free.place.frame(40, 240, 300, 80)
+        counts.size = 24
+        counts.place.frame(40, 380, 520, 50)
+        report()
+    }
+
+    report { counts.set_text("blue: {blue}, red: {red}, green: {green}") }
+    target_tapped { blue++ report() }
+    cover_tapped { red++ report() }
+    free_tapped { green++ report() }
+}
+
+test inspect_tap_covered {
+    scene = ui.new_test<InspectTapCovered>("inspect_tap_covered", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.capture?
+    send_inspect(scene, ui.InspectInput.Tap("target" ui.Modifiers {} false false)) {
+        Err(error) { expect(error.contains("InspectTapCovered.cover") and error.contains("--force")) }
+        Ok(_) { expect(false) }
+    }
+    expect(scene.root.blue == 0 and scene.root.red == 0 and scene.root.green == 0)
+    scene.capture?
+    warning = send_inspect(scene, ui.InspectInput.Tap("target" ui.Modifiers {} false true))?
+    expect(not warning.is_empty)
+    expect(scene.root.blue + scene.root.red == 1 and scene.root.green == 0)
+    scene.capture?
+    note = send_inspect(scene, ui.InspectInput.Tap("free" ui.Modifiers {} false false))?
+    expect(note.is_empty and scene.root.green == 1)
+    scene.capture?
+}
+
+InspectParsing: ui.View {
+    button: ui.Button
+}
+
+test inspect_parsing {
+    scene = ui.new_test<InspectParsing>("inspect_parsing", 600, 600, 1)?
+    scene.root.button.place.frame(20, 20, 100, 100)
+    scene.root.button.set_color(ui.color(0, 0, 231.0 / 255))
+    scene.capture?
+    tree = ui.inspect_tree(scene.root)
+    encoded = json(tree)
+    parsed: ui.InspectTree = from_json(encoded)?
+    expect(parsed.nodes.count == 2 and parsed.nodes[1].path == "button")
+    expect(json(parsed) == encoded)
+}
+
+InspectHover: ui.View {
+    button: ui.Button
+    cover: ui.Button
+    invisible: ui.Button
+    offscreen: ui.Button
+    plain: ui.Container
+    tip: ui.Tooltip
+    enters: I64 = 0
+    exits: I64 = 0
+    taps: I64 = 0
+}
+
+InspectHover {
+    setup {
+        button.set_text("Hover me")
+        button.place.frame(20, 20, 180, 60)
+        button.hover.set_cursor(ui.Cursor.Hand)
+        button.set_tooltip("Inspector tooltip")
+        cover.set_text("Cover")
+        cover.place.frame(20, 20, 180, 60)
+        cover.hover.enabled = true
+        cover.hidden = true
+        invisible.place.frame(20, 120, 180, 60)
+        invisible.hidden = true
+        offscreen.place.frame(-200, -200, 100, 60)
+        plain.place.frame(240, 20, 100, 60)
+    }
+
+    button_tapped { taps++ }
+    button_hovered(entered: Bool) {
+        if entered { enters++ } else { exits++ }
+    }
+}
+
+test inspect_hover {
+    scene = ui.styled_test<InspectHover>("inspect_hover", 600, 600, 1, ui.Styles { buttons: Some(ui.ButtonStyle {}) })?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    cleared = send_inspect(scene, ui.InspectInput.Hover("" 0))?
+    scene.root.enters = 0
+    scene.root.exits = 0
+    first = send_inspect(scene, ui.InspectInput.Hover("button" 0))?
+    expect(first.contains("button"))
+    expect(scene.root.enters == 1 and scene.root.exits == 0 and scene.root.taps == 0)
+    expect(scene.root.button.hover.inside and scene.cursor == ui.Cursor.Hand)
+    expect(not scene.root.tip.shown)
+    second = send_inspect(scene, ui.InspectInput.Hover("button" 600))?
+    expect(second.contains("button"))
+    expect(scene.root.enters == 1 and scene.root.exits == 0 and scene.root.taps == 0)
+    expect(scene.root.tip.shown)
+    scene.capture?
+    expect(send_inspect(scene, ui.InspectInput.Hover("" 0))? == "hovered none")
+    expect(scene.root.enters == 1 and scene.root.exits == 1 and scene.root.taps == 0)
+    expect(not scene.root.button.hover.inside and not scene.root.tip.shown)
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.capture?
+    scene.root.cover.hidden = false
+    covered = send_inspect(scene, ui.InspectInput.Hover("button" 0))?
+    expect(covered.contains("cover"))
+    expect(not scene.root.button.hover.inside and scene.root.cover.hover.inside)
+    cleared = send_inspect(scene, ui.InspectInput.Hover("" 0))?
+    scene.root.cover.hidden = true
+    send_inspect(scene, ui.InspectInput.Hover("invisible" 0)) {
+        Err(error) { expect(error.contains("hidden")) }
+        Ok(_) { expect(false) }
+    }
+    send_inspect(scene, ui.InspectInput.Hover("offscreen" 0)) {
+        Err(error) { expect(error.contains("outside")) }
+        Ok(_) { expect(false) }
+    }
+    send_inspect(scene, ui.InspectInput.Hover("missing-view" 0)) {
+        Err(_) {}
+        Ok(_) { expect(false) }
+    }
+    send_inspect(scene, ui.InspectInput.Hover("button" 60001)) {
+        Err(_) {}
+        Ok(_) { expect(false) }
+    }
+    expect(send_inspect(scene, ui.InspectInput.Hover("plain" 0))? == "hovered none")
+    scene.scale = 2
+    scaled = send_inspect(scene, ui.InspectInput.Hover("button" 0))?
+    expect(scaled.contains("button") and scene.root.button.hover.inside)
+    expect(scene.pointer.position.x == scene.root.button.bounds.center_x and scene.pointer.position.y == scene.root.button.bounds.center_y)
+    cleared = send_inspect(scene, ui.InspectInput.Hover("" 600))?
+    expect(not scene.root.tip.shown)
+    scene.scale = 1
+    expect(scene.root.taps == 0)
+}
+
+InspectToolButton: ui.View {
+    tool: ui.ToolButton
+    chips: ui.Chips
+}
+
+test inspect_tool_button {
+    scene = ui.new_test<InspectToolButton>("inspect_tool_button", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.tool.label.set_text("Bed layout")
+    scene.root.tool.symbol = Some(ui.image(embed_bytes("plus.svg"))?)
+    scene.root.tool.place.frame(40, 40, 200, 40)
+    scene.root.chips.multiple = true
+    scene.root.chips.set_texts(["Water" "Light"])?
+    scene.root.chips.place.frame(40, 120, 300, 0)
+    scene.next_frame?
+    button = ui.inspect_tree(scene.root.tool)
+    second = ui.inspect_tree(scene.root.chips.items[1])
+    chips = ui.inspect_tree(scene.root.chips)
+    expect(button.nodes[0].text == "Bed layout")
+    expect(second.nodes[0].text == "Light")
+    water = false
+    for node in chips.nodes {
+        if node.path == "items[0]" and node.text == "Water" { water = true }
+    }
+    expect(water)
+    scene.capture?
+}

@@ -1,0 +1,49 @@
+zoom_input(view: T, path: Text, point: Point, amount: F64, pinch: Bool) -> Bool {
+    if path.is_empty or view.hidden or not view.enabled { return false }
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                box = field.get(view).bounds
+                                local = Point { x: point.x - box.left y: point.y - box.top }
+                                if path == field.name {
+                                    child.method("zoom_gesture") {
+                                        Some(gesture) {
+                                            gesture.call(field.get(view), local, amount, pinch)
+                                            return true
+                                        }
+                                        None { return false }
+                                    }
+                                }
+                                prefix = field.name + "."
+                                if path.starts_with(prefix) {
+                                    return zoom_input(field.get(view), path.part(prefix.size, path.size - 1), local, amount, pinch)
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+pinch_at(view: T, pointer: Pointer, point: Point, factor: F64) -> Bool {
+    layer = active_layer(view, pointer)
+    path = hit_path(view, layer, point.x, point.y, view.bounds.width, view.bounds.height, true)
+    zoom_input(view, path, point, factor, true)
+}
+
+Test {
+    inject_pinch(x: F64, y: F64, factor: F64) -> Bool {
+        layout(root, F64(width) / zoom, F64(height) / zoom)
+        pinch_at(root, pointer, Point { x: x y: y }, factor)
+    }
+}

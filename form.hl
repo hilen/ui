@@ -1,0 +1,316 @@
+import std.math
+import std.thread
+import std.text
+
+NumberField: View {
+    minus: ToolButton
+    plus: ToolButton
+    field: TextField
+    unit: Label
+    low: F64 = -1.0e30
+    high: F64 = 1.0e30
+    step: F64 = 1
+    value: F64 = 0
+    changes: Channel<Text> = Channel.new
+    edits: Channel<Text> = Channel.new
+}
+
+NumberField {
+    setup {
+        radius = 8
+        border_width = 1
+        place.height = 36
+        minus.centered = true
+        minus.label.set_text("-")
+        plus.centered = true
+        plus.label.set_text("+")
+        unit.style = Typography { alignment: TextAlignment.Left inset: 0 }
+        unit.size = 14
+        field.label.style.alignment = TextAlignment.Right
+        field.label.size = 15
+        field.set_color(Color {})
+        queue = edits.clone()
+        field.on_ended(queue.send(a.clone()))
+        set_value(0)
+    }
+
+    arrange {
+        width = unit.content_size.width + 4
+        minus.bounds = rect(0, 0, 32, bounds.height)
+        plus.bounds = rect(bounds.width - 32, 0, 32, bounds.height)
+        unit.bounds = rect(bounds.width - 36 - width, 0, width, bounds.height)
+        field.bounds = rect(32, 0, unit.bounds.left - 36, bounds.height)
+    }
+
+    set_value(number: F64) {
+        factor: I64 = 1
+        if step > 0 {
+            while factor < 1000000 and abs(step * F64(factor) - round(step * F64(factor))) > 0.000000001 {
+                factor = factor * 10
+            }
+            value = round(number / step) * step
+        } else {
+            value = number
+        }
+        value = min(high, max(low, value))
+        minus.enabled = value > low
+        plus.enabled = value < high
+        if abs(value) > 9.0e18 / F64(factor) {
+            field.set_text("{value}")
+            return
+        }
+        digits = I64(round(abs(value) * F64(factor)))
+        sign = if value < 0 { "-" } else { "" }
+        text = "{sign}{digits / factor}"
+        if factor > 1 {
+            text += "."
+        }
+        while factor > 1 {
+            factor = factor / 10
+            text += "{digits / factor % 10}"
+        }
+        field.set_text(text)
+    }
+
+    change(number: F64) {
+        old = value
+        set_value(number)
+        if old != value {
+            changes.send(field.text.clone());
+        }
+    }
+
+    minus_tapped { change(value - step) }
+    plus_tapped { change(value + step) }
+
+    update {
+        edits.try_receive {
+            Some(text) { change(text.number.value_or(value)) }
+            None {}
+        }
+    }
+}
+
+SortHeader: View {
+    titles: [Text] = []
+    weights: [F64] = []
+    buttons: [ToolButton] = []
+    picked: I64 = -1
+    descending: Bool = false
+    changes: Channel<Text> = Channel.new
+}
+
+SortHeader {
+    setup {
+        touch_enabled = true
+        place.height = 32
+        border_width = 1
+        theme_border = Some(ThemeColor {
+            light: color(0.898, 0.898, 0.918)
+            dark: color(0.227, 0.227, 0.235)
+        })
+    }
+
+    add_column(title: Text, weight: F64) -> Result {
+        button = create<ToolButton>()?
+        button.fills_width = true
+        button.touch_enabled = false
+        buttons.append(button)
+        titles.append(title)
+        weights.append(max(0.01, weight))
+        Ok
+    }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..buttons.count {
+            if buttons[i].bounds.contains(point.x, point.y) {
+                descending = i == picked and not descending
+                picked = i
+                order = if descending { "Down" } else { "Up" }
+                changes.send("{i} {order}")
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        total = 0.0
+        for weight in weights {
+            total += weight
+        }
+        x = 0.0
+        for i = 0..buttons.count {
+            width = bounds.width * weights[i] / total
+            buttons[i].bounds = rect(x, 0, width, 32)
+            buttons[i].on = i == picked
+            suffix = if i != picked { "" } else if descending { " ▼" } else { " ▲" }
+            buttons[i].label.set_text(titles[i] + suffix)
+            x += width
+        }
+    }
+}
+
+TimeField: View {
+    field: TextField
+    changes: Channel<Text> = Channel.new
+    edits: Channel<Text> = Channel.new
+    value: Text = ""
+    bad: ThemeColor = fixed_color(Color {})
+    edge: ThemeColor = fixed_color(Color {})
+}
+
+TimeField {
+    setup {
+        field.place.all_sides(0)
+        place.height = 36
+        queue = edits.clone()
+        field.on_ended(queue.send(a.clone()))
+    }
+
+    configure(style: DateStyle) {
+        date_box(field, style, "HH:MM")
+        bad = style.invalid
+        edge = style.edge
+    }
+
+    set_time(hour: I64, minute: I64) {
+        value = "{hour / 10}{hour % 10}:{minute / 10}{minute % 10}"
+        field.set_text(value.clone())
+        field.theme_border = Some(edge)
+    }
+
+    update {
+        edits.try_receive {
+            Some(text) {
+                digits = text.split(":").join("")
+                if digits.size == 4 {
+                    hour = I64(digits.part(0, 1).number.value_or(-1))
+                    minute = I64(digits.part(2, 3).number.value_or(-1))
+                    if hour >= 0 and hour < 24 and minute >= 0 and minute < 60 {
+                        old = value.clone()
+                        set_time(hour, minute)
+                        if old != value {
+                            changes.send("{value}:00");
+                        }
+                        return
+                    }
+                }
+                field.theme_border = Some(bad)
+            }
+            None {}
+        }
+    }
+}
+
+ColorPicker: View {
+    sample: Container
+    names: [Label] = []
+    red: Slider
+    green: Slider
+    blue: Slider
+    code: TextField
+    presets: [Container] = []
+    edits: Channel<Text> = Channel.new
+    changes: Channel<Text> = Channel.new
+    picked: I64 = -1
+}
+
+color_slider(slider: Slider, top: F64) {
+    slider.set_range(0, 255)
+    slider.horizontal = true
+    slider.clips = false
+    slider.place.frame(120, top, 0, 32)
+    slider.place.right = 0
+}
+
+ColorPicker {
+    setup {
+        touch_enabled = true
+        place.height = 164
+        clips = false
+        sample.place.frame(0, 0, 88, 88)
+        sample.radius = 8
+        sample.border_width = 1
+        color_slider(red, 0)
+        color_slider(green, 32)
+        color_slider(blue, 64)
+        code.place.frame(0, 98, 88, 32)
+        queue = edits.clone()
+        code.on_ended(queue.send(a.clone()))
+    }
+
+    configure(style: DateStyle) {
+        date_box(code, style, "")
+        code.label.size = 14
+        sample.theme_border = Some(style.edge)
+        for text in ["R" "G" "B"] {
+            name = Label { style: Typography {} size: 13 }
+            name.set_text(text.clone())
+            name.set_theme_ink(style.ink)
+            name.place.frame(96, F64(names.count) * 32, 20, 32)
+            names.append(name)
+        }
+        set_value(color(1, 1, 1))
+    }
+
+    add_preset(tint: Color) {
+        dot = Container {}
+        dot.set_color(tint)
+        dot.radius = 14
+        dot.border_width = 1
+        dot.theme_border = sample.theme_border
+        dot.place.frame(36 * F64(presets.count), 136, 28, 28)
+        presets.append(dot)
+    }
+
+    set_value(tint: Color) {
+        bytes = tint.bytes
+        sample.set_color(tint)
+        red.set_value(F64(bytes.red))
+        green.set_value(F64(bytes.green))
+        blue.set_value(F64(bytes.blue))
+        code.set_text(bytes.hex_text.uppercase)
+    }
+
+    change(tint: Color) {
+        old = sample.background.bytes.packed
+        set_value(tint)
+        if old != tint.bytes.packed {
+            changes.send(tint.bytes.hex_text);
+        }
+    }
+
+    slid {
+        tint = color(round(red.value) / 255, round(green.value) / 255, round(blue.value) / 255)
+        change(tint)
+    }
+
+    red_changed(value: F64) { slid() }
+    green_changed(value: F64) { slid() }
+    blue_changed(value: F64) { slid() }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..presets.count {
+            if presets[i].bounds.contains(point.x, point.y) {
+                picked = i
+                tint = presets[i].background
+                change(tint)
+                return true
+            }
+        }
+        false
+    }
+
+    update {
+        edits.try_receive {
+            Some(value) {
+                hex(value) {
+                    Ok(tint) { change(tint) }
+                    Err(_) { code.set_text(sample.background.bytes.hex_text.uppercase) }
+                }
+            }
+            None {}
+        }
+    }
+}

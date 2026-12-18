@@ -1,0 +1,26 @@
+EarlyIcon: ui.View {
+    icon: ui.ImageView
+}
+
+EarlyIcon {
+    has_size(waiting: Bool) -> Bool = icon.picture {
+        Some(value) (value.width == 1 and value.height == 1) == waiting
+        None false
+    }
+}
+
+test early_icon {
+    scene = ui.new_test<EarlyIcon>("early_icon", 600, 600, 1)?
+    scene.clear_color = ui.hex("#ffffff")?
+    icons = ui.IconStore {}
+    name = "early-icon-test.svg"
+    scene.root.icon.place.frame(100, 100, 96, 96)
+    scene.root.icon.set_icon(icons.request(name.clone())?, ui.theme_pair("#ff0000", "#ff0000")?)
+    expect(scene.root.has_size(true))
+    scene.check_pixels(embed_text("probes/early_icon-01.txt"))?
+    icons.store(name, embed_bytes("early-icon-test.svg"))?
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.has_size(false))
+    scene.check_pixels(embed_text("probes/early_icon-02.txt"))?
+}

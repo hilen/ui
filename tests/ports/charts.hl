@@ -1,0 +1,53 @@
+import std.math
+
+Charts: ui.View {
+    line: ui.LineChart
+    bars: ui.BarChart
+    heat: ui.HeatGrid
+}
+
+chart_day(minute: F64) -> Text = "day {I64(floor(minute / 1440)) + 1}"
+
+chart_hours(value: F64) -> Text {
+    tenths = I64(round(value * 10))
+    "{tenths / 10}.{tenths % 10} h"
+}
+
+test charts {
+    scene = ui.new_test<Charts>("charts", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.line.place.frame(10, 10, 580, 220)
+    readings: [ui.Point] = []
+    for minute = 0..20000 {
+        t = F64(minute)
+        value = 21.0 + 3.0 * sin(t / 1440 * 6.283185307179586) + sin(t / 37) * 0.4
+        readings.append(ui.Point { x: t y: value })
+    }
+    scene.root.line.bands = [ui.ChartBand { low: 19 high: 24 tint: ui.hex("#e3f6e8")? }]
+    scene.root.line.series = [ui.ChartSeries { points: readings tint: ui.hex("#0a84ff")? }]
+    scene.root.line.markers = [ui.ChartMarker { x: 9000 tint: ui.hex("#ff3b30")? }]
+    scene.root.line.x_formats.append(chart_day(a))
+    scene.root.bars.place.frame(10, 250, 580, 0)
+    scene.root.bars.values = [
+        ui.BarValue { name: "Zone 1" value: 420 display: "420 l" }
+        ui.BarValue { name: "Zone 2" value: 180 display: "180 l" }
+        ui.BarValue { name: "Zone 3" value: 610 display: "610 l" }
+        ui.BarValue { name: "Zone 4" value: 0 display: "0 l" }
+    ]
+    scene.root.heat.place.frame(10, 400, 580, 0)
+    scene.root.heat.rows = ["Zone 1" "Zone 2" "Zone 3"]
+    scene.root.heat.columns = ["Mon" "Tue" "Wed" "Thu"]
+    scene.root.heat.values = [
+        Some(0) Some(1.5) Some(4) None
+        Some(2) Some(6) Some(0.5) Some(3)
+        None Some(0) Some(8) Some(1)
+    ]
+    scene.root.heat.formats.append(chart_hours(a))
+    for i = 0..4 { scene.next_frame? }
+    expect(abs(scene.root.line.x0) < 0.01 and abs(scene.root.line.x1 - 19999) < 0.01)
+    expect(scene.root.line.y0 < 18 and scene.root.line.y1 > 24)
+    expect(abs(scene.root.bars.bounds.height - 136) < 0.01)
+    expect(scene.root.heat.bounds.height > 100)
+    scene.check_pixels(embed_text("probes/charts-01.txt"))?
+    scene.capture?
+}

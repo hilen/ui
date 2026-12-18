@@ -1,0 +1,182 @@
+import std.text
+
+EditorPage {
+    search_code {
+        prepare(embed_text("editor-scad.txt"), 50, 380)
+        editor.colors.append(scad_runs(a))
+    }
+
+    bar_point(box: ui.Frame) -> ui.Point {
+        ui.Point { x: editor.bounds.left + box.center_x y: editor.bounds.top + box.center_y }
+    }
+}
+
+check_match(item: ui.CodeMatch, row: I64, first: I64, last: I64) {
+    expect(item.line == row and item.start == first and item.end == last)
+}
+
+editor_status(scene: T, message: Text) -> Result {
+    scene.root.status.set_text(message)
+    scene.capture
+}
+
+editor_bar_click(scene: T, item: I64) -> Result {
+    point = scene.root.bar_point(scene.root.editor.search.toggles[item].bounds)
+    selection_click(scene, point)?
+    scene.next_frame
+}
+
+editor_query(scene: T, text: Text) -> Result<I64> {
+    scene.root.editor.show_find(text, false)
+    scene.next_frame?
+    Ok(scene.root.editor.match_count)
+}
+
+test code_editor_find {
+    scene = ui.new_test<EditorPage>("code_editor_find", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.search_code()
+    scene.next_frame?
+    editor_click(scene, 3, 7)?
+    scene.root.editor.select(ui.code_pos(3, 7), ui.code_pos(3, 12))
+    field_command(scene, "f")
+    expect(not scene.root.editor.search.hidden)
+    expect(scene.root.editor.match_count == 3 and scene.root.editor.current_match == 1)
+    check_match(scene.root.editor.match_at(0), 0, 5, 10)
+    check_match(scene.root.editor.match_at(1), 3, 7, 12)
+    check_match(scene.root.editor.match_at(2), 11, 0, 5)
+    ui.select_view(scene.root, "")
+    scene.root.status.set_text("Cmd F with `plate` selected: 3 matches lit, the one on line 4 stronger, the bar says 2 of 3")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_find-01.txt"))?
+    expect(editor_query(scene, "Plate")? == 3)
+    editor_bar_click(scene, 0)?
+    expect(scene.root.editor.match_count == 0 and scene.root.editor.search.sensitive)
+    editor_status(scene, "Aa on: `Plate` with a capital finds nothing")?
+    editor_bar_click(scene, 0)?
+    expect(editor_query(scene, "plat")? == 3)
+    editor_bar_click(scene, 1)?
+    expect(scene.root.editor.match_count == 0)
+    editor_status(scene, "W on: `plat` is no whole word, nothing found")?
+    editor_bar_click(scene, 1)?
+    editor_bar_click(scene, 2)?
+    expect(editor_query(scene, "\\w+\\(")? == 7)
+    editor_status(scene, ".* on: 7 names right before a bracket")?
+    editor_bar_click(scene, 2)?
+    expect(scene.root.editor.search.flags == 0)
+    found = scene.root.editor.find("size", 0)?
+    expect(found.count == 2)
+    check_match(found[0], 1, 0, 4)
+    check_match(found[1], 5, 13, 17)
+    scene.root.editor.find("(", 4) {
+        Ok(_) { expect(false) }
+        Err(_) {}
+    }
+    expect(editor_query(scene, "plate")? == 3)
+    editor_bar_click(scene, 0)?
+    editor_bar_click(scene, 1)?
+    expect(scene.root.editor.match_count == 3)
+    ui.select_view(scene.root, "")
+    scene.root.status.set_text("Aa and W on: `plate` still finds 3 whole words, the 2 toggles lit")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_find-02.txt"))?
+    editor_dark(scene)
+    ui.select_view(scene.root, "")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_find-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+editor_at_match(scene: T, index: I64, message: Text) -> Result {
+    expect(scene.root.editor.match_count == 4 and scene.root.editor.current_match == index)
+    line = 7 + 30 * index
+    check_match(scene.root.editor.match_at(index), line, 4, 10)
+    query = scene.root.bar_point(scene.root.editor.search.query.bounds)
+    p = scene.root.point(line, 4)
+    h = scene.root.editor.pitch
+    expect(p.y - h / 2 > query.y and p.y + h / 2 <= scene.root.editor.bounds.bottom)
+    editor_status(scene, message)
+}
+
+test code_editor_find_next {
+    scene = ui.new_test<EditorPage>("code_editor_find_next", 600, 600, 1)?
+    lines: [Text] = []
+    for i = 0..120 {
+        lines.append(if i % 30 == 7 { "let target_{i} = {i};" } else { "line {i}" })
+    }
+    scene.root.prepare(lines.join("\n"), 50, 380)
+    scene.next_frame?
+    editor_click(scene, 0, 0)?
+    field_command(scene, "f")
+    scene.next_frame?
+    query = scene.root.bar_point(scene.root.editor.search.query.bounds)
+    selection_click(scene, query)?
+    scene.type_text("target")
+    scene.next_frame?
+    editor_at_match(scene, 0, "`target` typed: 4 matches, 1 of 4, on line 8")?
+    scene.inject_key("Enter")
+    editor_at_match(scene, 1, "Enter: 2 of 4, line 38 scrolled into view")?
+    editor_key(scene, "Enter", ui.Modifiers { shift: true })
+    editor_at_match(scene, 0, "Shift Enter: back to 1 of 4")?
+    field_command(scene, "g")
+    editor_at_match(scene, 1, "Cmd G: 2 of 4")?
+    editor_key(scene, "G", ui.Modifiers { shift: true meta: true })
+    editor_at_match(scene, 0, "Cmd Shift G: 1 of 4")?
+    editor_key(scene, "Enter", ui.Modifiers { shift: true })
+    editor_at_match(scene, 3, "Shift Enter from the first: round to 4 of 4, line 98")?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.editor.search.hidden and scene.root.editor.is_selected)
+    expect(scene.root.editor.start.line == 97 and scene.root.editor.start.byte == 4)
+    expect(scene.root.editor.end.line == 97 and scene.root.editor.end.byte == 10)
+    expect(scene.root.editor.match_count == 0)
+    editor_status(scene, "Escape: the bar is gone, the match on line 98 selected")?
+    field_command(scene, "f")
+    editor_click(scene, 96, 7)?
+    scene.type_text(" target")
+    scene.next_frame?
+    expect(scene.root.editor.match_count == 5)
+    check_match(scene.root.editor.match_at(3), 96, 8, 14)
+    editor_status(scene, "` target` typed on line 97: a 5th match")?
+}
+
+test code_editor_replace {
+    scene = ui.new_test<EditorPage>("code_editor_replace", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.search_code()
+    scene.next_frame?
+    editor_click(scene, 1, 0)?
+    scene.root.editor.select(ui.code_pos(1, 0), ui.code_pos(1, 4))
+    editor_key(scene, "f", ui.Modifiers { meta: true alt: true })
+    expect(not scene.root.editor.search.hidden)
+    expect(scene.root.editor.match_count == 2 and scene.root.editor.current_match == 0)
+    check_match(scene.root.editor.match_at(0), 1, 0, 4)
+    check_match(scene.root.editor.match_at(1), 5, 13, 17)
+    ui.select_view(scene.root, "")
+    scene.root.status.set_text("the replace keys with `size` selected: the replace row, 1 of 2")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_replace-01.txt"))?
+    field = scene.root.bar_point(scene.root.editor.search.replacement.bounds)
+    selection_click(scene, field)?
+    scene.type_text("dims")
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(scene.root.editor.line(1) == "dims = [40, 30, 10];")
+    expect(scene.root.editor.match_count == 1 and scene.root.editor.current_match == 0)
+    check_match(scene.root.editor.match_at(0), 5, 13, 17)
+    editor_status(scene, "`dims` and Enter: line 2 replaced, 1 of 1 left on line 6")?
+    field_command(scene, "Enter")
+    scene.next_frame?
+    expect(scene.root.editor.line(5) == "        cube(dims);")
+    expect(scene.root.editor.match_count == 0)
+    editor_status(scene, "Cmd Enter: Replace All, no size left")?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.editor.search.hidden and scene.root.editor.is_selected)
+    field_command(scene, "z")
+    expect(scene.root.editor.line(1) == "dims = [40, 30, 10];" and scene.root.editor.line(5) == "        cube(size);")
+    editor_status(scene, "Cmd Z: the Replace All is back as 1 step, line 2 still dims")?
+    field_command(scene, "z")
+    expect(scene.root.editor.text == embed_text("editor-scad.txt"))
+    editor_status(scene, "Cmd Z again: the file as it was")?
+}

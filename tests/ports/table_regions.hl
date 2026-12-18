@@ -1,0 +1,159 @@
+import std.math
+
+RegionTable: ui.View {
+    status: ui.Label
+    table: ui.TableView
+    selected: Text = ""
+}
+
+RegionTable {
+    setup {
+        status.style = ui.Typography {}
+        status.set_color(ui.color(1, 1, 1))
+        status.size = 20
+        status.place.frame(0, 0, 600, 60)
+    }
+
+    table_tapped {
+        selected += "|{table.index_at(pointer_position)}|"
+    }
+
+    check_row(index: I64, positions: [F64]) {
+        count: I64 = 0
+        for region in table.regions {
+            if region.row == index {
+                expect(region.content_left == positions[region.column])
+                count++
+            }
+        }
+        expect(count == positions.count)
+    }
+
+    check_visible(x: F64, old: Bool, new: Bool) {
+        point = ui.Point { x: x y: 125 }
+        hits: I64 = 0
+        for region in table.regions {
+            if region.row == 2 and (region.column == 1 or region.column == 3) {
+                expected = if region.column == 1 { old } else { new }
+                expect(region.contains_visible(point) == expected)
+                hits++
+            }
+        }
+        expect(hits == 2)
+    }
+}
+
+number_region(index: I64, x: F64, width: F64, size: F64) -> Result<ui.TableRegion> {
+    Ok(ui.TableRegion {
+        left: x width: width size: size title: "{index}"
+        ink: ui.rgb(255, 255, 255) background: ui.hex("#39424e")?
+    })
+}
+
+table_message(scene: T, message: Text) -> Result {
+    scene.root.status.set_text(message)
+    scene.next_frame
+}
+
+test table_pinned_column {
+    scene = ui.new_test<RegionTable>("table_pinned_column", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.table.place.frame(0, 80, 400, 500)
+    scene.root.table.content_width = 950
+    rows: [ui.TableRow] = []
+    for i = 0..200 {
+        sticky = i % 16 == 0
+        code = ui.TableRegion {
+            left: 50 width: 350 content_width: 900 size: 18
+            title: if sticky { "section {i}, a sticky row, 200 300 400 500 600 700 800 end" } else { "line {i}, at 100 200 300 400 500 600 700 800 end" }
+            background: if sticky { ui.hex("#c9d6e3")? } else if i % 2 == 0 { ui.hex("#f2f5f8")? } else { ui.hex("#e2e8ee")? }
+        }
+        mark = ui.TableRegion {
+            left: 344 width: 44 top: 10 bottom: 10 title: "pin"
+            size: 14 background: ui.hex("#e8a33d")? radius: 6
+        }
+        rows.append(ui.TableRow { height: 50 pinned: sticky regions: [number_region(i, 0, 50, 18)? code mark] })
+    }
+    scene.root.table.reload(rows)
+    scene.inject_touches("200 300 m")?
+    table_message(scene, "at the left edge, numbers pinned, bar at the left")?
+    scene.root.check_row(1, [0.0 50.0 344.0])
+    expect(scene.root.table.index_at(ui.Point { x: 200 y: 75 }) == 1)
+    expect(not scene.root.table.horizontal.hidden)
+    bar = scene.root.table.horizontal.bounds
+    expect(abs(bar.left - 2) < 0.001 and abs(bar.width - 390.0 * 400 / 950) < 0.01)
+    scene.check_pixels(embed_text("probes/table_pinned_column-01.txt"))?
+    scene.inject_wheel(-200, 0)
+    table_message(scene, "wheel sideways by 200, only the text moved")?
+    scene.root.check_row(1, [0.0 -150.0 344.0])
+    scene.root.check_row(0, [0.0 -150.0 344.0])
+    expect(scene.root.table.index_at(ui.Point { x: 200 y: 75 }) == 1)
+    scene.check_pixels(embed_text("probes/table_pinned_column-02.txt"))?
+    scene.inject_touches("200 255 b\n200 255 e")?
+    expect(scene.root.selected == "|3|")
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_wheel(0, -100)
+    scene.inject_modifiers(ui.Modifiers {})
+    table_message(scene, "Shift plus wheel, 100 more to the left, rows did not move")?
+    scene.root.check_row(1, [0.0 -250.0 344.0])
+    expect(abs(scene.root.table.offset) < 0.001)
+    scene.check_pixels(embed_text("probes/table_pinned_column-03.txt"))?
+    scene.inject_wheel(0, -1000)
+    table_message(scene, "scrolled down 20 rows, section 16 pinned on top, text still moved")?
+    scene.root.check_row(16, [0.0 -250.0 344.0])
+    scene.root.check_row(25, [0.0 -250.0 344.0])
+    expect(scene.root.table.index_at(ui.Point { x: 200 y: 75 }) == 21)
+    scene.check_pixels(embed_text("probes/table_pinned_column-04.txt"))?
+    scene.root.table.set_content_offset_x(-10000)
+    table_message(scene, "set far past the end, clamped, the text ends at the right edge")?
+    expect(abs(scene.root.table.offset_x + 550) < 0.001)
+    scene.root.check_row(25, [0.0 -500.0 344.0])
+    scene.check_pixels(embed_text("probes/table_pinned_column-05.txt"))?
+    scene.root.table.set_content_offset_x(0)
+    table_message(scene, "set back to 0, the text starts at the number again")?
+    scene.root.check_row(25, [0.0 50.0 344.0])
+    scene.check_pixels(embed_text("probes/table_pinned_column-06.txt"))?
+}
+
+test table_split_regions {
+    scene = ui.new_test<RegionTable>("table_split_regions", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.table.place.frame(0, 80, 600, 400)
+    scene.root.table.content_width = 1040
+    scene.root.table.drag_enabled = true
+    rows: [ui.TableRow] = []
+    for i = 0..40 {
+        old = ui.TableRegion {
+            left: 40 width: 260 content_width: 700 size: 16
+            title: "old {i}, at 100 200 300 400 500 600 end" background: ui.hex("#f6dcdc")?
+        }
+        new = ui.TableRegion {
+            left: 340 width: 260 content_width: 700 size: 16
+            title: "new {i}, at 100 200 300 400 500 600 end" background: ui.hex("#dcf2dc")?
+        }
+        rows.append(ui.TableRow { height: 50 regions: [number_region(i, 0, 40, 16)? old number_region(i, 300, 40, 16)? new] })
+    }
+    scene.root.table.reload(rows)
+    scene.inject_touches("300 300 m")?
+    table_message(scene, "both sides at their start")?
+    scene.root.check_row(2, [0.0 40.0 300.0 340.0])
+    scene.check_pixels(embed_text("probes/table_split_regions-01.txt"))?
+    scene.inject_wheel(-150, 0)
+    table_message(scene, "wheel sideways by 150, both texts moved, numbers stayed")?
+    scene.root.check_row(2, [0.0 -110.0 300.0 190.0])
+    scene.root.check_visible(200, true, false)
+    scene.root.check_visible(400, false, true)
+    scene.check_pixels(embed_text("probes/table_split_regions-02.txt"))?
+    scene.root.table.set_content_offset_x(-10000)
+    table_message(scene, "at the far end, each text ends at the right edge of its half")?
+    scene.root.check_row(2, [0.0 -400.0 300.0 -100.0])
+    scene.check_pixels(embed_text("probes/table_split_regions-03.txt"))?
+    scene.root.table.set_content_offset_x(-150)
+    scene.next_frame?
+    scene.inject_touches("400 300 b\n300 305 m")?
+    scene.next_frame?
+    scene.root.check_row(2, [0.0 -210.0 300.0 90.0])
+    scene.inject_touches("300 305 e")?
+    while scene.root.table.wants_frames { scene.next_frame? }
+    scene.capture?
+}

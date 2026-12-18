@@ -1,0 +1,5 @@
+- $\frac{d}{dt}$ is rate.
+- $\frac{dx}{dt}$ is rate(position).
+- $\frac{d^{2}x}{dt^{2}}$ is rate(rate(position)).
+
+The real $\frac{d}{dt}$ is the same thing with dt shrunk toward 0, the lines under it stay clear of it.

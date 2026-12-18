@@ -8,6 +8,7 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_events_next EventsHandle -> I32
     hl_events_coord(events: EventsHandle, y: Bool) -> F64
     hl_events_modifier(events: EventsHandle, key: I32) -> Bool
+    hl_events_file(handle: EventsHandle) -> CText
     hl_events_key(events: EventsHandle, physical: Bool) -> CText
 }
 
@@ -28,6 +29,7 @@ Events {
             Arrow 0
             Hand 1
             Column 2
+            Row 4
             TextBeam 3
         }
         if not hl_events_cursor(handle, code) {
@@ -52,6 +54,7 @@ Events {
             x = hl_events_coord(handle, false)
             y = hl_events_coord(handle, true)
             if kind == 1 {
+                pointer.mouse_input = true
                 dispatch_touch(root, pointer, Begin(x y), w, h, time)
             } else if kind == 2 {
                 dispatch_touch(root, pointer, End(x y), w, h, time)
@@ -83,11 +86,25 @@ Events {
                 if kind == 8 {
                     dispatch_key(root, key(false), key(true), held)
                 }
+            } else if kind == 14 {
+                path: Text = hl_events_file(handle)
+                dispatch_file(root, Drop(path))
+            } else if kind == 15 {
+                update_activity(root, Focused(true))
+            } else if kind == 16 or kind == 17 {
+                update_activity(root, Visible(kind == 17))
             } else if kind == 10 {
+                update_activity(root, Focused(false))
                 clear_hover(root, pointer)
                 capture_mouse(root, false)
                 root.modifiers = Modifiers {}
                 dispatch_touch(root, pointer, Cancel, w, h, time)
+            } else if kind == 13 {
+                at = pointer.position.clone()
+                pinch_at(root, pointer, at, hl_events_motion(handle, false));
+            } else if kind == 12 {
+                pointer.position = Point { x: x y: y }
+                wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))
             } else if kind == 11 {
                 clear_hover(root, pointer)
             }
@@ -100,4 +117,46 @@ Events {
 watch_input(screen: window.Window) -> Result<Events> = hl_events_new(screen.handle) {
     Some(handle) Ok(Events { handle: handle })
     None Err("cannot watch window input")
+}
+
+FileEvent {
+    Hover(Text)
+    Leave
+    Drop(Text)
+}
+
+dispatch_file(view: T, event: FileEvent) {
+    T.type {
+        Struct(info) {
+            event {
+                Hover(path) {
+                    info.method("file_hovered") {
+                        Some(callback) callback.call(view, path)
+                        None {}
+                    }
+                }
+                Leave {
+                    info.method("file_hover_ended") {
+                        Some(callback) callback.call(view)
+                        None {}
+                    }
+                }
+                Drop(path) {
+                    info.method("file_hover_ended") {
+                        Some(callback) callback.call(view)
+                        None {}
+                    }
+                    info.method("file_dropped") {
+                        Some(callback) callback.call(view, path)
+                        None {}
+                    }
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+Test {
+    inject_file(event: FileEvent) { dispatch_file(root, event) }
 }

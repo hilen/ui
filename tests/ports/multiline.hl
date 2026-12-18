@@ -1,0 +1,180 @@
+import std.math
+import std.text
+
+MultilineTextField: ui.View {
+    field: ui.TextField
+}
+
+MultilineTextField {
+    setup {
+        field.label.style.multiline = true
+        field.label.size = 32
+        field.placeholder = "Type here"
+        field.place.all_sides(20)
+    }
+}
+
+type_story(scene: T) {
+    for line in [
+    "Once upon a time a small fox"
+    "lived at the edge of a wood."
+    "Every morning it ran to the"
+    "river and every evening it"
+    "came back with wet paws."
+    "One day the river was gone."
+    "Only stones and dry mud"
+    "lay where the water had been."
+    "The fox sat down and waited."
+    "It waited through the night"
+    "and through the next day too."
+    "On the third morning rain came"
+    "and the river came back."
+    "The fox drank and drank,"
+    "then it splashed in the water"
+    "until the sun went down."
+    "Wet and tired and happy"
+    "it walked the long way back."
+    "The fox went home."
+    ] {
+        scene.inject_key("Enter")
+        scene.type_text(line)
+    }
+}
+
+field_command(scene: T, key: Text) {
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key(key)
+    scene.inject_modifiers(ui.Modifiers {})
+}
+
+test multiline_text_field {
+    scene = ui.new_test<MultilineTextField>("multiline_text_field", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/multiline_text_field-01.txt"))?
+    scene.inject_touches("200 200 b\n200 200 e")?
+    expect(scene.root.field.is_selected and scene.root.field.is_placeholding)
+    scene.check_pixels(embed_text("probes/multiline_text_field-02.txt"))?
+    scene.type_text("first")
+    scene.inject_key("Enter")
+    scene.type_text("second")
+    expect(scene.root.field.is_selected and scene.root.field.text == "first\nsecond")
+    scene.check_pixels(embed_text("probes/multiline_text_field-03.txt"))?
+    scene.inject_key("ArrowUp")
+    scene.inject_key("Home")
+    scene.type_text("A ")
+    expect(scene.root.field.text == "A first\nsecond")
+    scene.inject_key("End")
+    scene.inject_key("ArrowRight")
+    scene.type_text("B")
+    expect(scene.root.field.text == "A first\nBsecond")
+    scene.inject_key("ArrowUp")
+    scene.inject_key("ArrowDown")
+    scene.inject_key("Home")
+    scene.inject_key("ArrowRight")
+    scene.inject_key("Backspace")
+    expect(scene.root.field.text == "A first\nsecond")
+    scene.check_pixels(embed_text("probes/multiline_text_field-04.txt"))?
+    scene.inject_touches("300 80 b\n300 80 e")?
+    scene.type_text("!")
+    expect(scene.root.field.text == "A first\nsecond!")
+    scene.inject_touches("50 40 b\n50 40 e")?
+    scene.type_text("-")
+    expect(scene.root.field.text == "A- first\nsecond!")
+    scene.check_pixels(embed_text("probes/multiline_text_field-05.txt"))?
+    scene.inject_key("ArrowDown")
+    scene.inject_key("End")
+    scene.type_text(" one two three four five six")
+    expect(scene.root.field.text == "A- first\nsecond! one two three four five six")
+    scene.check_pixels(embed_text("probes/multiline_text_field-06.txt"))?
+    type_story(scene)
+    scene.next_frame?
+    expect(scene.root.field.scrolled_to_caret and scene.root.field.can_scroll)
+    scene.check_pixels(embed_text("probes/multiline_text_field-07.txt"))?
+    for i = 0..21 { scene.inject_key("ArrowUp"); }
+    scene.next_frame?
+    expect(scene.root.field.scrolled_to_caret and abs(scene.root.field.scroll_y) < 0.5)
+    scene.check_pixels(embed_text("probes/multiline_text_field-08.txt"))?
+    scene.inject_touches("80 200 b\n140 200 m\n230 200 m\n230 200 e")?
+    selection = scene.root.field.selected_text
+    expect(not selection.is_empty and scene.root.field.text.contains(selection) and not selection.contains("\n"))
+    scene.check_pixels(embed_text("probes/multiline_text_field-09.txt"))?
+    scene.inject_touches("200 200 b\n230 240 m\n120 280 m\n120 280 e")?
+    across = scene.root.field.selected_text
+    before = scene.root.field.text.size
+    expect(across.contains("\n"))
+    scene.check_pixels(embed_text("probes/multiline_text_field-10.txt"))?
+    scene.type_text("X")
+    expect(scene.root.field.text.size == before - across.size + 1 and scene.root.field.selected_text.is_empty)
+    scene.inject_touches("60 200 b\n120 200 m\n230 200 m\n230 200 e")?
+    part = scene.root.field.selected_text
+    expect(not part.is_empty and not part.contains("\n"))
+    scene.check_pixels(embed_text("probes/multiline_text_field-11.txt"))?
+    size = scene.root.field.text.size
+    scene.type_text("X")
+    expect(scene.root.field.text.size < size and scene.root.field.selected_text.is_empty)
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_key("ArrowLeft")
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.field.selected_text == "X")
+    scene.inject_key("ArrowRight")
+    expect(scene.root.field.selected_text.is_empty)
+    field_command(scene, "a")
+    whole = scene.root.field.text.clone()
+    expect(scene.root.field.selected_text == whole)
+    scene.check_pixels(embed_text("probes/multiline_text_field-12.txt"))?
+    field_command(scene, "x")
+    expect(scene.root.field.is_placeholding)
+    field_command(scene, "v")
+    expect(scene.root.field.text == whole)
+    scene.inject_touches("100 240 b\n100 240 e\n100 240 b\n100 240 e")?
+    word = scene.root.field.selected_text
+    expect(not word.is_empty)
+    for char in word.characters { expect(char.is_alphanumeric) }
+    scene.check_pixels(embed_text("probes/multiline_text_field-13.txt"))?
+    scene.inject_key("Backspace")
+    expect(scene.root.field.text.size == whole.size - word.size and scene.root.field.selected_text.is_empty)
+    scene.type_text("hello world")
+    scene.inject_key("Home")
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_touches("160 240 b\n160 240 e")?
+    scene.inject_modifiers(ui.Modifiers {})
+    selected = scene.root.field.selected_text
+    expect(not selected.is_empty and scene.root.field.text.contains(selected))
+    field_command(scene, "c")
+    length = scene.root.field.text.size
+    scene.inject_key("ArrowRight")
+    scene.inject_key("End")
+    field_command(scene, "v")
+    expect(scene.root.field.text.size == length + selected.size)
+    pasted = false
+    for line in scene.root.field.text.lines {
+        if line.contains("hello world") and line.ends_with(selected) {
+            pasted = true
+        }
+    }
+    expect(pasted)
+    scene.inject_key("Home")
+    scene.inject_key("ArrowRight")
+    scene.inject_key("ArrowRight")
+    scene.type_text("^")
+    scene.inject_key("ArrowDown")
+    scene.inject_key("ArrowUp")
+    scene.type_text("|")
+    expect(scene.root.field.text.contains("^|"))
+    scene.inject_key("End")
+    type_story(scene)
+    scene.next_frame?
+    scene.inject_wheel(0, 300)
+    expect(scene.root.field.can_scroll and scene.root.field.scroll_y < 0)
+    scene.check_pixels(embed_text("probes/multiline_text_field-14.txt"))?
+    scene.root.field.place.frame(20, 20, 300, 200)
+    scene.next_frame?
+    scene.next_frame?
+    scene.type_text(".")
+    scene.next_frame?
+    expect(scene.root.field.scrolled_to_caret)
+    scene.check_pixels(embed_text("probes/multiline_text_field-15.txt"))?
+    scene.inject_key("Escape")
+    expect(not scene.root.field.is_selected and not scene.root.field.text.is_empty)
+    scene.check_pixels(embed_text("probes/multiline_text_field-16.txt"))?
+}

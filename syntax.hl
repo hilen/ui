@@ -1,0 +1,78 @@
+import C "hilen_ui" <hilen_ui.h> {
+    SyntaxHandle = HlSyntax
+    hl_syntax_new(name: Text, file: Bool) -> SyntaxHandle?
+    hl_syntax_parse(handle: SyntaxHandle, text: Text) -> I64
+    hl_syntax_part(handle: SyntaxHandle, index: I64, field: I32) -> I64
+    hl_syntax_drop SyntaxHandle
+}
+
+CodeScope {
+    start: I64
+    end: I64
+    comment: Bool
+}
+
+CodeHighlighter {
+    handle: SyntaxHandle?
+    palette: [ThemeColor]
+    scopes: [CodeScope] = []
+}
+
+syntax_palette -> Result<[ThemeColor]> {
+    number = theme_pair("#b45309", "#d19a66")?
+    Ok([
+        theme_pair("#6b7280", "#7c8696")?
+        theme_pair("#2e7d32", "#98c379")?
+        number
+        number
+        theme_pair("#8250df", "#c678dd")?
+        theme_pair("#0969da", "#61afef")?
+        theme_pair("#0e7490", "#56b6c2")?
+        theme_pair("#16a34a", "#22c55e")?
+        theme_pair("#dc2626", "#ef4444")?
+    ])
+}
+
+code_highlighter(name: Text, file: Bool) -> Result<CodeHighlighter> {
+    Ok(CodeHighlighter {
+        handle: hl_syntax_new(name, file)
+        palette: syntax_palette?
+    })
+}
+
+CodeHighlighter {
+    drop {
+        handle {
+            Some(parser) { hl_syntax_drop(parser) }
+            None {}
+        }
+    }
+
+    runs(text: Text) -> [TextColor] {
+        colors: [TextColor] = []
+        scopes = []
+        handle {
+            Some(parser) {
+                count = hl_syntax_parse(parser, text)
+                for i = 0..count {
+                    pair = palette[hl_syntax_part(parser, i, 2)]
+                    colors.append(TextColor {
+                        start: hl_syntax_part(parser, i, 0)
+                        end: hl_syntax_part(parser, i, 1)
+                        light: pair.light.bytes
+                        dark: pair.dark.bytes
+                    })
+                }
+                for i = 0..hl_syntax_part(parser, 0, 3) {
+                    scopes.append(CodeScope {
+                        start: hl_syntax_part(parser, i, 4)
+                        end: hl_syntax_part(parser, i, 5)
+                        comment: hl_syntax_part(parser, i, 6) == 0
+                    })
+                }
+            }
+            None {}
+        }
+        colors
+    }
+}

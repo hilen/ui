@@ -1,0 +1,402 @@
+import std.thread
+
+NavigationExample: ui.View {
+    nav: ui.NavigationView
+    commands: Channel<Text> = Channel.new
+    returned: Atomic<I64> = Atomic.new(0)
+    popped: Atomic<I64> = Atomic.new(0)
+    alive: Atomic<I64> = Atomic.new(0)
+    taps: Atomic<I64> = Atomic.new(0)
+    built: I64 = 0
+    first_keys: Channel<Text> = Channel.new
+    second_keys: Channel<Text> = Channel.new
+}
+
+nav_title(text: Text, tint: ui.Color) -> ui.Label {
+    title = ui.Label {}
+    title.style = ui.Typography {}
+    title.set_color(tint)
+    title.set_text(text)
+    title.size = 24
+    title.place.frame(0, 0, 0, 80)
+    title.place.right = 0
+    title
+}
+
+nav_button(text: Text, queue: Channel<Text>) -> ui.Button {
+    button = ui.Button {}
+    button.set_text(text.clone())
+    button.size = 32
+    button.set_color(ui.color(0.95, 0.95, 0.95))
+    button.place.center(220, 64, 0)
+    button.on_tap(queue.send(text.clone()))
+    button
+}
+
+NavigationExample {
+    setup { nav.place.all_sides(0) }
+
+    start {
+        first = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
+        first.set_color(ui.color(0.85, 0.3, 0.3))
+        first.labels.append(nav_title("first page", ui.color(0.95, 0.75, 0.75)))
+        first.buttons.append(nav_button("push second", commands.clone()))
+        returns = returned.clone()
+        first.return_actions.append(returns.add(1) >= 0)
+        keys_first = first_keys.clone()
+        first.key_actions.append(keys_first.send(a.clone()))
+        nav.push(first)
+    }
+
+    second {
+        page = ui.NavigationPage { back: ui.Button { high_priority: true touch_enabled: true } back_label: ui.Label {} }
+        page.set_color(ui.color(0.30, 0.45, 0.85))
+        page.labels.append(nav_title("second page", ui.color(0.75, 0.82, 0.95)))
+        edge = ui.Button {}
+        edge.size = 32
+        edge.set_text("edge button")
+        edge.set_color(ui.color(1, 0.9, 0.5))
+        edge.place.frame(0, 0, 200, 100)
+        edge.place.center_y = true
+        count = taps.clone()
+        edge.on_tap(count.add(1) >= 0)
+        page.buttons.append(edge)
+        push = nav_button("push third", commands.clone())
+        push.place.center_y = false
+        push.place.bottom = 40
+        page.buttons.append(push)
+        page.back.place.frame(420, 100, 160, 60)
+        page.back.set_color(ui.color(0.2, 0.2, 0.2))
+        page.back.radius = 12
+        page.back_label.place.frame(420, 100, 160, 60)
+        page.back_label.set_text("back button")
+        page.back_label.style = ui.Typography { ink: ui.rgb(242, 242, 242) }
+        page.back_label.set_color(ui.color(0.2, 0.2, 0.2))
+        page.back_label.size = 20
+        pops = popped.clone()
+        living = alive.clone()
+        page.pop_actions.append(pops.add(1) >= 0)
+        page.pop_actions.append(not a.is_empty and living.add(1) >= 0)
+        keys_second = second_keys.clone()
+        page.key_actions.append(keys_second.send(a.clone()))
+        nav.push(page)
+    }
+
+    third {
+        built++
+        page = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
+        page.set_color(ui.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
+        page.labels.append(nav_title("third page", ui.color(0.75, 0.92, 0.78)))
+        nav.push(page)
+    }
+
+    update {
+        commands.try_receive {
+            Some(command) {
+                if command == "push second" {
+                    second()
+                } else if command == "push third" {
+                    third()
+                }
+            }
+            None {}
+        }
+    }
+
+    check_events(count: I64) {
+        expect(returned.load == count and popped.load == count and alive.load == count)
+    }
+}
+
+nav_settle(scene: T, depth: I64) -> Result {
+    scene.step_frames(21)?
+    expect(scene.root.nav.depth == depth)
+    expect(not scene.root.nav.sliding and scene.root.nav.position == 0)
+    expect(not scene.root.nav.pages[depth - 1].hidden)
+    Ok
+}
+
+push_second(scene: T) -> Result {
+    scene.inject_touches("300 300 b\n300 300 e")?
+    nav_settle(scene, 2)
+}
+
+nav_drag(y: I64, start: I64, end: I64, step: I64, lift: Bool) -> Text {
+    x = start
+    touches = "{x} {y} b\n"
+    while x < end {
+        x += step
+        if x > end {
+            x = end
+        }
+        touches += "{x} {y} m\n"
+    }
+    if lift {
+        touches += "{x} {y} e\n"
+    }
+    touches
+}
+
+test navigation_swipe {
+    scene = ui.new_test<NavigationExample>("navigation_swipe", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.start()
+    scene.inject_touches(nav_drag(450, 10, 400, 5, true))?
+    expect(scene.root.nav.depth == 1 and not scene.root.nav.sliding)
+    push_second(scene)?
+    scene.inject_touches(nav_drag(450, 300, 500, 20, true))?
+    expect(scene.root.nav.depth == 2 and not scene.root.nav.sliding)
+    scene.inject_touches("10 300 b\n10 300 e")?
+    expect(scene.root.taps.load == 1)
+    scene.inject_touches("10 300 b\n12 330 m\n20 420 m\n20 420 e")?
+    expect(scene.root.nav.depth == 2 and not scene.root.nav.sliding)
+    scene.check_pixels(embed_text("probes/navigation_swipe-01.txt"))?
+    scene.inject_touches("300 528 b\n300 528 e")?
+    nav_settle(scene, 3)?
+    expect(scene.root.built == 1)
+    scene.inject_touches(nav_drag(300, 10, 160, 5, false))?
+    scene.next_frame?
+    expect(scene.root.nav.pages[2].bounds.left == 150)
+    scene.check_pixels(embed_text("probes/navigation_swipe-02.txt"))?
+    scene.inject_touches("160 300 e")?
+    nav_settle(scene, 3)?
+    expect(scene.root.taps.load == 1)
+    expect(scene.root.nav.pages[1].hidden)
+    scene.check_pixels(embed_text("probes/navigation_swipe-03.txt"))?
+    scene.inject_touches(nav_drag(450, 10, 400, 5, true))?
+    nav_settle(scene, 2)?
+    expect(scene.root.built == 1)
+    scene.check_pixels(embed_text("probes/navigation_swipe-04.txt"))?
+    scene.inject_touches(nav_drag(450, 10, 60, 5, false) + "90 450 m\n90 450 e")?
+    nav_settle(scene, 1)?
+    scene.check_pixels(embed_text("probes/navigation_swipe-05.txt"))?
+    push_second(scene)?
+    scene.inject_touches("500 130 b\n500 130 e")?
+    nav_settle(scene, 1)?
+    scene.check_pixels(embed_text("probes/navigation_swipe-06.txt"))?
+}
+
+test navigation_events {
+    scene = ui.new_test<NavigationExample>("navigation_events", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.start()
+    push_second(scene)?
+    scene.root.check_events(0)
+    scene.inject_key("Escape")
+    nav_settle(scene, 1)?
+    scene.root.check_events(1)
+    scene.capture?
+    push_second(scene)?
+    scene.inject_touches("500 130 b\n500 130 e")?
+    nav_settle(scene, 1)?
+    scene.root.check_events(2)
+    scene.capture?
+    push_second(scene)?
+    scene.inject_touches(nav_drag(450, 10, 400, 5, true))?
+    nav_settle(scene, 1)?
+    scene.root.check_events(3)
+    scene.capture?
+    push_second(scene)?
+    scene.inject_touches(nav_drag(450, 10, 160, 5, true))?
+    nav_settle(scene, 2)?
+    scene.root.check_events(3)
+    scene.capture?
+    scene.inject_key("Escape")
+    nav_settle(scene, 1)?
+    scene.root.check_events(4)
+    scene.capture?
+}
+
+test navigation_escape {
+    scene = ui.new_test<NavigationExample>("navigation_escape", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.start()
+    scene.root.nav.pages[0].set_color(ui.hex("#27ae60")?)
+    scene.root.nav.pages[0].labels[0].set_text("home")
+    scene.root.nav.pages[0].buttons[0].set_text("Push")
+    scene.root.nav.pages[0].buttons[0].set_color(ui.hex("#f1c40f")?)
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.nav.depth == 1)
+    push_second(scene)?
+    expect(scene.root.nav.pages[0].hidden)
+    scene.root.nav.pages[1].set_color(ui.hex("#2c3e50")?)
+    scene.root.nav.pages[1].labels[0].set_text("pushed, Escape goes back")
+    scene.root.nav.pages[1].labels[0].set_text_color(ui.rgb(255, 255, 255))
+    scene.root.nav.pages[1].buttons = []
+    scene.capture?
+    scene.inject_key("Escape")
+    nav_settle(scene, 1)?
+    scene.capture?
+}
+
+test navigation_covered_keys {
+    scene = ui.new_test<NavigationExample>("navigation_covered_keys", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.start()
+    scene.inject_key("k")
+    expect(scene.root.first_keys.try_receive.value_or("") == "k")
+    expect(scene.root.second_keys.try_receive.value_or("").is_empty)
+    scene.capture?
+    push_second(scene)?
+    scene.inject_key("k")
+    expect(scene.root.first_keys.try_receive.value_or("").is_empty)
+    expect(scene.root.second_keys.try_receive.value_or("") == "k")
+    scene.capture?
+    scene.inject_key("Escape")
+    nav_settle(scene, 1)?
+    expect(scene.root.first_keys.try_receive.value_or("").is_empty)
+    expect(scene.root.second_keys.try_receive.value_or("").is_empty)
+    scene.capture?
+    scene.inject_key("k")
+    scene.inject_key("Escape")
+    expect(scene.root.first_keys.try_receive.value_or("") == "k")
+    expect(scene.root.first_keys.try_receive.value_or("") == "Escape")
+    expect(scene.root.second_keys.try_receive.value_or("").is_empty)
+    expect(scene.root.nav.depth == 1)
+    scene.capture?
+}
+
+test navigation_back_over_content_test {
+    scene = ui.new_test<NavigationExample>("navigation_back_over_content_test", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    first = ui.create<ui.NavigationPage>()?
+    first.set_color(ui.hex("#f7f7fa")?)
+    title = nav_title("first page", ui.Color {})
+    title.place.center(400, 40, 0)
+    first.labels.append(title)
+    scene.root.nav.push(first)
+    scene.next_frame?
+    page = ui.create<ui.NavigationPage>()?
+    page.back.hidden = false
+    page.back.touch_enabled = true
+    page.back.set_color(ui.hex("#4361ee")?)
+    page.back.style.ink = ui.rgb(255, 255, 255)
+    page.back.size = 16
+    page.back.radius = 8
+    page.back.set_text("Back button")
+    page.back.place.frame(20, 60, 180, 44)
+    content = ui.Button {}
+    content.set_color(ui.hex("#d7f0e3")?)
+    content.set_text("content button, added after Back")
+    content.place.all_sides(0)
+    counter = scene.root.taps.clone()
+    content.on_tap(counter.add(1) >= 0)
+    page.buttons.append(content)
+    scene.root.nav.push(page)
+    nav_settle(scene, 2)?
+    scene.capture?
+    scene.inject_touches("300 400 b\n300 400 e")?
+    nav_settle(scene, 2)?
+    expect(scene.root.taps.load == 1)
+    scene.capture?
+    scene.inject_touches("110 82 b\n110 82 e")?
+    nav_settle(scene, 1)?
+    scene.capture?
+}
+
+test present_test_view {
+    scene = ui.new_test<NavigationExample>("present_test_view", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.nav.push(ui.create<ui.NavigationPage>()?)
+    scene.check_pixels(embed_text("probes/present_test_view-01.txt"))?
+    before = ui.touch_layers(scene.root)
+    expect(before.count == 1 and before[0].count == 1 and before[0][0] == "Layer: Root view")
+    page = ui.create<ui.NavigationPage>()?
+    page.set_color(ui.color(1, 0, 0))
+    scene.root.nav.present(page)
+    nav_settle(scene, 2)?
+    scene.check_pixels(embed_text("probes/present_test_view-02.txt"))?
+    after = ui.touch_layers(scene.root)
+    expect(after.count == 1 and after[0].count == 1 and after[0][0] == "Layer: Root view")
+    scene.check_pixels(embed_text("probes/present_test_view-03.txt"))?
+}
+
+NavigationRich: ui.View {
+    nav: ui.NavigationView
+    moves: Channel<Text> = Channel.new
+    error: Text = ""
+}
+
+stack_label(text: Text, size: F64, tint: ui.Rgb, x: F64, y: F64, width: F64, height: F64) -> ui.Label {
+    label = ui.Label {}
+    label.set_text_color(tint)
+    label.set_text(text)
+    label.size = size
+    label.place.frame(x, y, width, height)
+    label
+}
+
+NavigationRich {
+    open(pushed: Bool) -> Result {
+        page = ui.create<ui.NavigationPage>()?
+        white = ui.rgb(255, 255, 255)
+        icon = ui.ImageView {}
+        icon.place.center(160, 160, 0)
+        if pushed {
+            page.set_color(ui.hex("#2c3e50")?)
+            page.labels.append(stack_label("Pushed", 40, white, 120, 24, 360, 56))
+            page.labels.append(stack_label("Tap back to pop", 20, white, 120, 92, 360, 56))
+            icon.set_image(ui.image(embed_bytes("arrow.png"))?)
+            back = nav_button("Back", moves.clone())
+            back.set_color(ui.hex("#e74c3c")?)
+            back.place.frame(190, 456, 220, 64)
+            page.buttons.append(back)
+            page.labels.append(stack_label("stack depth two", 18, white, 24, 536, 160, 40))
+        } else {
+            page.set_color(ui.hex("#27ae60")?)
+            page.labels.append(stack_label("Home", 40, white, 120, 24, 360, 56))
+            page.labels.append(stack_label("Navigation stack test", 20, ui.rgb(0, 0, 0), 120, 92, 360, 56))
+            icon.set_image(ui.image(embed_bytes("folder.png"))?)
+            push = nav_button("Push", moves.clone())
+            push.set_color(ui.hex("#f1c40f")?)
+            push.place.frame(190, 456, 220, 64)
+            page.buttons.append(push)
+            menu = ui.Button {}
+            menu.set_text("Menu")
+            menu.size = 32
+            menu.set_color(ui.color(1, 1, 1))
+            menu.place.frame(24, 532, 120, 44)
+            page.buttons.append(menu)
+        }
+        page.images.append(icon)
+        nav.push(page)
+        Ok
+    }
+
+    update {
+        moves.try_receive {
+            Some(command) {
+                if command == "Back" {
+                    nav.pop()
+                } else {
+                    open(true) {
+                        Ok {}
+                        Err(message) { error = message }
+                    }
+                }
+            }
+            None {}
+        }
+    }
+}
+
+test navigation_rich {
+    scene = ui.new_test<NavigationRich>("navigation_rich", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.nav.place.all_sides(0)
+    scene.root.open(false)?
+    scene.check_pixels(embed_text("probes/navigation_rich-01.txt"))?
+    home = scene.render?
+    scene.inject_touches("300 488 b\n300 488 e")?
+    nav_settle(scene, 2)?
+    expect(scene.root.error.is_empty and scene.root.nav.pages[0].hidden)
+    scene.check_pixels(embed_text("probes/navigation_rich-02.txt"))?
+    scene.inject_touches("300 488 b\n300 488 e")?
+    nav_settle(scene, 1)?
+    scene.check_pixels(embed_text("probes/navigation_rich-01.txt"))?
+    restored = scene.render?
+    area = ui.rect(0, 0, 600, 600)
+    expect(ui.regions_match(home, area, restored, area, 0))
+}

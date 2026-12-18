@@ -1,0 +1,292 @@
+import std.math
+import std.json
+import std.system
+import std.thread
+
+rainbow(way: F64) -> ui.Color {
+    sixth = (way - floor(way)) * 6
+    rise = sixth - floor(sixth)
+    fall = 1 - rise
+    if sixth < 1 { return ui.color(1, rise, 0) }
+    if sixth < 2 { return ui.color(fall, 1, 0) }
+    if sixth < 3 { return ui.color(0, 1, rise) }
+    if sixth < 4 { return ui.color(0, fall, 1) }
+    if sixth < 5 { return ui.color(rise, 0, 1) }
+    ui.color(1, 0, fall)
+}
+
+SlidePage: ui.View {
+    button: ui.Button
+    trail: ui.Container
+    card: ui.Container
+    percent: ui.Label
+    status: ui.Label
+    arrived: Bool = false
+    short: Bool = false
+}
+
+SlidePage {
+    configure(brief: Bool) {
+        short = brief
+        card.place.frame(20, 120, 120, 120)
+        card.radius = 28
+        card.shadow = ui.Shadow { y: 14 radius: 24 tint: ui.color(0, 0, 0).with_alpha(0.55) }
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.size = 32
+        button.hidden = not brief
+        trail.hidden = not brief
+        percent.hidden = not brief
+        if brief {
+            button.place.frame(20, 20, 200, 60)
+            button.set_color(ui.color(1, 1, 1))
+            button.size = 32
+            button.set_text("Tap me")
+            trail.radius = 6
+            percent.style = ui.Typography { alignment: ui.TextAlignment.Left }
+            percent.size = 32
+            percent.place.frame(20, 296, 560, 50)
+            status.set_text("a tap slides the card for 0.5 s")
+            status.place.frame(20, 350, 560, 50)
+        } else {
+            status.set_text("the card slides for 2 s while a record runs")
+            status.place.frame(20, 300, 560, 50)
+        }
+    }
+
+    slide {
+        arrived = false
+        card.place.left = 20
+        card.animate(ui.Property.X, 20, if short { 320 } else { 420 }, if short { 0.5 } else { 2.0 })
+    }
+
+    button_tapped { slide() }
+    card_finished { arrived = true }
+
+    arrange {
+        way = (card.bounds.left - 20) / if short { 300.0 } else { 400.0 }
+        if short {
+            top = rainbow(way)
+            card.set_gradient(ui.Gradient { start: top end: rainbow(way + 0.15) })
+            trail.bounds = ui.rect(20, 270, card.bounds.left - 20 + 120, 12)
+            trail.set_gradient(ui.Gradient { start: rainbow(way + 0.5) end: top })
+            percent.set_text("{I64(round(way * 100))} % of the way")
+        } else {
+            card.set_color(ui.color(1, way, 0))
+        }
+    }
+}
+
+CardReading {
+    edge: F64
+    tint: ui.Rgb
+}
+
+read_card(picture: ui.PackedPicture) -> Result<CardReading> {
+    canvas = picture.unpack?
+    expect(canvas.pixel_width == picture.width and canvas.pixel_height == picture.height)
+    for x = 0..I64(picture.width) {
+        pixel = canvas.pixel(I32(x), 180)?
+        hi = max(pixel.red, max(pixel.green, pixel.blue))
+        lo = min(pixel.red, min(pixel.green, pixel.blue))
+        if hi - lo > 150 {
+            inside = canvas.pixel(I32(x + 10), 180)?
+            return Ok(CardReading { edge: F64(x) tint: inside })
+        }
+    }
+    Err("card is missing from frame")
+}
+
+card_shot(scene: T) -> Result<CardReading> {
+    canvas = scene.render?
+    read_card(canvas.pack(false)?)
+}
+
+card_distance(a: ui.Rgb, b: ui.Rgb) -> F64 {
+    abs(F64(a.red) - F64(b.red)) + abs(F64(a.green) - F64(b.green)) + abs(F64(a.blue) - F64(b.blue))
+}
+
+test inspect_frames {
+    scene = ui.new_test<SlidePage>("inspect_frames", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure(true)
+    scene.next_frame?
+    recorder = ui.FrameInspector {}
+    recorder.record(scene, 8, None, 100) {
+        Ok { expect(false) }
+        Err(message) { expect(message.contains("No input came")) }
+    }
+    scene.next_frame?
+    tap = ui.InspectInput.Tap("button" ui.Modifiers {} false false)
+    recorder.record(scene, 8, Some(tap.clone()), 0)?
+    expect(recorder.frames.count == 8)
+    cards: [CardReading] = []
+    for i = 0..8 {
+        frame = recorder.frames[i]
+        expect(frame.index == i)
+        cards.append(read_card(frame.picture)?)
+        if i > 0 {
+            expect(recorder.frames[i - 1].ms <= frame.ms)
+            expect(cards[i].edge >= cards[i - 1].edge)
+        }
+    }
+    expect(cards[0].edge < 80 and cards[7].edge > cards[0].edge)
+    expect(card_distance(cards[0].tint, cards[7].tint) > 100)
+    expect(recorder.frames[7].ms > 100 and cards[7].edge - cards[0].edge > 45)
+    scene.run_until_idle(10)?
+    expect(scene.root.arrived)
+    scene.capture?
+    scene.root.arrived = false
+    scene.root.card.place.left = 20
+    scene.next_frame?
+    scene.next_frame?
+    expect(recorder.pause(scene) == 0 and scene.clock.stepped)
+    drawn = ui.render_frame
+    ui.inspect_input(scene.root, scene.pointer, tap)?
+    scene.next_frame?
+    expect(ui.render_frame == drawn)
+    start = card_shot(scene)?
+    expect(abs(start.edge - 20) < 1)
+    scene.capture?
+    expect(recorder.step(scene, 1)? == 1)
+    first = card_shot(scene)?
+    expect(abs(first.edge - 30) < 1.5)
+    expect(card_distance(start.tint, first.tint) > 20)
+    expect(recorder.step(scene, 14)? == 15)
+    middle = card_shot(scene)?
+    expect(abs(middle.edge - 170) < 1.5)
+    expect(middle.tint.red < 60 and middle.tint.blue > 200)
+    scene.capture?
+    expect(recorder.step(scene, 16)? == 31)
+    expect(scene.root.arrived)
+    end = card_shot(scene)?
+    expect(end.edge > 290)
+    recorder.step(scene, 0) {
+        Ok(_) { expect(false) }
+        Err(_) {}
+    }
+    recorder.resume(scene)
+    expect(not scene.clock.stepped)
+    recorder.step(scene, 1) {
+        Ok(_) { expect(false) }
+        Err(_) {}
+    }
+    scene.next_frame?
+    expect(ui.render_frame > drawn)
+    scene.capture?
+}
+
+record_slide(scene: T, recorder: ui.FrameInspector) -> Result {
+    scene.root.slide()
+    start = ui.monotonic
+    while not scene.root.arrived {
+        if ui.monotonic - start > 10 { return Err("card did not arrive") }
+        recorder.draw(scene)?
+    }
+    recorder.stop
+}
+
+card_left(layout: ui.RecordedLayout) -> Result<F64> {
+    tree: ui.InspectTree = from_json(layout.encoded)?
+    for node in tree.nodes {
+        if node.path == "card" { return Ok(node.frame.left) }
+    }
+    Err("card is missing from layout")
+}
+
+verify_layouts(recorder: ui.FrameInspector) -> Result {
+    layouts = recorder.layouts.clone()
+    expect(layouts.count > 1)
+    moved = layouts[1].index
+    last = layouts[layouts.count - 1].index
+    moving: I64 = 0
+    for frame in recorder.frames {
+        if frame.index >= moved and frame.index <= last { moving++ }
+    }
+    expect((layouts.count - 1) * 10 >= moving * 9)
+    for i = 0..layouts.count {
+        if i > 0 {
+            expect(layouts[i - 1].index < layouts[i].index and layouts[i - 1].ms <= layouts[i].ms)
+        }
+        index = layouts[i].index
+        expect(index < recorder.frames.count and recorder.frames[index].index == index)
+    }
+    first_x = card_left(layouts[0])?
+    last_x = card_left(layouts[layouts.count - 1])?
+    expect(last_x - first_x >= 320)
+    Ok
+}
+
+test inspect_record {
+    scene = ui.new_test<SlidePage>("inspect_record", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure(false)
+    scene.next_frame?
+    recorder = ui.FrameInspector {}
+    recorder.stop {
+        Ok { expect(false) }
+        Err(message) { expect(message.contains("No record runs")) }
+    }
+    recorder.start(false, true)?
+    expect(recorder.running)
+    recorder.start(false, true) {
+        Ok { expect(false) }
+        Err(message) { expect(message.contains("already runs")) }
+    }
+    record_slide(scene, recorder)?
+    expect(not recorder.running)
+    count = recorder.frames.count
+    expect(recorder.drawn == count and count >= 20)
+    gaps: [F64] = []
+    for i = 0..count {
+        expect(recorder.frames[i].index == i)
+        if i > 0 {
+            gap = recorder.frames[i].ms - recorder.frames[i - 1].ms
+            expect(gap >= 0)
+            gaps.append(gap)
+        }
+    }
+    ordered = gaps.sorted
+    expect(ordered[ordered.count / 2] >= 14)
+    verify_layouts(recorder)?
+    shot = scene.render?
+    expect(recorder.frames[0].picture.width == shot.pixel_width / scene.scale)
+    first = recorder.frames[0].index
+    last = recorder.frames[count - 1].index
+    begin = recorder.pictures(first, 5)?
+    expect(begin.count == 5 and begin[0].index == first and begin[4].index == first + 4)
+    end = recorder.pictures(last, 5)?
+    expect(end.count == 1)
+    left = read_card(begin[0].picture)?
+    right = read_card(end[0].picture)?
+    expect(left.edge < 100 and right.edge > 380)
+    recorder.pictures(first, 0) {
+        Ok(_) { expect(false) }
+        Err(_) {}
+    }
+    scene.capture?
+    recorder.start(false, true)?
+    recorder.stop?
+    expect(recorder.frames.count < count and (recorder.frames.is_empty or recorder.frames[0].index == 0))
+    recorder.start(true, true)?
+    expect(recorder.running)
+    record_slide(scene, recorder)?
+    expect(recorder.frames.is_empty and recorder.drawn >= 20)
+    expect(recorder.layouts.count * 10 >= recorder.drawn * 9)
+    low = 1e9
+    high = -1e9
+    for layout in recorder.layouts {
+        x = card_left(layout)?
+        low = min(low, x)
+        high = max(high, x)
+    }
+    expect(high - low >= 320)
+    surface = ui.retained_frame(600, 600, 1)?
+    surface.draw(scene.root, true)
+    surface.draw(scene.root, true)
+    before = surface.whole
+    recorder.set_damage(scene.root, surface, false)
+    expect(not recorder.damage_on and not recorder.backend.is_empty)
+    expect(surface.whole > before and recorder.last_whole == "the inspector turned partial frames off")
+    recorder.set_damage(scene.root, surface, true)
+    expect(recorder.damage_on)
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<defs>
+<linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#fff2b0"/>
+<stop offset="0.35" stop-color="#d9a021"/>
+<stop offset="0.65" stop-color="#7a4a08"/>
+<stop offset="1" stop-color="#f0c040"/>
+</linearGradient>
+<radialGradient id="glass" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#1c4a66" stop-opacity="0.85"/>
+<stop offset="0.8" stop-color="#0a1c2c" stop-opacity="0.9"/>
+<stop offset="1" stop-color="#02060a" stop-opacity="0.95"/>
+</radialGradient>
+</defs>
+<circle cx="100" cy="100" r="88" fill="url(#glass)"/>
+<circle cx="100" cy="100" r="74" fill="none" stroke="#5fd0ff" stroke-opacity="0.5" stroke-width="5"
+ stroke-dasharray="3 16.37"/>
+<circle cx="100" cy="100" r="46" fill="none" stroke="#5fd0ff" stroke-opacity="0.25" stroke-width="1.5"/>
+<g fill="#5fd0ff" fill-opacity="0.8">
+<path d="M100 22 L112 40 L88 40 Z"/>
+<path d="M100 178 L112 160 L88 160 Z"/>
+<path d="M22 100 L40 88 L40 112 Z"/>
+<path d="M178 100 L160 88 L160 112 Z"/>
+</g>
+<circle cx="100" cy="100" r="92" fill="none" stroke="url(#brass)" stroke-width="12"/>
+<circle cx="100" cy="100" r="98.5" fill="none" stroke="#3a2204" stroke-width="2"/>
+<circle cx="100" cy="100" r="86" fill="none" stroke="#3a2204" stroke-width="1.5"/>
+</svg>

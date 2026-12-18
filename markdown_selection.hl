@@ -1,0 +1,141 @@
+import std.math
+import std.text
+
+MarkdownFragment {
+    row: I64
+    start: I64
+    end: I64
+}
+
+MarkdownView {
+    set_selectable(on: Bool) {
+        selectable = on
+        touch_enabled = on or not links.is_empty
+        stale = true
+    }
+
+    note(row: I64) {
+        if not selectable { return }
+        if not fragments.is_empty { plain += lead }
+        first = plain.size
+        plain += labels[row].title
+        fragments.append(MarkdownFragment { row: row start: first end: plain.size })
+        lead = "\n"
+    }
+
+    selected_text -> Text {
+        first = min(anchor, caret)
+        last = max(anchor, caret)
+        if first >= last or last > plain.size { return "" }
+        for part in fragments {
+            if part.end > first {
+                first = max(first, part.start)
+                break
+            }
+        }
+        if first >= last { return "" }
+        plain.part(first, last - 1).replace(" ", "")
+    }
+
+    paint_range {
+        first = min(anchor, caret)
+        last = max(anchor, caret)
+        for part in fragments {
+            continues = first <= part.end and (last > part.end or (selection_continues and last == part.end))
+            labels[part.row].identity.range.continues = continues
+            log_range(labels[part.row], max(first, part.start) - part.start, min(last, part.end) - part.start)
+            if continues { labels[part.row].is_selected = true }
+        }
+    }
+
+    select_all {
+        selection_continues = true
+        anchor = 0
+        caret = plain.size
+        paint_range()
+    }
+
+    selection_changed(active: Bool) {
+        if not active and selectable {
+            selection_continues = false
+            anchor = 0
+            caret = 0
+            paint_range()
+        }
+    }
+
+    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+        if not selectable { return false }
+        if key == "a" {
+            select_all()
+            return true
+        }
+        if key == "c" and not selected_text.is_empty {
+            clipboard.value = selected_text
+            return true
+        }
+        false
+    }
+
+    selection_menu(menu: ContextMenu, point: Point) {
+        menu.panel.keeps_selection = true
+        menu.keeps_selection = true
+        menu.show([
+            MenuItem { title: "Copy" enabled: not selected_text.is_empty }
+            MenuItem { title: "Select All" }
+        ], Point { x: bounds.left + point.x y: bounds.top + point.y })
+    }
+
+    text_position(point: Point) -> I64 {
+        best = 1.0e30
+        result: I64 = 0
+        for part in fragments {
+            label = labels[part.row]
+            frame = label.bounds
+            local = Point { x: point.x - frame.left y: point.y - frame.top }
+            y = max(0.0, max(frame.top - point.y, point.y - frame.bottom))
+            x = max(0.0, max(frame.left - point.x, point.x - frame.right))
+            score = y * 10000 + x
+            if score < best {
+                best = score
+                result = part.start + label.byte_at(local)
+            }
+        }
+        result
+    }
+
+    select_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Began {
+            selection_continues = false
+            time = monotonic
+            if time - identity.range.last > 0.25 or point.distance_squared(identity.range.point) > 36 {
+                identity.range.clicks = 0
+            }
+            identity.range.clicks++
+            identity.range.last = time
+            identity.range.point = point
+            caret = text_position(point)
+            anchor = caret
+            if identity.range.clicks >= 2 {
+                range = selection_around(plain, caret, identity.range.clicks >= 3)
+                anchor = range.anchor
+                caret = range.caret
+            }
+            paint_range()
+        } else if action == PointerAction.Moved {
+            caret = text_position(point)
+            paint_range()
+        }
+    }
+}
+
+MarkdownView {
+    handle_menu(menu: ContextMenu, clipboard: TextClipboard) {
+        action = menu.picked.try_receive.value_or("")
+        if action == "Copy" and not selected_text.is_empty {
+            clipboard.value = selected_text
+        } else if action == "Select All" {
+            select_all()
+        }
+    }
+}

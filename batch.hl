@@ -1,0 +1,74 @@
+import C "hilen_ui" <hilen_ui.h> {
+    BatchHandle = HlBatch
+    hl_batch_capacity -> I32
+    hl_batch_supports(count: I32) -> Bool
+    hl_batch_new(count: I64) -> BatchHandle?
+    hl_batch_rect(handle: BatchHandle, index: I64, x: F64, y: F64, w: F64, h: F64, r: F64, g: F64, b: F64)
+    hl_batch_finish(handle: BatchHandle, canvas: CanvasHandle, count: I32, triangle: Bool, ax: F64, ay: F64, bx: F64, by: F64, cx: F64, cy: F64, r: F64, g: F64, b: F64) -> Bool
+    hl_canvas_near(first: CanvasHandle, second: CanvasHandle, tolerance: I32) -> Bool
+}
+
+UniformRect {
+    box: Frame
+    tint: Color
+}
+
+RenderBatch {
+    rectangles: [UniformRect] = []
+    triangle: [Point] = []
+    tint: Color = Color {}
+    samples: I32 = 1
+    drawn: I32 = 0
+}
+
+RenderBatch {
+    per_chunk = I64(hl_batch_capacity)
+
+    supports(count: I32) -> Bool = hl_batch_supports(count)
+
+    set_samples(count: I32) {
+        samples = if supports(count) {
+            count
+        } else {
+            1
+        }
+        drawn = 0
+    }
+
+    submit(canvas: Canvas) {
+        drawn = 0
+        hl_batch_new(rectangles.count) {
+            None { return }
+            Some(handle) {
+                for i = 0..rectangles.count {
+                    box = rectangles[i].box
+                    c = rectangles[i].tint
+                    hl_batch_rect(handle, i, box.left, box.top, box.width, box.height, c.r, c.g, c.b)
+                }
+                path = triangle.count == 3
+                first = if path {
+                    triangle[0]
+                } else {
+                    Point {}
+                }
+                second = if path {
+                    triangle[1]
+                } else {
+                    Point {}
+                }
+                third = if path {
+                    triangle[2]
+                } else {
+                    Point {}
+                }
+                if hl_batch_finish(handle, canvas.handle, samples, path, first.x, first.y, second.x, second.y, third.x, third.y, tint.r, tint.g, tint.b) {
+                    drawn = samples
+                }
+            }
+        }
+    }
+}
+
+Canvas {
+    matches_within(other: Canvas, tolerance: I32) -> Bool = hl_canvas_near(handle, other.handle, tolerance)
+}

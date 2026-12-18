@@ -1,0 +1,70 @@
+import std.text
+
+ScaleView: ui.View {
+    label: ui.Label
+    button: ui.Button
+    table: ui.TableView
+    tr_button: ui.Button
+    bl_button: ui.Button
+    br_button: ui.Button
+    data: [Text] = []
+}
+
+ScaleView {
+    setup {
+        white = ui.color(1, 1, 1)
+        label.style = ui.Typography {}
+        label.size = 32
+        label.set_color(white)
+        label.set_text("Label")
+        label.place.frame(20, 20, 150, 80)
+        button.set_text("Button")
+        button.size = 32
+        button.set_color(white)
+        table.place.frame(0, 0, 200, 280)
+        table.place.right = 20
+        table.place.bottom = 20
+        table.set_source(4, 50, scale_cell(a))
+        tr_button.place.frame(0, 20, 50, 50)
+        tr_button.place.right = 20
+        bl_button.place.frame(20, 0, 50, 50)
+        bl_button.place.bottom = 20
+        br_button.place.frame(0, 0, 50, 50)
+        br_button.place.right = 20
+        br_button.place.bottom = 20
+        tr_button.set_color(white)
+        bl_button.set_color(white)
+        br_button.set_color(white)
+    }
+
+    arrange { button.bounds.below(label.bounds, 20) }
+
+    button_tapped { data.append(button.view_label.clone()) }
+    tr_button_tapped { data.append(tr_button.view_label.clone()) }
+    bl_button_tapped { data.append(bl_button.view_label.clone()) }
+    br_button_tapped { data.append(br_button.view_label.clone()) }
+}
+
+scale_cell(index: I64) -> ui.TableRow {
+    ui.TableRow { height: 50 size: 32 title: "{index}" background: ui.color(1, 1, 1) }
+}
+
+test scale_view {
+    scene = ui.new_test<ScaleView>("scale_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    sequence = "ScaleView.bl_button: Button|ScaleView.br_button: Button|ScaleView.tr_button: Button|ScaleView.button: Button"
+    scene.inject_touches(embed_text("touches/scale_view-01.txt"))?
+    expect(scene.root.data.join("|") == sequence)
+    scene.check_pixels(embed_text("probes/scale_view-01.txt"))?
+    scene.set_zoom(0.6)?
+    scene.root.data = []
+    scene.inject_touches(embed_text("touches/scale_view-02.txt"))?
+    expect(scene.root.data.join("|") == "ScaleView.bl_button: Button|ScaleView.bl_button: Button|{sequence}")
+    scene.check_pixels(embed_text("probes/scale_view-02.txt"))?
+    scene.set_zoom(1.5)?
+    scene.root.data = []
+    scene.inject_touches(embed_text("touches/scale_view-03.txt"))?
+    expect(scene.root.data.join("|") == "{sequence}|ScaleView.button: Button")
+    scene.check_pixels(embed_text("probes/scale_view-03.txt"))?
+    scene.set_zoom(1)?
+}

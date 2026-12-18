@@ -1,0 +1,282 @@
+import std.math
+
+NoticeLayer: ui.ModalLayer {
+    title: ui.Label
+    yes: ui.Label
+    no: ui.Label
+}
+
+NoticeLayer {
+    show_notice(text: Text, alpha: F64, blur: F64) {
+        present(260, 160, alpha, false)
+        blur_radius = blur
+        card.set_color(ui.color(1, 1, 1))
+        card.radius = 16
+        card.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        title.style = ui.Typography {}
+        title.size = 28
+        title.set_text(text)
+        yes.style = ui.Typography {}
+        yes.set_text("Yes")
+        yes.size = 32
+        yes.set_color(ui.color(0, 1, 0))
+        yes.radius = 8
+        no.style = ui.Typography {}
+        no.set_text("No")
+        no.size = 32
+        no.set_color(ui.color(1, 0, 0))
+        no.radius = 8
+    }
+
+    arrange {
+        box = card.bounds
+        title.bounds = ui.rect(box.left + 12, box.top + 12, box.width - 24, 60)
+        yes.bounds = ui.rect(box.left + 20, box.bottom - 52, 100, 36)
+        no.bounds = ui.rect(box.right - 120, box.bottom - 52, 100, 36)
+    }
+}
+
+NoticePage: ui.View {
+    white: ui.Container
+    red: ui.Container
+    photo: ui.ImageView
+    text: ui.Label
+    notice: NoticeLayer
+}
+
+NoticePage {
+    setup {
+        white.set_color(ui.color(1, 1, 1))
+        white.place.frame(0, 0, 200, 600)
+        red.set_color(ui.color(1, 0, 0))
+        red.place.frame(200, 0, 120, 600)
+        photo.place.frame(340, 40, 220, 160)
+        text.style = ui.Typography {}
+        text.size = 40
+        text.set_text("Behind the modal")
+        text.place.frame(220, 480, 360, 60)
+    }
+}
+
+test modal_scrim_test {
+    scene = ui.new_test<NoticePage>("modal_scrim_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 48
+    scene.root.photo.set_image(ui.image(embed_bytes("cat.png"))?)
+    scene.root.notice.show_notice("Are you sure?", 0.4, 0)
+    scene.check_pixels(embed_text("probes/modal_scrim_test-01.txt"))?
+    scene.root.notice.hidden = true
+    scene.check_pixels(embed_text("probes/modal_scrim_test-02.txt"))?
+    scene.root.notice.show_notice("No scrim here", 0, 0)
+    scene.check_pixels(embed_text("probes/modal_scrim_test-03.txt"))?
+    scene.root.notice.hidden = true
+}
+
+test modal_blur_test {
+    scene = ui.new_test<NoticePage>("modal_blur_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 48
+    scene.root.photo.set_image(ui.image(embed_bytes("cat.png"))?)
+    scene.root.notice.show_notice("Blurred behind?", 0.4, 25)
+    scene.check_pixels(embed_text("probes/modal_blur_test-01.txt"))?
+    scene.root.notice.hidden = true
+    scene.check_pixels(embed_text("probes/modal_blur_test-02.txt"))?
+}
+
+PictureLayer: ui.ModalLayer {
+    solid: ui.Label
+    glass: ui.Label
+}
+
+PictureLayer {
+    arrange {
+        solid.bounds = ui.rect(card.bounds.left + 45, card.bounds.top + 40, 150, 30)
+        glass.bounds = ui.rect(card.bounds.left + 195, card.bounds.top + 40, 150, 30)
+    }
+}
+
+PicturePage: ui.View {
+    white: ui.Container
+    red: ui.Container
+    page: ui.Label
+    behind: ui.Label
+    panel: PictureLayer
+}
+
+test modal_scrim_picture {
+    scene = ui.new_test<PicturePage>("modal_scrim_picture", 600, 600, 1)?
+    scene.root.white.set_color(ui.color(1, 1, 1))
+    scene.root.white.place.frame(0, 0, 300, 600)
+    scene.root.red.set_color(ui.color(1, 0, 0))
+    scene.root.red.place.frame(300, 0, 300, 600)
+    scene.root.page.style = ui.Typography {}
+    scene.root.page.size = 32
+    scene.root.page.set_text("page, dimmed")
+    scene.root.page.place.frame(20, 20, 300, 50)
+    scene.root.behind.style = ui.Typography {}
+    scene.root.behind.size = 36
+    scene.root.behind.set_text("page text")
+    scene.root.behind.place.frame(290, 290, 300, 50)
+    scene.check_pixels(embed_text("probes/modal_scrim_picture-01.txt"))?
+    scene.root.panel.present(390, 270, 0.5, false)
+    scene.root.panel.card.set_image(ui.image(embed_bytes("scrim_panel.png"))?)
+    scene.root.panel.solid.style = ui.Typography {}
+    scene.root.panel.solid.size = 22
+    scene.root.panel.solid.set_text("solid")
+    scene.root.panel.glass.style = ui.Typography {}
+    scene.root.panel.glass.size = 22
+    scene.root.panel.glass.set_text("half clear")
+    scene.check_pixels(embed_text("probes/modal_scrim_picture-02.txt"))?
+    scene.root.panel.hidden = true
+}
+
+BusyLayer: ui.ModalLayer {
+    title: ui.Label
+}
+
+BusyLayer {
+    arrange {
+        title.bounds = ui.rect(card.bounds.left + 12, card.bounds.top + 12, card.bounds.width - 24, 360)
+    }
+}
+
+BusyPage: ui.View {
+    dialog: BusyLayer
+    scrim: ui.ScrimView
+}
+
+test alert_over_modal {
+    scene = ui.new_test<BusyPage>("alert_over_modal", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.dialog.present(400, 400, 0, false)
+    scene.root.dialog.card.set_color(ui.color(1, 1, 1))
+    scene.root.dialog.card.radius = 16
+    scene.root.dialog.title.style = ui.Typography { multiline: true ink: ui.rgb(0, 255, 0) }
+    scene.root.dialog.title.size = 40
+    scene.root.dialog.title.set_text("Busy busy busy dialog")
+    scene.check_pixels(embed_text("probes/alert_over_modal-01.txt"))?
+    scene.root.scrim.present("Covered", false)?
+    scene.check_pixels(embed_text("probes/alert_over_modal-02.txt"))?
+    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/alert_over_modal-01.txt"))?
+    scene.root.dialog.hidden = true
+}
+
+ResizingForm: ui.ModalLayer {
+    title: ui.Label
+    extra: ui.Label
+    toggle: ui.Button
+    large: Bool = false
+}
+
+ResizingForm {
+    open {
+        present(320, 160, 0.3, false)
+        card.set_color(ui.color(1, 1, 1))
+        card.radius = 12
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        extra.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        extra.size = 18
+        extra.set_text("extra rows, only in the large size")
+        toggle.set_color(ui.color(1, 1, 1))
+        toggle.size = 20
+        refresh()
+    }
+
+    toggle_tapped {
+        large = not large
+        refresh()
+    }
+
+    refresh {
+        extra.hidden = not large
+        if large {
+            card.place.center(420, 320, 0)
+            title.set_text("modal, large, 420 by 320")
+            toggle.set_text("Shrink")
+        } else {
+            card.place.center(320, 160, 0)
+            title.set_text("modal, small, 320 by 160")
+            toggle.set_text("Grow")
+        }
+    }
+
+    arrange {
+        box = card.bounds
+        title.bounds = ui.rect(box.left + 16, box.top + 16, box.width - 32, 40)
+        extra.bounds = ui.rect(box.left + 16, box.top + 90, box.width - 32, 40)
+        toggle.bounds = ui.rect(box.right - 156, box.bottom - 56, 140, 40)
+    }
+
+    check_frame(x: F64, y: F64, w: F64, h: F64) {
+        expect(card.bounds.left == x and card.bounds.top == y)
+        expect(card.bounds.width == w and card.bounds.height == h)
+    }
+}
+
+ResizePage: ui.View {
+    form: ResizingForm
+}
+
+test modal_resize {
+    scene = ui.new_test<ResizePage>("modal_resize", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.form.open()
+    scene.next_frame?
+    scene.root.form.check_frame(140, 220, 320, 160)
+    scene.check_pixels(embed_text("probes/modal_resize-01.txt"))?
+    scene.inject_touches("374 344 b\n374 344 e")?
+    scene.next_frame?
+    scene.root.form.check_frame(90, 140, 420, 320)
+    scene.check_pixels(embed_text("probes/modal_resize-02.txt"))?
+    scene.inject_touches("424 424 b\n424 424 e")?
+    scene.next_frame?
+    scene.root.form.check_frame(140, 220, 320, 160)
+    scene.check_pixels(embed_text("probes/modal_resize-03.txt"))?
+    scene.root.form.hidden = true
+}
+
+NestedBox: ui.View {
+    children: [NestedBox] = []
+}
+
+DeepModal: ui.View {
+    children: [NestedBox] = []
+    dialog: ui.ModalLayer
+    greeting: ui.Label
+}
+
+nest_box(box: NestedBox, remaining: I64) -> F64 {
+    if remaining == 0 {
+        return box.z_position
+    }
+    child = NestedBox {}
+    child.place.all_sides(1)
+    child.set_color(ui.color(F64(remaining % 11) / 10, F64(remaining % 7) / 6, F64(remaining % 5) / 4))
+    index = ui.add_subview(box, child)
+    nest_box(box.children[index], remaining - 1)
+}
+
+test show_modally {
+    scene = ui.new_test<DeepModal>("show_modally", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    background = F32(0.5) - F32(0.00001)
+    screen = background - F32(0.0000002)
+    scene.root.z_position = F64(screen - F32(0.00001))
+    first = NestedBox {}
+    first.place.frame(1, 1, 400, 400)
+    first.set_color(ui.color(0.3, 0.1, 0.6))
+    index = ui.add_subview(scene.root, first)
+    start = scene.root.children[index].z_position
+    expect(abs(start - 0.49996975) < 0.00000011920928955078125)
+    end = nest_box(scene.root.children[index], 199)
+    expect(abs(end - 0.49797705) < 0.00000011920928955078125)
+    scene.root.dialog.present(400, 400, 0, false)
+    scene.root.dialog.card.set_color(ui.color(1, 1, 1))
+    scene.root.greeting.set_text("Hello")
+    scene.root.greeting.style = ui.Typography {}
+    scene.root.greeting.size = 100
+    scene.root.greeting.place.center(400, 400, 0)
+    scene.check_pixels(embed_text("probes/show_modally-01.txt"))?
+}

@@ -1,0 +1,241 @@
+import std.math
+
+ScrollGrid: ui.View {
+    status: ui.Label
+    scroll: ui.ScrollView
+}
+
+scroll_tiles(scroll: ui.ScrollView, rows: I64, columns: I64, w: F64, h: F64, size: F64) -> Result {
+    for row = 0..rows {
+        for column = 0..columns {
+            tile = ui.Label {}
+            tile.style = ui.Typography {}
+            tile.size = size
+            tile.set_text("{row} {column}")
+            if (row + column) % 2 == 0 {
+                tile.set_color(ui.hex("#dfe8f0")?)
+            } else {
+                tile.set_color(ui.hex("#a9bdd0")?)
+            }
+            tile.place.frame(F64(column) * w, F64(row) * h, w, h)
+            scroll.content.labels.append(tile)
+        }
+    }
+    Ok
+}
+
+ScrollGrid {
+    setup {
+        status.place.frame(0, 0, 600, 60)
+        status.style = ui.Typography {}
+        status.set_color(ui.color(1, 1, 1))
+        scroll.set_color(ui.color(1, 1, 1))
+        scroll.place.frame(50, 80, 400, 300)
+    }
+
+    offsets(x: F64, y: F64) {
+        expect(scroll.offset_x == x)
+        expect(scroll.offset == y)
+    }
+
+    bar_at(x: F64) {
+        expect(not scroll.horizontal.hidden)
+        expect(scroll.horizontal.bounds.left == x)
+        expect(scroll.horizontal.bounds.width == 130)
+    }
+}
+
+test horizontal_scroll {
+    scene = ui.new_test<ScrollGrid>("horizontal_scroll", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.scroll.set_content_size(400, 600)
+    scroll_tiles(scene.root.scroll, 3, 6, 200, 200, 40)?
+    scene.inject_touches("250 230 m")?
+    scene.root.status.set_text("content as wide as the view, no bottom bar")
+    scene.inject_wheel(-100, 0)
+    scene.root.offsets(0, 0)
+    expect(scene.root.scroll.horizontal.hidden)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-01.txt"))?
+    scene.root.scroll.requested_width = 1200
+    scene.root.status.set_text("content 3 times wider, bottom bar at the left")
+    scene.next_frame?
+    scene.root.bar_at(2)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-02.txt"))?
+    scene.inject_wheel(-100, 0)
+    scene.root.status.set_text("wheel sideways by 100, the tiles moved left")
+    scene.next_frame?
+    scene.root.offsets(-100, 0)
+    expect(scene.root.scroll.bounds.left + scene.root.scroll.content.bounds.left + scene.root.scroll.content.labels[0].bounds.left == -50)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-03.txt"))?
+    scene.root.modifiers.shift = true
+    scene.inject_wheel(0, -100)
+    scene.root.modifiers.shift = false
+    scene.root.status.set_text("Shift plus wheel, 100 more to the left, not down")
+    scene.root.offsets(-200, 0)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-04.txt"))?
+    scene.inject_wheel(0, -100)
+    scene.root.status.set_text("plain wheel, down by 100, sideways untouched")
+    scene.root.offsets(-200, -100)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-05.txt"))?
+    scene.inject_wheel(-5000, 0)
+    scene.root.status.set_text("far past the end, clamped at the right edge, bar at the right")
+    scene.next_frame?
+    scene.root.offsets(-800, -100)
+    scene.root.bar_at(262)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-06.txt"))?
+    scene.root.scroll.requested_width = 400
+    scene.root.status.set_text("content fits again, back at the left, no bottom bar")
+    scene.next_frame?
+    expect(scene.root.scroll.offset_x == 0)
+    expect(scene.root.scroll.horizontal.hidden)
+    scene.check_pixels(embed_text("probes/horizontal_scroll-07.txt"))?
+    scene.root.scroll.requested_width = 1200
+    scene.next_frame?
+    scene.inject_wheel(-800, 0)
+    scene.root.offsets(-800, -100)
+    scene.inject_touches("250 230 b\n350 240 m")?
+    scene.root.offsets(-700, -100)
+    scene.inject_touches("350 240 e")?
+    settled = settle_scroll(scene)?
+    scene.root.status.set_text("dragged right with a finger, then the fling settled")
+    expect(scene.root.scroll.offset_x > -700)
+    expect(abs(scene.root.scroll.offset + 100) < 0.001)
+    scene.capture?
+}
+
+bar_drag(scene: T, x: F64, y: F64, dx: F64, dy: F64) -> Result {
+    scene.inject([ui.Touch.Begin(x y)])?
+    for i = 1..5 {
+        fraction = F64(i) / 4
+        scene.inject([ui.Touch.Move(x + dx * fraction y + dy * fraction)])?
+    }
+    scene.inject([ui.Touch.End(x + dx y + dy)])
+}
+
+test scroll_bar_drag {
+    scene = ui.new_test<ScrollGrid>("scroll_bar_drag", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.status.size = 18
+    scene.root.status.style.multiline = true
+    scene.root.status.place.height = 70
+    scene.root.status.set_text("nothing was dragged, both bars are at their start")
+    scene.root.scroll.set_content_size(900, 900)
+    scroll_tiles(scene.root.scroll, 6, 6, 150, 150, 32)?
+    scene.next_frame?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/bar_drag-01.txt"))?
+    bar_drag(scene, 446, 131, 0, 100)?
+    expect(abs(scene.root.scroll.offset + 100 / 197.33 * 600) < 1.5)
+    expect(abs(scene.root.scroll.offset_x) < 1.5)
+    scene.root.status.set_text("the vertical bar was dragged down by 100\nthe content moved up by 304")
+    scene.check_pixels(embed_text("probes/bar_drag-02.txt"))?
+    bar_drag(scene, 446, 231, 0, 500)?
+    expect(abs(scene.root.scroll.offset + 600) < 1.5)
+    scene.root.status.set_text("the vertical bar was dragged past the end\nthe content is at its end")
+    scene.check_pixels(embed_text("probes/bar_drag-03.txt"))?
+    bar_drag(scene, 439, 329, 0, -500)?
+    expect(abs(scene.root.scroll.offset) < 1.5)
+    scene.root.status.set_text("a press 7 points left of the bar grabbed it\nit was dragged back to the top")
+    bar_drag(scene, 138, 376, 100, 0)?
+    x = scene.root.scroll.offset_x
+    expect(abs(x + 100 / 216.67 * 500) < 1.5)
+    expect(abs(scene.root.scroll.offset) < 1.5)
+    scene.root.status.set_text("the sideways bar was dragged right by 100\nthe content moved left by 231")
+    scene.check_pixels(embed_text("probes/bar_drag-04.txt"))?
+    bar_drag(scene, 250, 330, 0, -100)?
+    settled = settle_scroll(scene)?
+    expect(abs(scene.root.scroll.offset_x - x) < 1.5)
+    expect(scene.root.scroll.offset <= -99)
+    scene.root.status.set_text("a finger dragged the content up by 100 and let it fly\nthe vertical bar followed")
+    scene.check_pixels(embed_text("probes/bar_drag-05.txt"))?
+}
+
+SidewaysWheel: ui.View {
+    status: ui.Label
+    row_title: ui.Label
+    row: ui.ScrollView
+    grid_title: ui.Label
+    grid: ui.ScrollView
+    marker: ui.Container
+}
+
+SidewaysWheel {
+    setup {
+        status.place.frame(0, 0, 600, 60)
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.set_color(ui.color(1, 1, 1))
+        row_title.place.frame(50, 70, 500, 26)
+        row_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        row_title.set_text("row, as high as its content, can move only sideways")
+        row_title.size = 16
+        row_title.set_color(ui.color(1, 1, 1))
+        row.place.frame(50, 100, 500, 120)
+        row.requested_width = 1200
+        row.set_color(ui.color(1, 1, 1))
+        grid_title.place.frame(50, 240, 500, 26)
+        grid_title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        grid_title.set_text("grid, higher and wider than its view, moves both ways")
+        grid_title.size = 16
+        grid_title.set_color(ui.color(1, 1, 1))
+        grid.place.frame(50, 270, 500, 300)
+        grid.set_content_size(1200, 600)
+        grid.set_color(ui.color(1, 1, 1))
+        marker.set_color(ui.color(0, 0, 0))
+        marker.border_width = 3
+        marker.border = ui.color(1, 1, 1)
+        marker.place.frame(290, 115, 20, 20)
+    }
+
+    check_offsets(x: F64, grid_x: F64, grid_y: F64) {
+        expect(row.offset_x == x and row.offset == 0)
+        expect(grid.offset_x == grid_x and grid.offset == grid_y)
+    }
+}
+
+test sideways_wheel {
+    scene = ui.new_test<SidewaysWheel>("sideways_wheel", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scroll_tiles(scene.root.row, 1, 8, 150, 120, 40)?
+    scroll_tiles(scene.root.grid, 3, 8, 150, 200, 40)?
+    scene.next_frame?
+    expect(scene.root.row.content.bounds.height == scene.root.row.bounds.height)
+    scene.inject_touches("300 125 m")?
+    scene.root.status.set_text("pointer on the row, nothing moved yet")
+    scene.capture?
+    scene.root.check_offsets(0, 0, 0)
+    scene.inject_wheel(0, -100)
+    scene.root.status.set_text("plain wheel by 100 on the row, the row moved left")
+    scene.capture?
+    scene.root.check_offsets(-100, 0, 0)
+    expect(scene.root.row.bounds.left + scene.root.row.content.bounds.left + scene.root.row.content.labels[0].bounds.left == -50)
+    scene.inject_wheel(0, -5000)
+    scene.root.status.set_text("plain wheel far past the end, the row stopped at its right edge")
+    scene.capture?
+    scene.root.check_offsets(-700, 0, 0)
+    scene.inject_wheel(0, 100)
+    scene.root.status.set_text("plain wheel the other way by 100, the row moved right")
+    scene.capture?
+    scene.root.check_offsets(-600, 0, 0)
+    scene.root.modifiers.shift = true
+    scene.inject_wheel(0, 100)
+    scene.root.modifiers.shift = false
+    scene.root.status.set_text("Shift plus wheel by 100 on the row, right again")
+    scene.capture?
+    scene.root.check_offsets(-500, 0, 0)
+    scene.inject_wheel(200, 0)
+    scene.root.status.set_text("sideways wheel by 200 on the row, right again")
+    scene.capture?
+    scene.root.check_offsets(-300, 0, 0)
+    scene.inject_touches("300 420 m")?
+    scene.root.marker.place.top = 410
+    scene.inject_wheel(0, -100)
+    scene.root.status.set_text("plain wheel by 100 on the grid, it moved up only")
+    scene.capture?
+    scene.root.check_offsets(-300, 0, -100)
+    scene.root.modifiers.shift = true
+    scene.inject_wheel(0, -100)
+    scene.root.modifiers.shift = false
+    scene.root.status.set_text("Shift plus wheel by 100 on the grid, the grid moved left")
+    scene.capture?
+    scene.root.check_offsets(-300, -100, -100)
+}

@@ -1,0 +1,54 @@
+import std.math
+
+import C "hilen_ui" <hilen_ui.h> {
+    PlaybackHandle = HlPlayback
+    hl_playback_new(volume: F64) -> PlaybackHandle?
+    hl_playback_drop PlaybackHandle
+    hl_playback_append(handle: PlaybackHandle, video: VideoHandle, start: F64, end: F64) -> Bool
+    hl_playback_start PlaybackHandle -> Bool
+    hl_playback_time PlaybackHandle -> F64
+    hl_image_same(first: ImageHandle, second: ImageHandle) -> Bool
+}
+
+SoundOutput {
+    handle: PlaybackHandle
+    start: F64
+}
+
+SoundOutput {
+    drop { hl_playback_drop(handle) }
+    position = start + hl_playback_time(handle)
+}
+
+video_sound(pieces: [VideoPiece], position: F64, volume: F64) -> Result<SoundOutput> {
+    handle = hl_playback_new(volume) {
+        Some(output) output
+        None { return Err("cannot open sound output") }
+    }
+    sound = SoundOutput { handle: handle start: position }
+    cursor = 0.0
+    for part in pieces {
+        from = part.start + max(0.0, position - cursor)
+        if from < part.end and not hl_playback_append(sound.handle, part.clip.handle, from, part.end) {
+            return Err("cannot queue sound")
+        }
+        cursor += part.end - part.start
+    }
+    if not hl_playback_start(sound.handle) { return Err("cannot start sound") }
+    Ok(sound)
+}
+
+VideoView {
+    start_audio {
+        output = None
+        if not sound_enabled or speed != 1 or stepped_time { return }
+        video_sound(pieces, position, volume) {
+            Ok(sound) { output = Some(sound) }
+            Err(reason) { error = reason }
+        }
+    }
+}
+
+Image {
+    same_image(other: Image) -> Bool = hl_image_same(handle, other.handle)
+}

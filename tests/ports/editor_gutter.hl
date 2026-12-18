@@ -1,0 +1,188 @@
+import std.math
+import std.thread
+
+GutterPage: ui.View {
+    editor: ui.CodeEditor
+    status: ui.Label
+    marker: ui.Container
+    tip: ui.Tooltip
+    pressed: [I64] = []
+    events: Channel<I64> = Channel.new
+    highlight: Bool = false
+}
+
+GutterPage {
+    configure(two: Bool) -> Result {
+        set_color(ui.color(1, 1, 1))
+        editor.place.frame(10, 10, 580, 380)
+        editor.set_text(embed_text("editor-scad.txt"))
+        editor.colors.append(scad_runs(a))
+        highlight = two
+        icon = ui.image(embed_bytes("play.svg"))?
+        editor.icons.append(ui.EditorIcon {
+            line: 3 image: icon.clone() tint: ui.theme_pair("#208a3c", "#57965c")? title: "Run plate"
+        })
+        if two {
+            editor.icons.append(ui.EditorIcon {
+                line: 11 image: icon tint: ui.theme_pair("#0969da", "#58a6ff")? title: "Run the call"
+            })
+        }
+        queue = events.clone()
+        editor.icon_events.append(queue.send(a))
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        status.size = 16
+        status.place.frame(10, 400, 580, 190)
+        marker.set_color(ui.hex("#e5484d")?)
+        marker.hidden = true
+        Ok
+    }
+
+    point(line: I64, byte: I64) -> ui.Point {
+        p = editor.point_of(ui.code_pos(line, byte))
+        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+    }
+
+    icon_at(index: I64) -> ui.Point {
+        editor.icon_point(index) {
+            Some(p) ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+            None {
+                expect(false)
+                ui.Point {}
+            }
+        }
+    }
+
+    update {
+        events.try_receive {
+            Some(line) {
+                pressed.append(line)
+                if highlight { editor.set_highlight(line, line + 1) }
+            }
+            None {}
+        }
+    }
+}
+
+gutter_ink(scene: T, point: ui.Point, green: Bool, visible: Bool) -> Result {
+    shot = scene.render?
+    g: I64 = 0
+    b: I64 = 0
+    for y = 0..16 {
+        for x = 0..16 {
+            pixel = shot.pixel(I32(point.x - 8) + I32(x), I32(point.y - 8) + I32(y))?
+            if I64(pixel.green) > max(I64(pixel.red), I64(pixel.blue)) + 40 { g++ }
+            if I64(pixel.blue) > max(I64(pixel.red), I64(pixel.green)) + 40 { b++ }
+        }
+    }
+    if visible {
+        if green { expect(g >= 20 and b == 0) } else { expect(b >= 20 and g == 0) }
+    } else {
+        expect(g == 0 and b == 0)
+    }
+    Ok
+}
+
+test code_editor_gutter_icon {
+    scene = ui.new_test<GutterPage>("code_editor_gutter_icon", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.configure(true)?
+    scene.root.status.set_text("a green play icon right of the number 4 and a blue one right of 12, the numbers in 1 column, the code starts after the room of the icons")
+    scene.next_frame?
+    scene.next_frame?
+    with_icons = scene.root.point(0, 0).x
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon-light.txt"))?
+    first = scene.root.icon_at(3)
+    second = scene.root.icon_at(11)
+    gutter_ink(scene, first, true, true)?
+    gutter_ink(scene, second, false, true)?
+    editor_click(scene, 1, 4)?
+    selection_click(scene, first)?
+    scene.next_frame?
+    expect(scene.root.pressed.count == 1 and scene.root.pressed[0] == 3)
+    expect(scene.root.editor.cursor.line == 1 and scene.root.editor.cursor.byte == 4 and scene.root.editor.is_selected)
+    scene.root.status.set_text("a press on the green icon lit line 4, the caret stays after size on line 2")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon-pressed.txt"))?
+    scene.root.editor.set_highlight(0, 0)
+    zero = ui.CodePos {}
+    scene.root.editor.replace_kept(zero, zero, "// a new first line\n", -1)
+    expect(scene.root.editor.icon_title(3).is_empty)
+    expect(scene.root.editor.icon_title(4) == "Run plate" and scene.root.editor.icon_title(12) == "Run the call")
+    scene.next_frame?
+    green = scene.root.icon_at(4)
+    blue = scene.root.icon_at(12)
+    selection_click(scene, blue)?
+    scene.next_frame?
+    expect(scene.root.pressed.count == 2 and scene.root.pressed[0] == 3 and scene.root.pressed[1] == 12)
+    scene.root.status.set_text("a new first line: the icons moved down with their lines, to 5 and 13, a press on the blue one lit line 13")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon-moved.txt"))?
+    gutter_ink(scene, green, true, true)?
+    gutter_ink(scene, blue, false, true)?
+    gutter_ink(scene, first, true, false)?
+    gutter_ink(scene, second, false, false)?
+    editor_dark(scene)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon-dark.txt"))?
+    gutter_ink(scene, green, true, true)?
+    gutter_ink(scene, blue, false, true)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.status.set_text_color(ui.rgb(0, 0, 0))
+    scene.root.editor.set_highlight(0, 0)
+    scene.root.editor.icons = []
+    scene.next_frame?
+    expect(scene.root.point(0, 0).x < with_icons)
+    scene.root.status.set_text("the icons are gone and their room with them, the code starts right after the numbers")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon-cleared.txt"))?
+    for i = 4..13 { expect(scene.root.editor.icon_title(i).is_empty) }
+    scene.root.editor.keep_icons = true
+    scene.next_frame?
+    expect(abs(scene.root.point(0, 0).x - with_icons) < 0.01)
+    scene.root.status.set_text("the app keeps the room: it is there with no icon in it, the code starts where it did with icons")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon-room.txt"))?
+    gutter_ink(scene, green, true, false)?
+    gutter_ink(scene, blue, false, false)?
+}
+
+gutter_pointer(scene: T, p: ui.Point, event: Text) -> Result {
+    scene.root.marker.hidden = false
+    scene.root.marker.place.frame(p.x - 4, p.y + 16, 8, 8)
+    scene.inject_touches("{p.x} {p.y} {event}")?
+    scene.next_frame
+}
+
+test code_editor_gutter_icon_hover {
+    scene = ui.new_test<GutterPage>("code_editor_gutter_icon_hover", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.probe_count = 64
+    scene.root.configure(false)?
+    scene.clear_hover_state()
+    scene.next_frame?
+    icon = scene.root.icon_at(3)
+    beside = scene.root.point(8, 5)
+    beside.x += 60
+    gutter_pointer(scene, icon, "m")?
+    expect(not scene.root.tip.shown)
+    scene.root.status.set_text("the pointer is on the green icon of line 4, the icon is on a gray ground")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon_hover-hovered.txt"))?
+    scene.step_frames(32)?
+    expect(scene.root.tip.shown)
+    scene.root.status.set_text("the pointer rested on the icon, the tooltip says Run plate")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon_hover-tooltip.txt"))?
+    gutter_pointer(scene, icon, "b")?
+    expect(not scene.root.tip.shown)
+    scene.root.status.set_text("the icon is pressed, its ground is darker, the tooltip is gone")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon_hover-held.txt"))?
+    gutter_pointer(scene, icon, "e")?
+    expect(scene.root.pressed.count == 1 and scene.root.pressed[0] == 3)
+    gutter_pointer(scene, beside, "m")?
+    scene.root.status.set_text("the press told line 4 once, the pointer left to the right of line 9, the icon has no ground")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_gutter_icon_hover-left.txt"))?
+}

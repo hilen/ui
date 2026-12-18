@@ -1,0 +1,127 @@
+import std.math
+
+TableKeepsEnd: ui.View {
+    status: ui.Label
+    kept_title: ui.Label
+    plain_title: ui.Label
+    kept: ui.TableView
+    plain: ui.TableView
+    watch_kept: Bool = true
+    watch_plain: Bool = false
+    kept_misses: I64 = 0
+    plain_misses: I64 = 0
+}
+
+end_row(index: I64, grown: Bool) -> ui.TableRow {
+    ui.TableRow {
+        height: if grown { 100.0 } else { 40.0 }
+        title: if grown { "row {index}, grown" } else { "row {index}" }
+        size: 18
+        background: if index % 2 == 0 { ui.color(0.87, 0.91, 0.94) } else { ui.color(0.76, 0.82, 0.88) }
+    }
+}
+
+below_end(table: ui.TableView) -> F64 = table.extent + table.offset - table.bounds.height
+
+TableKeepsEnd {
+    setup {
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.size = 16
+        status.place.frame(20, 10, 560, 24)
+        kept_title.style = ui.Typography {}
+        kept_title.set_text("set_keeps_end(true)")
+        kept_title.size = 16
+        kept_title.place.frame(20, 44, 270, 24)
+        plain_title.style = ui.Typography {}
+        plain_title.set_text("a plain table")
+        plain_title.size = 16
+        plain_title.place.frame(310, 44, 270, 24)
+        kept.set_color(ui.color(0.35, 0.38, 0.42))
+        plain.set_color(ui.color(0.35, 0.38, 0.42))
+        kept.keeps_end = true
+        resize_tables(480)
+        add_rows(30)
+    }
+
+    add_rows(count: I64) {
+        data: [ui.TableRow] = []
+        start = kept.rows.count
+        for i = start..start + count {
+            data.append(end_row(i, false))
+        }
+        kept.append_rows(data)
+        plain.append_rows(data)
+    }
+
+    resize_tables(height: F64) {
+        kept.place.frame(20, 80, 270, height)
+        plain.place.frame(310, 80, 270, height)
+    }
+
+    after_layout {
+        if watch_kept and abs(below_end(kept)) > 0.5 {
+            kept_misses++
+        }
+        if watch_plain and abs(below_end(plain)) > 0.5 {
+            plain_misses++
+        }
+    }
+
+    check_end(under: F64) {
+        expect(abs(below_end(kept)) < 0.5)
+        expect(abs(below_end(plain) - under) < 0.5)
+        expect(kept_misses == 0)
+    }
+}
+
+test table_keeps_end {
+    scene = ui.new_test<TableKeepsEnd>("table_keeps_end", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 64
+    scene.next_frame?
+    expect(scene.root.plain.bounds.height > 0)
+    scene.root.plain.scroll_to_bottom()
+    scene.root.watch_plain = true
+    scene.root.status.set_text("both at their end, row 29 is the last")
+    scene.check_pixels(embed_text("probes/table_keeps_end-01.txt"))?
+    scene.root.check_end(0)
+    scene.root.resize_tables(300)
+    scene.root.status.set_text("shorter: left still ends with row 29, right lost its end")
+    scene.check_pixels(embed_text("probes/table_keeps_end-02.txt"))?
+    scene.root.check_end(180)
+    expect(scene.root.plain_misses > 0)
+    scene.root.watch_plain = false
+    scene.root.resize_tables(480)
+    scene.root.status.set_text("as tall as before: both end with row 29 again")
+    scene.check_pixels(embed_text("probes/table_keeps_end-03.txt"))?
+    scene.root.check_end(0)
+    scene.root.add_rows(4)
+    scene.root.status.set_text("4 new rows: left ends with row 33, right stays at row 29")
+    scene.check_pixels(embed_text("probes/table_keeps_end-04.txt"))?
+    scene.root.check_end(160)
+    scene.root.kept.reload_cell(33, end_row(33, true))
+    scene.root.plain.reload_cell(33, end_row(33, true))
+    scene.root.status.set_text("row 33 grew: left shows all of it")
+    scene.check_pixels(embed_text("probes/table_keeps_end-05.txt"))?
+    scene.root.check_end(220)
+    scene.root.watch_kept = false
+    scene.inject_touches("150 300 m")?
+    scene.inject_wheel(0, 200)
+    scrolled = scene.root.kept.offset
+    expect(abs(below_end(scene.root.kept) - 200) < 0.5)
+    scene.root.resize_tables(300)
+    scene.root.status.set_text("left scrolled up by 200, then shorter: its top rows stay")
+    scene.check_pixels(embed_text("probes/table_keeps_end-06.txt"))?
+    expect(scene.root.kept.offset == scrolled)
+    scene.root.add_rows(2)
+    scene.root.resize_tables(480)
+    scene.root.status.set_text("2 new rows and taller: the top rows of left still stay")
+    scene.check_pixels(embed_text("probes/table_keeps_end-07.txt"))?
+    expect(scene.root.kept.offset == scrolled)
+    scene.inject_wheel(0, -5000)
+    scene.root.watch_kept = true
+    scene.root.resize_tables(300)
+    scene.root.status.set_text("left scrolled back to its end, then shorter: ends with row 35")
+    scene.check_pixels(embed_text("probes/table_keeps_end-08.txt"))?
+    scene.root.check_end(480)
+}

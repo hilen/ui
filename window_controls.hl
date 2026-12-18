@@ -1,0 +1,76 @@
+Orientations {
+    Any
+    Portrait
+    Landscape
+}
+
+AppActivity {
+    set_orientations(value: Orientations) { orientations = value }
+}
+
+WindowAction {
+    Minimize
+    ToggleMaximize
+    Close
+}
+
+WindowControl: View {
+    icon: ImageView
+    normal: Image? = None
+    alternate: Image? = None
+    tint: ThemeColor = fixed_color(color(0, 0, 0))
+    highlight: ThemeColor = fixed_color(Color {})
+    highlighted_icon: ThemeColor = fixed_color(Color {})
+    restored: Bool = false
+}
+
+WindowControl {
+    setup {
+        hover.enabled = true
+        touch_enabled = true
+        icon.place.center(16, 16, 0)
+    }
+
+    arrange {
+        background = if hover.inside { highlight.resolve(dark_theme) } else { Color {} }
+        icon.picture = if restored { alternate.clone() } else { normal.clone() }
+        icon.theme_icon = Some(if hover.inside { highlighted_icon } else { tint })
+    }
+}
+
+WindowButtons: View {
+    minimize: WindowControl
+    maximize: WindowControl
+    close: WindowControl
+    actions: [WindowAction -> Bool] = []
+}
+
+WindowButtons {
+    configure(palette: TabColors) -> Result {
+        minimize.normal = Some(image(embed_bytes("icons/minus.svg"))?)
+        maximize.normal = Some(image(embed_bytes("icons/square.svg"))?)
+        maximize.alternate = Some(image(embed_bytes("icons/copy.svg"))?)
+        close.normal = Some(image(embed_bytes("icons/x.svg"))?)
+        minimize.tint = palette.text
+        maximize.tint = palette.text
+        close.tint = palette.text
+        minimize.highlighted_icon = palette.text
+        maximize.highlighted_icon = palette.text
+        close.highlighted_icon = fixed_color(color(1, 1, 1))
+        minimize.highlight = palette.hover
+        maximize.highlight = palette.hover
+        close.highlight = fixed_color(hex("#e81123")?)
+        Ok
+    }
+
+    arrange {
+        width = bounds.width / 3
+        minimize.bounds = rect(0, 0, width, bounds.height)
+        maximize.bounds = rect(width, 0, width, bounds.height)
+        close.bounds = rect(width * 2, 0, width, bounds.height)
+    }
+
+    minimize_tapped { for action in actions { action(WindowAction.Minimize) } }
+    maximize_tapped { for action in actions { action(WindowAction.ToggleMaximize) } }
+    close_tapped { for action in actions { action(WindowAction.Close) } }
+}

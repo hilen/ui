@@ -1,0 +1,26 @@
+AnchorExample: ui.View {
+    diagram: ui.AnchorView
+}
+
+test anchor_view_test {
+    scene = ui.new_test<AnchorExample>("anchor_view_test", 600, 600, 1)?
+    scene.root.diagram.place.frame(50, 50, 200, 200)
+    scene.clear_color = ui.hex("#597c95")?
+    anchors = [
+        ui.Anchor.Top
+        ui.Anchor.Bottom
+        ui.Anchor.Left
+        ui.Anchor.Right
+        ui.Anchor.Width
+        ui.Anchor.Height
+        ui.Anchor.MaxWidth
+        ui.Anchor.MaxHeight
+    ]
+    for anchor in anchors {
+        scene.root.diagram.set_anchor(anchor)
+        scene.capture?
+        expect(scene.root.diagram.anchor == anchor)
+        expect(scene.root.diagram.bars.count == 3)
+        expect(scene.root.diagram.maximum.hidden == (anchor != ui.Anchor.MaxWidth and anchor != ui.Anchor.MaxHeight))
+    }
+}

@@ -7,7 +7,7 @@ LIB = target/package/libhilen_ui.a
 .PHONY: package check human record shots ports
 package: $(LIB) target/package/LICENSE.txt
 
-target/package/LICENSE.txt: native/text/Roboto-LICENSE.txt native/text/NotoSymbols-LICENSE.txt
+target/package/LICENSE.txt: native/text/Roboto-LICENSE.txt native/text/NotoSymbols-LICENSE.txt native/text/LatinModernMath-LICENSE.txt native/text/TestEngine-LICENSE.txt
 	mkdir -p $(@D)
 	cat $^ > $@
 
@@ -30,17 +30,20 @@ $(SDL)/CMakeLists.txt:
 target/%.o: native/%.c native/hilen_ui.h ../window/native/keyboard.h $(SDL)/CMakeLists.txt $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
 	$(CC) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -I../window/native -I$(SDL)/include -c $< -o $@
 
-target/release/libui_text.a: Cargo.toml Cargo.lock native/text/Cargo.toml native/text/src/*.rs native/text/*.ttf
+target/release/libui_text.a: Cargo.toml Cargo.lock native/text/Cargo.toml native/text/src/*.rs native/text/src/*/*.rs native/text/src/math/layout/*.rs native/text/*.ttf native/text/*.otf
 	cargo build --locked --release -p ui-text
 
-TEXT_SYMBOLS = hl_typeset hl_svg_parse hl_svg_render hl_svg_drop hl_runs_new hl_runs_add hl_runs_drop hl_font_fallback hl_system_fallback hl_font_info hl_emoji_fallback
+TEXT_SYMBOLS = hl_pcm_data hl_video_open hl_video_retain hl_video_drop hl_video_decoder hl_video_info hl_video_frame hl_picture_pack hl_picture_unpack hl_qr_image hl_qr_matches hl_editor_wrap hl_editor_new hl_editor_drop hl_editor_text hl_editor_info hl_editor_action hl_editor_scope hl_runs_room hl_math_ratio hl_math_new hl_math_field hl_math_drop hl_runs_glyph hl_md_new hl_md_size hl_md_field hl_md_text hl_md_drop hl_syntax_new hl_syntax_parse hl_syntax_part hl_syntax_drop hl_typeset hl_svg_parse hl_svg_render hl_svg_drop hl_runs_new hl_runs_add hl_runs_drop hl_font_fallback hl_system_fallback hl_font_info hl_emoji_fallback
 target/typeset.o: target/release/libui_text.a Makefile
 	$(CC) -r -nostdlib $(foreach symbol,$(TEXT_SYMBOLS),-Wl,-u,_$(symbol),-exported_symbol,_$(symbol)) $< -o $@
 
-$(LIB): native/macos.c native/sampling.h native/vector.h target/typeset.o native/typeset.h target/human.o target/events.o target/shapes.o native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
+target/%.o: native/%.m native/hilen_ui.h $(GPU)/hilen_gpu.h $(WINDOW)/hilen_window.h
+	$(CC) -O2 -fobjc-arc -I$(WINDOW) -I$(GPU) -c $< -o $@
+
+$(LIB): target/media.o target/batch.o native/macos.c native/sampling.h native/vector.h target/typeset.o native/typeset.h target/human.o target/audio.o target/events.o target/shapes.o target/surface.o native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
 	mkdir -p $(@D)
-	$(CC) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -c $< -o target/ui.o
-	/usr/bin/libtool -static -o $@ target/ui.o target/human.o target/events.o target/shapes.o target/typeset.o
+	$(CC) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -c native/macos.c -o target/ui.o
+	/usr/bin/libtool -static -o $@ target/ui.o target/media.o target/batch.o target/human.o target/audio.o target/events.o target/shapes.o target/surface.o target/typeset.o
 	cp native/hilen_ui.h $(@D)/
 
 PORTS ?= tests/ports

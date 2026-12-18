@@ -1,0 +1,335 @@
+import std.math
+import std.thread
+
+MenuAlign {
+    Left
+    Center
+    Right
+}
+
+MenuBadge {
+    text: Text
+    ink: ThemeColor
+}
+
+MenuItem {
+    title: Text = ""
+    action: Text = ""
+    enabled: Bool = true
+    danger: Bool = false
+    checked: Bool? = None
+    icon: Image? = None
+    badges: [MenuBadge] = []
+}
+
+MenuStyle {
+    fill: ThemeColor = ThemeColor { light: color(1, 1, 1) dark: color(0.173, 0.173, 0.18) }
+    edge: ThemeColor = ThemeColor { light: color(0.82, 0.82, 0.84) dark: color(0.33, 0.33, 0.35) }
+    ink: ThemeColor = ThemeColor { light: color(0, 0, 0) dark: color(1, 1, 1) }
+    disabled: ThemeColor = ThemeColor { light: color(0.557, 0.557, 0.576) dark: color(0.443, 0.443, 0.467) }
+    danger: ThemeColor = ThemeColor { light: color(1, 0.231, 0.188) dark: color(1, 0.271, 0.227) }
+    highlight: ThemeColor = ThemeColor { light: color(0.93, 0.93, 0.94) dark: color(0.27, 0.27, 0.29) }
+    separator: ThemeColor? = None
+    row_height: F64 = 28
+    text_size: F64 = 14
+    weight: F64 = 0
+    blur: F64 = 0
+    border_width: F64 = 1
+    radius: F64 = 8
+    shadow: Bool = true
+    arrow: F64 = 0
+}
+
+MenuRow: View {
+    label: Label
+    check: ImageView
+    icon: ImageView
+    badges: [Label] = []
+    action: Text = ""
+}
+
+MenuRow {
+    configure(item: MenuItem, style: MenuStyle, checks: Bool, icons: Bool, mark: Image) -> F64 {
+        enabled = item.enabled
+        action = if item.action.is_empty { item.title.clone() } else { item.action.clone() }
+        hover.enabled = enabled
+        radius = max(0.0, style.radius - 4)
+        ink = if not enabled { style.disabled } else if item.danger { style.danger } else { style.ink }
+        label.style = Typography { alignment: TextAlignment.Left }
+        label.size = style.text_size
+        if style.weight > 0 {
+            label.style.font = embed_bytes("native/text/Roboto.ttf")
+            label.style.weight = style.weight
+        }
+        label.set_theme_ink(ink)
+        label.set_text(item.title.clone())
+        x = 8.0
+        check.hidden = not item.checked.value_or(false)
+        if not check.hidden {
+            check.set_icon(mark, ink)
+            check.place.frame(x, (style.row_height - 16) / 2, 16, 16)
+        }
+        if checks {
+            x += 24
+        }
+        item.icon {
+            Some(photo) {
+                icon.set_icon(photo.clone(), ink)
+                icon.place.frame(x, (style.row_height - 16) / 2, 16, 16)
+            }
+            None { icon.hidden = true }
+        }
+        if icons {
+            x += 24
+        }
+        label.place.frame(x, 0, 0, style.row_height)
+        label.place.right = 8
+        offset = 8.0
+        for badge in item.badges {
+            tag = Label { style: Typography {} size: 11 }
+            tag.set_text(badge.text.clone())
+            tag.set_theme_ink(badge.ink)
+            badges.append(tag)
+        }
+        i = badges.count
+        while i > 0 {
+            i = i - 1
+            width = ceil(badges[i].content_size.width)
+            badges[i].place.frame(0, 0, width, style.row_height)
+            badges[i].place.right = offset
+            offset += width + 6
+        }
+        x + label.content_size.width + offset + 8
+    }
+}
+
+ContextMenu: View {
+    panel: Container
+    tail: DrawingView
+    lines: [Container] = []
+    rows: [MenuRow] = []
+    picked: Channel<Text> = Channel.new
+    marked: I64 = -1
+    keyboard_mark: Bool = false
+    pointer_away: Bool = false
+    hovered_row: I64 = -1
+    style: MenuStyle = MenuStyle {}
+    mark: Image? = None
+    frame: Frame = Frame {}
+    tail_x: F64 = 0
+    above: Bool = false
+}
+
+ContextMenu {
+    setup {
+        hidden = true
+        modal = true
+        touch_enabled = true
+        place.all_sides(0)
+        panel.touch_enabled = true
+    }
+
+    modal_closed = hidden
+    dismiss { hidden = true }
+    outside_tap { dismiss() }
+
+    show(items: [MenuItem], point: Point) {
+        open(items, rect(point.x, point.y, 0, 0), Left, false, false)
+    }
+
+    attached(items: [MenuItem], anchor: Frame, align: MenuAlign, over: Bool) {
+        open(items, anchor, align, over, true)
+    }
+
+    open(items: [MenuItem], anchor: Frame, align: MenuAlign, over: Bool, attached: Bool) {
+        hidden = false
+        marked = -1
+        pointer_away = false
+        hovered_row = -1
+        rows = []
+        lines = []
+        above = over
+        checks = false
+        icons = false
+        for item in items {
+            item.checked {
+                Some(_) { checks = true }
+                None {}
+            }
+            item.icon {
+                Some(_) { icons = true }
+                None {}
+            }
+        }
+        arrow = if attached { style.arrow } else { 0.0 }
+        top = if over { 0.0 } else { arrow }
+        width = 160.0
+        y = top + 4
+        for item in items {
+            if item.title.is_empty {
+                line = Container {}
+                line.set_theme_fill(style.separator.value_or(style.edge))
+                line.place.frame(8, y + 4, 0, 1)
+                lines.append(line)
+                y += 9
+            } else {
+                row = MenuRow { label: Label {} check: ImageView {} icon: ImageView {} }
+                mark {
+                    Some(symbol) {
+                        size = row.configure(item, style, checks, icons, symbol.clone())
+                        width = max(width, size)
+                    }
+                    None {}
+                }
+                row.place.frame(4, y, 0, style.row_height)
+                rows.append(row)
+                y += style.row_height
+            }
+        }
+        width = ceil(width)
+        height = y + 4 + arrow - top
+        left = align {
+            Left anchor.left
+            Center anchor.center_x - width / 2
+            Right anchor.right - width
+        }
+        start = if not attached { anchor.top } else if over { anchor.top - 4 - height } else { anchor.bottom + 4 }
+        x = round(max(0.0, min(left, bounds.width - width)))
+        start = round(max(0.0, min(start, bounds.height - height)))
+        frame = rect(x, start, width, height)
+        panel.place.frame(x, start + top, width, height - arrow)
+        panel.radius = style.radius
+        panel.set_theme_fill(style.fill)
+        panel.theme_border = Some(style.edge)
+        panel.border_width = style.border_width
+        panel.blur_radius = style.blur
+        panel.shadow = Shadow {}
+        if style.shadow {
+            panel.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        }
+        for i = 0..rows.count {
+            rows[i].place.left += x
+            rows[i].place.top += start
+            rows[i].place.width = width - 8
+        }
+        for i = 0..lines.count {
+            lines[i].place.left += x
+            lines[i].place.top += start
+            lines[i].place.width = width - 16
+        }
+        tail.hidden = arrow <= 0
+        if not tail.hidden {
+            tail_x = min(width - arrow - style.radius, max(arrow + style.radius, anchor.center_x - x))
+            sy = if over { height - arrow - 1 } else { 0.0 }
+            tail.place.frame(x + tail_x - arrow, start + sy, arrow * 2, arrow + 1)
+            base = if over { 0.0 } else { arrow + 1 }
+            tip = arrow + 1 - base
+            tail.paths = []
+            tail.add_path([Point { y: base } Point { x: 2 * arrow y: base } Point { x: arrow y: tip }], style.fill.resolve(dark_theme))
+        }
+    }
+
+    choose(index: I64) {
+        if index < 0 or index >= rows.count or not rows[index].enabled {
+            return
+        }
+        picked.send(rows[index].action.clone())
+        dismiss()
+    }
+
+    panel_tapped {
+        y = panel.bounds.top + pointer_position.y
+        for i = 0..rows.count {
+            if y >= rows[i].bounds.top and y < rows[i].bounds.bottom {
+                choose(i)
+                return
+            }
+        }
+    }
+
+    menu_key(key: Text) -> Bool {
+        if key == "Escape" {
+            dismiss()
+            return true
+        }
+        if key == "Enter" and marked >= 0 {
+            choose(marked)
+            return true
+        }
+        if key != "ArrowDown" and key != "ArrowUp" {
+            return false
+        }
+        pointer_away = false
+        delta: I64 = if key == "ArrowDown" { 1 } else { -1 }
+        i = marked
+        if marked < 0 and delta < 0 {
+            i = rows.count
+        }
+        i += delta
+        while i >= 0 and i < rows.count {
+            if rows[i].enabled {
+                marked = i
+                break
+            }
+            i += delta
+        }
+        true
+    }
+
+    arrange {
+        hovered: I64 = -1
+        for i = 0..rows.count {
+            if rows[i].hover.inside and rows[i].enabled {
+                hovered = i
+            }
+        }
+        if hovered != hovered_row {
+            if hovered >= 0 or (not keyboard_mark and hovered_row == marked) {
+                marked = hovered
+            }
+            hovered_row = hovered
+        }
+        for i = 0..rows.count {
+            if marked == i {
+                rows[i].set_color(style.highlight.resolve(dark_theme))
+            } else {
+                rows[i].set_color(Color {})
+            }
+        }
+    }
+}
+
+route_menu(view: T, key: Text) -> Bool {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == ContextMenu.type {
+                    if not field.get(view).hidden {
+                        if key == "Secondary" {
+                            field.get(view).dismiss()
+                            return true
+                        }
+                        field.get(view).menu_key(key)
+                        return true
+                    }
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+ContextMenu {
+    mark_first {
+        marked = -1
+        menu_key("ArrowDown");
+    }
+
+    marked_title -> Text {
+        if hidden or marked < 0 or marked >= rows.count {
+            return ""
+        }
+        rows[marked].label.title.clone()
+    }
+}

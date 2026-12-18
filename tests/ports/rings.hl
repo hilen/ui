@@ -1,0 +1,187 @@
+import std.math
+import std.thread
+import std.text
+
+RingChartPage: ui.View {
+    title: ui.Label
+    chart: ui.RingChart
+    status: ui.Label
+    dot: ui.Container
+    changes: [Text] = []
+    last: Text = ""
+}
+
+RingChartPage {
+    prepare(text: Text, side: F64, background_dark: Text) -> Result {
+        set_theme_fill(ui.theme_pair("#ffffff", background_dark)?)
+        ink = ui.theme_pair("#1c1c1e", "#f2f2f4")?
+        title.style = ui.Typography {}
+        title.size = 32
+        title.set_theme_ink(ink)
+        title.set_text(text)
+        title.place.frame(10, 10, 580, 30)
+        chart.place.frame((600 - side) / 2, 50, side, side)
+        chart.total = 120
+        status.style = ui.Typography {}
+        status.size = 32
+        status.set_theme_ink(ink)
+        status.place.frame(10, 470, 580, 30)
+        dot.set_color(ui.hex("#ff2d55")?)
+        dot.radius = 6
+        dot.hidden = true
+        Ok
+    }
+
+    after_layout {
+        chart.taps.try_receive {
+            Some(value) {
+                last = value
+                status.set_text("tapped: {ring_name(last)}")
+            }
+            None {}
+        }
+        chart.changes.try_receive {
+            Some(value) {
+                if not dot.hidden {
+                    status.set_text("lit: {ring_name(value)}")
+                    changes.append(value)
+                }
+            }
+            None {}
+        }
+    }
+}
+
+ring_name(value: Text) -> Text {
+    if value.is_empty { return "nothing" }
+    if value == "center" { return "center" }
+    "piece [{value}]"
+}
+
+ring_at(radius: F64, degrees: F64) -> ui.Point {
+    ui.ring_position(ui.Point { x: 200 y: 200 }, radius, degrees * 3.141592653589793 / 180)
+}
+
+ring_input(scene: T, point: ui.Point, tap: Bool) -> Result {
+    px = scene.root.chart.bounds.left + point.x
+    py = scene.root.chart.bounds.top + point.y
+    x = I64(round(px))
+    y = I64(round(py))
+    if tap {
+        scene.inject_touches("{x} {y} b\n{x} {y} e")?
+    } else {
+        scene.inject_touches("{x} {y} m")?
+        scene.root.dot.hidden = false
+        scene.root.dot.place.frame(px - 6, py - 6, 12, 12)
+    }
+    scene.next_frame
+}
+
+test ring_charts {
+    scene = ui.new_test<RingChartPage>("ring_charts", 600, 600, 1)?
+    scene.root.prepare("ring chart: 3 folders, a free quarter", 400, "#111114")?
+    scene.root.status.set_text("tapped: nothing")
+    first = scene.root.chart.add_piece(-1, 50)
+    sub = scene.root.chart.add_piece(first, 30)
+    a = scene.root.chart.add_piece(sub, 20)
+    b = scene.root.chart.add_piece(sub, 6)
+    c = scene.root.chart.add_piece(first, 15)
+    second = scene.root.chart.add_piece(-1, 30)
+    next = scene.root.chart.add_piece(second, 30)
+    d = scene.root.chart.add_piece(next, 12)
+    third = scene.root.chart.add_piece(-1, 10)
+    scene.root.chart.pieces[third].tint = Some(ui.theme_pair("#7f8c8d", "#7f8c8d")?)
+    for i = 0..4 { scene.next_frame? }
+    expect(scene.root.chart.hit(ui.Point { x: 200 y: 200 }) == "center")
+    deep = scene.root.chart.piece_center("0, 0, 1")?
+    expect(scene.root.chart.hit(deep) == "0, 0, 1")
+    expect(scene.root.chart.hit(ring_at(78, 315)).is_empty)
+    expect(scene.root.chart.hit(ring_at(96, 75)).is_empty)
+    expect(scene.root.chart.hit(ui.Point { x: 5 y: 5 }).is_empty)
+    folder = scene.root.chart.piece_center("1")?
+    ring_input(scene, folder, true)?
+    expect(scene.root.last == "1")
+    scene.capture?
+    ring_input(scene, ring_at(20, 0), true)?
+    expect(scene.root.last == "center")
+    scene.check_pixels(embed_text("probes/ring_charts-01.txt"))?
+    scene.capture?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/ring_charts-02.txt"))?
+    scene.capture?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    scene.next_frame?
+}
+
+ring_nested(chart: ui.RingChart, parent: I64, amount: F64, depth: I64) -> Void {
+    here = chart.add_piece(parent, amount)
+    if depth > 0 {
+        ring_nested(chart, here, amount * 0.6, depth - 1)
+        ring_nested(chart, here, amount * 0.4, depth - 1)
+    }
+}
+
+test ring_chart_hues {
+    scene = ui.new_test<RingChartPage>("ring_chart_hues", 600, 600, 1)?
+    scene.root.prepare("hues by angle, thinner rings", 500, "#1e1f24")?
+    scene.root.status.hidden = true
+    scene.root.chart.rings = 6
+    scene.root.chart.falloff = 0.8
+    scene.root.chart.hues = true
+    scene.root.chart.center_color = ui.theme_pair("#f2f2f5", "#26272d")?
+    scene.root.chart.center_border = ui.theme_pair("#c7c7ce", "#5a5b63")?
+    scene.root.chart.edge_width = 1.5
+    ring_nested(scene.root.chart, -1, 50, 5)
+    ring_nested(scene.root.chart, -1, 25, 5)
+    ring_nested(scene.root.chart, -1, 15, 5)
+    last = scene.root.chart.add_piece(-1, 10)
+    scene.root.chart.pieces[last].tint = Some(ui.theme_pair("#8e8e93", "#8e8e93")?)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.next_frame?
+    for i = 0..4 { scene.next_frame? }
+    first = scene.root.chart.piece_center("0")?
+    deepest = scene.root.chart.piece_center("0, 0, 0, 0, 0, 0")?
+    middle = ui.Point { x: 250 y: 250 }
+    expect(abs(sqrt(first.distance_squared(middle)) - 98) < 2)
+    expect(abs(sqrt(deepest.distance_squared(middle)) - 242) < 2)
+    expect(scene.root.chart.hit(ui.Point { x: 180 y: 180 }).is_empty)
+    expect(scene.root.chart.hit(middle) == "center")
+    scene.check_pixels(embed_text("probes/ring_chart_hues-01.txt"))?
+    scene.capture?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/ring_chart_hues-02.txt"))?
+    scene.capture?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    scene.next_frame?
+}
+
+test ring_chart_hover {
+    scene = ui.new_test<RingChartPage>("ring_chart_hover", 600, 600, 1)?
+    scene.root.prepare("ring chart under the pointer", 400, "#ffffff")?
+    scene.root.status.set_text("lit: nothing")
+    first = scene.root.chart.add_piece(-1, 50)
+    child = scene.root.chart.add_piece(first, 30)
+    sibling = scene.root.chart.add_piece(first, 15)
+    second = scene.root.chart.add_piece(-1, 30)
+    third = scene.root.chart.add_piece(-1, 10)
+    scene.clear_hover_state()
+    for i = 0..4 { scene.next_frame? }
+    folder = scene.root.chart.piece_center("0")?
+    ring_input(scene, folder, false)?
+    expect(scene.root.chart.lit == "0")
+    scene.check_pixels(embed_text("probes/ring_chart_hover-01.txt"))?
+    scene.capture?
+    ring_input(scene, ui.Point { x: 200 y: 210 }, false)?
+    expect(scene.root.chart.lit == "center")
+    scene.check_pixels(embed_text("probes/ring_chart_hover-02.txt"))?
+    scene.capture?
+    ring_input(scene, ring_at(78, 315), false)?
+    expect(scene.root.chart.lit.is_empty)
+    scene.capture?
+    ring_input(scene, ui.Point { x: 200 y: 520 }, false)?
+    expect(scene.root.chart.lit.is_empty)
+    expect(scene.root.changes.count == 3 and scene.root.changes.join("|") == "0|center|")
+    scene.capture?
+}

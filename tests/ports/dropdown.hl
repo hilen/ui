@@ -1,0 +1,604 @@
+DropPage: ui.View {
+    card: ui.Container
+    title: ui.Label
+    caption: ui.Label
+    first: ui.DropDown
+    second: ui.DropDown
+    under: ui.Button
+    status: ui.Label
+    panel: ui.DropPanel
+    taps: I64 = 0
+}
+
+DropPage {
+    setup {
+        first.size = 32
+        second.size = 32
+    }
+
+    first_tapped {
+        anchor = first.bounds
+        panel.toggle(first, anchor, bounds.height)
+    }
+
+    second_tapped {
+        anchor = second.bounds
+        panel.toggle(second, anchor, bounds.height)
+    }
+
+    under_tapped { taps++ }
+}
+
+test drop_down_test_view {
+    scene = ui.new_test<DropPage>("drop_down_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.first.place.frame(200, 5, 200, 40)
+    scene.root.second.place.frame(200, 555, 200, 40)
+    scene.root.first.set_values(["Dog" "Cat" "Sheep"])
+    scene.root.second.set_values(["Car" "Boat" "Plane"])
+    expect(scene.root.first.value == "Dog" and scene.root.second.value == "Car")
+    scene.inject_touches("334 35 b\n334 35 e\n322 109 b\n321 109 e\n352 585 b\n352 585 e\n326 491 b\n326 491 e")?
+    expect(scene.root.first.value == "Cat" and scene.root.second.value == "Boat")
+    expect(scene.root.first.changes.try_receive.value_or("") == "Cat")
+    expect(scene.root.second.changes.try_receive.value_or("") == "Boat")
+    expect(scene.root.second.set_value("Plane"))
+    scene.next_frame?
+    expect(scene.root.second.value == "Plane" and scene.root.second.label.title == "Plane")
+    expect(not scene.root.second.set_value("Train"))
+    scene.next_frame?
+    expect(scene.root.second.value == "Plane" and scene.root.second.label.title == "Plane")
+    scene.root.second.set_values(["Car" "Plane" "Rocket"])
+    scene.next_frame?
+    expect(scene.root.second.value == "Car" and scene.root.second.label.title == "Car")
+    expect(scene.root.second.set_value("Plane"))
+    scene.next_frame?
+    expect(scene.root.second.value == "Plane" and scene.root.second.label.title == "Plane")
+    expect(scene.root.second.changes.try_receive.value_or("").is_empty)
+    scene.inject_touches("352 585 b\n352 585 e\n352 527 b\n352 527 e")?
+    scene.next_frame?
+    expect(scene.root.second.value == "Rocket" and scene.root.second.label.title == "Rocket")
+    expect(scene.root.second.changes.try_receive.value_or("") == "Rocket")
+    scene.inject_touches("228 32 b\n228 32 e")?
+}
+
+test drop_down_over_button {
+    scene = ui.new_test<DropPage>("drop_down_over_button", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.first.place.frame(20, 20, 240, 40)
+    scene.root.first.set_values(["first" "second" "third"])
+    scene.root.under.place.frame(20, 64, 240, 200)
+    scene.root.under.set_text("under the list")
+    scene.root.under.size = 32
+    scene.root.under.style.ink = ui.rgb(255, 255, 255)
+    scene.root.under.set_color(ui.hex("#0000e7")?)
+    scene.inject_touches("140 40 b\n140 40 e")?
+    expect(scene.root.first.opened.load)
+    scene.check_pixels(embed_text("probes/drop_down_over_button-01.txt"))?
+    scene.inject_touches("140 124 b\n140 124 e")?
+    expect(scene.root.taps == 0)
+    expect(scene.root.first.value == "second" and not scene.root.first.opened.load)
+    scene.inject_touches("140 200 b\n140 200 e")?
+    expect(scene.root.taps == 1)
+}
+
+test drop_down_style {
+    scene = ui.new_test<DropPage>("drop_down_style", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    scene.root.card.place.frame(40, 40, 300, 260)
+    scene.root.card.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.root.card.radius = 16
+    scene.root.first.place.frame(80, 70, 180, 40)
+    scene.root.first.set_values(["One" "Two" "Three"])
+    scene.root.first.ink = ui.fixed_color(ui.color(0.10, 0.12, 0.17))
+    scene.root.first.size = 16
+    scene.root.first.fill = ui.fixed_color(ui.color(0.98, 0.98, 1))
+    scene.root.first.radius = 10
+    scene.root.first.border_width = 1
+    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.check_pixels(embed_text("probes/drop_down_style-01.txt"))?
+    scene.inject_touches("170 90 b\n170 90 e")?
+    scene.check_pixels(embed_text("probes/drop_down_style-02.txt"))?
+    scene.inject_touches("170 174 b\n170 174 e")?
+    expect(scene.root.first.value == "Two")
+    scene.check_pixels(embed_text("probes/drop_down_style-03.txt"))?
+}
+
+test drop_down_scroll {
+    scene = ui.new_test<DropPage>("drop_down_scroll", 600, 600, 1)?
+    scene.root.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.probe_count = 128
+    titles: [Text] = []
+    for i = 1..41 {
+        titles.append("Row {i}")
+    }
+    scene.root.first.set_values(titles)
+    scene.root.first.place.frame(40, 40, 200, 40)
+    scene.root.second.set_values(["One" "Two" "Three"])
+    scene.root.second.place.frame(320, 40, 200, 40)
+    scene.inject_touches("140 60 b\n140 60 e")?
+    scene.check_pixels(embed_text("probes/drop_down_scroll-01.txt"))?
+    scene.inject_touches("140 300 m")?
+    scene.inject_wheel(0, -400)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/drop_down_scroll-02.txt"))?
+    scene.inject_touches("140 300 b\n140 300 e")?
+    expect(scene.root.first.selected_index.load + 1 > 12)
+    expect(scene.root.bounds.height > 0)
+    scene.inject_touches("420 60 b\n420 60 e")?
+    scene.check_pixels(embed_text("probes/drop_down_scroll-03.txt"))?
+}
+
+test drop_down_dark {
+    scene = ui.new_test<DropPage>("drop_down_dark", 400, 260, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.set_theme_fill(ui.theme_pair("#f4f5f7", "#1a1d24")?)
+    tool_caption(scene.root.caption, "a drop down with no style of the app, dark theme", 16, ui.theme_pair("#20232a", "#e8eaee")?)
+    scene.root.first.place.frame(16, 52, 220, 40)
+    scene.root.first.set_values(["Work" "Holidays" "Family"])
+    scene.next_frame?
+    fill = scene.root.first.background
+    expect(fill.r < 0.3 and fill.g < 0.3 and fill.b < 0.3)
+    scene.check_pixels(embed_text("probes/drop_down_dark-01.txt"))?
+    scene.inject_touches("120 72 b\n120 72 e\n390 250 m")?
+    scene.check_pixels(embed_text("probes/drop_down_dark-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+test drop_down_accent_test {
+    scene = ui.new_test<DropPage>("drop_down_accent_test", 600, 600, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#f4f5f7", "#1a1d24")?)
+    ink = ui.theme_pair("#20232a", "#e8eaee")?
+    field_title(scene.root.status, "open, the accent of the light theme", 10)
+    scene.root.status.place.frame(10, 10, 580, 30)
+    scene.root.status.set_theme_ink(ink)
+    tool_caption(scene.root.caption, "drop down with an orange accent pair", 50, ui.theme_pair("#55596a", "#9aa0b4")?)
+    scene.root.caption.place.frame(20, 50, 560, 24)
+    scene.root.first.set_values(["Admin" "Member" "Viewer"])
+    expect(scene.root.first.set_value("Member"))
+    scene.root.first.fill = ui.theme_pair("#ffffff", "#252a35")?
+    scene.root.first.edge = ui.theme_pair("#d0d4dc", "#3a4150")?
+    scene.root.first.border_width = 1
+    scene.root.first.radius = 8
+    scene.root.first.ink = ink
+    scene.root.first.accent = ui.theme_pair("#d9480f", "#ffa94d")?
+    scene.root.first.place.frame(20, 90, 220, 40)
+    toggle = "130 110 b\n130 110 e\n500 500 m"
+    scene.inject_touches(toggle)?
+    expect(scene.root.first.opened.load)
+    scene.check_pixels(embed_text("probes/drop_down_accent_test-01.txt"))?
+    scene.inject_touches(toggle)?
+    expect(not scene.root.first.opened.load)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.status.set_text("open again, the accent of the dark theme")
+    scene.inject_touches(toggle)?
+    scene.check_pixels(embed_text("probes/drop_down_accent_test-02.txt"))?
+    scene.inject_touches(toggle)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+test text_drop_down_icons {
+    scene = ui.new_test<DropPage>("text_drop_down_icons", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    field_title(scene.root.title, "a drop down with an icon before each text", 30)
+    scene.root.first.set_values(["Download" "Lists"])
+    scene.root.first.icons = [ui.image(embed_bytes("tool_download.svg"))? ui.image(embed_bytes("tool_button_bytes.svg"))?]
+    scene.root.first.accent = ui.fixed_color(ui.color(0.85, 0.35, 0.1))
+    scene.root.first.border_width = 1
+    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.root.first.radius = 10
+    scene.root.first.place.frame(80, 70, 240, 44)
+    scene.inject_touches("500 500 m")?
+    scene.check_pixels(embed_text("probes/text_drop_down_icons-01.txt"))?
+    scene.inject_touches("200 92 b\n200 92 e\n500 500 m")?
+    scene.check_pixels(embed_text("probes/text_drop_down_icons-02.txt"))?
+    scene.inject_touches("200 178 b\n200 178 e\n500 500 m")?
+    expect(scene.root.first.value == "Lists")
+    scene.check_pixels(embed_text("probes/text_drop_down_icons-03.txt"))?
+}
+
+long_choice(drop: ui.DropDown, title: Text, x: F64, width: F64) -> Result {
+    drop.set_values(["Nobody" title.clone()])
+    expect(drop.set_value(title))
+    drop.size = 16
+    drop.radius = 8
+    drop.border_width = 1
+    drop.edge = ui.theme_pair("#c8cdd5", "#48484a")?
+    drop.place.frame(x, 20, width, 40)
+    Ok
+}
+
+shown_label(label: ui.Label) -> Text = label.display_text(label.bounds.width)
+
+test drop_down_ellipsis_test {
+    scene = ui.new_test<DropPage>("drop_down_ellipsis_test", 530, 240, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#ffffff", "#1c1c1e")?)
+    name = "Tomas Kazlauskas from the studio"
+    long_choice(scene.root.first, name, 20, 150)?
+    long_choice(scene.root.second, name, 190, 320)?
+    toolbar_status(scene.root.status, "closed: the narrow box ends the name with ...", 530, 190)?
+    scene.next_frame?
+    short = shown_label(scene.root.first.label)
+    expect(short.ends_with("…") and short.size < name.size)
+    expect(shown_label(scene.root.second.label) == name)
+    scene.check_pixels(embed_text("probes/drop_down_ellipsis_test-01.txt"))?
+    scene.inject_touches("95 40 b\n95 40 e")?
+    scene.root.status.set_text("open: its row ends the name with ... too")
+    scene.next_frame?
+    expect(shown_label(scene.root.first.label).ends_with("…"))
+    expect(shown_label(scene.root.panel.rows[1].label).ends_with("…"))
+    expect(shown_label(scene.root.second.label) == name)
+    scene.check_pixels(embed_text("probes/drop_down_ellipsis_test-02.txt"))?
+    scene.inject_touches("500 160 b\n500 160 e")?
+}
+
+drop_state(opened: Bool) -> Text = if opened { "open" } else { "closed" }
+
+tap_drop(scene: T, x: I64, y: I64, left: Bool, right: Bool) -> Result {
+    scene.inject_touches("{x} {y} b\n{x} {y} e")?
+    expect(scene.root.first.opened.load == left and scene.root.second.opened.load == right)
+    first = drop_state(left)
+    second = drop_state(right)
+    scene.root.status.set_text("left {first} with {scene.root.first.value}, right {second} with {scene.root.second.value}, button taps {scene.root.taps}")
+    Ok
+}
+
+test drop_down_outside_tap {
+    scene = ui.new_test<DropPage>("drop_down_outside_tap", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    field_title(scene.root.title, "left drop down", 16)
+    scene.root.title.place.width = 260
+    field_title(scene.root.caption, "right drop down", 16)
+    scene.root.caption.place.frame(320, 16, 260, 26)
+    scene.root.first.place.frame(20, 46, 260, 40)
+    scene.root.first.set_values(["Dog" "Cat" "Sheep"])
+    scene.root.second.place.frame(320, 46, 260, 40)
+    scene.root.second.set_values(["Car" "Boat" "Plane"])
+    scene.root.under.place.frame(20, 380, 260, 44)
+    scene.root.under.set_text("button")
+    scene.root.under.size = 20
+    scene.root.under.set_color(ui.color(1, 1, 1))
+    field_title(scene.root.status, "", 450)
+    scene.root.status.style.multiline = true
+    scene.root.status.place.height = 130
+    tap_drop(scene, 150, 66, true, false)?
+    scene.check_pixels(embed_text("probes/drop_down_outside_tap-01.txt"))?
+    tap_drop(scene, 450, 66, false, true)?
+    scene.check_pixels(embed_text("probes/drop_down_outside_tap-02.txt"))?
+    tap_drop(scene, 450, 300, false, false)?
+    scene.check_pixels(embed_text("probes/drop_down_outside_tap-03.txt"))?
+    tap_drop(scene, 150, 66, true, false)?
+    tap_drop(scene, 150, 402, false, false)?
+    expect(scene.root.taps == 1)
+    scene.check_pixels(embed_text("probes/drop_down_outside_tap-04.txt"))?
+    tap_drop(scene, 150, 66, true, false)?
+    tap_drop(scene, 150, 150, false, false)?
+    expect(scene.root.first.value == "Cat")
+    scene.check_pixels(embed_text("probes/drop_down_outside_tap-05.txt"))?
+}
+
+test drop_down_cells {
+    scene = ui.new_test<DropPage>("drop_down_cells", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    scene.root.card.place.frame(40, 40, 320, 300)
+    scene.root.card.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.root.card.radius = 16
+    scene.root.first.set_values(["Cat" "Ball" "Palm"])
+    scene.root.first.icons = [
+        ui.image(embed_bytes("cat.png"))?
+        ui.image(embed_bytes("ball.png"))?
+        ui.image(embed_bytes("palm.png"))?
+    ]
+    scene.root.first.cell_style = Some(ui.DropCellStyle {
+        text_left: 48 icon_size: 28 selected: ui.color(0.8, 0.9, 1) hover: ui.color(0.9, 0.95, 1)
+    })
+    scene.root.first.place.frame(80, 70, 220, 44)
+    scene.root.first.row_height = 44
+    scene.root.first.size = 16
+    scene.root.first.fill = ui.fixed_color(ui.color(0.98, 0.98, 1))
+    scene.root.first.radius = 10
+    scene.root.first.border_width = 1
+    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.check_pixels(embed_text("probes/drop_down_cells-01.txt"))?
+    scene.inject_touches("190 92 b\n190 92 e")?
+    scene.check_pixels(embed_text("probes/drop_down_cells-02.txt"))?
+    scene.inject_touches("190 190 b\n190 190 e")?
+    expect(scene.root.first.changes.try_receive.value_or("") == "Ball")
+    expect(scene.root.first.selected_index.load == 1)
+    scene.check_pixels(embed_text("probes/drop_down_cells-03.txt"))?
+    scene.inject_touches("190 92 b\n190 92 e")?
+    scene.check_pixels(embed_text("probes/drop_down_cells-04.txt"))?
+}
+
+test drop_down_box_hover {
+    scene = ui.new_test<DropPage>("drop_down_box_hover", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    field_title(scene.root.title, "a drop down whose cells paint their own hover", 30)
+    scene.root.first.set_values(["Apple" "Pear" "Plum"])
+    scene.root.first.size = 16
+    scene.root.first.row_height = 44
+    scene.root.first.cell_style = Some(ui.DropCellStyle { hover: ui.color(0.90, 0.95, 1) })
+    box = ui.color(0.98, 0.98, 1)
+    scene.root.first.fill = ui.fixed_color(box)
+    scene.root.first.radius = 12
+    scene.root.first.border_width = 1
+    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.root.first.accent = ui.fixed_color(ui.color(0.85, 0.35, 0.1))
+    scene.root.first.place.frame(80, 70, 240, 44)
+    scene.inject_touches("500 500 m")?
+    scene.check_pixels(embed_text("probes/drop_down_box_hover-01.txt"))?
+    scene.inject_touches("150 92 m")?
+    scene.next_frame?
+    expect(scene.root.first.hover.inside and not scene.root.first.label.hover.inside)
+    expect(scene.root.first.background.bytes.packed != box.bytes.packed)
+    scene.check_pixels(embed_text("probes/drop_down_box_hover-02.txt"))?
+    scene.inject_touches("500 500 m")?
+    scene.next_frame?
+    expect(scene.root.first.background.bytes.packed == box.bytes.packed)
+    scene.inject_touches("150 92 b\n150 92 e\n150 190 m")?
+    scene.check_pixels(embed_text("probes/drop_down_box_hover-03.txt"))?
+    scene.inject_touches("500 500 b\n500 500 e")?
+}
+
+test drop_down_hover_under {
+    scene = ui.new_test<DropPage>("drop_down_hover_under", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    field_title(scene.root.title, "a list with rows that take no hover, over a field", 30)
+    scene.root.card.set_color(ui.color(0.9, 0.9, 0.92))
+    scene.root.card.hover.enabled = true
+    scene.root.card.place.frame(80, 150, 400, 200)
+    field_title(scene.root.caption, "field under the list, lit while hovered", 318)
+    scene.root.caption.place.frame(92, 318, 380, 24)
+    scene.root.caption.size = 16
+    scene.root.first.set_values(["Apple" "Pear" "Plum"])
+    scene.root.first.size = 16
+    scene.root.first.row_height = 44
+    scene.root.first.cell_style = Some(ui.DropCellStyle { hover_enabled: false })
+    scene.root.first.place.frame(80, 70, 240, 44)
+    scene.inject_touches("560 560 m\n200 200 m")?
+    expect(scene.root.card.hover.inside)
+    scene.capture?
+    scene.inject_touches("560 560 m\n150 92 b\n150 92 e\n200 200 m")?
+    expect(not scene.root.card.hover.inside)
+    scene.capture?
+    scene.inject_touches("420 300 m")?
+    expect(scene.root.card.hover.inside)
+    scene.capture?
+    scene.inject_touches("560 560 b\n560 560 e")?
+}
+
+DeepDrop: ui.View {
+    box: ui.DropDown
+    under: NestedBox
+    panel: ui.DropPanel
+}
+
+DeepDrop {
+    box_tapped {
+        frame = box.bounds
+        panel.toggle(box, frame, bounds.height)
+    }
+}
+
+blue_layers(parent: NestedBox, depth: I64) -> Void {
+    if depth > 0 {
+        child = NestedBox {}
+        child.set_color(ui.color(0, 0, 231.0 / 255))
+        child.place.all_sides(0)
+        parent.children.append(child)
+        blue_layers(parent.children[0], depth - 1)
+    }
+}
+
+test drop_down_over_deep_view {
+    scene = ui.new_test<DeepDrop>("drop_down_over_deep_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.box.place.frame(20, 20, 240, 40)
+    scene.root.box.size = 32
+    scene.root.box.set_values(["first" "second" "third"])
+    scene.root.under.place.frame(20, 64, 240, 200)
+    blue_layers(scene.root.under, 30)
+    scene.check_pixels(embed_text("probes/drop_down_over_deep_view-01.txt"))?
+    scene.inject_touches("140 40 b\n140 40 e")?
+    expect(scene.root.box.opened.load)
+    scene.check_pixels(embed_text("probes/drop_down_over_deep_view-02.txt"))?
+    scene.inject_touches("140 124 b\n140 124 e")?
+    expect(scene.root.box.value == "second")
+}
+
+ChoiceCard: ui.View {
+    note: ui.Label
+    choice: ui.DropDown
+    pending: Bool = false
+}
+
+ChoiceCard {
+    choice_tapped { pending = true }
+}
+
+ClippedList: ui.View {
+    title: ui.Label
+    card: ChoiceCard
+    status: ui.Label
+    panel: ui.DropPanel
+}
+
+ClippedList {
+    update {
+        if card.pending {
+            card.pending = false
+            box = card.choice.bounds
+            box.left += card.bounds.left
+            box.top += card.bounds.top
+            panel.toggle(card.choice, box, bounds.height)
+        }
+        state = drop_state(card.choice.opened.load)
+        status.set_text("list {state}, picked {card.choice.value}")
+    }
+}
+
+test drop_down_clipped {
+    scene = ui.new_test<ClippedList>("drop_down_clipped", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    field_title(scene.root.title, "clipping card with a drop down", 16)
+    scene.root.title.place.width = 400
+    scene.root.card.set_color(ui.color(40.0 / 255, 52.0 / 255, 72.0 / 255))
+    scene.root.card.radius = 12
+    scene.root.card.place.frame(20, 60, 300, 110)
+    scene.root.card.note.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(220, 225, 235) }
+    scene.root.card.note.size = 16
+    scene.root.card.note.set_text("card")
+    scene.root.card.note.place.frame(20, 12, 200, 24)
+    scene.root.card.choice.place.frame(20, 50, 260, 40)
+    scene.root.card.choice.size = 32
+    scene.root.card.choice.set_values(["Dog" "Cat" "Sheep"])
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+    scene.root.status.size = 18
+    scene.root.status.place.frame(340, 60, 240, 110)
+    scene.inject_touches("170 130 b\n170 130 e")?
+    scene.next_frame?
+    expect(scene.root.card.choice.opened.load)
+    scene.check_pixels(embed_text("probes/drop_down_clipped-01.txt"))?
+    scene.inject_touches("170 250 b\n170 250 e")?
+    scene.next_frame?
+    expect(not scene.root.card.choice.opened.load and scene.root.card.choice.value == "Sheep")
+    scene.check_pixels(embed_text("probes/drop_down_clipped-02.txt"))?
+}
+
+DropForm: ui.ModalLayer {
+    title: ui.Label
+    choice: ui.DropDown
+    close: ui.Button
+    panel: ui.DropPanel
+}
+
+DropForm {
+    choice_tapped {
+        box = choice.bounds
+        panel.toggle(choice, box, bounds.height)
+    }
+
+    close_tapped { dismiss() }
+
+    open_form(escape: Bool) {
+        card.set_color(ui.color(1, 1, 1))
+        choice.set_values(["One" "Two" "Three"])
+        choice.size = 16
+        choice.radius = 8
+        choice.border_width = 1
+        choice.edge = ui.fixed_color(ui.color(0, 0, 0).with_alpha(0.12))
+        close.hidden = not escape
+        if escape {
+            present(340, 300, 0.3, true)
+            card.radius = 12
+            field_title(title, "Escape closes the list first", 160)
+            title.place.frame(140, 160, 320, 30)
+            choice.place.frame(150, 200, 200, 40)
+            close.place.frame(350, 390, 100, 40)
+            close.set_text("Close")
+            close.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+            close.radius = 8
+            close.size = 16
+        } else {
+            present(300, 260, 0.4, false)
+            card.radius = 16
+            field_title(title, "the open list is white", 186)
+            title.place.frame(174, 186, 252, 30)
+            choice.ink = ui.fixed_color(ui.color(0.1, 0.12, 0.17))
+            choice.place.frame(190, 230, 220, 40)
+        }
+    }
+}
+
+DropFormPage: ui.View {
+    page: ui.Label
+    form: DropForm
+    ring: ui.KeyFocus
+}
+
+DropFormPage {
+    setup {
+        page.style = ui.Typography {}
+        page.set_color(ui.color(1, 1, 1))
+        page.place.all_sides(0)
+    }
+
+    focus_input(key: Text, reverse: Bool) -> Bool {
+        if form.hidden {
+            return false
+        }
+        if key == "Escape" and not form.panel.hidden {
+            form.panel.dismiss()
+            if not ring.hidden {
+                ring.frames = [form.choice.bounds form.close.bounds]
+                ring.focus(0)
+            }
+            return true
+        }
+        if key == "Escape" {
+            ring.hidden = true
+            return false
+        }
+        if key == "Enter" and not ring.hidden and form.panel.hidden {
+            form.choice_tapped()
+            ui.layout(self, 600, 600)
+            ring.frames = []
+            for row in form.panel.rows {
+                frame = row.bounds
+                frame.left += form.panel.bounds.left
+                frame.top += form.panel.bounds.top
+                ring.frames.append(frame)
+            }
+            ring.focus(0)
+            return true
+        }
+        if form.panel.hidden {
+            ring.frames = [form.choice.bounds form.close.bounds]
+        }
+        ring.move_key(key, reverse)
+    }
+}
+
+test drop_down_in_modal {
+    scene = ui.new_test<DropFormPage>("drop_down_in_modal", 600, 600, 1)?
+    scene.probe_count = 128
+    scene.root.page.set_text("the page behind is dimmed")
+    scene.root.form.open_form(false)
+    scene.check_pixels(embed_text("probes/drop_down_in_modal-01.txt"))?
+    scene.inject_touches("300 250 m\n300 250 b\n300 250 e")?
+    scene.check_pixels(embed_text("probes/drop_down_in_modal-02.txt"))?
+    scene.root.form.hidden = true
+}
+
+test drop_down_escape {
+    scene = ui.new_test<DropFormPage>("drop_down_escape", 600, 600, 1)?
+    scene.root.page.set_text("the page behind the form")
+    scene.root.form.open_form(true)
+    scene.next_frame?
+    scene.inject_key("ArrowRight")
+    expect(not scene.root.ring.hidden and scene.root.ring.index == 0)
+    scene.inject_key("Enter")
+    expect(scene.root.form.choice.opened.load)
+    scene.inject_key("ArrowDown")
+    scene.inject_key("ArrowDown")
+    expect(scene.root.ring.index == 2)
+    scene.capture?
+    scene.inject_key("Escape")
+    expect(not scene.root.form.hidden and not scene.root.form.choice.opened.load)
+    expect(not scene.root.ring.hidden and scene.root.ring.index == 0)
+    scene.capture?
+    scene.inject_key("Escape")
+    expect(scene.root.form.hidden)
+    scene.capture?
+    scene.root.form.open_form(true)
+    scene.inject_touches("250 220 m\n250 220 b\n250 220 e")?
+    expect(scene.root.form.choice.opened.load)
+    scene.capture?
+    scene.inject_key("Escape")
+    expect(not scene.root.form.hidden and not scene.root.form.choice.opened.load)
+    expect(scene.root.ring.hidden)
+    scene.capture?
+    scene.inject_key("Escape")
+    expect(scene.root.form.hidden)
+}

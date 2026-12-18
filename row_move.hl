@@ -1,0 +1,141 @@
+import std.math
+
+RowMove {
+    from: I64
+    to: I64
+}
+
+RowDrag {
+    from: I64 = -1
+    to: I64 = -1
+    start: Point = Point {}
+    finger: F64 = 0
+    grab: F64 = 0
+    began: F64 = 0
+    tick: F64 = 0
+    active: Bool = false
+    consumed: Bool = false
+}
+
+TableView {
+    move_gesture(action: PointerAction, point: Point) -> Bool {
+        if action == PointerAction.Secondary {
+            return false
+        }
+        if action == PointerAction.Began {
+            move = RowDrag {}
+            if columns == 1 and sources.is_empty and sections.is_empty {
+                move.from = index_at(point)
+                move.start = point
+                move.finger = point.y
+                move.began = monotonic
+                keep_frames = move.from >= 0
+            }
+            return false
+        }
+        if move.from < 0 {
+            return move.consumed
+        }
+        if action == PointerAction.Moved {
+            if not move.active {
+                dx = abs(point.x - move.start.x)
+                dy = abs(point.y - move.start.y)
+                if not drag_enabled and dy >= 10 and dy > dx {
+                    lift_row()
+                } else if move.start.distance_squared(point) >= 100 {
+                    move.from = -1
+                    keep_frames = false
+                }
+            }
+            if move.active {
+                move.finger = point.y
+                position_move()
+            }
+        } else if action == PointerAction.Ended {
+            finish_move(true)
+        }
+        move.consumed
+    }
+
+    lift_row {
+        move.active = true
+        move.consumed = true
+        move.to = move.from
+        move.grab = move.start.y - offset - line_top(move.from)
+        move.tick = monotonic
+        cell = Label { style: Typography {} }
+        show_table_row(cell, rows[move.from])
+        cell.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        lifted.append(cell)
+    }
+
+    position_move {
+        height = rows[move.from].height
+        y = max(header_height, min(move.finger - move.grab - offset, extent - footer_height - height))
+        center = y + height / 2
+        target = move.from
+        while target > 0 and center <= line_top(target - 1) + rows[target - 1].height / 2 {
+            target = target - 1
+        }
+        while target + 1 < rows.count and center >= line_top(target + 1) + rows[target + 1].height / 2 {
+            target++
+        }
+        move.to = target
+        lifted[0].bounds = rect(left_margin, y + offset, cell_width, height)
+        for i = 0..indices.count {
+            index = indices[i]
+            top = line_top(index) + offset
+            if index > move.from and index <= move.to {
+                top = top - height - spacing
+            } else if index >= move.to and index < move.from {
+                top += height + spacing
+            }
+            visible[i].hidden = index == move.from
+            visible[i].bounds.top = top
+        }
+    }
+
+    finish_move(commit: Bool) {
+        if move.active and commit and move.from != move.to {
+            moved.send(RowMove { from: move.from to: move.to })
+        }
+        lifted = []
+        move.active = false
+        move.from = -1
+        keep_frames = false
+    }
+
+    edit_key(key: Text, held: Modifiers) -> Bool {
+        if key == "Escape" and move.active {
+            finish_move(false)
+            return true
+        }
+        false
+    }
+
+    update {
+        if selection.tracking and selection.moved { scroll_selection() }
+        if not held and velocity != 0 {
+            move_content(velocity)
+            velocity = velocity * 0.97
+            if abs(velocity) <= 0.2 {
+                velocity = 0
+            }
+        }
+        if not row_moves or move.from < 0 {
+            return
+        }
+        time = monotonic
+        if not move.active and time - move.began >= 0.4 {
+            lift_row()
+        }
+        if move.active {
+            steps = floor((time - move.tick) * 60)
+            move.tick += steps / 60
+            edge = max(0.0, 48 - max(0.0, move.finger)) - max(0.0, 48 - max(0.0, bounds.height - move.finger))
+            if edge != 0 and steps > 0 {
+                scroll(steps * 14 * edge / 48)
+            }
+        }
+    }
+}

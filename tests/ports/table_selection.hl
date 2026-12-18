@@ -1,0 +1,211 @@
+import std.math
+import std.thread
+import std.text
+
+SelectableRows: ui.View {
+    role: ui.Label
+    table: ui.TableView
+    step: ui.Label
+    selected: ui.Label
+    menu: ui.ContextMenu
+    taps: [I64] = []
+}
+
+single_line(index: I64) -> Text = "Row {index}: a single line of text"
+
+hold_row(index: I64) -> ui.TableRow {
+    ui.TableRow {
+        height: 36 size: 18 inset_y: 8 inset_left: 8 inset_right: 8
+        title: single_line(index)
+        ink: ui.rgb(0, 0, 0)
+    }
+}
+
+selection_height(index: I64) -> F64 = if index % 3 == 2 { 72 } else { 36 }
+
+selection_row(index: I64, height: F64) -> ui.TableRow {
+    row = hold_row(index)
+    row.height = height
+    row.inset_left = 48
+    row.annotation = "{index}"
+    row.annotation_width = 40
+    row.annotation_height = 20
+    row.annotation_top = 10
+    row.annotation_ink = ui.rgb(188, 188, 188)
+    if index % 3 == 2 {
+        row.markdown = true
+        row.title = "**Row {index}** is prose.\n\nIt has a second paragraph."
+    }
+    row
+}
+
+rows_copy(first: I64, end: I64) -> Text {
+    rows: [Text] = []
+    for i = first..end {
+        if i % 3 == 2 {
+            rows.append("Row {i} is prose.\n\nIt has a second paragraph.")
+        } else {
+            rows.append(single_line(i))
+        }
+    }
+    rows.join("\n")
+}
+
+SelectableRows {
+    prepare(touch: Bool) -> Result {
+        set_color(ui.color(1, 1, 1))
+        title = if touch {
+            "table with selectable text, driven like a touch screen"
+        } else {
+            "table with selectable text, a label row or a markdown row"
+        }
+        selection_label(role, title, 8, 20, 14)
+        table.set_text_selectable(true)?
+        table.border = ui.hex("#bcbcbc")?
+        table.border_width = 1
+        table.place.frame(12, 32, 576, 380)
+        table.drag_enabled = touch
+        if touch {
+            table.set_source(40, 36, hold_row(a))
+        } else {
+            data: [ui.TableItem] = []
+            for i = 0..60 {
+                data.append(ui.TableItem { measure: selection_height(a) build: selection_row(a, b) })
+            }
+            table.reload_items(data)
+        }
+        selection_label(step, "nothing done yet", 420, 24, 16)
+        selection_label(selected, "selected: nothing", 446, 150, 14)
+        selected.style.multiline = true
+        selected.style.top = true
+        Ok
+    }
+
+    table_released { table.show_selection_menu(menu) }
+    table_tapped { taps.append(table.index_at(pointer_position)) }
+
+    point(row: I64, word: Text, after: Bool) -> ui.Point {
+        for i = 0..table.indices.count {
+            if table.indices[i] == row {
+                local = selection_point(table.visible[i], word, after)
+                return ui.Point { x: table.bounds.left + local.x y: table.bounds.top + local.y }
+            }
+        }
+        expect(false)
+        ui.Point {}
+    }
+
+    show(message: Text) -> Text {
+        step.set_text(message)
+        text = table.selected_text
+        shown = if text.is_empty { "nothing" } else { text.replace("\n", "\\n").replace("\t", "\\t") }
+        if shown.size > 300 { shown = shown.part(0, 299).clone() + " ..." }
+        selected.set_text("selected: {shown}")
+        text
+    }
+}
+
+test text_selection_hold {
+    scene = ui.new_test<SelectableRows>("text_selection_hold", 600, 600, 1)?
+    scene.root.prepare(true)?
+    scene.probe_count = 96
+    scene.clock.enter_stepped()
+    scene.next_frame?
+    single = scene.root.point(2, "ngle line", false)
+    scene.inject_touches("{single.x} {single.y} b")?
+    scene.step_frames(42)?
+    scene.inject_touches("{single.x} {single.y} e")?
+    scene.next_frame?
+    expect(scene.root.show("long press on single in row 2, then release") == "single")
+    expect(not scene.root.menu.hidden and scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].enabled)
+    scene.check_pixels(embed_text("probes/text_selection_hold-01.txt"))?
+    copy = scene.root.menu.rows[0].bounds
+    selection_click(scene, ui.Point { x: copy.center_x y: copy.center_y })?
+    scene.root.table.handle_selection_menu(scene.root.menu, scene.root.identity.clipboard)
+    expect(scene.root.menu.hidden and scene.root.clipboard_text == "single")
+    expect(scene.root.show("tap on Copy, the word stays selected") == "single")
+    other = scene.root.point(5, "text", false)
+    selection_click(scene, other)?
+    expect(scene.root.show("tap on row 5").is_empty)
+    scene.check_pixels(embed_text("probes/text_selection_hold-02.txt"))?
+    start = scene.root.point(1, "ow 1", false)
+    end = scene.root.point(3, "line", false)
+    scene.inject_touches("{start.x} {start.y} b")?
+    for i = 0..120 {
+        if not scene.root.table.selected_text.is_empty { break }
+        scene.next_frame?
+    }
+    expect(not scene.root.table.selected_text.is_empty)
+    scene.inject_touches("{end.x} {end.y} m\n{end.x} {end.y} e")?
+    scene.next_frame?
+    expected = single_line(1) + "\n" + single_line(2) + "\nRow 3: a single line"
+    expect(scene.root.show("hold on Row of row 1, then move to line of row 3") == expected)
+    expect(abs(scene.root.table.offset) < 0.5 and not scene.root.menu.hidden)
+    scene.check_pixels(embed_text("probes/text_selection_hold-03.txt"))?
+    scene.root.menu.dismiss()
+    selection_click(scene, other)?
+    box = scene.root.table.bounds
+    selection_drag(scene, ui.Point { x: box.center_x y: box.bottom - 60 }, ui.Point { x: box.center_x y: box.top + 60 })?
+    for i = 0..300 {
+        if scene.root.table.offset <= box.height - scene.root.table.extent + 0.5 { break }
+        scene.next_frame?
+    }
+    expect(scene.root.table.offset <= box.height - scene.root.table.extent + 0.5)
+    expect(scene.root.show("drag up with no hold, the list scrolls to its end").is_empty)
+    expect(scene.root.table.offset < -100)
+    scene.check_pixels(embed_text("probes/text_selection_hold-04.txt"))?
+}
+
+test table_text_selection {
+    scene = ui.new_test<SelectableRows>("table_text_selection", 600, 600, 1)?
+    scene.root.prepare(false)?
+    scene.probe_count = 96
+    scene.clock.enter_stepped()
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.table.indices[2] == 2 and not scene.root.table.prose[2].labels.is_empty)
+    single = scene.root.point(1, "single", false)
+    third = scene.root.point(3, "Row 3", true)
+    expected = "single line of text\n" + rows_copy(2, 3) + "\nRow 3"
+    selection_drag(scene, single, third)?
+    expect(scene.root.show("drag from row 1 into row 3") == expected)
+    scene.check_pixels(embed_text("probes/table_text_selection-01.txt"))?
+    scene.inject_wheel(0, -1200)
+    scene.next_frame?
+    for row in scene.root.table.indices { expect(row > 3) }
+    expect(scene.root.show("scrolled down, the selected rows are out") == expected)
+    scene.check_pixels(embed_text("probes/table_text_selection-02.txt"))?
+    scene.inject_wheel(0, 1200)
+    scene.next_frame?
+    expect(scene.root.show("scrolled back, the selection is where it was") == expected)
+    scene.check_pixels(embed_text("probes/table_text_selection-03.txt"))?
+    edge = scene.root.table.bounds.bottom + 30
+    scene.inject_touches("{single.x} {single.y} b\n{single.x} {edge} m")?
+    for i = 0..180 {
+        if scene.root.table.offset < -400 { break }
+        scene.next_frame?
+    }
+    expect(scene.root.table.offset < -400)
+    scene.inject_touches("{single.x} {edge} e")?
+    scene.root.table.set_content_offset(-300)
+    grown = scene.root.show("drag from row 1 to under the bottom edge, held there")
+    all = "single line of text\n" + rows_copy(2, 60)
+    expect(all.starts_with(grown))
+    expect(grown.starts_with("single line of text\n" + rows_copy(2, 12) + "\n"))
+    scene.check_pixels(embed_text("probes/table_text_selection-04.txt"))?
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("a")
+    expect(scene.root.show("Cmd or Ctrl with A") == rows_copy(0, 60))
+    scene.check_pixels(embed_text("probes/table_text_selection-05.txt"))?
+    scene.inject_key("c")
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.clipboard_text == rows_copy(0, 60))
+    row = scene.root.table.indices[0] + 1
+    if row % 3 == 2 { row++ }
+    text = scene.root.point(row, "single", false)
+    scene.root.taps = []
+    selection_click(scene, text)?
+    expect(scene.root.show("click on the text of a row").is_empty)
+    expect(scene.root.taps.count == 1 and scene.root.taps[0] == row)
+    scene.check_pixels(embed_text("probes/table_text_selection-06.txt"))?
+}

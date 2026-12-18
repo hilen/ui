@@ -1,0 +1,9 @@
+## Gaps and line pitch
+
+The first paragraph is long enough to wrap, so the space between its lines shows next to the space under it.
+
+The second paragraph wraps as well, it starts one block gap below the last line of the first one.
+
+- The first item
+- The second item is long, it wraps and shows the line pitch inside an item
+- The third item

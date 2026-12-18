@@ -1,0 +1,93 @@
+LargeTable: ui.View {
+    table: ui.TableView
+    selected: I64 = -1
+    taps: Text = ""
+}
+
+LargeTable {
+    table_tapped {
+        selected = table.index_at(pointer_position)
+        taps += "|{selected}|"
+    }
+
+    check_taps(expected: Text) {
+        expect(taps == expected)
+        taps = ""
+    }
+}
+
+numbered_row(index: I64, columns: I64) -> ui.TableRow {
+    text = if columns == 1 { "Cell number: {index + 1}" } else { "Cell: {index + 1}" }
+    ui.TableRow { title: text height: 40 size: 32 }
+}
+
+test long_table_test {
+    scene = ui.new_test<LargeTable>("long_table_test", 640, 1000, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.table.place.frame(100, 0, 440, 1000)
+    scene.root.table.drag_enabled = true
+    scene.root.table.grid_width = 4
+    scene.root.table.grid_color = ui.hex("#bcbcbc")?
+    scene.root.table.set_source(2000000, 40, numbered_row(a, b))
+    scene.next_frame?
+    expect(scene.root.table.extent == 80000000)
+    expect(scene.root.table.rows.is_empty and scene.root.table.starts.is_empty)
+    expect(scene.root.table.visible.count == 25)
+    scene.inject_touches(embed_text("touches/long_table_test-01.txt"))?
+    scene.root.table.set_source(1999995, 40, numbered_row(a, b))
+    scene.inject_touches(embed_text("touches/long_table_test-02.txt"))?
+    scene.next_frame?
+    while scene.root.table.wants_frames { scene.next_frame? }
+    expect(scene.root.table.visible.count <= 26)
+    frame = scene.root.table.bounds
+    expected = scene.root.table.index_at(ui.Point { x: 157 - frame.left y: 351 - frame.top })
+    expect(expected > 0)
+    scene.inject_touches(embed_text("touches/long_table_test-03.txt"))?
+    expect(scene.root.selected == expected)
+    scene.capture?
+    scene.root.table.set_columns(2)
+    scene.next_frame?
+    expect(scene.root.table.extent == 39999920 and scene.root.table.visible.count <= 52)
+    scene.capture?
+}
+
+colored_row(index: I64, palette: [ui.Color]) -> ui.TableRow {
+    ui.TableRow {
+        title: "{index}"
+        height: 100
+        size: 32
+        background: palette[index % palette.count]
+        border: palette[(index + 1) % palette.count]
+        border_width: F64(index % 20)
+        radius: F64(index % 40)
+    }
+}
+
+test table_view_2_test {
+    scene = ui.new_test<LargeTable>("table_view_2_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.table.place.all_sides(0)
+    palette: [ui.Color] = []
+    for tint in ["#000000" "#ffffff" "#ff0000" "#00ff00" "#0000e7" "#00daff" "#ffff00" "#ffcb00" "#ff00ff" "#00ffff" "#daaa7c" "#e7e7e7" "#f3f3f3"] {
+        palette.append(ui.hex(tint)?)
+    }
+    scene.root.table.set_source(100000, 100, colored_row(a, palette))
+    scene.inject_touches(embed_text("touches/table_view_2_test-01.txt"))?
+    scene.root.check_taps("|0||1||2||3||4||5|")
+    scene.capture?
+    for i = 0..200 { scene.inject_wheel(0, -20) }
+    scene.inject_wheel(0, -1000)
+    scene.inject_touches(embed_text("touches/table_view_2_test-02.txt"))?
+    scene.root.check_taps("|50||51||52||53||54||55|")
+    scene.capture?
+    scene.root.table.set_columns(2)
+    for i = 0..100 { scene.inject_wheel(0, -20) }
+    scene.inject_wheel(0, -1000)
+    scene.inject_touches(embed_text("touches/table_view_2_test-03.txt"))?
+    scene.root.check_taps("|160||162||164||166||168||170||171||169||167||165||163||161|")
+    scene.capture?
+    for i = 0..4 { scene.inject_wheel(0, -100000000) }
+    scene.inject_touches(embed_text("touches/table_view_2_test-04.txt"))?
+    scene.root.check_taps("|99998||99996||99994||99992||99990||99988||99989||99991||99993||99995||99997||99999|")
+    scene.capture?
+}

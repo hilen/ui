@@ -1,0 +1,248 @@
+import std.thread
+
+KeyboardPage: ui.View {
+    keyboard: ui.KeyboardView
+}
+
+test keyboard_view_test {
+    scene = ui.new_test<KeyboardPage>("keyboard_view_test", 600, 600, 1)?
+    scene.root.keyboard.place.all_sides(0)
+    scene.capture?
+    expect(scene.root.keyboard.buttons.count == 26)
+    expect(scene.root.keyboard.buttons[0].title == "q" and scene.root.keyboard.buttons[25].title == "m")
+}
+
+KeyboardFields: ui.View {
+    title: ui.Label
+    field: ui.TextField
+    city_title: ui.Label
+    city: ui.TextField
+    age_title: ui.Label
+    age: ui.TextField
+    log: ui.Label
+    outside: ui.Label
+    submitted: Channel<Text> = Channel.new
+    ended: Channel<Text> = Channel.new
+    changes: Channel<Text> = Channel.new
+}
+
+keyboard_field(field: ui.TextField, top: F64, queue: Channel<Text>) {
+    field.label.size = 24
+    field.label.style.alignment = ui.TextAlignment.Center
+    field.place.frame(20, top, 560, 50)
+    field.on_ended(queue.send(a.clone()))
+}
+
+KeyboardFields {
+    setup {
+        field_title(title, "", 60)
+        keyboard_field(field, 90, ended.clone())
+        sent = submitted.clone()
+        changed = changes.clone()
+        field.on_submit(sent.send(a.clone()))
+        field.on_change(changed.send(a.clone()))
+        field_title(log, "", 170)
+        log.style.multiline = true
+        log.place.height = 80
+        field_title(outside, "a tap down here ends the editing", 527)
+    }
+}
+
+test screen_keyboard_submit {
+    scene = ui.new_test<KeyboardFields>("screen_keyboard_submit", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("name, Return submits")
+    scene.root.outside.hidden = true
+    scene.inject_touches("540 115 b\n540 115 e")?
+    expect(scene.root.field.is_selected)
+    scene.type_text("Go")
+    expect(scene.root.field.text == "Go")
+    expect(scene.root.submitted.try_receive.value_or("").is_empty)
+    scene.inject_key("Enter")
+    expect(not scene.root.field.is_selected)
+    submitted = scene.root.submitted.try_receive.value_or("")
+    ended = scene.root.ended.try_receive.value_or("")
+    expect(submitted == "Go" and ended == "Go" and scene.root.field.text == "Go")
+    scene.root.log.set_text("submitted: {submitted}\nediting ended: {ended}")
+    scene.check_pixels(embed_text("probes/screen_keyboard_submit-01.txt"))?
+}
+
+test screen_keyboard_secure {
+    scene = ui.new_test<KeyboardFields>("screen_keyboard_secure", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("password, shows only bullets")
+    scene.root.field.secure = true
+    scene.root.log.style.multiline = false
+    scene.root.log.place.height = 26
+    scene.inject_touches("540 115 b\n540 115 e")?
+    expect(scene.root.field.is_selected)
+    scene.type_text("abc")
+    expect(scene.root.field.text == "abc")
+    for expected in ["•" "••" "•••"] {
+        change = scene.root.changes.try_receive.value_or("")
+        expect(change == expected)
+        scene.root.log.set_text("last change event: {change}")
+    }
+    scene.capture?
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.field.is_selected and scene.root.field.text == "abc")
+    expect(scene.root.ended.try_receive.value_or("") == "•••")
+    expect(scene.root.changes.try_receive.value_or("").is_empty)
+    scene.check_pixels(embed_text("probes/screen_keyboard_secure-01.txt"))?
+}
+
+test screen_keyboard_multiline {
+    scene = ui.new_test<KeyboardFields>("screen_keyboard_multiline", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("notes, Return is a new line")
+    scene.root.field.label.style.multiline = true
+    scene.root.field.label.style.alignment = ui.TextAlignment.Left
+    scene.root.field.place.height = 150
+    scene.root.log.place.top = 270
+    scene.inject_touches("540 110 b\n540 110 e")?
+    expect(scene.root.field.is_selected)
+    scene.type_text("One")
+    scene.inject_key("Enter")
+    scene.type_text("Two")
+    expect(scene.root.field.text == "One\nTwo" and scene.root.field.is_selected)
+    expect(scene.root.submitted.try_receive.value_or("").is_empty)
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.field.is_selected)
+    expect(scene.root.field.text == "One\nTwo")
+    expect(scene.root.ended.try_receive.value_or("") == "One\nTwo")
+    expect(scene.root.submitted.try_receive.value_or("").is_empty)
+    scene.root.log.set_text("times submitted: 0\ntimes editing ended: 1")
+    scene.check_pixels(embed_text("probes/screen_keyboard_multiline-01.txt"))?
+}
+
+test screen_keyboard_input {
+    scene = ui.new_test<KeyboardFields>("screen_keyboard_input", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("name, starts empty")
+    field_title(scene.root.city_title, "city, starts with Riga", 160)
+    field_title(scene.root.age_title, "age, digits only", 260)
+    keyboard_field(scene.root.city, 190, scene.root.ended.clone())
+    keyboard_field(scene.root.age, 290, scene.root.ended.clone())
+    scene.root.city.set_text("Riga")
+    scene.root.age.digits_only = true
+    scene.root.log.place.frame(20, 360, 560, 130)
+    scene.inject_touches("540 115 b\n540 115 e")?
+    expect(scene.root.field.is_selected)
+    scene.type_text("Hello")
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.field.is_selected and scene.root.field.text == "Hello")
+    scene.capture?
+    scene.inject_touches("540 215 b\n540 215 e")?
+    expect(scene.root.city.is_selected)
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.city.is_selected and scene.root.city.text == "Riga")
+    scene.capture?
+    scene.inject_touches("520 215 b\n520 215 e")?
+    scene.type_text(" east")
+    expect(scene.root.city.text == "Riga east")
+    scene.capture?
+    scene.inject_touches("520 115 b\n520 115 e")?
+    expect(scene.root.field.is_selected and not scene.root.city.is_selected)
+    scene.type_text(" you")
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(scene.root.city.text == "Riga east" and scene.root.field.text == "Hello you")
+    scene.inject_touches("540 315 b\n540 315 e")?
+    expect(scene.root.age.is_selected)
+    scene.type_text("42")
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.age.is_selected and scene.root.age.text == "42")
+    lines: [Text] = []
+    for expected in ["Hello" "Riga" "Riga east" "Hello you" "42"] {
+        ended = scene.root.ended.try_receive.value_or("")
+        expect(ended == expected)
+        lines.append("editing ended: {ended}")
+    }
+    expect(scene.root.ended.try_receive.value_or("").is_empty)
+    scene.root.log.set_text(lines.join("\n"))
+    scene.check_pixels(embed_text("probes/screen_keyboard_input-01.txt"))?
+}
+
+ReturnFields: ui.View {
+    status: ui.Label
+    notes_title: ui.Label
+    notes: ui.TextField
+    name_title: ui.Label
+    name: ui.TextField
+    log: ui.Label
+    taken: Atomic<I64> = Atomic.new(0)
+    submitted: Channel<Text> = Channel.new
+}
+
+ReturnFields {
+    setup {
+        field_title(status, "", 44)
+        field_title(notes_title, "text area", 74)
+        notes.label.size = 24
+        notes.label.style.multiline = true
+        notes.place.frame(20, 100, 560, 90)
+        field_title(name_title, "single line field", 194)
+        name.label.size = 24
+        name.place.frame(20, 220, 560, 50)
+        field_title(log, "", 280)
+        log.style.multiline = true
+        log.place.height = 60
+        first = taken.clone()
+        second = taken.clone()
+        notes.handlers.append(first.add(1) >= 0)
+        name.handlers.append(second.add(1) >= 0)
+        text = submitted.clone()
+        value = submitted.clone()
+        notes.on_submit(text.send(a.clone()))
+        name.on_submit(value.send(a.clone()))
+        take(false)
+    }
+
+    take(active: Bool) {
+        if active {
+            status.set_text("the owner takes Return")
+            notes.taken_keys = ["Enter"]
+            name.taken_keys = ["Enter"]
+        } else {
+            status.set_text("the field has Return")
+            notes.taken_keys = []
+            name.taken_keys = []
+        }
+        log.set_text("times Return was taken: {taken.load}\nsubmitted: ")
+    }
+}
+
+test screen_keyboard_taken_return {
+    scene = ui.new_test<ReturnFields>("screen_keyboard_taken_return", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 96
+    scene.root.status.set_color(ui.hex("#dde3e8")?)
+    scene.inject_touches("540 130 b\n540 130 e")?
+    scene.type_text("One")
+    scene.root.take(true)
+    scene.inject_key("Enter")
+    expect(scene.root.taken.load == 1 and scene.root.notes.is_selected and scene.root.notes.text == "One")
+    scene.capture?
+    scene.root.take(false)
+    scene.inject_key("Enter")
+    scene.type_text("Two")
+    expect(scene.root.notes.text == "One\nTwo" and scene.root.taken.load == 1)
+    scene.capture?
+    scene.inject_touches("540 245 b\n540 245 e")?
+    scene.type_text("Go")
+    scene.root.take(true)
+    scene.inject_key("Enter")
+    expect(scene.root.taken.load == 2 and scene.root.name.is_selected)
+    expect(scene.root.submitted.try_receive.value_or("").is_empty)
+    scene.capture?
+    scene.root.take(false)
+    scene.inject_key("Enter")
+    expect(not scene.root.name.is_selected)
+    text = scene.root.submitted.try_receive.value_or("")
+    expect(text == "Go" and scene.root.taken.load == 2)
+    scene.root.log.set_text("times Return was taken: {scene.root.taken.load}\nsubmitted: {text}")
+    scene.check_pixels(embed_text("probes/screen_keyboard_taken_return-01.txt"))?
+}

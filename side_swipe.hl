@@ -1,0 +1,113 @@
+import std.math
+
+SwipeEvent {
+    Moved(F64)
+    Left
+    Right
+    Back
+}
+
+SideSwipe {
+    watching: Bool = false
+    active: Bool = false
+    start: Point = Point {}
+    width: F64 = 0
+    offset: F64 = 0
+    step: F64 = 0
+}
+
+SideSwipe {
+    begin(point: Point, area: Frame) {
+        watching = area.contains(point.x, point.y)
+        active = false
+        start = point
+        width = area.width
+        offset = 0
+        step = 0
+    }
+
+    move(point: Point) -> Bool {
+        if not watching {
+            return false
+        }
+        dx = point.x - start.x
+        dy = abs(point.y - start.y)
+        if not active {
+            if abs(dx) >= 10 and abs(dx) > dy {
+                active = true
+            } else {
+                if dy >= 10 {
+                    watching = false
+                }
+                return false
+            }
+        }
+        step = dx - offset
+        offset = dx
+        true
+    }
+
+    finish -> SwipeEvent {
+        watching = false
+        active = false
+        if offset < 0 and (-offset > width / 2 or step <= -8) {
+            return Left
+        }
+        if offset > 0 and (offset > width / 2 or step >= 8) {
+            return Right
+        }
+        Back
+    }
+}
+
+side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) -> Bool {
+    T.type {
+        Struct(info) {
+            info.method("swiped") {
+                Some(notify) {
+                    event {
+                        Begin(x y) {
+                            pointer.swipe = SideSwipe {}
+                            if layer.is_empty {
+                                point = Point { x: x y: y }
+                                hit = find_target(view, layer, point, false)
+                                if not hit.sideways {
+                                    pointer.swipe.begin(point, view.swipe_area)
+                                }
+                            }
+                        }
+                        Move(x y) {
+                            was_active = pointer.swipe.active
+                            if pointer.swipe.move(Point { x: x y: y }) {
+                                if not was_active {
+                                    pointer.holding = false
+                                    deliver_pointer(view, pointer.target, Ended, x, y)
+                                    pointer.target = ""
+                                }
+                                notify.call(view, SwipeEvent.Moved(pointer.swipe.offset))
+                                return true
+                            }
+                        }
+                        End(_ _) {
+                            active = pointer.swipe.active
+                            result = pointer.swipe.finish
+                            if active {
+                                notify.call(view, result)
+                                return true
+                            }
+                        }
+                        Cancel {
+                            if pointer.swipe.active {
+                                notify.call(view, SwipeEvent.Back)
+                            }
+                            pointer.swipe = SideSwipe {}
+                        }
+                    }
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}

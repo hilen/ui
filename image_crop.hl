@@ -1,0 +1,149 @@
+import std.math
+
+import C "hilen_ui" <hilen_ui.h> {
+    PngHandle = HlPng
+    hl_canvas_encode(canvas: CanvasHandle) -> PngHandle?
+    hl_png_size(data: PngHandle) -> I64
+    hl_png_byte(data: PngHandle, index: I64) -> U8
+    hl_png_drop PngHandle
+    hl_canvas_alpha(canvas: CanvasHandle, x: I32, y: I32) -> I32
+}
+
+Canvas {
+    png -> Result<[U8]> = hl_canvas_encode(handle) {
+        Some(data) {
+            bytes: [U8] = []
+            for i = 0..hl_png_size(data) { bytes.append(hl_png_byte(data, i)) }
+            hl_png_drop(data)
+            Ok(bytes)
+        }
+        None Err("cannot encode image")
+    }
+
+    alpha_at(x: I32, y: I32) -> I32 = hl_canvas_alpha(handle, x, y)
+}
+
+CropShape {
+    Circle
+    Square
+}
+
+ImageCropView: View {
+    photo: ImageView
+    mask: DrawingView
+    shape: CropShape = Circle
+    zoom: F64 = 1
+    image_width: F64 = 0
+    image_height: F64 = 0
+    center: Point = Point {}
+    previous: Point = Point {}
+    dragging: Bool = false
+}
+
+ImageCropView {
+    setup {
+        clips = true
+        touch_enabled = true
+        mask.place.all_sides(0)
+    }
+
+    set_photo(bytes: [U8]) -> Result {
+        value = image(bytes)?
+        image_width = F64(value.width)
+        image_height = F64(value.height)
+        center = Point { x: image_width / 2 y: image_height / 2 }
+        zoom = 1
+        photo.set_image(value)
+        Ok
+    }
+
+    has_photo = image_width > 0 and image_height > 0
+    can_scroll = has_photo
+    side = max(1.0, min(bounds.width, bounds.height) - 40)
+    cut_width = min(image_width, image_height) / zoom
+    scale = side / cut_width
+    cut = rect(center.x - cut_width / 2, center.y - cut_width / 2, cut_width, cut_width)
+
+    clamp_center {
+        half = cut_width / 2
+        center.x = min(image_width - half, max(half, center.x))
+        center.y = min(image_height - half, max(half, center.y))
+    }
+
+    pan(dx: F64, dy: F64) {
+        if not has_photo { return }
+        center.x = center.x - dx / scale
+        center.y = center.y - dy / scale
+        clamp_center()
+    }
+
+    zoom_gesture(point: Point, amount: F64, pinch: Bool) {
+        if not has_photo { return }
+        factor = if pinch { amount } else { exp(amount * 0.002) }
+        old = scale
+        zoom = max(1.0, min(5.0, zoom * factor))
+        center.x += (point.x - bounds.width / 2) * (1 / old - 1 / scale)
+        center.y += (point.y - bounds.height / 2) * (1 / old - 1 / scale)
+        clamp_center()
+    }
+
+    set_zoom(value: F64) {
+        zoom = min(5.0, max(1.0, value))
+        clamp_center()
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Began { dragging = true }
+        if action == PointerAction.Moved and dragging {
+            pan(point.x - previous.x, point.y - previous.y)
+        }
+        previous = point
+        if action == PointerAction.Ended { dragging = false }
+    }
+
+    edit_key(key: Text, held: Modifiers) -> Bool {
+        if key == "ArrowRight" { pan(10, 0) }
+        else if key == "ArrowLeft" { pan(-10, 0) }
+        else if key == "ArrowUp" { pan(0, -10) }
+        else if key == "ArrowDown" { pan(0, 10) }
+        else if key == "+" or key == "=" { set_zoom(zoom * 1.15) }
+        else if key == "-" or key == "_" { set_zoom(zoom / 1.15) }
+        else if key == "Enter" { is_selected = false }
+        else { return false }
+        true
+    }
+
+    arrange {
+        if not has_photo { return }
+        x = bounds.width / 2
+        y = bounds.height / 2
+        photo.bounds = rect(x - center.x * scale, y - center.y * scale, image_width * scale, image_height * scale)
+        around = VectorPath {}
+        around.rectangle(0, 0, bounds.width, bounds.height)
+        edge = VectorPath {}
+        r = side / 2
+        if shape == CropShape.Circle {
+            around.circle(x, y, r)
+            edge.circle(x, y, r)
+        } else {
+            around.rectangle(x - r, y - r, side, side)
+            edge.rectangle(x - r, y - r, side, side)
+        }
+        mask.paths = []
+        mask.add_fill(around, color(0, 0, 0).with_alpha(0.55), true)
+        mask.add_stroke(edge, color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if is_selected { 3.0 } else { 1.5 } })
+    }
+
+    cut_png(size: I32) -> Result<[U8]> {
+        if not has_photo or size <= 0 { return Err("invalid crop") }
+        box = cut
+        canvas = new_canvas(size, size, box.width, box.height)?
+        canvas.translate(-box.left, -box.top)
+        photo.picture {
+            Some(value) draw_image(canvas, value, image_width, image_height, ImageMode.Fill, false, false)
+            None { return Err("no image") }
+        }
+        canvas.restore()
+        canvas.png
+    }
+}

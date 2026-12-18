@@ -1,0 +1,73 @@
+AccessibilityTree: ui.View {
+    title: ui.Label
+    name: ui.TextField
+    save: ui.Button
+    close: ui.ToolButton
+    sound: ui.CheckBox
+    lights: ui.Switch
+    level: ui.Slider
+    ghost: ui.Button
+    card: ui.Container
+    taps: [Text] = []
+}
+
+AccessibilityTree {
+    save_tapped { taps.append("save") }
+    card_tapped { taps.append("card") }
+
+    setup {
+        title.set_text("Settings")
+        title.place.frame(10, 10, 300, 40)
+        name.placeholder = "Name"
+        name.place.frame(10, 60, 300, 40)
+        save.set_text("Save")
+        save.place.frame(10, 110, 140, 40)
+        close.accessibility_label = Some("Delete")
+        close.place.frame(170, 110, 0, 32)
+        sound.accessibility_label = Some("Sound on new alerts")
+        sound.place.frame(10, 160, 30, 30)
+        lights.accessibility_label = Some("Grow lights")
+        lights.place.frame(10, 200, 60, 32)
+        level.accessibility_label = Some("Light level")
+        level.horizontal = true
+        level.set_range(0, 100)
+        level.set_value(40)
+        level.place.frame(10, 250, 300, 32)
+        ghost.set_text("Ghost")
+        ghost.place.frame(10, 300, 140, 40)
+        ghost.hidden = true
+        card.accessibility_label = Some("Basil, zone 3")
+        card.touch_enabled = true
+        card.place.frame(10, 350, 300, 60)
+    }
+}
+
+test accessibility_tree {
+    scene = ui.new_test<AccessibilityTree>("accessibility_tree", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.close.symbol = Some(ui.image(embed_bytes("bin.svg"))?)
+    scene.root.card.set_color(ui.hex("#ddeeff")?)
+    for i = 0..3 { scene.next_frame? }
+    tree = ui.Accessibility {}
+    tree.collect(scene.root)
+    roles = [ui.AccessibleRole.Text ui.AccessibleRole.TextBox ui.AccessibleRole.Button ui.AccessibleRole.Button ui.AccessibleRole.CheckBox ui.AccessibleRole.Switch ui.AccessibleRole.Slider ui.AccessibleRole.Button]
+    names = ["Settings" "Name" "Save" "Delete" "Sound on new alerts" "Grow lights" "Light level" "Basil, zone 3"]
+    expect(tree.nodes.count == names.count)
+    for i = 0..names.count {
+        expect(tree.nodes[i].role == roles[i] and tree.nodes[i].label == names[i])
+    }
+    expect(tree.nodes[6].value.value_or("") == "40")
+    expect(not tree.nodes[4].checked.value_or(true))
+    scene.capture?
+    tree.collect(scene.root)
+    for i in [2 7 4] {
+        tree.nodes[i].activate(scene.root, scene.pointer);
+    }
+    tree.announce("New alert in zone 3")
+    for i = 0..3 { scene.next_frame? }
+    expect(scene.root.taps.count == 2 and scene.root.taps[0] == "save" and scene.root.taps[1] == "card")
+    expect(scene.root.sound.on)
+    tree.collect(scene.root)
+    expect(tree.nodes[4].checked.value_or(false))
+    scene.capture?
+}

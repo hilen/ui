@@ -1,0 +1,120 @@
+import std.text
+
+import C "hilen_ui" <hilen_ui.h> {
+    hl_qr_image(value: Text) -> ImageHandle?
+    hl_qr_matches(canvas: CanvasHandle, x: I32, y: I32, side: I32, value: Text) -> Bool
+    hl_picture_pack(canvas: CanvasHandle, qoi: Bool) -> PngHandle?
+    hl_picture_unpack(bytes: [U8], qoi: Bool) -> ImageHandle?
+}
+
+QrCodeView: View {
+    text: Text = ""
+}
+
+QrCodeView {
+    setup {
+        set_color(color(1, 1, 1))
+        image_mode = ImageMode.AspectFit
+    }
+
+    set_text(value: Text) -> Result {
+        if text == value { return Ok }
+        hl_qr_image(value) {
+            Some(data) {
+                set_image(Image { handle: data nearest: true })
+                text = value
+                Ok
+            }
+            None Err("cannot encode this text as a QR code")
+        }
+    }
+}
+
+PackedPicture {
+    width: I32
+    height: I32
+    qoi: Bool
+    base64: [U8]
+}
+
+Canvas {
+    reads_code(x: I32, y: I32, side: I32, text: Text) -> Bool {
+        hl_qr_matches(handle, x, y, side, text)
+    }
+
+    pack(qoi: Bool) -> Result<PackedPicture> = hl_picture_pack(handle, qoi) {
+        Some(data) {
+            bytes: [U8] = []
+            bytes.reserve(hl_png_size(data))
+            for i = 0..hl_png_size(data) { bytes.append(hl_png_byte(data, i)) }
+            hl_png_drop(data)
+            Ok(PackedPicture { width: pixel_width height: pixel_height qoi: qoi base64: bytes })
+        }
+        None Err("cannot encode a frame")
+    }
+}
+
+PackedPicture {
+    unpack -> Result<Canvas> {
+        hl_picture_unpack(base64, qoi) {
+            Some(data) {
+                picture = Image { handle: data }
+                if picture.width != width or picture.height != height { return Err("wrong frame dimensions") }
+                canvas = new_canvas(width, height, F64(width), F64(height))?
+                draw_image(canvas, picture, F64(width), F64(height), ImageMode.Fill, false, false)
+                Ok(canvas)
+            }
+            None Err("cannot decode a frame")
+        }
+    }
+}
+
+WindowRequest {
+    List
+    Tree
+    Input(InspectInput)
+    Screenshot
+    Resize(I32 I32)
+}
+
+WindowReply {
+    List([WindowInfo])
+    Tree(InspectTree)
+    Screenshot(PackedPicture)
+    Done
+}
+
+HeadlessWindows {
+    request(number: I64?, command: WindowRequest) -> Result<WindowReply> {
+        target = number.value_or(0)
+        i = slot(target)?
+        prefix = "{target}/"
+        command {
+            List { return Ok(List(list)) }
+            Tree {
+                tree = inspect_tree(windows[i].root)
+                for j = 0..tree.nodes.count { tree.nodes[j].path = prefix + tree.nodes[j].path }
+                return Ok(Tree(tree))
+            }
+            Screenshot {
+                canvas = screenshot(target)?
+                return Ok(Screenshot(canvas.pack(false)?))
+            }
+            Resize(w h) {
+                if target != 0 { return Err("only the main window can be resized") }
+                windows[i].resize(w, h)?
+            }
+            Input(event) {
+                event {
+                    Tap(path held secondary force) {
+                        if not path.starts_with(prefix) or path.size <= prefix.size { return Err("no view named {path}") }
+                        local = path.part(prefix.size, path.size - 1).clone()
+                        inspect_input(windows[i].root, windows[i].pointer, Tap(local held secondary force))?
+                    }
+                    _ { inspect_input(windows[i].root, windows[i].pointer, event)? }
+                }
+            }
+        }
+        Ok(Done)
+    }
+}

@@ -1,0 +1,68 @@
+SomeView: ui.View {
+    table: ui.TableView
+    label: ui.Label
+    image: ui.ImageView
+    square: ui.Container
+}
+
+SomeView {
+    setup {
+        identify("SomeView")
+        place.frame(0, 0, 600, 500)
+        place.right = 5
+        place.bottom = 5
+        table.place.frame(0, 0, 400, 400)
+        rows: [ui.TableRow] = []
+        for i = 0..2 {
+            rows.append(ui.TableRow { height: 50 title: "{i}" size: 32 background: ui.color(1, 1, 1) })
+        }
+        table.reload(rows)
+        label.style = ui.Typography {}
+        label.size = 32
+        label.set_color(ui.color(0, 1, 0))
+        label.set_text("Hello")
+        label.place.frame(390, 10, 200, 200)
+        image.place.frame(10, 290, 200, 200)
+        square.place.frame(390, 290, 200, 200)
+        square.set_color(ui.color(0, 1, 1))
+    }
+}
+
+AddOnTap: ui.View {
+    button: ui.Button
+    plus: ui.Image? = None
+    children: [SomeView] = []
+    error: Text = ""
+}
+
+AddOnTap {
+    setup {
+        button.set_text("A")
+        button.size = 32
+        button.set_color(ui.color(1, 1, 1))
+        button.place.frame(0, 0, 50, 50)
+    }
+
+    button_tapped {
+        ui.create<SomeView>() {
+            Ok(child) {
+                child.image.picture = plus.clone()
+                children.append(child)
+            }
+            Err(reason) { error = reason }
+        }
+    }
+}
+
+test add_on_tap {
+    scene = ui.new_test<AddOnTap>("add_on_tap", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.plus = Some(ui.image(embed_bytes("plus.png"))?)
+    before = ui.subviews(scene.root)
+    expect(before.count == 1 and before[0] == "AddOnTap.button: Button")
+    scene.inject_touches("25 25 b\n25 25 e")?
+    expect(scene.root.error.is_empty)
+    after = ui.subviews(scene.root)
+    expect(after.count == 2 and after[0] == "AddOnTap.button: Button" and after[1] == "SomeView")
+    scene.check_pixels(embed_text("probes/add_on_tap-01.txt"))?
+}

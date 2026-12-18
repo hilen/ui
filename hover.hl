@@ -2,6 +2,7 @@ Cursor {
     Arrow
     Hand
     Column
+    Row
     TextBeam
 }
 
@@ -20,20 +21,27 @@ Hover {
 }
 
 HoverHit {
+    tip: Text = ""
+    frame: Frame = Frame {}
     path: Text = ""
     cursor: Cursor = Arrow
 }
 
 hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
     found = HoverHit {}
-    if view.hidden or not view.bounds.contains(point.x, point.y) {
+    inside = view.bounds.contains(point.x, point.y)
+    if view.hidden or (view.clips and not inside) {
         return found
     }
-    if view.hover.enabled {
+    if view.hover.enabled and inside {
         found.path = path.clone()
         found.cursor = view.hover.cursor
+        found.tip = view.tooltip.clone()
+        found.frame = rect(0, 0, view.bounds.width, view.bounds.height)
     }
     local = Point { x: point.x - view.bounds.left y: point.y - view.bounds.top }
+    if T.type == CodeEditor.type { view.resting.point = local }
+    if T.type == RingChart.type { view.pointer = local }
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -77,10 +85,16 @@ hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
         }
         _ {}
     }
+    found.frame.left += view.bounds.left
+    found.frame.top += view.bounds.top
     found
 }
 
-apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
+apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
+    if T.type == RingChart.type and entering {
+        next = if selected == path { view.hit(view.pointer) } else { "" }
+        view.set_lit(next)
+    }
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -143,8 +157,9 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
 }
 
 clear_hover(view: T, pointer: Pointer) {
+    hint_for(view, HoverHit {}, Point {}, false)
     apply_hover(view, "", "", false)
-    pointer.hit = HoverHit {}
+    pointer.hit = HoverHit { cursor: pointer.locked_cursor.value_or(Cursor.Arrow) }
 }
 
 refresh_hover(view: T, pointer: Pointer, moved: Bool) {
@@ -152,8 +167,12 @@ refresh_hover(view: T, pointer: Pointer, moved: Bool) {
         return
     }
     hit = hover_at(view, pointer.layers.last.value_or(""), pointer.position, "")
+    if hit.path != pointer.hit.path or moved {
+        hint_for(view, hit, pointer.position, false)
+    }
     apply_hover(view, "", hit.path, false)
     apply_hover(view, "", hit.path, true)
+    hit.cursor = pointer.locked_cursor.value_or(hit.cursor)
     pointer.hit = hit
 }
 

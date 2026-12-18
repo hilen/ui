@@ -1,0 +1,76 @@
+DrawingGradients: ui.View {
+    drawing: ui.DrawingView
+}
+
+path_rect(x: F64, y: F64, w: F64, h: F64) -> ui.VectorPath {
+    path = ui.VectorPath {}
+    path.move_to(x, y)
+    path.line_to(x + w, y)
+    path.line_to(x + w, y + h)
+    path.line_to(x, y + h)
+    path.close()
+    path
+}
+
+path_disc(x: F64, y: F64, r: F64) -> ui.VectorPath {
+    path = ui.VectorPath {}
+    path.circle(x, y, r)
+    path
+}
+
+path_line(x: F64, y: F64, u: F64, v: F64) -> ui.VectorPath {
+    path = ui.VectorPath {}
+    path.move_to(x, y)
+    path.line_to(u, v)
+    path
+}
+
+linear_paint(x: F64, y: F64, u: F64, v: F64, start: ui.Color, end: ui.Color) -> ui.PathPaint {
+    ui.PathPaint { kind: 0 x: x y: y u: u v: v start: start end: end }
+}
+
+radial_paint(x: F64, y: F64, radius: F64, start: ui.Color, end: ui.Color) -> ui.PathPaint {
+    ui.PathPaint { kind: 1 x: x y: y u: radius start: start end: end }
+}
+
+conic_paint(x: F64, y: F64, turns: F64, start: ui.Color, end: ui.Color, grain: F64) -> ui.PathPaint {
+    ui.PathPaint { kind: 2 x: x y: y u: turns start: start end: end grain: grain }
+}
+
+DrawingGradients {
+    prepare -> Result {
+        set_color(ui.color(1, 1, 1))
+        drawing.place.all_sides(0)
+        red = ui.hex("#e03131")?
+        yellow = ui.hex("#ffd43b")?
+        blue = ui.hex("#1971c2")?
+        green = ui.hex("#2f9e44")?
+        black = ui.color(0, 0, 0)
+        fill = ui.StrokeStyle { width: 0 }
+        drawing.add_paint(path_rect(20, 20, 260, 70), linear_paint(20, 0, 280, 0, red, yellow), fill)
+        drawing.add_paint(path_rect(320, 20, 260, 70), linear_paint(370, 40, 530, 70, blue, green), fill)
+        drawing.add_paint(path_disc(150, 300, 100), radial_paint(130, 275, 120, yellow, red), fill)
+        drawing.add_paint(path_disc(450, 300, 100), conic_paint(450, 300, 4, ui.hex("#e9ecef")?, ui.hex("#868e96")?, 0), fill)
+        drawing.add_paint(path_line(30, 430, 570, 430), linear_paint(30, 0, 570, 0, green, blue), ui.StrokeStyle { width: 24 join: 1 })
+        drawing.add_fill(path_rect(180, 480, 240, 100), green, false)
+        drawing.add_paint(path_disc(300, 530, 70), radial_paint(300, 530, 70, black.with_alpha(0.6), black.with_alpha(0)), fill)
+        gloss = linear_paint(0, 115, 0, 165, ui.hex("#9be2ff")?, ui.hex("#7ec8f4")?)
+        gloss.stops = [
+            ui.PaintStop { at: 0.5 tint: ui.hex("#3b9de4")? }
+            ui.PaintStop { at: 0.52 tint: ui.hex("#1d7fd0")? }
+        ]
+        drawing.add_paint(path_rect(20, 115, 260, 50), gloss, fill)
+        drawing.add_paint(path_disc(510, 530, 50), conic_paint(510, 530, 3, ui.hex("#dde1e5")?, ui.hex("#9099a1")?, 0.25), fill)
+        Ok
+    }
+}
+
+test drawing_gradients {
+    scene = ui.new_test<DrawingGradients>("drawing_gradients", 600, 600, 1)?
+    scene.root.prepare?
+    scene.probe_count = 96
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.drawing.paths.count == 9)
+    scene.check_pixels(embed_text("probes/drawing_gradients-01.txt"))?
+}

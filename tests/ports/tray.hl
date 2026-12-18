@@ -1,0 +1,137 @@
+import std.thread
+import std.system
+import std.text
+
+TrayPage: ui.View {
+    target: ui.Container
+    name: ui.Label
+    taps: I64 = 0
+}
+
+TrayPage {
+    target_tapped { taps++ }
+
+    configure(green: Bool) {
+        target.set_color(if green { ui.color(0, 1, 0) } else { ui.color(0, 0, 231.0 / 255) })
+        target.place.frame(20, 20, 100, 40)
+        target.touch_enabled = not green
+        if green {
+            name.set_text("open panel")
+            name.size = 32
+            name.style = ui.Typography { alignment: ui.TextAlignment.Left }
+            name.place.frame(20, 70, 200, 30)
+        }
+    }
+}
+
+TrayExample {
+    hosts: T
+    icon: ui.TrayIcon?
+    panel: ui.TrayPanel = ui.TrayPanel { width: 300 height: 200 }
+    clicks: I64 = 0
+    at: ui.TrayClick = ui.TrayClick { icon: Some(ui.rect(100, 0, 24, 24)) point: ui.Point { x: 112 y: 12 } }
+}
+
+TrayExample {
+    click(green: Bool) -> Result {
+        icon {
+            Some(item) {
+                item.click(at)?
+                item.clicks.try_receive {
+                    Some(event) {
+                        clicks++
+                        panel.toggle(hosts, event)?
+                        if panel.number >= 0 {
+                            i = hosts.slot(panel.number)?
+                            hosts.windows[i].root.configure(green)
+                        }
+                    }
+                    None { return Err("icon did not deliver the click") }
+                }
+            }
+            None { return Err("missing tray icon") }
+        }
+        hosts.next_frame?
+        hosts.next_frame?
+        Ok
+    }
+
+    opened -> Result<I64> {
+        if not hosts.ready(panel.number) { return Err("panel did not open") }
+        hosts.slot(panel.number)
+    }
+}
+
+test tray_panel_test {
+    hosts = ui.headless_windows<TrayPage>("tray_panel_test", 600, 600)?
+    icon = ui.tray_icon("Tray panel test", embed_bytes("tray-right.png"))?
+    page = TrayExample { hosts: hosts icon: Some(icon) }
+    frame = page.panel.frame_for(page.at, ui.rect(0, 0, 1200, 1000))
+    expect(ui.same_rect(frame, ui.rect(100, 28, 300, 200)))
+    page.click(false)?
+    i = page.opened?
+    number = page.panel.number
+    expect(page.hosts.windows[i].width == 300 and page.hosts.windows[i].height == 200)
+    canvas = page.hosts.screenshot(number)?
+    page.hosts.windows[i].capture?
+    expect(canvas.alpha_at(1, 1) == 0)
+    back = canvas.alpha_at(200, 150)
+    expect(back >= 190 and back <= 210)
+    expect(ui.hl_canvas_rgb(canvas.handle, 70, 40) == ui.rgb(0, 0, 231).packed and canvas.alpha_at(70, 40) == 255)
+    page.hosts.touches(number, "70 40 b\n70 40 e")?
+    expect(page.hosts.windows[i].root.taps == 1)
+    page.click(false)?
+    expect(not page.hosts.numbers.contains(number))
+    page.click(false)?
+    away = page.panel.number
+    expect(page.hosts.ready(away))
+    page.panel.click_away(page.hosts)?
+    expect(not page.hosts.numbers.contains(away))
+    page.click(false)?
+    expect(page.panel.number < 0)
+    page.panel.height = 260
+    sleep(0.5).join
+    page.click(false)?
+    resized = page.opened?
+    expect(page.hosts.windows[resized].width == 300 and page.hosts.windows[resized].height == 260)
+    expect(page.clicks == 5)
+    page.panel.close(page.hosts)?
+    page.icon.clone() {
+        Some(item) {
+            item.set_icon(embed_bytes("tray-down.png"))?
+            item.set_icon("no png".bytes) {
+                Ok { expect(false) }
+                Err(_) {}
+            }
+            page.icon = Some(item)
+        }
+        None { expect(false) }
+    }
+    sleep(0.5).join
+    page.click(false)?
+    final = page.panel.number
+    expect(page.hosts.ready(final) and page.clicks == 6)
+    page.panel.close(page.hosts)?
+    page.icon = None
+    expect(not page.hosts.numbers.contains(final))
+}
+
+test tray_panel_focus_test {
+    hosts = ui.headless_windows<TrayPage>("tray_panel_focus_test", 600, 600)?
+    icon = ui.tray_icon("Tray panel focus test", embed_bytes("tray-right.png"))?
+    page = TrayExample { hosts: hosts icon: Some(icon) }
+    page.click(true)?
+    i = page.opened?
+    number = page.panel.number
+    page.hosts.windows[i].capture?
+    page.panel.report_focus(page.hosts, false)?
+    page.hosts.next_frame?
+    expect(page.hosts.ready(number))
+    page.hosts.windows[i].capture?
+    page.panel.report_focus(page.hosts, true)?
+    page.panel.report_focus(page.hosts, false)?
+    page.hosts.next_frame?
+    expect(not page.hosts.numbers.contains(number))
+    expect(page.panel.number < 0)
+    page.icon = None
+}

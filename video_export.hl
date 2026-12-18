@@ -1,0 +1,108 @@
+import std.math
+import std.text
+import std.file
+import std.process
+import std.thread
+
+ExportSettings {
+    width: I32
+    height: I32
+    rate: F64
+    bit_rate: I64 = 3000000
+}
+
+VideoExportEvent {
+    Progress(F64)
+    Finished
+    Cancelled
+    Failed(Text)
+}
+
+VideoExport {
+    child: Child
+    path: Text
+    duration: F64
+    progress: F64 = 0
+    done: Bool = false
+    events: [VideoExportEvent] = []
+}
+
+export_video(parts: [VideoPiece], file: Text, settings: ExportSettings) -> Result<VideoExport> {
+    if parts.is_empty or settings.rate <= 0 or settings.width <= 0 or settings.height <= 0 {
+        return Err("invalid export settings")
+    }
+    if file_exists(file) { return Err("export path exists") }
+    args = ["-nostdin" "-n" "-v" "error" "-progress" "pipe:1"]
+    inputs = ""
+    filters = ""
+    duration = 0.0
+    w = settings.width
+    h = settings.height
+    for i = 0..parts.count {
+        piece = parts[i]
+        length = piece.end - piece.start
+        if length <= 0 or piece.start < 0 or piece.end > piece.clip.duration + 0.001 {
+            return Err("invalid export range")
+        }
+        args.append("-i")
+        args.append(piece.clip.path.clone())
+        filters += "[{i}:v:0]fps={settings.rate},trim=start={piece.start}:end={piece.end},setpts=PTS-STARTPTS,scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[v{i}];"
+        if piece.clip.audio_frames > 0 {
+            filters += "[{i}:a:0]atrim=start={piece.start}:end={piece.end},asetpts=PTS-STARTPTS,aresample=48000[a{i}];"
+        } else {
+            filters += "anullsrc=r=48000:cl=stereo,atrim=duration={length}[a{i}];"
+        }
+        inputs += "[v{i}][a{i}]"
+        duration += length
+    }
+    filters += "{inputs}concat=n={parts.count}:v=1:a=1[video][sound]"
+    for value in ["-filter_complex" filters "-map" "[video]" "-map" "[sound]" "-c:v" "libx264" "-pix_fmt" "yuv420p" "-colorspace" "bt709" "-b:v" "{settings.bit_rate}" "-c:a" "aac" "-f" "mp4" file.clone()] {
+        args.append(value.clone())
+    }
+    child = Child.launch("ffmpeg", args, ProcessOptions { input: "null" errors: "inherit" })?
+    Ok(VideoExport { child: child path: file duration: duration })
+}
+
+VideoExport {
+    cancel -> Result {
+        if done { return Ok }
+        child.terminate?
+        status = child.wait.join?
+        if file_exists(path) { remove_file(path)? }
+        done = true
+        events.append(Cancelled)
+        Ok
+    }
+
+    wait -> Result {
+        if done { return Ok }
+        bytes: [U8] = []
+        while true {
+            data = child.stdout.join?
+            if data.is_empty { break }
+            for byte in data { bytes.append(byte) }
+        }
+        status = child.wait.join?
+        output = Text.from_bytes(bytes)?
+        for line in output.lines {
+            if line.starts_with("out_time_us=") {
+                value = line.split("=")[1].number.value_or(0)
+                part = min(1.0, value / 1000000 / duration)
+                if part > progress and part < 1 {
+                    progress = part
+                    events.append(Progress(progress))
+                }
+            }
+        }
+        done = true
+        if status != 0 {
+            if file_exists(path) { remove_file(path)? }
+            events.append(Failed("video export exited with {status}"))
+            return Err("video export exited with {status}")
+        }
+        progress = 1
+        events.append(Progress(progress))
+        events.append(Finished)
+        Ok
+    }
+}

@@ -1,0 +1,354 @@
+import std.math
+import std.thread
+
+RowTab {
+    title: Text
+    closed: Bool = false
+}
+
+TabEvent {
+    Pick(I64)
+    Close(I64)
+    Restore(I64)
+    Add
+    Move(I64 I64)
+}
+
+TabColors {
+    row: ThemeColor
+    normal: ThemeColor
+    hover: ThemeColor
+    selected: ThemeColor
+    text: ThemeColor
+    selected_text: ThemeColor
+    close_hover: ThemeColor
+    closed: ThemeColor
+    closed_hover: ThemeColor
+    closed_text: ThemeColor
+}
+
+default_tab_colors -> Result<TabColors> {
+    Ok(TabColors {
+        row: theme_pair("#dedede", "#1e1e1e")?
+        normal: theme_pair("#d2d2d2", "#2a2a2a")?
+        hover: theme_pair("#eaeaea", "#333333")?
+        selected: theme_pair("#f5f5f5", "#3a3a3a")?
+        text: theme_pair("#3c3c3c", "#d0d0d0")?
+        selected_text: theme_pair("#111111", "#f2f2f2")?
+        close_hover: fixed_color(hex("#ec5f5f")?)
+        closed: theme_pair("#d38080", "#903d3d")?
+        closed_hover: fixed_color(hex("#d44a4a")?)
+        closed_text: fixed_color(hex("#f6f6f6")?)
+    })
+}
+
+TabCell: View {
+    name: Label
+    mark: Label
+    unit: F64 = 0
+}
+
+tab_cell(title: Text, closed: Bool) -> TabCell {
+    cell = TabCell { name: Label {} mark: Label {} }
+    cell.hover.enabled = true
+    cell.mark.hover.enabled = true
+    cell.name.style = Typography { ellipsis: Ellipsis.Tail }
+    cell.mark.style = Typography {}
+    cell.name.set_text(title)
+    cell.mark.set_text(if closed {
+        "↺"
+    } else {
+        "×"
+    })
+    cell
+}
+
+TabCell {
+    arrange {
+        width = min(unit * 3, bounds.width)
+        lead = min(unit, bounds.width - width)
+        name.bounds = rect(lead, 0, bounds.width - width - lead, bounds.height)
+        mark.bounds = rect(bounds.width - width, 0, width, bounds.height)
+    }
+
+    display(colors: TabColors, selected: Bool, closed: Bool) {
+        over = hover.inside or mark.hover.inside
+        fill = if selected {
+            colors.selected
+        } else if over {
+            colors.hover
+        } else {
+            colors.normal
+        }
+        ink = if selected {
+            colors.selected_text
+        } else {
+            colors.text
+        }
+        if closed {
+            fill = if over {
+                colors.closed_hover
+            } else {
+                colors.closed
+            }
+            ink = colors.closed_text
+        }
+        set_theme_fill(fill)
+        name.set_theme_ink(ink)
+        mark.set_theme_ink(if not closed and mark.hover.inside {
+            colors.close_hover
+        } else {
+            ink
+        })
+    }
+}
+
+TabRow: View {
+    tabs: [RowTab] = []
+    cells: [TabCell] = []
+    add: Label
+    carried: [TabCell] = []
+    colors: TabColors? = None
+    size: F64 = 14
+    picked: I64 = -1
+    events: Channel<TabEvent> = Channel.new
+    pressed: I64 = -1
+    held_mark: Bool = false
+    start: Point = Point {}
+    from: I64 = -1
+    at: I64 = -1
+    grab: F64 = 0
+    left: F64 = 0
+    consumed: Bool = false
+}
+
+TabRow {
+    setup {
+        touch_enabled = true
+        high_priority = true
+        add.style = Typography {}
+        add.set_text("+")
+    }
+
+    set_tabs(data: [RowTab]) {
+        tabs = data
+        cells = []
+        carried = []
+        from = -1
+        for tab in tabs {
+            cells.append(tab_cell(tab.title.clone(), tab.closed))
+        }
+        set_selected(picked)
+    }
+
+    set_selected(index: I64) {
+        picked = if index >= 0 and index < tabs.count and not tabs[index].closed {
+            index
+        } else {
+            -1
+        }
+    }
+
+    unit = max(1.0, (add.style.measure("0000000000", 0, size).width - add.style.measure("0", 0, size).width) / 9)
+
+    arrange {
+        add.size = size
+        u = unit
+        pad = round(bounds.height * 0.05)
+        height = max(0.0, bounds.height - 2 * pad)
+        radius = bounds.height * 0.0875
+        widths: [F64] = []
+        total = 0.0
+        closed: I64 = 0
+        cap = 7 * u
+        for i = 0..cells.count {
+            cells[i].unit = u
+            cells[i].name.size = size
+            cells[i].mark.size = size
+            cells[i].radii = Corners { tl: radius tr: radius }
+            if tabs[i].closed {
+                closed++
+                widths.append(0)
+            } else {
+                w = max(12 * u, cells[i].name.content_size.width + 4 * u)
+                total += w
+                cap = max(cap, w)
+                widths.append(w)
+            }
+        }
+        gaps = F64(max(0, cells.count - closed - 1)) * u
+        available = max(0.0, bounds.width - (4 + F64(closed)) * u)
+        restored = if closed == 0 {
+            0.0
+        } else {
+            min(10 * u, max(4 * u, (available - total - gaps) / F64(closed)))
+        }
+        budget = available - restored * F64(closed) - gaps
+        if total > budget {
+            low = 7 * u
+            for n = 0..32 {
+                mid = (low + cap) / 2
+                sum = 0.0
+                for width in widths { sum += min(width, mid) }
+                if sum <= budget {
+                    low = mid
+                } else {
+                    cap = mid
+                }
+            }
+            cap = low
+        }
+        x = 0.0
+        right = bounds.width - F64(closed) * restored - F64(max(0, closed - 1)) * u
+        for i = 0..cells.count {
+            if tabs[i].closed {
+                cells[i].bounds = rect(right, pad, restored, height)
+                right += restored + u
+            } else {
+                w = min(cap, widths[i])
+                fits = x + w <= available - restored * F64(closed) + 0.5
+                cells[i].hidden = not fits or (from >= 0 and at == i)
+                cells[i].bounds = rect(x, pad, w, height)
+                if fits {
+                    x += w + u
+                }
+            }
+        }
+        add.bounds = rect(x, pad, 3 * u, height)
+        colors {
+            Some(palette) {
+                set_theme_fill(palette.row)
+                add.set_theme_ink(palette.text)
+                for i = 0..cells.count {
+                    cells[i].display(palette, i == picked, tabs[i].closed)
+                }
+                if from >= 0 {
+                    carried[0].bounds = rect(left, pad, cells[at].bounds.width, height)
+                    carried[0].unit = u
+                    carried[0].name.size = size
+                    carried[0].mark.size = size
+                    carried[0].radii = cells[at].radii
+                    carried[0].display(palette, at == picked, false)
+                }
+            }
+            None {}
+        }
+    }
+
+    tab_at(point: Point) -> I64 {
+        for i = 0..cells.count {
+            if not cells[i].hidden and cells[i].bounds.contains(point.x, point.y) {
+                return i
+            }
+        }
+        -1
+    }
+
+    accepts(point: Point) = add.bounds.contains(point.x, point.y) or tab_at(point) >= 0
+
+    middle_click(point: Point) -> Bool {
+        i = tab_at(point)
+        if i >= 0 and not tabs[i].closed {
+            events.send(TabEvent.Close(i))
+            return true
+        }
+        false
+    }
+
+    pick_at(point: Point) -> Bool {
+        if consumed {
+            return true
+        }
+        i = tab_at(point)
+        if i < 0 {
+            if pressed < 0 and add.bounds.contains(point.x, point.y) {
+                events.send(TabEvent.Add)
+            }
+        } else if i == pressed {
+            mark = point.x >= cells[i].bounds.right - 3 * cells[i].unit
+            if mark and held_mark {
+                events.send(TabEvent.Close(i))
+            } else if not mark and not held_mark {
+                if tabs[i].closed {
+                    events.send(TabEvent.Restore(i))
+                } else {
+                    picked = i
+                    events.send(TabEvent.Pick(i))
+                }
+            }
+        }
+        true
+    }
+
+    shift_tab(first: I64, last: I64) {
+        item = tabs[first].clone()
+        tabs.remove(first)
+        tabs.insert(last, item)
+        cells.remove(first)
+        cells.insert(last, tab_cell(tabs[last].title.clone(), tabs[last].closed))
+        if picked == first {
+            picked = last
+        } else if first < picked and picked <= last {
+            picked = picked - 1
+        } else if last <= picked and picked < first {
+            picked++
+        }
+        at = last
+        arrange()
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Began {
+            pressed = tab_at(point)
+            start = point
+            consumed = false
+            held_mark = pressed >= 0 and point.x >= cells[pressed].bounds.right - 3 * cells[pressed].unit
+        } else if action == PointerAction.Moved and pressed >= 0 and not held_mark {
+            if from < 0 {
+                if consumed or tabs[pressed].closed or point.distance_squared(start) < 100 {
+                    return
+                }
+                from = pressed
+                at = pressed
+                grab = start.x - cells[pressed].bounds.left
+                carried.append(tab_cell(tabs[pressed].title.clone(), false))
+                consumed = true
+            }
+            w = cells[at].bounds.width
+            left = max(0.0, min(bounds.width - w, point.x - grab))
+            middle = left + w / 2
+            target = at
+            for i = 0..tabs.count {
+                if tabs[i].closed {
+                    continue
+                }
+                if i < at and middle < cells[i].bounds.center_x {
+                    target = i
+                    break
+                }
+                if i > at and middle > cells[i].bounds.center_x {
+                    target = i
+                }
+            }
+            if target != at {
+                shift_tab(at, target)
+            }
+        } else if action == PointerAction.Ended and from >= 0 {
+            if at != from {
+                events.send(TabEvent.Move(from at))
+            }
+            carried = []
+            from = -1
+        }
+    }
+
+    edit_key(key: Text, held: Modifiers) -> Bool {
+        if key != "Escape" or from < 0 {
+            return false
+        }
+        shift_tab(at, from)
+        carried = []
+        from = -1
+        true
+    }
+}

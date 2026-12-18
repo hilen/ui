@@ -1,0 +1,142 @@
+import std.math
+
+Popover: View {
+    panel: Container
+    handle: Container
+    arrow: DrawingView
+    content: Label
+    action: Button
+    anchor: Frame = Frame {}
+    frame: Frame = Frame {}
+    requested: Frame = Frame {}
+    sheet: Bool = false
+    held_y: F64 = 0
+    shift: F64 = 0
+    closing: Bool = false
+    closed: I64 = 0
+}
+
+Popover {
+    setup {
+        hidden = true
+        modal = true
+        touch_enabled = true
+        place.all_sides(0)
+        panel.touch_enabled = true
+        panel.set_theme_fill(ThemeColor { light: color(1, 1, 1) dark: color(0.173, 0.173, 0.18) })
+        panel.theme_border = Some(ThemeColor { light: color(0.82, 0.82, 0.84) dark: color(0.33, 0.33, 0.35) })
+        panel.border_width = 1
+        panel.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        handle.radius = 2.5
+        handle.set_theme_fill(ThemeColor { light: color(0.78, 0.78, 0.8) dark: color(0.4, 0.4, 0.42) })
+        action.hidden = true
+    }
+
+    modal_closed = hidden
+
+    open_at(box: Frame, width: F64, height: F64) {
+        anchor = box
+        requested = rect(0, 0, width, height)
+        hidden = false
+        closing = false
+        shift = 0
+        sheet = bounds.width < 600
+        if sheet {
+            set_theme_fill(ThemeColor {
+                light: color(0, 0, 0).with_alpha(0.2)
+                dark: color(0, 0, 0).with_alpha(0.4)
+            })
+            panel.radius = 0
+            panel.radii = Corners { tl: 10 tr: 10 }
+            panel.animate(Property.Y, height + 20, 0, 0.25)
+        } else {
+            set_color(Color {})
+            panel.radius = 10
+            panel.radii = Corners {}
+        }
+    }
+
+    dismiss {
+        if not hidden {
+            hidden = true
+            closed++
+        }
+    }
+
+    outside_tap { dismiss() }
+
+    panel_pressed {
+        if sheet {
+            held_y = pointer_position.y
+        }
+    }
+
+    panel_moved {
+        if sheet {
+            shift += pointer_position.y - held_y
+            if shift < 0 {
+                shift = 0
+            }
+        }
+    }
+
+    panel_released {
+        if sheet {
+            closing = shift > frame.height / 3
+            end = if closing { frame.height } else { 0.0 }
+            panel.animate(Property.Y, shift, end, 0.25)
+            shift = 0
+        }
+    }
+
+    panel_finished {
+        if closing {
+            dismiss()
+        }
+    }
+
+    arrange {
+        arrow.hidden = sheet
+        handle.hidden = not sheet
+        if sheet {
+            height = requested.height + 20
+            if height > bounds.height - 40 {
+                height = bounds.height - 40
+            }
+            top = bounds.height - height + shift + panel.place.top
+            frame = rect(0, top, bounds.width, height)
+            panel.bounds = frame
+            handle.bounds = rect(frame.center_x - 18, top + 7.5, 36, 5)
+            content.bounds = rect(0, top + 20, bounds.width, height - 20)
+        } else {
+            width = requested.width
+            height = requested.height + 8
+            x = anchor.center_x - width / 2
+            if x + width > bounds.width {
+                x = bounds.width - width
+            }
+            if x < 0 {
+                x = 0
+            }
+            below = anchor.bottom + 4 + height <= bounds.height
+            y = if below { anchor.bottom + 4 } else { anchor.top - 4 - height }
+            if y < 0 {
+                y = 0
+            }
+            frame = rect(round(x), round(y), width, height)
+            top = if below { frame.top + 8 } else { frame.top }
+            panel.bounds = rect(frame.left, top, width, requested.height)
+            tip = if below { 0.0 } else { 9.0 }
+            arrow_y = if below { frame.top } else { frame.bottom - 9 }
+            arrow.bounds = rect(anchor.center_x - 8, arrow_y, 16, 9)
+            arrow.paths = []
+            arrow.add_path([Point { y: 9 - tip } Point { x: 16 y: 9 - tip } Point { x: 8 y: tip }], panel.background)
+            content.bounds = panel.bounds
+        }
+        if not action.hidden {
+            content.bounds.top += 12
+            content.bounds.height = 28
+            action.bounds = rect(panel.bounds.center_x - 60, panel.bounds.bottom - 48, 120, 32)
+        }
+    }
+}

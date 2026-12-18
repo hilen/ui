@@ -1,0 +1,10 @@
+A table of plain chars:
+
++------+-----+
+| Case | Row |
++------+-----+
+| Grid | 6   |
++------+-----+
+
+first line
+second line

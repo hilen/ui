@@ -1,0 +1,191 @@
+import std.text
+
+BrowserActions: ui.View {
+    browser: ui.FileBrowser
+    status: ui.Label
+    counter: ui.Label
+    menu: ui.ContextMenu
+    prompt: ui.FileNamePrompt
+    question: ui.ScrimView
+    events: I64 = 0
+}
+
+BrowserActions {
+    setup {
+        browser.place.frame(0, 0, 600, 560)
+        browser.set_source(sample_files)
+        status.place.frame(12, 560, 576, 40)
+        status.size = 16
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.set_text("no menu entry was used yet")
+        counter.hidden = true
+    }
+
+    browser_secondary { browser.show_menu(menu, pointer_position) }
+
+    picked = browser.selection.join(", ")
+
+    update_pick {
+        while true {
+            browser.selections.try_receive {
+                Some(names) {
+                    events++
+                    status.set_text("picked: {names}")
+                    counter.set_text("events: {events}")
+                }
+                None { break }
+            }
+        }
+    }
+
+    seen(text: Text, count: I64) {
+        update_pick()
+        expect(status.title == "picked: {text}" and events == count)
+    }
+
+    menu_titles -> Text {
+        if menu.hidden { return "" }
+        names: [Text] = []
+        for row in menu.rows { names.append(row.label.title.clone()) }
+        names.join(", ")
+    }
+
+    handle_action -> Result {
+        browser.process_menu(menu, prompt, question)?
+        if browser.menu_action.try_receive.value_or("") == "copy" {
+            status.set_text("copy path: {browser.folder}/{browser.selection[0]}")
+        }
+        Ok
+    }
+}
+
+browser_right(scene: T, name: Text, below: F64) -> Result {
+    index = scene.root.browser.lookup(name)
+    box = scene.root.browser.row_box(index)
+    expect(box.width > 0)
+    expect(scene.send_click(box.center_x, box.center_y + below, ui.MouseButton.Right)?)
+    scene.next_frame
+}
+
+browser_empty(scene: T, right: Bool) -> Result {
+    last = scene.root.browser.entries.count - 1
+    box = scene.root.browser.row_box(last)
+    expect(box.width > 0)
+    if right {
+        expect(scene.send_click(box.center_x, box.center_y + 100, ui.MouseButton.Right)?)
+        scene.root.menu.dismiss()
+    } else {
+        browser_tap(scene, box.center_x, box.center_y + 100)?
+    }
+    Ok
+}
+
+test file_browser_selection_event {
+    scene = ui.new_test<BrowserActions>("file_browser_selection_event", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.place.frame(0, 0, 600, 520)
+    scene.root.status.place.frame(12, 520, 576, 40)
+    scene.root.status.set_text("picked:")
+    scene.root.counter.hidden = false
+    scene.root.counter.size = 16
+    scene.root.counter.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.counter.place.frame(12, 560, 576, 40)
+    scene.root.counter.set_text("events: 0")
+    scene.next_frame?
+    browser_row(scene, "Music")?
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    browser_row(scene, "Photos")?
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.root.seen("Music, Photos", 2)
+    scene.capture?
+    browser_double(scene, "Many")?
+    expect(scene.root.browser.entries.count == 40 and scene.root.browser.selection.is_empty)
+    scene.root.seen("", 4)
+    scene.capture?
+    browser_control(scene, 0)?
+    expect(scene.root.browser.entries.count == 10)
+    scene.root.seen("", 4)
+    scene.capture?
+    browser_empty(scene, false)?
+    scene.root.seen("", 4)
+    browser_empty(scene, true)?
+    scene.root.seen("", 4)
+    browser_double(scene, "Photos")?
+    expect(scene.root.browser.entry_names.join(", ") == "Trip, cat.png, dog.jpg")
+    scene.root.seen("", 6)
+    scene.capture?
+    browser_row(scene, "cat.png")?
+    browser_empty(scene, false)?
+    scene.root.seen("", 8)
+    browser_row(scene, "cat.png")?
+    scene.root.seen("cat.png", 9)
+    browser_empty(scene, true)?
+    scene.root.seen("", 10)
+    browser_row(scene, "cat.png")?
+    scene.root.seen("cat.png", 11)
+    browser_control(scene, 2)?
+    expect(scene.root.picked == "Photos")
+    scene.root.seen("Photos", 13)
+    scene.capture?
+    scene.root.browser.set_mode(ui.FileMode.PickFolder)
+    expect(scene.root.browser.selection.is_empty)
+    scene.root.seen("", 14)
+    scene.root.browser.set_mode(ui.FileMode.PickFile)
+    scene.root.seen("", 14)
+    scene.capture?
+}
+
+browser_menu_tap(scene: T, title: Text) -> Result {
+    for i = 0..scene.root.menu.rows.count {
+        if scene.root.menu.rows[i].label.title == title {
+            box = scene.root.menu.rows[i].bounds
+            browser_tap(scene, box.center_x, box.center_y)?
+            scene.root.handle_action()?
+            return scene.next_frame
+        }
+    }
+    Err("missing menu item {title}")
+}
+
+browser_name(scene: T, suffix: Text) -> Result {
+    scene.type_text(suffix)
+    scene.inject_key("Enter")
+    scene.root.handle_action()?
+    scene.next_frame
+}
+
+test file_browser_menu {
+    scene = ui.new_test<BrowserActions>("file_browser_menu", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.source.writable = true
+    scene.root.browser.extra_items = [ui.MenuItem { title: "Copy Path" action: "copy" }]
+    scene.next_frame?
+    browser_right(scene, "main.rs", 0)?
+    expect(scene.root.picked == "main.rs")
+    expect(scene.root.menu_titles == "Open, Copy Path, Rename, Delete")
+    scene.check_pixels(embed_text("probes/file_browser_menu-01.txt"))?
+    browser_menu_tap(scene, "Copy Path")?
+    expect(scene.root.status.title == "copy path: Disk/main.rs" and scene.root.menu_titles.is_empty)
+    browser_right(scene, "readme.md", 100)?
+    expect(scene.root.browser.selection.is_empty and scene.root.menu_titles == "New Folder")
+    browser_menu_tap(scene, "New Folder")?
+    scene.capture?
+    browser_name(scene, "2")?
+    expect(scene.root.browser.lookup("New Folder2") >= 0)
+    scene.check_pixels(embed_text("probes/file_browser_menu-02.txt"))?
+    browser_right(scene, "New Folder2", 0)?
+    browser_menu_tap(scene, "Rename")?
+    scene.capture?
+    browser_name(scene, "b")?
+    expect(scene.root.browser.lookup("New Folder2b") >= 0 and scene.root.browser.lookup("New Folder2") < 0)
+    browser_right(scene, "New Folder2b", 0)?
+    browser_menu_tap(scene, "Delete")?
+    scene.check_pixels(embed_text("probes/file_browser_menu-03.txt"))?
+    scene.inject_touches("367 345 b\n367 345 e")?
+    scene.root.handle_action()?
+    scene.next_frame?
+    expect(scene.root.browser.lookup("New Folder2b") < 0 and scene.root.browser.entries.count == 10)
+    scene.check_pixels(embed_text("probes/file_browser_menu-04.txt"))?
+}

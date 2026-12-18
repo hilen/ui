@@ -1,0 +1,206 @@
+import std.math
+import std.thread
+
+DrawerExample: ui.View {
+    shell: ui.DrawerShell
+    taps: Channel<Bool> = Channel.new
+    page_count: I64 = 0
+    side_count: I64 = 0
+    changes: [Bool] = []
+}
+
+DrawerExample {
+    setup { shell.place.all_sides(0) }
+
+    title_example(title: Text, message: Text) -> Result {
+        shell.bar.title.set_text(title)
+        shell.bar.icon.set_icon(ui.image(embed_bytes("drawer_tag.svg"))?, ui.theme_pair("#2f9e44", "#51cf66")?)
+        shell.bar.icon.hidden = false
+        shell.content.set_theme_fill(ui.theme_pair("#ffffff", "#1c1c1e")?)
+        label = ui.Label { style: ui.Typography {} size: 16 }
+        label.set_text(message)
+        label.set_theme_ink(ui.theme_pair("#1c1c1e", "#f2f2f4")?)
+        label.place.frame(12, 40, 0, 30)
+        label.place.right = 12
+        shell.content.labels.append(label)
+        Ok
+    }
+
+    displayed = shell.bar.title.display_text(shell.bar.title.bounds.width)
+
+    check_cut {
+        expect(displayed.ends_with("…") and displayed.size < shell.bar.title.title.size)
+        expect(abs(shell.bar.title.bounds.right - shell.bar.bounds.width + 12) < 0.5)
+    }
+
+    show_taps {
+        shell.content.labels[0].set_text("page taps {page_count}, sidebar taps {side_count}")
+    }
+
+    update {
+        taps.try_receive {
+            Some(side) {
+                if side {
+                    side_count++
+                } else {
+                    page_count++
+                }
+                show_taps()
+            }
+            None {}
+        }
+        shell.opened.try_receive {
+            Some(value) { changes.append(value) }
+            None {}
+        }
+    }
+
+    prepare_shell -> Result {
+        shell.side_width = 200
+        shell.narrow_below = 400
+        shell.bar.title.set_text("page")
+        shell.side.set_color(ui.hex("#2060c0")?)
+        shell.content.set_color(ui.hex("#f4f1e8")?)
+        side = ui.Button { size: 32 }
+        side.set_text("side")
+        side.set_color(ui.hex("#e0a030")?)
+        side.place.frame(20, 100, 160, 50)
+        first = taps.clone()
+        side.on_tap(first.send(true))
+        shell.side.buttons.append(side)
+        page = ui.Button { size: 32 }
+        page.set_text("page")
+        page.set_color(ui.hex("#e0a030")?)
+        page.place.frame(100, 200, 160, 50)
+        second = taps.clone()
+        page.on_tap(second.send(false))
+        shell.content.buttons.append(page)
+        status = ui.Label { size: 16 style: ui.Typography { alignment: ui.TextAlignment.Left } }
+        status.place.frame(0, 0, 0, 40)
+        status.place.bottom = 0
+        status.place.right = 0
+        shell.content.labels.append(status)
+        show_taps()
+        Ok
+    }
+}
+
+drawer_settle(scene: T) -> Result {
+    for i = 0..3 { scene.next_frame? }
+    Ok
+}
+
+drawer_green_pixels(scene: T) -> Result<I64> {
+    shot = scene.render?
+    count: I64 = 0
+    for y = 12..32 {
+        for x = 48..68 {
+            pixel = shot.pixel(I32(x), I32(y))?
+            if I64(pixel.green) > I64(pixel.red) + 40 and I64(pixel.green) > I64(pixel.blue) + 40 {
+                count++
+            }
+        }
+    }
+    Ok(count)
+}
+
+test drawer_title_ellipsis_test {
+    scene = ui.new_test<DrawerExample>("drawer_title_ellipsis_test", 400, 160, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.title_example("A project with a name far too long for the bar of a phone", "long title with its icon: it ends with ...")?
+    drawer_settle(scene)?
+    scene.root.check_cut()
+    scene.check_pixels(embed_text("probes/drawer_title_ellipsis_test-01.txt"))?
+    scene.root.shell.bar.icon.hidden = true
+    scene.root.shell.content.labels[0].set_text("long title, no icon: it ends with ...")
+    drawer_settle(scene)?
+    scene.root.check_cut()
+    scene.check_pixels(embed_text("probes/drawer_title_ellipsis_test-02.txt"))?
+    scene.root.shell.bar.title.set_text("Website")
+    scene.root.shell.content.labels[0].set_text("short title: it shows whole")
+    drawer_settle(scene)?
+    expect(scene.root.displayed == "Website")
+    scene.check_pixels(embed_text("probes/drawer_title_ellipsis_test-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+test drawer_title_icon_test {
+    scene = ui.new_test<DrawerExample>("drawer_title_icon_test", 400, 160, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.title_example("Website", "bar: menu button, green icon, title")?
+    drawer_settle(scene)?
+    scene.check_pixels(embed_text("probes/drawer_title_icon_test-01.txt"))?
+    expect(drawer_green_pixels(scene)? >= 20)
+    scene.root.shell.bar.icon.hidden = true
+    scene.root.shell.content.labels[0].set_text("icon taken away: menu button, title")
+    drawer_settle(scene)?
+    scene.check_pixels(embed_text("probes/drawer_title_icon_test-02.txt"))?
+    expect(drawer_green_pixels(scene)? == 0)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+drawer_wait(scene: T, open: Bool) -> Result {
+    for i = 0..300 {
+        scene.next_frame?
+        if scene.root.shell.open == open and not scene.root.shell.wants_frames {
+            if open {
+                expect(abs(scene.root.shell.side.bounds.left) < 0.5 and not scene.root.shell.side.hidden)
+            } else {
+                expect(scene.root.shell.side.hidden)
+            }
+            return Ok
+        }
+    }
+    Err("drawer did not settle")
+}
+
+drawer_tap(scene: T, x: I64, y: I64) -> Result {
+    scene.inject_touches("{x} {y} b\n{x} {y} e")?
+    scene.next_frame
+}
+
+test drawer_shell_test {
+    scene = ui.new_test<DrawerExample>("drawer_shell_test", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.prepare_shell?
+    scene.next_frame?
+    expect(not scene.root.shell.narrow)
+    drawer_tap(scene, 100, 125)?
+    drawer_tap(scene, 380, 225)?
+    expect(scene.root.page_count == 1 and scene.root.side_count == 1)
+    scene.check_pixels(embed_text("probes/drawer_shell_test-01.txt"))?
+    scene.root.shell.narrow_below = 700
+    scene.next_frame?
+    expect(scene.root.shell.narrow and scene.root.shell.side.hidden and not scene.root.shell.bar.hidden)
+    drawer_tap(scene, 180, 269)?
+    expect(scene.root.page_count == 2 and scene.root.side_count == 1)
+    scene.check_pixels(embed_text("probes/drawer_shell_test-02.txt"))?
+    drawer_tap(scene, 24, 22)?
+    drawer_wait(scene, true)?
+    drawer_tap(scene, 180, 269)?
+    expect(scene.root.page_count == 2 and scene.root.side_count == 1 and scene.root.shell.open)
+    drawer_tap(scene, 100, 125)?
+    expect(scene.root.page_count == 2 and scene.root.side_count == 2)
+    scene.check_pixels(embed_text("probes/drawer_shell_test-03.txt"))?
+    drawer_tap(scene, 400, 300)?
+    drawer_wait(scene, false)?
+    drawer_tap(scene, 180, 269)?
+    expect(scene.root.page_count == 3 and scene.root.side_count == 2)
+    scene.capture?
+    drawer_tap(scene, 24, 22)?
+    drawer_wait(scene, true)?
+    scene.inject_key("Escape")
+    drawer_wait(scene, false)?
+    scene.capture?
+    drawer_tap(scene, 24, 22)?
+    drawer_wait(scene, true)?
+    scene.root.shell.narrow_below = 400
+    scene.next_frame?
+    expect(not scene.root.shell.open and not scene.root.shell.narrow)
+    drawer_tap(scene, 380, 225)?
+    drawer_tap(scene, 100, 125)?
+    expect(scene.root.page_count == 4 and scene.root.side_count == 3)
+    expect(scene.root.changes.count == 6)
+    for i = 0..6 { expect(scene.root.changes[i] == (i % 2 == 0)) }
+    scene.capture?
+}

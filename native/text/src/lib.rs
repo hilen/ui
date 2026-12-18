@@ -3,6 +3,12 @@ mod color;
 mod effects;
 mod runs;
 mod svg;
+mod pictures;
+mod video;
+mod syntax;
+mod editor;
+mod markdown;
+mod math;
 
 use runs::Runs;
 
@@ -13,7 +19,7 @@ use std::{
     slice::{from_raw_parts, from_raw_parts_mut},
 };
 
-use ab_glyph::{Font, GlyphId, ScaleFont, point};
+use ab_glyph::{Font, GlyphId, Point, PxScale, ScaleFont, point};
 use rustybuzz::{Face, UnicodeBuffer, shape};
 use unicode_linebreak::{BreakClass, break_property, linebreaks};
 
@@ -134,13 +140,31 @@ fn shape_line(face: &Face, text: &str, style: &Style) -> Vec<Letter> {
     chars
 }
 
+fn box_cell(source: &runs::Source, x: f32, y: f32, width: f32, pitch: f32) -> Option<(PxScale, Point)> {
+    let face = &source.face;
+    let across = face.glyph_bounding_box(face.glyph_index('─')?)?;
+    let down = face.glyph_bounding_box(face.glyph_index('│')?)?;
+    let left = x.round();
+    let top = y.round();
+    let w = f32::from(across.x_max) - f32::from(across.x_min);
+    let h = f32::from(down.y_max) - f32::from(down.y_min);
+    if w <= 0.0 || h <= 0.0 { return None }
+    let sx = ((x + width).round() - left + 0.5) / w;
+    let sy = ((y + pitch).round() - top + 0.5) / h;
+    let units = source.font.height_unscaled();
+    Some((
+        PxScale { x: sx * units, y: sy * units },
+        point(left - 0.25 - f32::from(across.x_min) * sx, top - 0.25 + f32::from(down.y_max) * sy),
+    ))
+}
+
 fn snap(value: f32) -> f32 {
     (value * 10.0).round() / 10.0
 }
 
-fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> Option<[f32; 9]> {
+fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> Option<[f32; 15]> {
     if text.is_empty() || style.size <= 0.0 {
-        return Some([0.0; 9]);
+        return Some([0.0; 15]);
     }
     let runs = unsafe { style.runs.as_ref() }?;
     let sources = runs.sources(data, style, text)?;
@@ -163,7 +187,25 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
     let rows: Vec<_> = shaped.iter().flat_map(|(start, s, chars)| {
         lines(chars, s, style).into_iter().map(move |line| (*start, line))
     }).collect();
-    let total = rows.len() as f32 * pitch - if custom { 0.0 } else { scaled.line_gap() };
+    let rise = scaled.ascent() + if custom { (pitch - height) / 2.0 } else { 0.0 };
+    let mut extra = 0.0;
+    let mut growth = Vec::new();
+    if !runs.rooms.is_empty() {
+        for (index, (offset, row)) in rows.iter().enumerate() {
+            let below = if !custom && index + 1 == rows.len() { -scaled.descent() } else { pitch - rise };
+            let mut up = 0.0_f32;
+            let mut down = 0.0_f32;
+            for room in &runs.rooms {
+                if row.iter().any(|letter| letter.start + offset == room.start) {
+                    up = up.max(room.above - rise);
+                    down = down.max(room.below - below);
+                }
+            }
+            growth.push((up, down, extra + up));
+            extra += up + down;
+        }
+    }
+    let total = extra + rows.len() as f32 * pitch - if custom { 0.0 } else { scaled.line_gap() };
     let count = rows.len() as f32;
     let Some(target) = surface else {
         let mut longest = 0.0_f32;
@@ -188,7 +230,7 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
         let width = if style.wrap { right.min(style.width - style.inset) } else { right };
         let first = scaled.ascent() - total / 2.0 + if custom { (pitch - height) / 2.0 } else { 0.0 };
         let last = first + (rows.len() - 1) as f32 * pitch;
-        let measured = snap(last) - snap(first) + if custom { pitch } else { height };
+        let measured = extra + snap(last) - snap(first) + if custom { pitch } else { height };
         let bounds = (width - left.max(0.0)).max(0.0);
         let width = if rows.iter().any(|(_, row)| row.iter().any(|g| g.source != 0)) { bounds.max(longest) } else { bounds };
         let line = rows.get(style.start);
@@ -198,8 +240,14 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
             let byte = offset + g.start;
             byte + text[byte..].chars().next().map_or(0, char::len_utf8)
         })).unwrap_or(0);
+        let (up, down, shift) = growth.get(style.start).copied().unwrap_or_default();
+        let top = style.start as f32 * pitch + shift;
+        let x = rows.iter().find_map(|(offset, row)| {
+            row.iter().position(|g| g.start + offset == style.start)
+                .map(|index| row[..index].iter().map(|g| g.advance).sum::<f32>())
+        }).unwrap_or(0.0);
         return Some([width + style.inset, measured, count, pitch, cell,
-            rows.first().map_or(0.0, |(_, row)| row.iter().filter(|g| g.start < style.start).map(|g| g.advance).sum()), row_width, start as f32, end as f32]);
+            rows.first().map_or(0.0, |(_, row)| row.iter().filter(|g| g.start < style.start).map(|g| g.advance).sum()), row_width, start as f32, end as f32, top, rise, top - up, pitch + up + down, x, height]);
     };
     let mut baseline = target.y + scaled.ascent() + if custom { (pitch - height) / 2.0 } else { 0.0 };
     if !style.top {
@@ -208,7 +256,9 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
     let ink = style.color.to_le_bytes();
     // The bitmap belongs to Core Graphics for the duration of this call.
     let pixels = unsafe { from_raw_parts_mut(target.pixels, target.len) };
-    for (offset, row) in rows {
+    for (index, (offset, row)) in rows.into_iter().enumerate() {
+        let (up, down, _) = growth.get(index).copied().unwrap_or_default();
+        baseline += up;
         let width: f32 = row.iter().map(|c| c.advance).sum();
         let mut x = target.x + match style.align {
             0 => style.inset,
@@ -235,15 +285,19 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
                     pixels[py as usize * target.stride + px as usize * 4] = (255.0 * dx * dy).round() as u8;
                 }
             }
-            baseline += pitch;
+            baseline += pitch + down;
             continue;
         }
         for letter in row {
             let source = &sources[letter.source];
             let font = &source.font;
-            let scale = source.scale;
-            // Rasterize at the fractional offset so integer translations preserve coverage.
-            let position = point(x + letter.dx, baseline - letter.dy);
+            let mut scale = PxScale::from(source.scale);
+            let mut position = point(x + letter.dx, baseline - letter.dy);
+            let fitted = runs.boxes && text[offset + letter.start..].chars().next().is_some_and(|c| ('─'..='╿').contains(&c));
+            if fitted && let Some(fit) = box_cell(source, x, baseline - rise, letter.advance, pitch)
+            {
+                (scale, position) = fit;
+            }
             let origin = point(snap(position.x.fract()), snap(position.y.fract()));
             x += letter.advance;
             if !(style.start..style.end).contains(&(letter.start + offset)) {
@@ -272,13 +326,16 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
                     return;
                 }
                 let index = py as usize * target.stride + px as usize * 4;
+                // Equal-depth glyphs keep the first glyph box, even over its transparent pixels.
+                if !fitted && pixels[index + 3] != 0 { return }
+                pixels[index + 3] = 1;
                 for (channel, &source) in pixels[index..index + 3].iter_mut().zip(&ink) {
                     let before = f32::from(*channel);
                     *channel = (before + (f32::from(source) - before) * coverage.clamp(0.0, 1.0)).round() as u8;
                 }
             });
         }
-        baseline += pitch;
+        baseline += pitch + down;
     }
     if style.spread != 0.0 {
         effects::spread(pixels, target.stride / 4, style.spread);
@@ -286,7 +343,7 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
     if runs.darkening > 0.0 && style.pass == 0 {
         effects::darken(pixels, target.stride / 4, runs.darkening);
     }
-    Some([0.0, total, count, pitch, cell, 0.0, 0.0, 0.0, 0.0])
+    Some([0.0, total, count, pitch, cell, 0.0, 0.0, 0.0, 0.0, 0.0, rise, 0.0, pitch, 0.0, height])
 }
 
 #[unsafe(no_mangle)]

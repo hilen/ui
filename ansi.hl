@@ -1,0 +1,178 @@
+import std.math
+import std.text
+
+AnsiStyle {
+    ink: ThemeColor? = None
+    bold: Bool = false
+    dim: Bool = false
+    underline: Bool = false
+    struck: Bool = false
+}
+
+ansi_channel(n: I64) -> F64 {
+    if n == 0 {
+        0.0
+    } else {
+        F64(55 + n * 40) / 255
+    }
+}
+
+ansi_color(n: I64, palette: [ThemeColor]) -> ThemeColor {
+    if n < 16 {
+        return palette[max(0, n)]
+    }
+    if n >= 232 {
+        level = F64(8 + (min(n, 255) - 232) * 10) / 255
+        return fixed_color(color(level, level, level))
+    }
+    index = n - 16
+    fixed_color(color(ansi_channel(index / 36), ansi_channel(index / 6 % 6), ansi_channel(index % 6)))
+}
+
+ansi_dim(ink: Color, fill: Color) -> Rgb {
+    color(ink.r * 0.6 + fill.r * 0.4, ink.g * 0.6 + fill.g * 0.4, ink.b * 0.6 + fill.b * 0.4).bytes
+}
+
+AnsiStyle {
+    apply(params: Text, palette: [ThemeColor]) {
+        codes: [I64] = []
+        for field in params.replace(":", ";").split(";") {
+            codes.append(I64(min(65535.0, max(0.0, field.number.value_or(0)))))
+        }
+        i: I64 = 0
+        while i < codes.count {
+            code = codes[i]
+            i++
+            if code == 0 {
+                self = AnsiStyle {}
+            } else if code == 1 {
+                bold = true
+            } else if code == 2 {
+                dim = true
+            } else if code == 22 {
+                bold = false
+                dim = false
+            } else if code == 4 or code == 24 {
+                underline = code == 4
+            } else if code == 9 or code == 29 {
+                struck = code == 9
+            } else if code >= 30 and code <= 37 {
+                ink = Some(ansi_color(code - 30, palette))
+            } else if code >= 90 and code <= 97 {
+                ink = Some(ansi_color(code - 82, palette))
+            } else if code == 39 {
+                ink = None
+            } else if (code == 38 or code == 48) and i < codes.count {
+                mode = codes[i]
+                i++
+                if mode == 5 and i < codes.count {
+                    if code == 38 {
+                        ink = Some(ansi_color(codes[i], palette))
+                    }
+                    i++
+                } else if mode == 2 and i + 2 < codes.count {
+                    if code == 38 {
+                        ink = Some(fixed_color(color(F64(min(255, codes[i])) / 255, F64(min(255, codes[i + 1])) / 255, F64(min(255, codes[i + 2])) / 255)))
+                    }
+                    i += 3
+                }
+            }
+        }
+    }
+
+    span(label: Label, first: I64, last: I64, base: ThemeColor, background: ThemeColor) {
+        if first >= last {
+            return
+        }
+        if dim {
+            pair = ink.value_or(base)
+            label.style.runs.append(TextColor { start: first end: last light: ansi_dim(pair.light, background.light) dark: ansi_dim(pair.dark, background.dark) })
+        } else {
+            ink {
+                Some(pair) {
+                    label.style.runs.append(TextColor { start: first end: last light: pair.light.bytes dark: pair.dark.bytes })
+                }
+                None {}
+            }
+        }
+        if bold or underline or struck {
+            run = FontRun { start: first end: last underline: underline struck: struck }
+            if bold {
+                run.font = label.style.font.clone()
+                run.weight = 700
+            }
+            label.style.fonts.append(run)
+        }
+    }
+}
+
+ansi_end(raw: Text, start: I64) -> I64 {
+    i = start + 1
+    if i >= raw.size {
+        return raw.size
+    }
+    kind = raw.byte(i)
+    i++
+    if kind == '[' {
+        while i < raw.size {
+            c = raw.byte(i)
+            i++
+            if c >= 64 and c <= 126 {
+                break
+            }
+        }
+    } else if kind == ']' {
+        while i < raw.size {
+            c = raw.byte(i)
+            i++
+            if c == 7 or (c == 92 and raw.byte(i - 2) == 27) {
+                break
+            }
+        }
+    }
+    i
+}
+
+ansi_plain(raw: Text) -> Text {
+    if not raw.contains(letter(27)) {
+        return raw.clone()
+    }
+    out = ""
+    i: I64 = 0
+    while i < raw.size {
+        start = i
+        while i < raw.size and raw.byte(i) != 27 { i++ }
+        if i > start {
+            out += raw.part(start, i - 1)
+        }
+        i = ansi_end(raw, i)
+    }
+    out
+}
+
+ansi_label(label: Label, raw: Text, base: ThemeColor, background: ThemeColor, palette: [ThemeColor]) {
+    label.set_text(ansi_plain(raw))
+    if raw.size == label.title.size {
+        return
+    }
+    style = AnsiStyle {}
+    i: I64 = 0
+    byte: I64 = 0
+    while i < raw.size {
+        start = i
+        while i < raw.size and raw.byte(i) != 27 { i++ }
+        last = byte + i - start
+        style.span(label, byte, last, base, background)
+        byte = last
+        next = ansi_end(raw, i)
+        if i + 2 < next and raw.byte(i + 1) == '[' and raw.byte(next - 1) == 'm' {
+            params = if next == i + 3 {
+                "0"
+            } else {
+                raw.part(i + 2, next - 2).clone()
+            }
+            style.apply(params, palette)
+        }
+        i = next
+    }
+}

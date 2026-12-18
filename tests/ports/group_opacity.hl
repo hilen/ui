@@ -15,6 +15,7 @@ GroupCard {
         blue.place.frame(60, 60, 80, 80)
         blue.set_color(ui.color(0, 0, 231.0 / 255))
         title.place.frame(20, 50, 120, 40)
+        title.style.alignment = ui.TextAlignment.Center
         title.set_text("group")
         title.set_text_color(ui.rgb(0, 0, 0))
         title.size = 30

@@ -1,0 +1,92 @@
+Anchor {
+    Unset
+    Top
+    Bottom
+    Left
+    Right
+    Width
+    Height
+    MaxWidth
+    MaxHeight
+    Center
+    CenterX
+    CenterY
+    MinWidth
+    MinHeight
+    X
+    Y
+}
+
+AnchorView: View {
+    anchor: Anchor = Unset
+    bars: [Container] = []
+    maximum: Label
+}
+
+AnchorView {
+    setup {
+        set_color(color(1, 1, 1))
+        radius = 5
+        border_width = 2
+        border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+        maximum.hidden = true
+        maximum.style = Typography {}
+        maximum.size = 59
+        maximum.set_text("M")
+        maximum.set_color(color(1, 1, 1))
+        maximum.radius = 20
+        maximum.place.relative(0.3, 0.3, 0.4, 0.4)
+    }
+
+    bar(place: Placement, corner: F64) {
+        line = Container {}
+        line.place = place
+        line.radius = corner
+        line.set_color(color(250.0 / 255, 68.0 / 255, 68.0 / 255))
+        bars.append(line)
+    }
+
+    set_anchor(value: Anchor) {
+        if anchor == value { return }
+        anchor = value
+        bars = []
+        maximum.hidden = value != Anchor.MaxWidth and value != Anchor.MaxHeight
+        horizontal = Placement { left: 2 right: 2 fraction_h: 0.1 center_y: true }
+        vertical = Placement { top: 2 bottom: 2 fraction_w: 0.1 center_x: true }
+        top = Placement { top: 2 fraction_w: 0.3 fraction_h: 0.1 center_x: true }
+        bottom = Placement { top: -2 fraction_y: 0.9 fraction_w: 0.3 fraction_h: 0.1 center_x: true }
+        left = Placement { left: 2 fraction_h: 0.3 fraction_w: 0.1 center_y: true }
+        right = Placement { left: -2 fraction_x: 0.9 fraction_h: 0.3 fraction_w: 0.1 center_y: true }
+        if value == Anchor.Top or value == Anchor.Bottom {
+            bar(horizontal, 0)
+            if value == Anchor.Top {
+                bar(top, 1)
+                vertical.bottom = 20
+            } else {
+                bar(bottom, 1)
+                vertical.top = 20
+            }
+            bar(vertical, 0)
+        } else if value == Anchor.Left or value == Anchor.Right {
+            bar(vertical, 0)
+            if value == Anchor.Left {
+                bar(left, 1)
+                horizontal.right = 20
+            } else {
+                bar(right, 1)
+                horizontal.left = 20
+            }
+            bar(horizontal, 0)
+        } else if value == Anchor.Width or value == Anchor.MaxWidth {
+            bar(horizontal, 0)
+            bar(left, 1)
+            bar(right, 1)
+        } else if value == Anchor.Height or value == Anchor.MaxHeight {
+            bar(vertical, 0)
+            bar(top, 1)
+            bar(bottom, 1)
+        } else if value == Anchor.Center {
+            bar(Placement { fraction_w: 0.15 fraction_h: 0.15 center_x: true center_y: true }, 2)
+        }
+    }
+}

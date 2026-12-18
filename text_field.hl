@@ -1,0 +1,432 @@
+import std.math
+import std.text
+
+text_boundary(text: Text, byte: I64) -> I64 {
+    if byte >= text.size {
+        return text.size
+    }
+    if byte <= 0 {
+        return 0
+    }
+    start = byte
+    while start > 0 and text.byte(start) >= 128 and text.byte(start) < 192 {
+        start = start - 1
+    }
+    start
+}
+
+next_boundary(text: Text, byte: I64) -> I64 {
+    end = byte + 1
+    while end < text.size and text.byte(end) >= 128 and text.byte(end) < 192 {
+        end++
+    }
+    if end > text.size { text.size } else { end }
+}
+
+masked_text(text: Text) -> Text {
+    value = ""
+    for i = 0..text.size {
+        if text.byte(i) < 128 or text.byte(i) >= 192 {
+            value += "•"
+        }
+    }
+    value
+}
+
+TextField: View {
+    label: Label
+    cursor_line: Container
+    bar: Container
+    text: Text = ""
+    placeholder: Text = ""
+    caret: I64 = 0
+    selection_anchor: I64 = -1
+    last_press: F64 = -1
+    press_point: Point = Point {}
+    follow_caret: Bool = true
+    secure: Bool = false
+    submit_on_enter: Bool = false
+    scroll_y: F64 = 0
+    selected_color: ThemeColor? = None
+    idle_color: ThemeColor? = None
+    ink: ThemeColor = fixed_color(color(0, 0, 0))
+    hint: ThemeColor = fixed_color(color(188.0 / 255, 188.0 / 255, 188.0 / 255))
+    changes: [Text -> Bool] = []
+    submissions: [Text -> Bool] = []
+    endings: [Text -> Bool] = []
+    digits_only: Bool = false
+    taken_keys: [Text] = []
+    handlers: [Text -> Bool] = []
+    image_pasted: [ClipboardImage -> Bool] = []
+}
+
+TextField {
+    setup {
+        touch_enabled = true
+        set_color(color(1, 1, 1))
+        label.style = Typography { alignment: TextAlignment.Left inset: 12 }
+        label.place.all_sides(0)
+        style_scroll_bar(bar)
+        cursor_line.hidden = true
+        cursor_line.clips = false
+    }
+
+    is_placeholding = text.is_empty and not placeholder.is_empty
+
+    selection_changed(active: Bool) {
+        selection_anchor = -1
+        if active {
+            caret = text.size
+            selected_color {
+                Some(tint) {
+                    idle_color = Some(theme_fill.value_or(fixed_color(background)))
+                    set_theme_fill(tint)
+                }
+                None {}
+            }
+        } else {
+            for action in endings {
+                action(event_text)
+            }
+            idle_color {
+                Some(tint) {
+                    set_theme_fill(tint)
+                    idle_color = None
+                }
+                None {}
+            }
+        }
+    }
+
+    set_text(value: Text) {
+        selection_anchor = -1
+        text = value
+        caret = text.size
+    }
+
+    clear { set_text("") }
+
+    event_text -> Text = if secure { masked_text(text) } else { text.clone() }
+
+    on_ended(action: Text -> Bool) { endings.append(action) }
+
+    on_submit(action: Text -> Bool) { submissions.append(action) }
+
+    on_change(action: Text -> Bool) { changes.append(action) }
+
+    replace_range(first: I64, last: I64, replacement: Text) {
+        start = text_boundary(text, first)
+        end = text_boundary(text, last)
+        if end < start {
+            end = start
+        }
+        left = if start > 0 { text.part(0, start - 1).clone() } else { "" }
+        right = if end < text.size { text.part(end, text.size - 1).clone() } else { "" }
+        selection_anchor = -1
+        caret = start + replacement.size
+        text = left + replacement + right
+        follow_caret = true
+        if label.style.multiline and is_selected and bounds.width > 0 and caret < text.size {
+            pitch = label.style.pitch("M", bounds.width, label.size)
+            scroll_y = min(0.0, bounds.height - 8 - F64(line_count) * pitch)
+            arrange()
+        }
+        for action in changes {
+            action(event_text)
+        }
+    }
+
+    selection_start = if selection_anchor < 0 or caret < selection_anchor { caret } else { selection_anchor }
+    selection_end = if caret > selection_anchor { caret } else { selection_anchor }
+
+    selected_text -> Text {
+        if selection_start == selection_end {
+            return ""
+        }
+        text.part(selection_start, selection_end - 1).clone()
+    }
+
+    insert_text(value: Text) {
+        if not is_selected {
+            caret = text.size
+        }
+        replace_range(selection_start, selection_end, value)
+    }
+
+    line_count = I64(label.style.metric(text, bounds.width, label.size, 2, 0))
+
+    line_start(line: I64) -> I64 = I64(label.style.metric(text, bounds.width, label.size, 7, line))
+    line_end(line: I64) -> I64 = I64(label.style.metric(text, bounds.width, label.size, 8, line))
+
+    caret_line -> I64 {
+        lines = line_count
+        line: I64 = 0
+        while line + 1 < lines and line_start(line + 1) <= caret {
+            line++
+        }
+        line
+    }
+
+    move_line(step: I64) {
+        line = caret_line
+        target = line + step
+        if target < 0 or target >= line_count {
+            return
+        }
+        start = line_start(line)
+        x = 0.0
+        if caret > start {
+            x = label.style.metric(text.part(start, caret - 1), bounds.width, label.size, 5, caret - start)
+        }
+        caret = nearest_byte(text, label.style, bounds.width, label.size, target, x)
+    }
+
+    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+        if key == "v" {
+            clipboard.image {
+                Some(picture) {
+                    for action in image_pasted { action(picture.clone()) }
+                    return true
+                }
+                None {}
+            }
+            if not clipboard.value.is_empty {
+                insert_text(clipboard.value.clone())
+            }
+            return true
+        }
+        if key == "c" or key == "x" {
+            if selection_start != selection_end {
+                if not secure {
+                    clipboard.value = selected_text
+                }
+                if key == "x" {
+                    replace_range(selection_start, selection_end, "")
+                }
+            }
+            return true
+        }
+        false
+    }
+
+    edit_key(key: Text, held: Modifiers) -> Bool {
+        follow_caret = true
+        for name in taken_keys {
+            if key == name {
+                for handle in handlers {
+                    handle(key)
+                }
+                return true
+            }
+        }
+        if held.command and key_lower(key) == "a" {
+            selection_anchor = 0
+            caret = text.size
+            return true
+        }
+        if selection_start != selection_end {
+            if key == "Backspace" or key == "Delete" {
+                replace_range(selection_start, selection_end, "")
+                return true
+            }
+            if not held.shift and (key == "ArrowLeft" or key == "ArrowRight") {
+                caret = if key == "ArrowLeft" { selection_start } else { selection_end }
+                selection_anchor = -1
+                return true
+            }
+        }
+        if key == "ArrowLeft" or key == "ArrowRight" or key == "ArrowUp" or key == "ArrowDown" or key == "Home" or key == "End" {
+            if not held.shift {
+                selection_anchor = -1
+            } else if selection_anchor < 0 {
+                selection_anchor = caret
+            }
+        }
+        if key == "Enter" and label.style.multiline and (held.shift or not submit_on_enter) {
+            insert_text("\n")
+        } else if key == "Escape" or key == "Enter" {
+            if key == "Enter" {
+                for action in submissions {
+                    if secure {
+                        action(masked_text(text))
+                    } else {
+                        action(event_text)
+                    }
+                }
+            }
+            if key == "Escape" or not label.style.multiline {
+                is_selected = false
+                selection_changed(false)
+            }
+        } else if label.style.multiline and (key == "ArrowUp" or key == "ArrowDown") {
+            move_line(if key == "ArrowUp" { -1 } else { 1 })
+        } else if key == "ArrowLeft" {
+            caret = text_boundary(text, caret - 1)
+        } else if key == "ArrowRight" {
+            caret = next_boundary(text, caret)
+        } else if key == "Home" {
+            caret = if label.style.multiline { line_start(caret_line) } else { 0 }
+        } else if key == "End" {
+            caret = if label.style.multiline { line_end(caret_line) } else { text.size }
+        } else if key == "Backspace" {
+            if caret > 0 {
+                replace_range(caret - 1, caret, "")
+            }
+        } else if key == "Delete" {
+            replace_range(caret, next_boundary(text, caret), "")
+        } else if not held.command and not key.is_empty and next_boundary(key, 0) == key.size {
+            if digits_only and (key.size != 1 or key.byte(0) < '0' or key.byte(0) > '9') {
+                return true
+            }
+            insert_text(key)
+        } else {
+            return false
+        }
+        true
+    }
+
+    line_left(width: F64) -> F64 {
+        if label.style.centered {
+            return (bounds.width - width) / 2
+        }
+        if label.style.alignment == TextAlignment.Right {
+            return bounds.width - label.style.inset - width
+        }
+        label.style.inset
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Began {
+            before = caret
+            place_caret(point)
+            time = monotonic
+            if time - last_press <= 0.25 and point.distance_squared(press_point) <= 36 {
+                range = selection_around(text, caret, false)
+                selection_anchor = range.anchor
+                caret = range.caret
+            } else if modifiers.shift {
+                if selection_anchor < 0 {
+                    selection_anchor = before
+                }
+            } else {
+                selection_anchor = caret
+            }
+            last_press = time
+            press_point = point
+        } else if action == PointerAction.Moved and selection_anchor >= 0 {
+            place_caret(point)
+        } else if action == PointerAction.Ended and selection_anchor == caret {
+            selection_anchor = -1
+        }
+    }
+
+    place_caret(point: Point) {
+        follow_caret = true
+        if text.is_empty {
+            caret = 0
+            return
+        }
+        if label.style.multiline and not secure {
+            pitch = label.style.pitch("M", bounds.width, label.size)
+            line = I64(max(0.0, min(F64(line_count - 1), floor((point.y - 8 - scroll_y) / pitch))))
+            width = label.style.metric(text, bounds.width, label.size, 6, line)
+            caret = nearest_byte(text, label.style, bounds.width, label.size, line, point.x - line_left(width))
+            return
+        }
+        displayed = if secure { masked_text(text) } else { text.clone() }
+        width = label.style.metric(displayed, bounds.width, label.size, 6, 0)
+        x = point.x - line_left(width)
+        start: I64 = 0
+        byte: I64 = 0
+        left = 0.0
+        while start < text.size {
+            end = next_boundary(text, start)
+            next = if secure { byte + 3 } else { end }
+            right = label.style.metric(displayed, bounds.width, label.size, 5, next)
+            if x < (left + right) / 2 {
+                break
+            }
+            start = end
+            byte = next
+            left = right
+        }
+        caret = start
+    }
+
+    scrolled_to_caret = cursor_line.bounds.top >= -0.5 and cursor_line.bounds.bottom <= bounds.height + 0.5
+    can_scroll = label.style.multiline and label.bounds.height + 8 > bounds.height
+
+    wheel_by(dx: F64, dy: F64) {
+        follow_caret = false
+        scroll_y = scroll_offset(scroll_y + dy, label.bounds.height + 8, bounds.height)
+    }
+
+    arrange {
+        if is_placeholding {
+            label.set_text(placeholder.clone())
+            label.set_theme_ink(hint)
+        } else {
+            label.set_theme_ink(ink)
+            if secure {
+                label.set_text(masked_text(text))
+            } else {
+                label.set_text(text.clone())
+            }
+        }
+        if is_selected and selection_start != selection_end {
+            first = selection_start
+            last = selection_end
+            if secure {
+                first = if first == 0 { 0 } else { masked_text(text.part(0, first - 1)).size }
+                last = masked_text(text.part(0, last - 1)).size
+            }
+            label.style.backgrounds.append(text_color(first, last, rgb(184, 210, 255)))
+        }
+        bar.hidden = true
+        cursor_line.hidden = not is_selected
+        label.style.top = label.style.multiline
+        if not is_selected and not label.style.multiline {
+            return
+        }
+        byte = caret
+        if secure and caret > 0 {
+            byte = masked_text(text.part(0, caret - 1)).size
+        }
+        pitch = label.style.pitch("M", bounds.width, label.size)
+        height = label.style.measure("M", bounds.width, label.size).height
+        line: I64 = 0
+        start: I64 = 0
+        y = (bounds.height - height) / 2
+        if label.style.multiline {
+            lines = I64(label.style.metric(label.title, bounds.width, label.size, 2, 0))
+            while line + 1 < lines {
+                next = I64(label.style.metric(label.title, bounds.width, label.size, 7, line + 1))
+                if next > byte {
+                    break
+                }
+                line++
+                start = next
+            }
+            y = 8 + F64(line) * pitch
+            extent = 8 + F64(lines) * pitch
+            if is_selected and follow_caret and y + pitch + scroll_y > bounds.height {
+                scroll_y = bounds.height - y - pitch
+            }
+            if is_selected and follow_caret and y + scroll_y < 0 {
+                scroll_y = if line == 0 { 0.0 } else { -y }
+            }
+            scroll_y = scroll_offset(scroll_y, extent, bounds.height)
+            position_scroll_bar(bar, bounds, extent, scroll_y, false, false)
+            label.bounds = rect(0, 8 + scroll_y, bounds.width, extent - 8)
+            y += scroll_y
+        }
+        width = label.style.metric(label.title, bounds.width, label.size, 6, line)
+        x = line_left(width)
+        if byte > start {
+            part = label.title.part(start, byte - 1)
+            x += label.style.metric(part, bounds.width, label.size, 5, byte - start)
+        }
+        cursor_line.set_theme_fill(ink)
+        cursor_line.bounds = rect(round(x * 4) / 4, y, 1, height)
+    }
+}

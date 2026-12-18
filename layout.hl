@@ -163,7 +163,7 @@ layout(view: T, w: F64, h: F64) {
     arrange_children(view)
 }
 
-arrange_children(view: T) {
+arrange_children(view: T) -> Void {
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -236,6 +236,9 @@ arrange_children(view: T) {
                                     Some(_) {
                                         for i = 0..field.get(view).count {
                                             arrange_children(field.get(view)[i])
+                                            if not field.get(view)[i].hidden and field.get(view)[i].bounds.bottom > bottom {
+                                                bottom = field.get(view)[i].bounds.bottom
+                                            }
                                         }
                                     }
                                     None {}
@@ -250,6 +253,10 @@ arrange_children(view: T) {
             view.content_height = bottom
             if view.stack.axis != StackAxis.Free {
                 view.bounds.height = bottom + view.stack.padding
+            }
+            info.method("after_layout") {
+                Some(method) method.call(view)
+                None {}
             }
             info.method("size_changed") {
                 Some(method) {
@@ -297,6 +304,10 @@ Stack {
 }
 
 resolve_child(child: T, parent: Frame) {
+    if T.type == CodeEditor.type { child.parent = parent }
+    if T.type == DateField.type {
+        child.parent_height = parent.height
+    }
     box = child.view_frame(parent.width, parent.height)
     if T.type == Label.type or T.type == Tile.type {
         if child.place.fit_width or child.place.fit_height {
@@ -318,7 +329,7 @@ resolve_child(child: T, parent: Frame) {
     child.set_bounds(box)
 }
 
-stack_child(child: T, stack: Stack, width: F64, cursor: F64) {
+stack_child(child: T, stack: Stack, width: F64, cursor: F64) -> Void {
     if stack.axis == StackAxis.Vertical {
         child.bounds.left = stack.padding
         child.bounds.top = cursor

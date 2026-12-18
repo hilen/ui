@@ -1,0 +1,563 @@
+import std.math
+import std.text
+
+sample_files -> ui.MemoryFiles {
+    disk = ui.MemoryFiles { root: "Disk" }
+    disk.add("Documents/report.pdf", 1240000, 0, "")
+    disk.add("Documents/notes.txt", 2100, 0, "")
+    disk.add("Documents/budget.xlsx", 48000, 0, "")
+    disk.add("Music/song.mp3", 5300000, 0, "")
+    disk.add("Photos/cat.png", 820000, 0, "")
+    disk.add("Photos/dog.jpg", 1900000, 0, "")
+    disk.add("Photos/Trip/beach.png", 2400000, 0, "")
+    disk.add("Projects/engine/source/views/buttons/round.rs", 900, 0, "")
+    disk.add("Empty", -1, 6240, "4 Oct 2026 08:00")
+    disk.add("archive.zip", 12000000, 8639, "5 Oct 2026 23:59")
+    disk.add("main.rs", 3400, 9241, "6 Oct 2026 10:01")
+    disk.add("movie.mkv", 1400000000, 2685, "1 Oct 2026 20:45")
+    disk.add("readme.md", 890, 3307, "2 Oct 2026 07:07")
+    disk.add(".env", 120, 0, "")
+    disk.add(".cache", -1, 0, "")
+    disk.add("Documents", -1, 2010, "1 Oct 2026 09:30")
+    disk.add("Music", -1, 3960, "2 Oct 2026 18:00")
+    disk.add("Photos", -1, 5055, "3 Oct 2026 12:15")
+    disk.add("Projects", -1, 9485, "6 Oct 2026 14:05")
+    for n = 1..41 {
+        digits = if n < 10 { "0{n}" } else { "{n}" }
+        disk.add("Many/file-{digits}.txt", 1000 * n, 0, "")
+    }
+    disk.places = [
+        ui.FilePlace { path: "Disk" title: "Disk" icon: 16 }
+        ui.FilePlace { path: "Disk/Photos" title: "Photos" icon: 0 }
+        ui.FilePlace { path: "Disk/Documents" title: "Documents" icon: 15 }
+    ]
+    disk
+}
+
+BrowserPage: ui.View {
+    browser: ui.FileBrowser
+}
+
+test file_browser_list {
+    scene = ui.new_test<BrowserPage>("file_browser_list", 600, 600, 1)?
+    scene.root.browser.place.all_sides(0)
+    scene.root.browser.set_source(sample_files)
+    scene.next_frame?
+    expect(scene.root.browser.entry_names.join(", ") == "Documents, Empty, Many, Music, Photos, Projects, archive.zip, main.rs, movie.mkv, readme.md")
+    expect(scene.root.browser.crumbs.join(", ") == "Disk")
+    expect(scene.root.browser.place_titles.join(", ") == "Disk, Photos, Documents")
+    expect(not scene.root.browser.can_up)
+    scene.check_pixels(embed_text("probes/file_browser_list-01.txt"))?
+    scene.root.browser.sidebar_hidden = true
+    scene.check_pixels(embed_text("probes/file_browser_list-02.txt"))?
+}
+
+BrowserStatus: ui.View {
+    browser: ui.FileBrowser
+    status: ui.Label
+    changes: I64 = 0
+}
+
+BrowserStatus {
+    setup {
+        browser.place.frame(0, 0, 600, 560)
+        browser.set_source(sample_files)
+        status.place.frame(12, 560, 576, 40)
+        status.size = 16
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.set_text("picked:")
+    }
+
+    update_pick {
+        while true {
+            browser.selections.try_receive {
+                Some(value) {
+                    changes++
+                    status.set_text("picked: {value}")
+                }
+                None { break }
+            }
+        }
+    }
+
+    picked = browser.selection.join(", ")
+
+    show_sort {
+        key = browser.sort_key {
+            Name "Name"
+            Size "Size"
+            Kind "Kind"
+            Modified "Modified"
+        }
+        direction = if browser.ascending { "up" } else { "down" }
+        status.set_text("sorted by {key}, {direction}")
+    }
+}
+
+browser_tap(scene: T, x: F64, y: F64) -> Result {
+    px = I64(round(x))
+    py = I64(round(y))
+    scene.inject_touches("{px} {py} b\n{px} {py} e")?
+    scene.step_frames(16)
+}
+
+browser_row(scene: T, name: Text) -> Result {
+    index = scene.root.browser.lookup(name)
+    expect(index >= 0 and scene.root.browser.row_box(index).width > 0)
+    box = scene.root.browser.row_box(index)
+    browser_tap(scene, box.center_x, box.center_y)?
+    if scene.root.browser.mode == ui.FileMode.Browse { scene.root.update_pick() }
+    Ok
+}
+
+test file_browser_select {
+    scene = ui.new_test<BrowserStatus>("file_browser_select", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.next_frame?
+    browser_row(scene, "main.rs")?
+    expect(scene.root.picked == "main.rs")
+    browser_row(scene, "readme.md")?
+    expect(scene.root.picked == "readme.md")
+    scene.check_pixels(embed_text("probes/file_browser_select-01.txt"))?
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    browser_row(scene, "archive.zip")?
+    expect(scene.root.picked == "archive.zip, readme.md")
+    browser_row(scene, "Music")?
+    expect(scene.root.picked == "Music, archive.zip, readme.md")
+    scene.check_pixels(embed_text("probes/file_browser_select-02.txt"))?
+    browser_row(scene, "readme.md")?
+    expect(scene.root.picked == "Music, archive.zip")
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    browser_row(scene, "main.rs")?
+    expect(scene.root.picked == "main.rs, movie.mkv, readme.md")
+    scene.check_pixels(embed_text("probes/file_browser_select-03.txt"))?
+    scene.inject_modifiers(ui.Modifiers {})
+    last = scene.root.browser.lookup("readme.md")
+    row = scene.root.browser.row_box(last)
+    browser_tap(scene, row.center_x, row.center_y + 120)?
+    scene.root.update_pick()
+    expect(scene.root.browser.selection.is_empty)
+    expect(scene.root.status.title == "picked: ")
+    expect(scene.root.changes == 7)
+    scene.check_pixels(embed_text("probes/file_browser_select-04.txt"))?
+}
+
+browser_sort(scene: T, column: I64) -> Result {
+    header = scene.root.browser.headers[column]
+    area = scene.root.browser.rows_box
+    browser_tap(scene, area.left + header.center_x, area.top - 13)?
+    scene.root.show_sort()
+    Ok
+}
+
+test file_browser_sort {
+    scene = ui.new_test<BrowserStatus>("file_browser_sort", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.sidebar_hidden = true
+    scene.root.show_sort()
+    scene.next_frame?
+    browser_row(scene, "main.rs")?
+    folders = "Documents, Empty, Many, Music, Photos, Projects"
+    browser_sort(scene, 1)?
+    expect(scene.root.browser.entry_names.join(", ") == "{folders}, readme.md, main.rs, archive.zip, movie.mkv")
+    expect(scene.root.picked == "main.rs")
+    scene.check_pixels(embed_text("probes/file_browser_sort-01.txt"))?
+    browser_sort(scene, 1)?
+    expect(scene.root.browser.entry_names.join(", ") == "Projects, Photos, Music, Many, Empty, Documents, movie.mkv, archive.zip, main.rs, readme.md")
+    expect(scene.root.picked == "main.rs")
+    scene.check_pixels(embed_text("probes/file_browser_sort-02.txt"))?
+    browser_sort(scene, 2)?
+    expect(scene.root.browser.entry_names.join(", ") == "{folders}, readme.md, movie.mkv, main.rs, archive.zip")
+    browser_sort(scene, 3)?
+    expect(scene.root.browser.entry_names.join(", ") == "Many, Documents, Music, Photos, Empty, Projects, movie.mkv, readme.md, archive.zip, main.rs")
+    scene.check_pixels(embed_text("probes/file_browser_sort-03.txt"))?
+    browser_sort(scene, 0)?
+    expect(scene.root.browser.entry_names.join(", ") == "{folders}, archive.zip, main.rs, movie.mkv, readme.md")
+    expect(scene.root.picked == "main.rs")
+}
+
+BrowserStatus {
+    names = browser.entry_names.join(", ")
+    trail = browser.crumbs.join("/")
+    show_path {
+        while true {
+            browser.paths.try_receive {
+                Some(path) { status.set_text("open folder: {path}") }
+                None { break }
+            }
+        }
+    }
+
+    show_count {
+        hidden_state = if browser.hidden_files { "shown" } else { "not shown" }
+        status.set_text("{browser.entries.count} entries, hidden files {hidden_state}")
+    }
+}
+
+browser_double(scene: T, name: Text) -> Result {
+    index = scene.root.browser.lookup(name)
+    expect(index >= 0 and scene.root.browser.row_box(index).width > 0)
+    box = scene.root.browser.row_box(index)
+    x = I64(round(box.center_x + scene.root.browser.bounds.left))
+    y = I64(round(box.center_y + scene.root.browser.bounds.top))
+    scene.inject_touches("{x} {y} b\n{x} {y} e\n{x} {y} b\n{x} {y} e")?
+    scene.next_frame
+}
+
+browser_box(scene: T, box: ui.Frame) -> Result {
+    x = box.center_x + scene.root.browser.bounds.left
+    y = box.center_y + scene.root.browser.bounds.top
+    browser_tap(scene, x, y)
+}
+
+browser_control(scene: T, index: I64) -> Result {
+    box = scene.root.browser.controls[index]
+    browser_box(scene, box)
+}
+
+test file_browser_navigate {
+    scene = ui.new_test<BrowserStatus>("file_browser_navigate", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.show_path()
+    scene.next_frame?
+    browser_double(scene, "Photos")?
+    scene.root.show_path()
+    expect(scene.root.names == "Trip, cat.png, dog.jpg")
+    expect(scene.root.trail == "Disk/Photos")
+    expect(scene.root.browser.can_back and not scene.root.browser.can_forward)
+    scene.check_pixels(embed_text("probes/file_browser_navigate-01.txt"))?
+    browser_double(scene, "Trip")?
+    scene.root.show_path()
+    expect(scene.root.names == "beach.png" and scene.root.trail == "Disk/Photos/Trip")
+    scene.capture?
+    disk = scene.root.browser.crumb_boxes[0]
+    browser_box(scene, disk)?
+    scene.root.show_path()
+    expect(scene.root.trail == "Disk")
+    expect(scene.root.browser.can_back and not scene.root.browser.can_forward)
+    scene.capture?
+    browser_control(scene, 0)?
+    expect(scene.root.trail == "Disk/Photos/Trip")
+    expect(scene.root.browser.can_back and scene.root.browser.can_forward)
+    browser_control(scene, 0)?
+    expect(scene.root.trail == "Disk/Photos")
+    browser_control(scene, 1)?
+    scene.root.show_path()
+    expect(scene.root.trail == "Disk/Photos/Trip")
+    scene.capture?
+    browser_control(scene, 2)?
+    scene.root.show_path()
+    expect(scene.root.trail == "Disk/Photos" and scene.root.picked == "Trip")
+    scene.check_pixels(embed_text("probes/file_browser_navigate-02.txt"))?
+    documents = scene.root.browser.place_boxes[2]
+    browser_box(scene, documents)?
+    scene.root.show_path()
+    expect(scene.root.names == "budget.xlsx, notes.txt, report.pdf")
+    expect(scene.root.status.title == "open folder: Disk/Documents")
+    scene.check_pixels(embed_text("probes/file_browser_navigate-03.txt"))?
+    browser_double(scene, "notes.txt")?
+    expect(scene.root.trail == "Disk/Documents")
+    expect(scene.root.browser.opened.try_receive.value_or("") == "Disk/Documents/notes.txt")
+}
+
+test file_browser_loading {
+    scene = ui.new_test<BrowserStatus>("file_browser_loading", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    disk = sample_files
+    disk.holding = true
+    scene.root.browser.set_source(disk)
+    scene.root.status.set_text("the source holds its answer")
+    scene.next_frame?
+    expect(scene.root.browser.loading and scene.root.browser.status == "Loading")
+    expect(scene.root.browser.entries.is_empty)
+    scene.check_pixels(embed_text("probes/file_browser_loading-01.txt"))?
+    scene.root.browser.answer_held()
+    scene.root.browser.source.holding = false
+    scene.root.status.set_text("the answer came")
+    expect(scene.root.browser.entries.count == 10 and scene.root.browser.status.is_empty)
+    scene.root.browser.source.fail_next = "The machine is offline"
+    scene.root.status.set_text("the next listing fails")
+    scene.next_frame?
+    browser_double(scene, "Photos")?
+    expect(scene.root.browser.listing.error == "The machine is offline")
+    expect(scene.root.browser.status == "The machine is offline" and scene.root.browser.entries.is_empty)
+    scene.check_pixels(embed_text("probes/file_browser_loading-02.txt"))?
+    scene.root.status.set_text("Try again was tapped")
+    browser_control(scene, 7)?
+    expect(scene.root.names == "Trip, cat.png, dog.jpg" and scene.root.browser.listing.error.is_empty)
+    scene.check_pixels(embed_text("probes/file_browser_loading-03.txt"))?
+    scene.root.browser.source.holding = true
+    scene.root.status.set_text("Trip was asked, then Back, both answers wait")
+    browser_double(scene, "Trip")?
+    browser_control(scene, 0)?
+    expect(scene.root.browser.loading)
+    scene.root.browser.answer_held()
+    scene.root.status.set_text("both answers came, the late one for Trip is dropped")
+    expect(scene.root.trail == "Disk/Photos" and scene.root.names == "Trip, cat.png, dog.jpg")
+    scene.check_pixels(embed_text("probes/file_browser_loading-04.txt"))?
+}
+
+test file_browser_search {
+    scene = ui.new_test<BrowserStatus>("file_browser_search", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.place.frame(0, 40, 600, 520)
+    scene.root.show_count()
+    scene.next_frame?
+    search = scene.root.browser.query.bounds
+    browser_box(scene, search)?
+    expect(scene.root.browser.query.is_selected)
+    scene.type_text("ma")
+    scene.next_frame?
+    expect(scene.root.names == "Many, main.rs")
+    scene.type_text("zz")
+    scene.next_frame?
+    expect(scene.root.browser.entries.is_empty and scene.root.browser.status == "No matches")
+    scene.root.browser.set_search("ma")
+    browser_control(scene, 3)?
+    scene.root.show_count()
+    expect(scene.root.names == "Many, main.rs")
+    scene.check_pixels(embed_text("probes/file_browser_search-01.txt"))?
+    scene.root.browser.set_search("")
+    scene.root.show_count()
+    expect(scene.root.browser.entries.count == 12)
+    expect(scene.root.browser.entries[0].name == ".cache" and scene.root.browser.entries[7].name == ".env")
+    scene.check_pixels(embed_text("probes/file_browser_search-02.txt"))?
+    browser_control(scene, 3)?
+    scene.root.show_count()
+    expect(scene.root.browser.entries.count == 10)
+    browser_double(scene, "Empty")?
+    scene.root.show_count()
+    expect(scene.root.browser.status == "This folder is empty")
+    scene.check_pixels(embed_text("probes/file_browser_search-03.txt"))?
+}
+
+test file_browser_grid {
+    scene = ui.new_test<BrowserStatus>("file_browser_grid", 600, 600, 1)?
+    scene.root.status.hidden = true
+    scene.root.browser.place.frame(0, 0, 600, 600)
+    scene.clock.enter_stepped()
+    scene.next_frame?
+    browser_control(scene, 4)?
+    expect(scene.root.browser.grid and scene.root.browser.entries.count == 10)
+    scene.check_pixels(embed_text("probes/file_browser_grid-01.txt"))?
+    browser_row(scene, "Documents")?
+    scene.inject_key("ArrowRight")
+    expect(scene.root.picked == "Empty")
+    scene.inject_key("ArrowDown")
+    expect(scene.root.picked == "Photos")
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.picked == "Music")
+    scene.check_pixels(embed_text("probes/file_browser_grid-02.txt"))?
+    browser_double(scene, "Photos")?
+    expect(scene.root.names == "Trip, cat.png, dog.jpg" and scene.root.browser.grid)
+    scene.check_pixels(embed_text("probes/file_browser_grid-03.txt"))?
+    browser_control(scene, 4)?
+    expect(not scene.root.browser.grid)
+    scene.check_pixels(embed_text("probes/file_browser_grid-04.txt"))?
+}
+
+test file_browser_keys {
+    scene = ui.new_test<BrowserStatus>("file_browser_keys", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.next_frame?
+    scene.inject_key("ArrowDown")
+    expect(scene.root.browser.selection.is_empty)
+    browser_row(scene, "Documents")?
+    scene.inject_key("ArrowDown")
+    expect(scene.root.picked == "Empty")
+    scene.inject_key("ArrowDown")
+    expect(scene.root.picked == "Many")
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_key("ArrowDown")
+    scene.inject_key("ArrowDown")
+    expect(scene.root.picked == "Many, Music, Photos")
+    scene.root.update_pick()
+    scene.check_pixels(embed_text("probes/file_browser_keys-01.txt"))?
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_key("ArrowUp")
+    scene.inject_key("ArrowUp")
+    expect(scene.root.picked == "Many")
+    scene.inject_key("Enter")
+    expect(scene.root.browser.entries.count == 40 and scene.root.browser.selection.is_empty)
+    scene.root.update_pick()
+    scene.capture?
+    scene.inject_key("ArrowDown")
+    scene.next_frame?
+    expect(scene.root.picked == "file-01.txt" and not scene.root.browser.visible_entry("file-40.txt"))
+    scene.inject_key("End")
+    scene.next_frame?
+    expect(scene.root.picked == "file-40.txt" and scene.root.browser.visible_entry("file-40.txt"))
+    expect(not scene.root.browser.visible_entry("file-01.txt"))
+    scene.root.update_pick()
+    scene.check_pixels(embed_text("probes/file_browser_keys-02.txt"))?
+    scene.inject_key("Home")
+    scene.next_frame?
+    expect(scene.root.picked == "file-01.txt" and scene.root.browser.visible_entry("file-01.txt"))
+    scene.type_text("file-2")
+    scene.next_frame?
+    expect(scene.root.picked == "file-20.txt" and scene.root.browser.visible_entry("file-20.txt"))
+    scene.root.update_pick()
+    scene.capture?
+    scene.inject_key("Backspace")
+    scene.next_frame?
+    expect(scene.root.trail == "Disk" and scene.root.picked == "Many")
+    scene.root.update_pick()
+    scene.check_pixels(embed_text("probes/file_browser_keys-03.txt"))?
+    field_command(scene, "a")
+    expect(scene.root.browser.selection.count == 10)
+    scene.root.update_pick()
+    count = scene.root.browser.selection.count
+    if count > 3 { scene.root.status.set_text("picked: {count} entries") }
+    scene.check_pixels(embed_text("probes/file_browser_keys-04.txt"))?
+    scene.inject_key("ArrowLeft")
+    scene.inject_key("ArrowDown")
+    expect(scene.root.browser.selection.count == 10)
+}
+
+test file_browser_dark {
+    scene = ui.new_test<BrowserStatus>("file_browser_dark", 600, 600, 1)?
+    scene.clear_color = ui.hex("#101012")?
+    scene.clock.enter_stepped()
+    scene.root.status.hidden = true
+    scene.root.browser.place.frame(0, 0, 600, 600)
+    scene.root.browser.set_mode(ui.FileMode.PickFolder)
+    scene.next_frame?
+    browser_row(scene, "Photos")?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/file_browser_dark-01.txt"))?
+    browser_control(scene, 4)?
+    browser_control(scene, 3)?
+    scene.check_pixels(embed_text("probes/file_browser_dark-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.check_pixels(embed_text("probes/file_browser_dark-03.txt"))?
+}
+
+BrowserStatus {
+    show_choice {
+        browser.chosen.try_receive {
+            Some(paths) { status.set_text("chosen: {paths}") }
+            None {}
+        }
+        if browser.cancelled.try_receive.value_or(false) {
+            status.set_text("cancelled")
+        }
+    }
+}
+
+test file_browser_pick {
+    scene = ui.new_test<BrowserStatus>("file_browser_pick", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.set_mode(ui.FileMode.PickFolder)
+    scene.root.status.set_text("nothing chosen yet")
+    scene.next_frame?
+    expect(scene.root.browser.choice_text == "Disk")
+    browser_row(scene, "Photos")?
+    expect(scene.root.browser.choice_text == "Disk/Photos")
+    browser_row(scene, "main.rs")?
+    expect(scene.root.picked == "Photos")
+    scene.check_pixels(embed_text("probes/file_browser_pick-01.txt"))?
+    browser_control(scene, 5)?
+    scene.root.show_choice()
+    expect(scene.root.status.title == "chosen: Disk/Photos")
+    scene.root.browser.set_mode(ui.FileMode.PickFile)
+    expect(scene.root.browser.choice_text.is_empty)
+    browser_control(scene, 5)?
+    scene.root.show_choice()
+    expect(scene.root.status.title == "chosen: Disk/Photos")
+    browser_row(scene, "Music")?
+    expect(scene.root.browser.choice_text.is_empty)
+    scene.check_pixels(embed_text("probes/file_browser_pick-02.txt"))?
+    browser_row(scene, "main.rs")?
+    expect(scene.root.browser.choice_text == "Disk/main.rs")
+    scene.check_pixels(embed_text("probes/file_browser_pick-03.txt"))?
+    browser_double(scene, "readme.md")?
+    scene.root.show_choice()
+    expect(scene.root.status.title == "chosen: Disk/readme.md")
+    scene.root.browser.set_mode(ui.FileMode.PickFiles)
+    scene.root.browser.set_extensions(["rs" "MD"])
+    scene.next_frame?
+    expect(scene.root.browser.entries.count == 8)
+    expect(scene.root.browser.entries[6].name == "main.rs" and scene.root.browser.entries[7].name == "readme.md")
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    browser_row(scene, "main.rs")?
+    browser_row(scene, "readme.md")?
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.browser.choice_text == "2 files")
+    scene.check_pixels(embed_text("probes/file_browser_pick-04.txt"))?
+    browser_control(scene, 5)?
+    scene.root.show_choice()
+    expect(scene.root.status.title == "chosen: Disk/main.rs, Disk/readme.md")
+    browser_control(scene, 6)?
+    scene.root.show_choice()
+    expect(scene.root.status.title == "cancelled")
+}
+
+test file_browser_narrow {
+    scene = ui.new_test<BrowserStatus>("file_browser_narrow", 360, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.place.frame(0, 0, 360, 560)
+    scene.root.status.place.frame(12, 560, 336, 40)
+    scene.root.browser.set_mode(ui.FileMode.PickFiles)
+    scene.root.browser.open_on_tap = true
+    scene.root.status.set_text("single taps only")
+    scene.next_frame?
+    expect(scene.root.browser.place_boxes.is_empty)
+    scene.check_pixels(embed_text("probes/file_browser_narrow-01.txt"))?
+    browser_row(scene, "Photos")?
+    expect(scene.root.names == "Trip, cat.png, dog.jpg")
+    browser_row(scene, "cat.png")?
+    browser_row(scene, "dog.jpg")?
+    expect(scene.root.picked == "cat.png, dog.jpg" and scene.root.browser.choice_text == "2 files")
+    scene.check_pixels(embed_text("probes/file_browser_narrow-02.txt"))?
+    browser_row(scene, "cat.png")?
+    expect(scene.root.picked == "dog.jpg")
+}
+
+browser_type_path(scene: T, value: Text) -> Result {
+    bar = scene.root.browser.path_box
+    y = bar.center_y + scene.root.browser.bounds.top
+    browser_tap(scene, bar.right - 8, y)?
+    expect(scene.root.browser.editing_path)
+    scene.type_text(value)
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(not scene.root.browser.editing_path)
+    scene.root.show_path()
+    Ok
+}
+
+test file_browser_path {
+    scene = ui.new_test<BrowserStatus>("file_browser_path", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    scene.root.browser.place.frame(0, 40, 600, 520)
+    scene.root.browser.open("Disk/Projects/engine/source/views/buttons")
+    scene.root.show_path()
+    scene.next_frame?
+    expect(scene.root.names == "round.rs")
+    expect(scene.root.trail == ".../source/views/buttons")
+    scene.check_pixels(embed_text("probes/file_browser_path-01.txt"))?
+    dots = scene.root.browser.crumb_boxes[0]
+    browser_box(scene, dots)?
+    scene.root.show_path()
+    expect(scene.root.trail == "Disk/Projects/engine")
+    expect(scene.root.status.title == "open folder: Disk/Projects/engine")
+    scene.capture?
+    browser_type_path(scene, "/source")?
+    expect(scene.root.status.title == "open folder: Disk/Projects/engine/source")
+    expect(scene.root.names == "views")
+    scene.check_pixels(embed_text("probes/file_browser_path-02.txt"))?
+    browser_type_path(scene, "/nope")?
+    expect(scene.root.browser.status == "No such folder: Disk/Projects/engine/source/nope")
+    scene.check_pixels(embed_text("probes/file_browser_path-03.txt"))?
+    browser_control(scene, 0)?
+    expect(scene.root.names == "views")
+}

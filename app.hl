@@ -13,8 +13,10 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_canvas_end_group CanvasHandle
     hl_canvas_vertex(handle: CanvasHandle, x: F64, y: F64, first: Bool)
     hl_canvas_polygon(handle: CanvasHandle, r: F64, g: F64, b: F64, alpha: F64)
+    hl_exclude_shadow(handle: CanvasHandle, x: F64, y: F64, w: F64, h: F64, radius: F64, blur: F64, alpha: F64)
     hl_canvas_shadow(handle: CanvasHandle, w: F64, h: F64, radius: F64, x: F64, y: F64, blur: F64, r: F64, g: F64, b: F64, alpha: F64)
     hl_canvas_blur(handle: CanvasHandle, radius: F64)
+    hl_canvas_blur_in_frame(handle: CanvasHandle, radius: F64, r: F64, g: F64, b: F64)
     hl_canvas_restore CanvasHandle
     hl_canvas_fill(handle: CanvasHandle, w: F64, h: F64, red: F64, green: F64, blue: F64, alpha: F64, precise: Bool)
     hl_canvas_text(handle: CanvasHandle, value: Text, size: F64, w: F64, h: F64, button: Bool)
@@ -27,6 +29,10 @@ Canvas {
     frame: I64 = 0
     opacity: F64 = 1
     masked: Bool = false
+    text_cover: Frame = Frame {}
+    cover_radius: F64 = 0
+    cover_shadow: Shadow = Shadow {}
+    outside: Color = Color {}
     debug_frames: Bool = false
 }
 
@@ -49,6 +55,19 @@ Canvas {
     }
     polygon(path: Polygon) {
         tint = path.tint
+        if not path.path.steps.is_empty {
+            path.paint {
+                Some(fill) {
+                    fill.draw(self, path.path, path.stroke, path.even_odd)
+                    return
+                }
+                None {}
+            }
+            path.path.trace(self)
+            style = path.stroke
+            hl_path_finish(handle, style.width, style.cap, style.join, path.even_odd, tint.r, tint.g, tint.b, tint.alpha)
+            return
+        }
         if path.points.count < 3 {
             return
         }
@@ -63,7 +82,13 @@ Canvas {
         hl_canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
     }
 
-    blur(radius: F64) { hl_canvas_blur(handle, radius) }
+    blur(radius: F64) {
+        if outside.alpha > 0 {
+            hl_canvas_blur_in_frame(handle, radius, outside.r, outside.g, outside.b)
+        } else {
+            hl_canvas_blur(handle, radius)
+        }
+    }
     fade(alpha: F64, group: Bool) { hl_canvas_opacity(handle, alpha, group) }
     end_group { hl_canvas_end_group(handle) }
     restore { hl_canvas_restore(handle) }
@@ -88,12 +113,36 @@ paint(view: T, canvas: Canvas, w: F64, h: F64) {
         canvas.fill(w, h, clear)
     }
     canvas.frame = begin_frame
+    if view.activity.covered { return }
     canvas.debug_frames = view.debug_frames
     layout(view, w, h)
+    canvas.text_cover = Frame {}
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == ContextMenu.type {
+                    if not field.get(view).hidden and field.get(view).panel.shadow.tint.alpha > 0 and field.get(view).panel.blur_radius == 0 {
+                        canvas.text_cover = field.get(view).panel.bounds
+                        canvas.cover_radius = field.get(view).panel.radius
+                        canvas.cover_shadow = field.get(view).panel.shadow
+                    }
+                }
+            }
+        }
+        _ {}
+    }
     draw_view(view, canvas, w, h)
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == RenderBatch.type { field.get(view).submit(canvas) }
+            }
+        }
+        _ {}
+    }
 }
 
-draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
+draw_view(view: T, canvas: Canvas, w: F64, h: F64) -> Void {
     if view.hidden {
         return
     }
@@ -127,7 +176,11 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
             if corners.tl > 0 or corners.tr > 0 or corners.bl > 0 or corners.br > 0 or view.border_width > 0 {
                 canvas.masked = true
             }
-            if T.type == Button.type or not view.clips {
+            border_only = view.border_behind_children and view.border_width > 0
+            if T.type == TableView.type {
+                border_only = border_only or (view.selection.enabled and view.border_width > 0)
+            }
+            if T.type == Button.type or not view.clips or border_only {
                 canvas.translate(0, 0)
             }
             canvas.shape(w, h, corners, view.border_width, view.border)
@@ -174,13 +227,24 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
                     view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
                 }
             } else if T.type == Label.type {
+                view.draw_selection(canvas)
+                cover = canvas.text_cover
+                if cover.width > 0 {
+                    shadow = canvas.cover_shadow
+                    hl_exclude_shadow(canvas.handle, cover.left + shadow.x, cover.top + shadow.y, cover.width, cover.height, canvas.cover_radius, shadow.radius, shadow.tint.alpha)
+                }
                 view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
+                if cover.width > 0 { canvas.restore() }
             } else if T.type == Button.type {
                 canvas.restore()
                 view.draw_button(canvas, w, h)
             }
-            if T.type != Button.type and not view.clips {
+            if T.type != Button.type and (not view.clips or border_only) {
                 canvas.restore()
+            }
+            info.method("transform_canvas") {
+                Some(transform) transform.call(view, canvas)
+                None {}
             }
             for field in info.fields {
                 field.type {
@@ -195,7 +259,14 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
                         }
                         child.method("view_frame") {
                             Some(_) {
-                                draw_child(field.get(view), canvas)
+                                if field.type != EditorFloat.type {
+                                    info.method("scroll_bar_field") {
+                                        Some(check) {
+                                            if not check.call(view, field.name) { draw_child(field.get(view), canvas) }
+                                        }
+                                        None { draw_child(field.get(view), canvas) }
+                                    }
+                                }
                             }
                             None {}
                         }
@@ -218,6 +289,14 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
                     _ {}
                 }
             }
+            info.method("draw_scroll_bars") {
+                Some(draw) draw.call(view, canvas)
+                None {}
+            }
+            info.method("transform_canvas") {
+                Some(_) canvas.restore()
+                None {}
+            }
             if canvas.debug_frames {
                 canvas.translate(0, 0)
                 canvas.shape(w, h, Corners {}, 2, color(0, 1, 1))
@@ -233,24 +312,39 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) {
     }
 }
 
-draw_child(view: T, canvas: Canvas) {
+draw_child(view: T, canvas: Canvas) -> Void {
     box = view.bounds
     if view.hidden or box.width <= 0 or box.height <= 0 {
         return
     }
-    if view.shadow.tint.alpha > 0 and view.opacity > 0 {
+    if view.shadow.tint.alpha > 0 and view.opacity > 0 and not view.clips_shadow {
         canvas.translate(box.left, box.top)
         canvas.shadow(box.width, box.height, view.radius, view.shadow, view.opacity)
         canvas.restore()
     }
-    if view.clips and view.radius <= 0 {
+    if (view.clips or T.type == CodeEditor.type) and view.radius <= 0 {
         canvas.clip(box.left, box.top, box.width, box.height)
     }
     else {
         canvas.translate(box.left, box.top)
     }
+    cover = canvas.text_cover
+    if T.type == ContextMenu.type or T.type == TableView.type or T.type == DiffPanel.type or T.type == CodeEditor.type {
+        canvas.text_cover = Frame {}
+    } else if cover.width > 0 {
+        canvas.text_cover.left = cover.left - box.left
+        canvas.text_cover.top = cover.top - box.top
+    }
     draw_view(view, canvas, box.width, box.height)
+    canvas.text_cover = cover
     canvas.restore()
+    if T.type == CodeEditor.type {
+        if not view.floating.hidden {
+            canvas.translate(box.left, box.top)
+            draw_child(view.floating, canvas)
+            canvas.restore()
+        }
+    }
 }
 
 redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {

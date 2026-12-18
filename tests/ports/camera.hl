@@ -1,0 +1,91 @@
+FakeCamera {
+    devices: [Text] = []
+    feed: Heap<ui.CameraFrame> = Heap.new(ui.CameraFrame {})
+}
+
+FakeCamera {
+    install { devices = ["fake"] }
+
+    open(name: Text) -> Result<ui.Camera> {
+        if not devices.contains(name) { return Err("unknown camera") }
+        Ok(ui.Camera { latest: feed.weak })
+    }
+
+    show(colors: [ui.Rgb]) -> Result {
+        pixels: [U8] = []
+        for y = 0..48 {
+            for x = 0..64 {
+                tint = colors[(y / 24) * 2 + x / 32]
+                pixels.append(tint.red)
+                pixels.append(tint.green)
+                pixels.append(tint.blue)
+                pixels.append(255)
+            }
+        }
+        source = ui.Camera { latest: feed.weak }
+        source.publish(pixels, 64, 48)
+    }
+
+    remove {
+        devices = []
+        feed = Heap.new(ui.CameraFrame {})
+    }
+}
+
+CameraPage: ui.View {
+    title: ui.Label
+    preview: ui.CameraView
+    status: ui.Label
+}
+
+CameraPage {
+    setup {
+        title.style = ui.Typography {}
+        title.size = 32
+        title.set_text("camera view of a fake camera")
+        title.place.frame(20, 20, 560, 40)
+        preview.set_color(ui.color(30.0 / 255, 30.0 / 255, 30.0 / 255))
+        preview.place.frame(140, 100, 320, 240)
+        status.style = ui.Typography {}
+        status.size = 32
+        status.set_text("no camera")
+        status.place.frame(20, 380, 560, 40)
+    }
+}
+
+test camera_view_test {
+    red = ui.rgb(220, 40, 40)
+    green = ui.rgb(40, 180, 60)
+    blue = ui.rgb(40, 70, 220)
+    yellow = ui.rgb(240, 210, 40)
+    source = FakeCamera {}
+    source.install()
+    source.show([red green blue yellow])?
+    scene = ui.new_test<CameraPage>("camera_view_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(not source.devices.is_empty)
+    name = source.devices[0].clone()
+    camera = source.open(name)?
+    scene.root.preview.set_camera(Some(camera.clone()))
+    scene.root.status.set_text("frame 1: red, green, blue, yellow")
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.preview.shown_frame == 1)
+    scene.check_pixels(embed_text("probes/camera-first.txt"))?
+    source.show([yellow blue green red])?
+    scene.root.status.set_text("frame 2: yellow, blue, green, red")
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.preview.shown_frame == 2)
+    scene.check_pixels(embed_text("probes/camera-second.txt"))?
+    photo = camera.take_photo(ui.PhotoFormat.Jpeg)?
+    expect(photo.format == ui.PhotoFormat.Jpeg)
+    expect(photo.width == 64 and photo.height == 48)
+    expect(photo.bytes[0] == 255 and photo.bytes[1] == 216)
+    decoded = ui.image(photo.bytes)?
+    expect(decoded.width == 64 and decoded.height == 48)
+    scene.root.status.set_text("photo: {photo.width} by {photo.height}, {photo.bytes.count} bytes of JPEG")
+    scene.capture?
+    scene.root.preview.set_camera(None)
+    source.remove()
+}

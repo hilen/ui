@@ -1,0 +1,74 @@
+import std.math
+
+EditorIcon {
+    line: I64
+    image: Image
+    tint: ThemeColor
+    title: Text
+}
+
+CodeEditor {
+    icon_side = round(size * 8 / 7)
+
+    icon_title(index: I64) -> Text {
+        for item in icons {
+            if item.line == index { return item.title.clone() }
+        }
+        ""
+    }
+
+    icon_point(index: I64) -> Point? {
+        for i = 0..icons.count {
+            if icons[i].line == index and i < tools.count and not tools[i].hidden {
+                return Some(Point { x: tools[i].bounds.center_x y: tools[i].bounds.center_y })
+            }
+        }
+        None
+    }
+
+    layout_icons(gutter: F64) {
+        while tools.count > icons.count { tools.remove(tools.count - 1) }
+        for i = 0..icons.count {
+            if i == tools.count {
+                button = ToolButton { label: Label {} icon: ImageView {} }
+                button.fills_width = true
+                button.centered = true
+                button.radius = 4
+                button.hover_color = palette[15]
+                button.pressed_color = palette[16]
+                tools.append(button)
+            }
+            index = icons[i].line
+            tools[i].hidden = index < first or index >= first + rows.count
+            tools[i].set_dark(dark_theme)
+            tools[i].set_tooltip(icons[i].title.clone())
+            tools[i].icon_size = icon_side
+            tools[i].symbol = Some(icons[i].image.clone())
+            tools[i].tint = icons[i].tint
+            tools[i].pressed = pressed_icon == i
+            y = line_y(index)
+            tools[i].bounds = rect(gutter - icon_side - 8, y, icon_side + 8, pitch)
+        }
+    }
+
+    icon_gesture(action: PointerAction, point: Point) -> Bool {
+        if action == PointerAction.Began {
+            pressed_icon = -1
+            for i = 0..tools.count {
+                if not tools[i].hidden and tools[i].bounds.contains(point.x, point.y) {
+                    pressed_icon = i
+                    return true
+                }
+            }
+        }
+        if pressed_icon < 0 { return false }
+        if action == PointerAction.Ended {
+            index = pressed_icon
+            pressed_icon = -1
+            if index < tools.count and tools[index].bounds.contains(point.x, point.y) {
+                for notify in icon_events { notify(icons[index].line); }
+            }
+        }
+        true
+    }
+}

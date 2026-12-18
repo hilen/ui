@@ -1,0 +1,9 @@
+ /* The sum of 2 numbers.
+    let total = a + b; is the whole body.
+    It never fails. */
+-fn sum(a: u32) -> u32 {
+-    a + 1 // adds one
++fn sum(a: u32, b: u32) -> u32 {
++    println!("{a} + {b}");
++    a + b // adds both
+ }

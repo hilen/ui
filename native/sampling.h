@@ -10,6 +10,7 @@ typedef struct Raster {
 
 typedef struct {
     atomic_uint refs;
+    int64_t drawn_at;
     void *tree;
     uint32_t width, height;
     Raster *rasters;
@@ -45,7 +46,7 @@ static CGContextRef half_size(CGContextRef source) {
     return dest;
 }
 
-static Texture *texture_new(CGImageRef image) {
+static Texture *texture_from_image(CGImageRef image, bool mipmaps) {
     if (!image) return NULL;
     Texture *texture = calloc(1, sizeof(Texture));
     if (!texture) {
@@ -54,6 +55,7 @@ static Texture *texture_new(CGImageRef image) {
     }
     texture->refs = 1;
     texture->levels[texture->count++] = image;
+    if (!mipmaps) return texture;
     size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
     CGContextRef layer = rgba_bitmap(w, h);
     if (!layer) return texture;
@@ -72,6 +74,8 @@ static Texture *texture_new(CGImageRef image) {
     CGContextRelease(layer);
     return texture;
 }
+
+static Texture *texture_new(CGImageRef image) { return texture_from_image(image, true); }
 
 static CGImageRef sampled(Texture *texture, double w, double h, bool nearest) {
     CGImageRef base = texture->levels[0];
@@ -96,17 +100,17 @@ static CGImageRef sampled(Texture *texture, double w, double h, bool nearest) {
     return result;
 }
 
-static void blend_sample(CGContextRef layer, double u, double v, double weight, double *out) {
+static void blend_sample(CGContextRef layer, double u, double v, double weight, double *out, bool repeat) {
     int w = CGBitmapContextGetWidth(layer), h = CGBitmapContextGetHeight(layer);
-    double x = fmax(0, fmin(w - 1, u * w - 0.5));
-    double y = fmax(0, fmin(h - 1, v * h - 0.5));
+    double x = repeat ? (u - floor(u)) * w - 0.5 : fmax(0, fmin(w - 1, u * w - 0.5));
+    double y = repeat ? (v - floor(v)) * h - 0.5 : fmax(0, fmin(h - 1, v * h - 0.5));
     size_t stride = CGBitmapContextGetBytesPerRow(layer);
     uint8_t *pixels = CGBitmapContextGetData(layer);
     for (int dy = 0; dy <= 1; dy++) {
         for (int dx = 0; dx <= 1; dx++) {
-            int px = (int)x + dx, py = (int)y + dy;
-            if (px >= w || py >= h) continue;
-            const uint8_t *p = pixels + py * stride + px * 4;
+            int px = (int)floor(x) + dx, py = (int)floor(y) + dy;
+            if (!repeat && (px >= w || py >= h)) continue;
+            const uint8_t *p = pixels + ((py + h) % h) * stride + ((px + w) % w) * 4;
             double part = weight * (1 - fabs(y - py)) * (1 - fabs(x - px));
             if (p[3] == 0) continue;
             for (int i = 0; i < 3; i++) out[i] += part * fmin(255, p[i] * 255.0 / p[3]);
@@ -122,9 +126,9 @@ static CGContextRef unpack_level(CGImageRef image) {
     return layer;
 }
 
-static void fractional_image(CGContextRef canvas, Texture *texture, CGRect box, bool flip_x, bool flip_y) {
+static void fractional_image(CGContextRef canvas, Texture *texture, CGRect box, bool flip_x, bool flip_y, bool repeat) {
     CGRect clip = CGContextConvertRectToDeviceSpace(canvas, CGContextGetClipBoundingBox(canvas));
-    CGRect area = CGRectIntegral(CGRectIntersection(box, clip));
+    CGRect area = CGRectIntegral(repeat ? clip : CGRectIntersection(box, clip));
     if (CGRectIsEmpty(area)) return;
     CGImageRef base = texture->levels[0];
     double ratio = fmax(CGImageGetWidth(base) / box.size.width, CGImageGetHeight(base) / box.size.height);
@@ -143,8 +147,8 @@ static void fractional_image(CGContextRef canvas, Texture *texture, CGRect box, 
                 double u = (area.origin.x - box.origin.x + x + 0.5) / box.size.width;
                 if (flip_x) u = 1 - u;
                 double color[4] = {0};
-                blend_sample(low, u, v, 1 - mix, color);
-                if (high) blend_sample(high, u, v, mix, color);
+                blend_sample(low, u, v, 1 - mix, color, repeat);
+                if (high) blend_sample(high, u, v, mix, color, repeat);
                 for (int i = 0; i < 3; i++) pixels[y * stride + 4 * x + i] = lround(color[i] * color[3] / 255);
                 pixels[y * stride + 4 * x + 3] = lround(color[3]);
             }
@@ -152,7 +156,7 @@ static void fractional_image(CGContextRef canvas, Texture *texture, CGRect box, 
         CGImageRef frame = CGBitmapContextCreateImage(dest);
         if (frame) {
             CGContextSaveGState(canvas);
-            CGContextClipToRect(canvas, CGContextConvertRectToUserSpace(canvas, box));
+            if (!repeat) CGContextClipToRect(canvas, CGContextConvertRectToUserSpace(canvas, box));
             CGRect dst = CGContextConvertRectToUserSpace(canvas, area);
             CGContextTranslateCTM(canvas, dst.origin.x, CGRectGetMaxY(dst));
             CGContextScaleCTM(canvas, 1, -1);

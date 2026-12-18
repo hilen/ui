@@ -1,0 +1,192 @@
+import std.math
+import std.thread
+
+PiecesPage: ui.View {
+    title: ui.Label
+    list: ui.Label
+    video: ui.VideoView
+    status: ui.Label
+    states: [ui.VideoState] = []
+}
+
+movie_note(label: ui.Label, y: F64, text: Text) {
+    label.place.frame(20, y, 560, 30)
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    label.size = 18
+    label.set_text(text)
+}
+
+PiecesPage {
+    setup {
+        movie_note(title, 50, "a list of pieces plays as 1 video")
+        movie_note(list, 80, "ramp 10 to 15, ramp 50 to 55, blue for 0.5 s, ramp 30 to 35")
+        movie_note(status, 320, "the first frame, ramp 10")
+        video.place.frame(20, 120, 320, 180)
+        video.image_mode = ui.ImageMode.Fill
+    }
+
+    update {
+        while true {
+            video.changes.try_receive {
+                Some(event) { states.append(event) }
+                None { break }
+            }
+        }
+    }
+}
+
+ramp_piece(clip: ui.VideoClip, first: I64, end: I64) -> ui.VideoPiece {
+    ui.VideoPiece { clip: clip.clone() start: F64(first) / 30 end: F64(end) / 30 }
+}
+
+shown_movie_frame(scene: T) -> Result<I64> {
+    canvas = scene.render?
+    pixel = canvas.pixel(180, 210)?
+    r = I64(pixel.red)
+    g = I64(pixel.green)
+    b = I64(pixel.blue)
+    if abs(r - 52) <= 3 and abs(g - 151) <= 3 and abs(b - 219) <= 3 { return Ok(-1) }
+    if abs(r - g) > 3 or abs(g - b) > 3 { return Err("unexpected pixel {r} {g} {b}") }
+    luma = (g * 219 + 127) / 255
+    Ok((luma + 1) / 3)
+}
+
+check_cut(scene: T, title: Text, wanted: I64) -> Result {
+    scene.root.status.set_text(title)
+    frame = shown_movie_frame(scene)?
+    if frame != wanted { return Err("expected frame {wanted}, got {frame}") }
+    Ok
+}
+
+test video_pieces {
+    scene = ui.new_test<PiecesPage>("video_pieces", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    ramp = ui.open_video("tests/ports/video/ramp_silent.mp4")?
+    colors = ui.open_video("tests/ports/video/colors.mp4")?
+    blue = ui.VideoPiece { clip: colors start: 2 end: 2.5 }
+    scene.root.video.set_pieces([ramp_piece(ramp, 10, 16) ramp_piece(ramp, 50, 56) blue.clone() ramp_piece(ramp, 30, 36)])?
+    scene.clock.enter_stepped()
+    scene.step_frames(1)?
+    expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 1.1) < 0.001)
+    check_cut(scene, "the first frame, ramp 10", 10)?
+    scene.check_pixels(embed_text("probes/video_pieces-first_frame.txt"))?
+    finished = scene.root.video.finishes.clone()
+    scene.root.video.seek_to(0.25 / 30)
+    scene.root.video.play()
+    frames: [I64] = [10 11 12 13 14 15 50 51 52 53 54 55]
+    for step = 1..23 {
+        scene.step_frames(1)?
+        expect(shown_movie_frame(scene)? == frames[(step + 1) / 2])
+        if step == 10 {
+            check_cut(scene, "the last frame before the cut, ramp 15", 15)?
+            scene.check_pixels(embed_text("probes/video_pieces-before_the_cut.txt"))?
+        }
+        if step == 11 {
+            check_cut(scene, "the first frame after the cut, ramp 50", 50)?
+            scene.check_pixels(embed_text("probes/video_pieces-after_the_cut.txt"))?
+        }
+    }
+    scene.step_frames(1)?
+    check_cut(scene, "the piece of the other file, blue", -1)?
+    scene.check_pixels(embed_text("probes/video_pieces-other_file.txt"))?
+    scene.step_frames(29)?
+    check_cut(scene, "the last step of the blue piece", -1)?
+    for step = 0..12 {
+        scene.step_frames(1)?
+        expect(shown_movie_frame(scene)? == 30 + step / 2)
+        if step == 0 {
+            check_cut(scene, "back in the first file, ramp 30", 30)?
+            scene.check_pixels(embed_text("probes/video_pieces-back_in_the_first_file.txt"))?
+        }
+    }
+    expect(not finished.try_receive.value_or(false))
+    scene.step_frames(6)?
+    expect(finished.try_receive.value_or(false))
+    expect(scene.root.video.state == ui.VideoState.Finished)
+    scene.root.video.seek_to(8.0 / 30)
+    scene.step_frames(1)?
+    check_cut(scene, "a seek to 8 frames into the list, ramp 52", 52)?
+    scene.check_pixels(embed_text("probes/video_pieces-sought.txt"))?
+    expect(abs(scene.root.video.position - 8.0 / 30) < 0.001)
+    scene.root.video.seek_to(0.2)
+    scene.step_frames(1)?
+    check_cut(scene, "a seek to the cut, ramp 50", 50)?
+    scene.root.video.seek_to(8.0 / 30)
+    scene.step_frames(1)?
+    states = scene.root.states.count
+    scene.root.list.set_text("ramp 50 to 55, ramp 10 to 15, blue for 0.5 s")
+    scene.root.video.set_pieces([ramp_piece(ramp, 50, 56) ramp_piece(ramp, 10, 16) blue])?
+    scene.step_frames(1)?
+    check_cut(scene, "the list reordered at the same position, ramp 12", 12)?
+    scene.check_pixels(embed_text("probes/video_pieces-reordered.txt"))?
+    expect(abs(scene.root.video.position - 8.0 / 30) < 0.001)
+    expect(abs(scene.root.video.duration - 0.9) < 0.001)
+    scene.root.list.set_text("ramp 52 to 55, ramp 10 to 15")
+    scene.root.video.set_pieces([ramp_piece(ramp, 52, 56) ramp_piece(ramp, 10, 16)])?
+    scene.step_frames(1)?
+    check_cut(scene, "the list trimmed at the same position, ramp 14", 14)?
+    scene.check_pixels(embed_text("probes/video_pieces-trimmed.txt"))?
+    expect(scene.root.states.count == states)
+    scene.root.video.seek_to(8.0 / 30 + 0.25 / 30)
+    scene.root.video.play()
+    scene.step_frames(1)?
+    check_cut(scene, "playing on in the new list, ramp 15", 15)?
+    scene.step_frames(5)?
+    expect(finished.try_receive.value_or(false))
+    scene.root.video.set_pieces([])?
+    expect(scene.root.video.state == ui.VideoState.Empty)
+    scene.clock.exit_stepped()
+}
+
+wait_piece(scene: T, target: F64, finish: Bool) -> Result {
+    start = ui.monotonic
+    while true {
+        if ui.monotonic - start > 10 { return Err("timed out waiting for playback") }
+        if not scene.root.video.error.is_empty { return Err(scene.root.video.error.clone()) }
+        if finish and scene.root.video.finishes.try_receive.value_or(false) { break }
+        if not finish and scene.root.video.position > target { break }
+        sleep(0.01).join
+        scene.next_frame?
+        state = scene.root.video.state
+        if state == ui.VideoState.Playing { scene.root.status.set_text("state: Playing") }
+        if state == ui.VideoState.Finished { scene.root.status.set_text("state: Finished") }
+    }
+    Ok
+}
+
+test video_pieces_sound {
+    scene = ui.new_test<PiecesPage>("video_pieces_sound", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("a list of pieces with sound, muted")
+    scene.root.list.set_text("ramp 0 to 14, ramp 40 to 54, silent green, ramp 15 to 29")
+    scene.root.status.set_text("state: none yet")
+    ramp = ui.open_video("tests/ports/video/ramp.mp4")?
+    colors = ui.open_video("tests/ports/video/colors.mp4")?
+    expect(ramp.audio_frames > 0 and colors.audio_frames == 0)
+    green = ui.VideoPiece { clip: colors start: 1 end: 1.5 }
+    scene.root.video.sound_enabled = true
+    scene.root.video.volume = 0
+    scene.root.video.set_pieces([ramp_piece(ramp, 0, 15) ramp_piece(ramp, 40, 55) green ramp_piece(ramp, 15, 30)])?
+    scene.next_frame?
+    expect(scene.root.video.state == ui.VideoState.Paused)
+    expect(abs(scene.root.video.duration - 2) < 0.001)
+    started = ui.monotonic
+    scene.root.video.play()
+    wait_piece(scene, 0.6, false)?
+    expect(scene.root.video.state == ui.VideoState.Playing)
+    scene.capture?
+    wait_piece(scene, 0, true)?
+    took = ui.monotonic - started
+    expect(took >= 1.8 and took < 4)
+    expect(abs(scene.root.video.position - 2) < 0.05)
+    scene.capture?
+    scene.root.video.play()
+    wait_piece(scene, 0.1, false)?
+    expect(scene.root.video.position < 1)
+    scene.root.video.seek_to(1.6)
+    sought = ui.monotonic
+    wait_piece(scene, 0, true)?
+    last = ui.monotonic - sought
+    expect(last >= 0.3 and last < 2.5)
+    scene.capture?
+}

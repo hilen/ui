@@ -1,0 +1,174 @@
+TreeExample: ui.View {
+    tree: ui.TreeTable
+    status: ui.Label
+    events: Text = ""
+    taps: Text = ""
+    loading: Bool = false
+}
+
+tree_row(level: I64, key: I64, title: Text, shade: F64, pending: Bool) -> ui.TreeRow {
+    ui.TreeRow {
+        level: level key: key pending: pending
+        cell: ui.TableRow { height: 40 size: 32 title: title background: ui.color(shade, shade, 1) }
+    }
+}
+
+TreeExample {
+    setup {
+        set_color(ui.color(0.2, 0.2, 0.25))
+        tree.place.frame(0, 0, 400, 520)
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.size = 16
+        status.set_color(ui.color(0.95, 0.9, 0.7))
+        status.place.frame(0, 530, 600, 70)
+        status.set_text("no row selected")
+    }
+
+    names -> Text {
+        list: [Text] = []
+        for i in tree.shown {
+            list.append(tree.rows[i].cell.title.clone())
+        }
+        list.join("|")
+    }
+
+    update {
+        while true {
+            tree.folded.try_receive {
+                Some(change) {
+                    events += "{change.key}:{change.closed}|"
+                    if loading {
+                        for row in tree.rows {
+                            if row.key == change.key {
+                                verb = if change.closed {
+                                    "folded"
+                                } else {
+                                    "asked to open"
+                                }
+                                status.set_text("{verb} {row.cell.title}")
+                            }
+                        }
+                    }
+                }
+                None { break }
+            }
+        }
+        while true {
+            tree.selected.try_receive {
+                Some(index) {
+                    title = tree.rows[index].cell.title.clone()
+                    taps += "|{title}|"
+                    status.set_text("selected {title}")
+                }
+                None { break }
+            }
+        }
+    }
+}
+
+tap_arrow(scene: T, line: I64, level: I64) -> Result {
+    x = level * 20 + 14
+    y = line * 40 + 20
+    scene.inject_touches("{x} {y} b\n{x} {y} e")?
+    scene.next_frame
+}
+
+test tree_table_folds {
+    scene = ui.new_test<TreeExample>("tree_table_folds", 600, 600, 1)?
+    scene.root.tree.rows = [
+        tree_row(0, 1, "epic A", 0.95, false)
+        tree_row(1, 2, "task A1", 0.85, false)
+        tree_row(2, 3, "subtask A1a", 0.75, false)
+        tree_row(2, 4, "subtask A1b", 0.75, false)
+        tree_row(1, 5, "task A2", 0.85, false)
+        tree_row(0, 6, "epic B", 0.95, false)
+        tree_row(1, 7, "task B1", 0.85, false)
+        tree_row(0, 8, "epic C", 0.95, false)
+    ]
+    scene.root.tree.reload_data()
+    expect(scene.root.tree.shown.count == 8)
+    scene.check_pixels(embed_text("probes/tree_table_folds-01.txt"))?
+    tap_arrow(scene, 1, 1)?
+    expect(scene.root.names == "epic A|task A1|task A2|epic B|task B1|epic C")
+    tap_arrow(scene, 0, 0)?
+    expect(scene.root.names == "epic A|epic B|task B1|epic C")
+    scene.check_pixels(embed_text("probes/tree_table_folds-02.txt"))?
+    tap_arrow(scene, 0, 0)?
+    expect(scene.root.names == "epic A|task A1|task A2|epic B|task B1|epic C")
+    expect(scene.root.events == "2:true|1:true|1:false|")
+    scene.root.tree.rows.insert(7, tree_row(2, 9, "subtask B1a", 0.75, false))
+    scene.root.tree.reload_data()
+    expect(scene.root.names == "epic A|task A1|task A2|epic B|task B1|subtask B1a|epic C")
+    scene.check_pixels(embed_text("probes/tree_table_folds-03.txt"))?
+    scene.inject_touches("200 260 b\n200 260 e")?
+    expect(scene.root.tree.selected.try_receive.value_or(-1) == 8)
+    expect(scene.root.tree.selected.try_receive.value_or(-1) == -1)
+    scene.root.status.set_text("selected epic C")
+    scene.capture?
+}
+
+test tree_table_loads {
+    scene = ui.new_test<TreeExample>("tree_table_loads", 600, 600, 1)?
+    scene.root.loading = true
+    scene.root.status.set_text("no row tapped")
+    scene.root.tree.rows = [
+        tree_row(0, 1, "folder A, loads 2 rows", 0.95, true)
+        tree_row(0, 2, "folder B", 0.95, false)
+        tree_row(1, 3, "row B1", 0.8, false)
+        tree_row(0, 4, "folder C, loads no rows", 0.95, true)
+        tree_row(0, 5, "row D", 0.95, false)
+    ]
+    scene.root.tree.reload_data()
+    expect(scene.root.tree.shown.count == 5)
+    scene.check_pixels(embed_text("probes/tree_table_loads-01.txt"))?
+    tap_arrow(scene, 0, 0)?
+    expect(scene.root.events == "1:false|" and scene.root.tree.shown.count == 5)
+    scene.root.tree.rows[0].pending = false
+    scene.root.tree.rows.insert(1, tree_row(1, 6, "row A1", 0.8, false))
+    scene.root.tree.rows.insert(2, tree_row(1, 7, "row A2", 0.8, false))
+    scene.root.tree.reload_data()
+    expect(scene.root.names == "folder A, loads 2 rows|row A1|row A2|folder B|row B1|folder C, loads no rows|row D")
+    scene.check_pixels(embed_text("probes/tree_table_loads-02.txt"))?
+    tap_arrow(scene, 0, 0)?
+    expect(scene.root.names == "folder A, loads 2 rows|folder B|row B1|folder C, loads no rows|row D")
+    tap_arrow(scene, 3, 0)?
+    scene.root.tree.rows[5].pending = false
+    scene.root.tree.reload_data()
+    expect(scene.root.events == "1:false|1:true|4:false|")
+    scene.check_pixels(embed_text("probes/tree_table_loads-03.txt"))?
+    expect(scene.root.tree.arrows.count == 2)
+}
+
+test tree_table_test {
+    scene = ui.new_test<TreeExample>("tree_table_test", 600, 600, 1)?
+    scene.root.set_color(ui.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
+    scene.root.status.hidden = true
+    scene.root.tree.place.frame(0, 0, 400, 400)
+    scene.root.tree.indent = 28
+    scene.root.tree.toggle_row = true
+    scene.root.tree.rows = [
+        tree_row(0, 1, "Root", 1, false)
+        tree_row(1, 2, "food", 1, false)
+        tree_row(2, 3, "pizza", 1, false)
+        tree_row(2, 4, "borgor", 1, false)
+        tree_row(2, 5, "ojje", 1, false)
+        tree_row(1, 6, "dogs", 1, false)
+        tree_row(2, 7, "barker", 1, false)
+        tree_row(2, 8, "woofer", 1, false)
+    ]
+    scene.root.tree.closed = [1 2 6]
+    scene.root.tree.reload_data()
+    scene.inject_touches(embed_text("touches/tree_table_test-01.txt"))?
+    expect(scene.root.tree.shown.count == 3)
+    scene.capture?
+    for event in ui.read_touches(embed_text("touches/tree_table_test-02.txt"))? {
+        scene.next_frame?
+        scene.inject([event.clone()])?
+        scene.next_frame?
+    }
+    expect(scene.root.tree.shown.count == 8)
+    scene.capture?
+    scene.inject_touches(embed_text("touches/tree_table_test-03.txt"))?
+    scene.next_frame?
+    expect(scene.root.taps == "|pizza||borgor||ojje||barker||woofer|")
+}

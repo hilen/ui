@@ -1,0 +1,56 @@
+import std.math
+
+ImageViewerTest: ui.View {
+    status: ui.Label
+    viewer: ui.ImageViewer
+    closed: I64 = 0
+}
+
+ImageViewerTest {
+    setup {
+        status.set_text("the page under the viewer")
+        status.style = ui.Typography {}
+        status.size = 20
+        status.place.frame(0, 556, 600, 44)
+    }
+
+    open(at: I64) -> Result {
+        wide = ui.image(quarters_png?)?
+        small = ui.image(quarter_image(100, 100)?)?
+        viewer.show([wide small], at)
+    }
+
+    count_closed -> I64 {
+        while viewer.closed.try_receive.value_or(false) { closed++ }
+        closed
+    }
+}
+
+test image_viewer_test {
+    scene = ui.new_test<ImageViewerTest>("image_viewer_test", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.open(0)?
+    scene.check_pixels(embed_text("probes/image_viewer_test-01.txt"))?
+    scene.inject_touches("150 200 b\n150 200 e\n150 200 b\n150 200 e")?
+    expect(abs(scene.root.viewer.page.zoom - 2.5) < 0.01)
+    scene.check_pixels(embed_text("probes/image_viewer_test-02.txt"))?
+    scene.inject_touches("300 300 b\n200 300 m\n100 300 m\n20 300 e")?
+    expect(scene.root.count_closed == 0)
+    scene.capture?
+    scene.inject_touches("300 300 b\n300 300 e\n300 300 b\n300 300 e")?
+    expect(abs(scene.root.viewer.page.zoom - 1) < 0.01)
+    scene.inject_key("ArrowRight")
+    expect(scene.root.viewer.index == 1)
+    scene.check_pixels(embed_text("probes/image_viewer_test-03.txt"))?
+    scene.inject_touches("300 300 b\n300 300 e")?
+    expect(scene.root.count_closed == 0)
+    scene.inject_touches("100 500 b\n100 500 e")?
+    expect(scene.root.count_closed == 1)
+    scene.root.open(1)?
+    scene.inject_touches("566 34 b\n566 34 e")?
+    expect(scene.root.count_closed == 2)
+    scene.root.open(0)?
+    scene.inject_key("Escape")
+    expect(scene.root.count_closed == 3)
+}

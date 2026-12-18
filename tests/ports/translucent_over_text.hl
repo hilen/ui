@@ -9,6 +9,9 @@ TranslucentOverText: ui.View {
 
 TranslucentOverText {
     setup {
+        open.style.alignment = ui.TextAlignment.Center
+        covered.style.alignment = ui.TextAlignment.Center
+        caption.style.alignment = ui.TextAlignment.Center
         open.set_text("open")
         open.set_color(ui.color(1, 0, 0))
         open.set_text_color(ui.rgb(255, 255, 255))

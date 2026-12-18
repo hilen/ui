@@ -1,0 +1,186 @@
+import std.math
+import std.text
+
+EditorBand {
+    start: I64
+    end: I64
+    tint: ThemeColor
+}
+
+MarkKind {
+    Error
+    Warning
+    Note
+}
+
+EditorMark {
+    line: I64
+    message: Text
+    kind: MarkKind
+    rows: I64 = 1
+    indent: I64 = 0
+    wrapped: Text = ""
+}
+
+CodeEditor {
+    set_ground(first_line: I64, limit: I64, tint: ThemeColor) {
+        bands.append(EditorBand { start: first_line end: limit tint: tint })
+    }
+
+    clear_grounds { bands = [] }
+
+    set_highlight(first_line: I64, limit: I64) {
+        lit_from = first_line
+        lit_to = limit
+    }
+
+    set_mark(index: I64, kind: MarkKind, message: Text) {
+        for i = 0..marks.count {
+            if marks[i].line == index {
+                marks.remove(i)
+                break
+            }
+        }
+        if not message.is_empty { marks.append(EditorMark { line: index kind: kind message: message }) }
+    }
+
+    mark(index: I64) -> Text {
+        for entry in marks {
+            if entry.line == index { return entry.message.clone() }
+        }
+        ""
+    }
+
+    layout_marks {
+        room = I64(max(0.0, floor((bounds.width - 12 - start_x) / cell)))
+        for i = 0..marks.count {
+            index = marks[i].line
+            code = buffer.info(16, index)
+            for item in inlays {
+                if item.line == index { code += item.value.size }
+            }
+            space = max(1, room - code - 3)
+            wrapped: Text = hl_editor_wrap(buffer.handle, marks[i].message, space)
+            if wrapped.contains("\n") {
+                indent = buffer.info(17, index)
+                lines: Text = hl_editor_wrap(buffer.handle, marks[i].message, max(20, room - indent))
+                marks[i].wrapped = lines.clone()
+                marks[i].indent = indent
+                marks[i].rows = lines.split("\n").count + 1
+            } else {
+                marks[i].wrapped = wrapped.clone()
+                marks[i].indent = code + 3
+                marks[i].rows = 1
+            }
+        }
+    }
+
+    line_top(index: I64) -> F64 {
+        row = index
+        for entry in marks {
+            if entry.line < index { row += entry.rows - 1 }
+        }
+        F64(row) * pitch
+    }
+
+    line_at(y: F64) -> I64 {
+        if marks.is_empty { return I64(floor(y / pitch)) }
+        low: I64 = 0
+        high = line_count
+        while low < high {
+            mid = (low + high) / 2
+            if line_top(mid) <= y {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        max(0, low - 1)
+    }
+
+    text_at(point: Point) -> CodePos? {
+        pos = position(point)
+        if point.x < start_x or point.y < line_y(pos.line) or point.y >= line_y(pos.line) + pitch { return None }
+        if point.x >= start_x + offset_x + x_for(pos.line, line(pos.line).size) { return None }
+        shown = nearest_byte(shown_line(pos.line), measure.style, widest + 16, size, 0, point.x - start_x - offset_x)
+        if original_byte(pos.line, shown, true) < 0 { return None }
+        Some(pos)
+    }
+
+    show_ground(slot: I64, index: I64, gutter: F64, x: F64, y: F64) {
+        fill = Color {}
+        number = palette[2]
+        if index >= lit_from and index < lit_to {
+            fill = palette[4].resolve(dark_theme)
+        }
+        for band in bands {
+            if index >= band.start and index < band.end {
+                fill = band.tint.resolve(dark_theme)
+                break
+            }
+        }
+        height = pitch
+        messages[slot].hidden = true
+        for i = 0..marks.count {
+            if marks[i].line != index { continue }
+            key: I64 = marks[i].kind {
+                Error 5
+                Warning 7
+                Note 9
+            }
+            number = palette[key]
+            fill = palette[key + 1].resolve(dark_theme)
+            height = pitch * F64(marks[i].rows)
+            label = Label { size: size style: measure.style.clone() }
+            label.style.multiline = true
+            label.style.line_height = pitch
+            label.set_dark(dark_theme)
+            label.set_theme_ink(number)
+            label.set_text(marks[i].wrapped.clone())
+            dy = if marks[i].rows > 1 { pitch } else { 0.0 }
+            w = label.size_for_width(100000).width + label.style.inset
+            label.bounds = rect(x + cell * F64(marks[i].indent) - label.style.inset, y + dy, w, height - dy)
+            messages[slot] = label
+            break
+        }
+        grounds[slot].set_color(fill)
+        grounds[slot].bounds = rect(gutter, y, bounds.width - gutter, height)
+        gutter_patches[slot].hidden = not grounds_in_gutter or fill.alpha == 0
+        gutter_patches[slot].bounds = rect(0, y, gutter, height)
+        gutter_patches[slot].set_color(fill)
+        digits[slot].set_theme_ink(number)
+    }
+}
+
+EditorUnderline {
+    start: I64
+    end: I64
+    tint: ThemeColor
+}
+
+CodeEditor {
+    set_underlines(index: I64, spans: [EditorUnderline]) {
+        while decor.count <= index { decor.append(CodeLineStyle {}) }
+        decor[index].underlines = spans
+    }
+
+    set_backgrounds(index: I64, spans: [TextColor]) {
+        while decor.count <= index { decor.append(CodeLineStyle {}) }
+        decor[index].backgrounds = spans
+    }
+
+    clear_underlines {
+        for i = 0..decor.count { decor[i].underlines = [] }
+    }
+
+    clear_backgrounds {
+        for i = 0..decor.count { decor[i].backgrounds = [] }
+    }
+
+    mark_kind(index: I64) -> MarkKind? {
+        for entry in marks {
+            if entry.line == index { return Some(entry.kind) }
+        }
+        None
+    }
+}

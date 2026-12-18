@@ -1,0 +1,291 @@
+import std.math
+
+TableExample: ui.View {
+    under: ui.Container
+    table: ui.TableView
+    selected: Text = ""
+}
+
+TableExample {
+    setup {
+        under.place.frame(0, 0, 400, 600)
+        table.place.frame(0, 0, 400, 600)
+    }
+
+    table_tapped {
+        i = table.index_at(pointer_position)
+        if i >= 0 {
+            selected = "{selected}|{i}|"
+        }
+    }
+
+    check_selection(expected: Text) {
+        expect(selected == expected)
+        selected = ""
+    }
+}
+
+empty_rows(count: I64) -> [ui.TableRow] {
+    data: [ui.TableRow] = []
+    for i = 0..count {
+        data.append(ui.TableRow { height: 90 })
+    }
+    data
+}
+
+test table_scroll_to_bottom {
+    scene = ui.new_test<TableExample>("table_scroll_to_bottom", 600, 600, 1)?
+    scene.root.table.reload(empty_rows(100))
+    scene.inject_touches(embed_text("touches/table_scroll_to_bottom-01.txt"))?
+    scene.root.check_selection("|0|")
+    scene.root.table.scroll_to_bottom()
+    scene.inject_touches(embed_text("touches/table_scroll_to_bottom-02.txt"))?
+    scene.root.check_selection("|99||93|")
+    scene.root.table.reload(empty_rows(120))
+    scene.root.table.scroll_to_bottom()
+    scene.inject_touches(embed_text("touches/table_scroll_to_bottom-03.txt"))?
+    scene.root.check_selection("|119|")
+}
+
+test table_set_content_offset {
+    scene = ui.new_test<TableExample>("table_set_content_offset", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    data = empty_rows(100)
+    for i = 0..100 {
+        data[i].title = "Row {i}"
+        data[i].size = 32
+        data[i].background = if i % 2 == 0 { ui.hex("#dfe8f0")? } else { ui.hex("#c3d2e0")? }
+    }
+    scene.root.table.reload(data)
+    scene.root.table.set_content_offset(-4500)
+    expect(abs(scene.root.table.offset + 4500) < 0.001)
+    scene.inject_touches(embed_text("touches/table_set_content_offset-01.txt"))?
+    scene.root.check_selection("|50||56|")
+    scene.check_pixels(embed_text("probes/table_set_content_offset-01.txt"))?
+    scene.root.table.set_content_offset(100)
+    expect(abs(scene.root.table.offset) < 0.001)
+    scene.inject_touches(embed_text("touches/table_set_content_offset-02.txt"))?
+    scene.root.check_selection("|0|")
+    scene.check_pixels(embed_text("probes/table_set_content_offset-02.txt"))?
+    scene.root.table.set_content_offset(-1000000)
+    expect(abs(scene.root.table.offset + 8400) < 0.001)
+    scene.inject_touches(embed_text("touches/table_set_content_offset-03.txt"))?
+    scene.root.check_selection("|99|")
+    scene.check_pixels(embed_text("probes/table_set_content_offset-03.txt"))?
+}
+
+test table_spacing_test {
+    scene = ui.new_test<TableExample>("table_spacing_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 64
+    scene.root.under.set_color(ui.color(1, 0, 1))
+    scene.root.table.columns = 2
+    scene.root.table.spacing = 16
+    palette = [ui.color(0, 1, 0) ui.hex("#0000e7")? ui.color(1, 1, 0) ui.color(1, 0, 0)]
+    data = empty_rows(12)
+    for i = 0..12 {
+        data[i].background = palette[i % 4]
+    }
+    scene.root.table.reload(data)
+    scene.check_pixels(embed_text("probes/table_spacing-01.txt"))?
+    scene.inject_touches(embed_text("touches/table_spacing-01.txt"))?
+    scene.root.check_selection("|0||3||0||1||0||2|")
+    scene.root.table.scroll(-1000)
+    scene.check_pixels(embed_text("probes/table_spacing-02.txt"))?
+    scene.inject_touches(embed_text("touches/table_spacing-02.txt"))?
+    scene.root.check_selection("|11|")
+}
+
+test table_margins_test {
+    scene = ui.new_test<TableExample>("table_margins_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 320
+    scene.root.under.set_color(ui.hex("#1b2230")?)
+    scene.root.table.columns = 2
+    scene.root.table.spacing = 16
+    scene.root.table.left_margin = 20
+    scene.root.table.right_margin = 40
+    palette = [ui.hex("#4f8cff")? ui.hex("#3ecf8e")? ui.hex("#f5b942")? ui.hex("#f06b7a")?]
+    data = empty_rows(12)
+    for i = 0..12 {
+        data[i].background = palette[i % 4]
+    }
+    scene.root.table.reload(data)
+    scene.check_pixels(embed_text("probes/table_margins-01.txt"))?
+    scene.inject_touches(embed_text("touches/table_margins-01.txt"))?
+    scene.root.check_selection("|0||1||0||1||2|")
+    scene.root.table.scroll(-1000)
+    scene.check_pixels(embed_text("probes/table_margins-02.txt"))?
+    scene.inject_touches(embed_text("touches/table_margins-02.txt"))?
+    scene.root.check_selection("|11|")
+}
+
+test table_view_resize {
+    scene = ui.new_test<TableExample>("table_view_resize", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.table.place.frame(20, 20, 200, 200)
+    scene.root.table.reload([ui.TableRow {
+        height: 50 title: "alalalalal" size: 32 background: ui.color(0, 1, 0)
+    }])
+    scene.check_pixels(embed_text("probes/table_resize-01.txt"))?
+    for i = 0..5 {
+        scene.root.table.scroll(F64(i))
+    }
+    scene.check_pixels(embed_text("probes/table_resize-02.txt"))?
+    scene.root.table.place.frame(20, 20, 400, 100)
+    scene.check_pixels(embed_text("probes/table_resize-03.txt"))?
+    for i = 0..5 {
+        scene.root.table.scroll(-F64(i))
+    }
+}
+
+member_rows(count: I64) -> Result<[ui.TableRow]> {
+    palette = [ui.hex("#4f8cff")? ui.hex("#3ecf8e")? ui.hex("#f5b942")?]
+    rows: [ui.TableRow] = []
+    for i = 0..count {
+        rows.append(ui.TableRow { height: 60 title: "Member {i + 1}" size: 32 background: palette[i % 3] })
+    }
+    Ok(rows)
+}
+
+test table_emptied {
+    scene = ui.new_test<TableExample>("table_emptied", 400, 400, 1)?
+    scene.root.under.set_color(ui.hex("#1b2230")?)
+    scene.root.under.place.height = 400
+    scene.root.table.place.height = 400
+    scene.root.table.spacing = 10
+    scene.root.table.left_margin = 20
+    scene.root.table.right_margin = 20
+    scene.root.table.reload(member_rows(3)?)
+    scene.next_frame?
+    expect(scene.root.table.visible.count == 3)
+    scene.check_pixels(embed_text("probes/table_emptied-01.txt"))?
+    scene.root.table.reload(member_rows(0)?)
+    scene.next_frame?
+    expect(scene.root.table.visible.count == 0)
+    scene.check_pixels(embed_text("probes/table_emptied-02.txt"))?
+    scene.root.table.reload(member_rows(2)?)
+    scene.next_frame?
+    expect(scene.root.table.visible.count == 2)
+    scene.check_pixels(embed_text("probes/table_emptied-03.txt"))?
+}
+
+sample_height(index: I64) -> F64 = if index % 3 == 2 { 42.0 } else { 30.0 }
+
+sample_top(index: I64) -> F64 {
+    top = 0.0
+    for i = 0..index {
+        top += sample_height(i) + 4
+    }
+    top
+}
+
+test table_variable_heights {
+    scene = ui.new_test<TableExample>("table_variable_heights", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 320
+    scene.root.under.set_color(ui.color(1, 0, 1))
+    scene.root.table.spacing = 4
+    data: [ui.TableRow] = []
+    for i = 0..1000 {
+        tint = if i % 3 == 2 {
+            ui.color(1, 0, 0)
+        } else if i % 2 == 0 {
+            ui.color(0, 1, 0)
+        } else {
+            ui.color(0, 0, 231.0 / 255)
+        }
+        data.append(ui.TableRow { height: sample_height(i) background: tint })
+    }
+    scene.root.table.reload(data)
+    scene.next_frame?
+    for i = 0..scene.root.table.visible.count {
+        index = scene.root.table.indices[i]
+        frame = scene.root.table.visible[i].bounds
+        expect(abs(frame.top - sample_top(index)) < 0.01)
+        expect(abs(frame.height - sample_height(index)) < 0.01)
+    }
+    expect(abs(scene.root.table.extent - (sample_top(1000) - 4)) < 0.01)
+    scene.check_pixels(embed_text("probes/table_variable_heights-01.txt"))?
+    scene.inject_touches(embed_text("touches/table_variable_heights-01.txt"))?
+    scene.root.check_selection("|0||1||2||2||3|")
+    scene.root.table.scroll(-20000)
+    scene.next_frame?
+    offset = scene.root.table.offset
+    expect(scene.root.table.visible.count > 0)
+    for i = 0..scene.root.table.visible.count {
+        index = scene.root.table.indices[i]
+        y = scene.root.table.visible[i].bounds.top
+        expect(abs(y - offset - sample_top(index)) < 0.01)
+        expect(y > -46)
+    }
+    expected: I64 = 0
+    while sample_top(expected) + sample_height(expected) + 2 < 590 - offset {
+        expected++
+    }
+    scene.inject_touches("200 590 b\n200 590 e")?
+    scene.root.check_selection("|{expected}|")
+    scene.root.table.scroll_to_bottom()
+    scene.check_pixels(embed_text("probes/table_variable_heights-02.txt"))?
+    scene.inject_touches("200 595 b\n200 595 e")?
+    scene.root.check_selection("|999|")
+}
+
+JumpTables: ui.View {
+    fixed: ui.TableView
+    variable: ui.TableView
+}
+
+JumpTables {
+    setup {
+        fixed.place.frame(0, 0, 295, 600)
+        variable.place.frame(305, 0, 295, 600)
+    }
+}
+
+jump_to(table: ui.TableView, target: I64, variable: Bool) -> Result {
+    table.spacing = 6
+    table.header_height = 40
+    table.header.set_text(if variable { "variable" } else { "fixed" })
+    table.header.set_color(ui.hex("#39424e")?)
+    table.header.set_text_color(ui.rgb(255, 255, 255))
+    table.header.style.alignment = ui.TextAlignment.Left
+    step: I64 = if target == 30 { 3 } else { 7 }
+    rows: [ui.TableRow] = []
+    for i = 0..100 {
+        height = if variable { 30 + F64(i % step) * 14 } else { 50.0 }
+        tint = if i == target {
+            ui.hex("#f08a24")?
+        } else if i % 2 == 0 {
+            ui.hex("#dfe8f0")?
+        } else {
+            ui.hex("#c3d2e0")?
+        }
+        rows.append(ui.TableRow { height: height title: "Row {i}" background: tint })
+    }
+    table.reload(rows)
+    table.scroll_to_row(target)
+    if target == 97 {
+        expect(table.index_at(ui.Point { x: 10 y: table.bounds.height - 1 }) == 99)
+        expect(abs(table.offset + table.extent - table.bounds.height) < 0.001)
+    } else {
+        expect(table.index_at(ui.Point { x: 10 y: 1 }) == target)
+    }
+    Ok
+}
+
+test table_scroll_to_row {
+    scene = ui.new_test<JumpTables>("table_scroll_to_row", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    jump_to(scene.root.fixed, 30, false)?
+    jump_to(scene.root.variable, 30, true)?
+    scene.check_pixels(embed_text("probes/table_scroll_to_row-01.txt"))?
+    jump_to(scene.root.fixed, 70, false)?
+    jump_to(scene.root.variable, 70, true)?
+    scene.check_pixels(embed_text("probes/table_scroll_to_row-02.txt"))?
+    jump_to(scene.root.fixed, 97, false)?
+    jump_to(scene.root.variable, 97, true)?
+    scene.check_pixels(embed_text("probes/table_scroll_to_row-03.txt"))?
+}

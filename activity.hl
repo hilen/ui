@@ -1,0 +1,69 @@
+import C "hilen_ui" <hilen_ui.h> {
+    hl_screen_acquire -> Bool
+    hl_screen_release()
+    hl_screen_awake -> Bool
+    hl_screen_active(active: Bool)
+}
+
+DisplayRequest {}
+
+DisplayRequest {
+    drop { hl_screen_release() }
+}
+
+keep_awake -> Result<Heap<DisplayRequest>> {
+    if not hl_screen_acquire { return Err("cannot prevent display sleep") }
+    Ok(Heap.new(DisplayRequest {}))
+}
+
+screen_awake -> Bool = hl_screen_awake
+
+ActivityChange {
+    Focused(Bool)
+    Visible(Bool)
+    Resumed(Bool)
+}
+
+AppActivity {
+    orientations: Orientations = Any
+    own_title_bar: Bool = false
+    maximized: Bool = false
+    fullscreen: Bool = false
+    minimized: Bool = false
+    dragging_title: Bool = false
+    focused: Bool = true
+    visible: Bool = true
+    resumed: Bool = true
+    privacy_cover: Bool = false
+    phone: Bool = false
+}
+
+AppActivity {
+    active = focused and visible and resumed
+    covered = privacy_cover and phone and not active
+
+    apply(change: ActivityChange) {
+        change {
+            Focused(value) { focused = value }
+            Visible(value) { visible = value }
+            Resumed(value) { resumed = value }
+        }
+    }
+}
+
+update_activity(view: T, change: ActivityChange) {
+    before = view.activity.active
+    view.activity.apply(change)
+    active = view.activity.active
+    if before == active { return }
+    hl_screen_active(active)
+    T.type {
+        Struct(info) {
+            info.method("activity_changed") {
+                Some(callback) callback.call(view, active)
+                None {}
+            }
+        }
+        _ {}
+    }
+}

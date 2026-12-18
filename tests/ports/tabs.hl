@@ -1,0 +1,232 @@
+import std.math
+
+TabsExample: ui.View {
+    strip: ui.Container
+    label: ui.Label
+    row: ui.TabRow
+    status: ui.Label
+    asks: [Text] = []
+}
+
+TabsExample {
+    setup {
+        set_color(ui.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
+        strip.hidden = true
+        label.hidden = true
+        row.place.frame(20, 20, 560, 40)
+        status.hidden = true
+        status.style = ui.Typography { ink: ui.rgb(28, 28, 30) }
+        status.size = 16
+        status.place.frame(20, 80, 560, 30)
+        status.set_text("asked: nothing")
+    }
+
+    configure(tabs: [ui.RowTab]) {
+        row.set_tabs(tabs)
+        row.set_selected(0)
+    }
+
+    ask(value: Text) {
+        status.set_text("asked: {value}")
+        asks.append(value)
+    }
+
+    strip_pressed { ask("strip") }
+
+    update {
+        while true {
+            row.events.try_receive {
+                Some(event) {
+                    event {
+                        Pick(i) { ask("pick {i}") }
+                        Close(i) { ask("close {i}") }
+                        Restore(i) { ask("restore {i}") }
+                        Add { ask("add") }
+                        Move(first last) { ask("move {first} {last}") }
+                    }
+                }
+                None { break }
+            }
+        }
+    }
+
+    x(index: I64, mark: Bool) -> F64 {
+        cell = row.cells[index].bounds
+        right = if mark {
+            cell.right
+        } else {
+            cell.center_x
+        }
+        round(row.bounds.left + right - 1.5 * row.cells[index].unit)
+    }
+
+    order -> Text {
+        titles: [Text] = []
+        for tab in row.tabs { titles.append(tab.title.clone()) }
+        titles.join("|")
+    }
+}
+
+open_tab(title: Text) -> ui.RowTab = ui.RowTab { title: title }
+closed_tab(title: Text) -> ui.RowTab = ui.RowTab { title: title closed: true }
+
+tab_press(scene: T, x: F64, middle: Bool, expected: Text) -> Result {
+    count = scene.root.asks.count
+    if middle {
+        scene.send_click(x, 40, ui.MouseButton.Middle)?;
+    } else {
+        scene.inject_touches("{x} 40 b\n{x} 40 e")?
+    }
+    scene.next_frame?
+    if expected.is_empty {
+        expect(scene.root.asks.count == count)
+    } else {
+        expect(scene.root.asks.count == count + 1 and scene.root.asks[count] == expected)
+    }
+    Ok
+}
+
+test tab_row_test {
+    scene = ui.new_test<TabsExample>("tab_row_test", 600, 600, 1)?
+    scene.root.status.hidden = false
+    scene.root.configure([open_tab("zsh") open_tab("cargo build") open_tab("vim notes.md") closed_tab("htop")])
+    scene.next_frame?
+    expect(scene.root.row.cells.count == 4 and scene.root.row.cells[3].bounds.width > 0)
+    scene.check_pixels(embed_text("probes/tab_row_test-01.txt"))?
+    x = scene.root.x(2, false)
+    tab_press(scene, x, false, "pick 2")?
+    expect(scene.root.row.picked == 2)
+    scene.check_pixels(embed_text("probes/tab_row_test-02.txt"))?
+    x = scene.root.x(1, true)
+    tab_press(scene, x, false, "close 1")?
+    scene.capture?
+    x = scene.root.x(0, false)
+    tab_press(scene, x, true, "close 0")?
+    scene.capture?
+    x = round(scene.root.row.add.bounds.center_x + 20)
+    tab_press(scene, x, false, "add")?
+    scene.capture?
+    x = scene.root.x(3, false)
+    tab_press(scene, x, false, "restore 3")?
+    scene.capture?
+    tab_press(scene, x, true, "")?
+    expect(scene.root.asks.join("|") == "pick 2|close 1|close 0|add|restore 3")
+    expect(scene.root.row.tabs.count == 4)
+}
+
+test tab_row_full {
+    scene = ui.new_test<TabsExample>("tab_row_full", 600, 600, 1)?
+    scene.root.row.place.width = 420
+    scene.root.configure([open_tab("sh") open_tab("a long title of a tab that does not fit") open_tab("another long title that is long too") closed_tab("htop")])
+    scene.next_frame?
+    expect(scene.root.row.cells.count == 4 and scene.root.row.cells[3].bounds.width > 0)
+    unit = scene.root.row.unit
+    expect(abs(scene.root.row.cells[0].bounds.width - 12 * unit) < 0.5)
+    expect(abs(scene.root.row.cells[1].bounds.width - scene.root.row.cells[2].bounds.width) < 0.5)
+    for i = 1..3 {
+        w = scene.root.row.cells[i].name.bounds.width
+        expect(scene.root.row.cells[i].name.display_text(w).ends_with("…"))
+    }
+    closed = scene.root.row.cells[3].bounds
+    expect(scene.root.row.add.bounds.right <= closed.left)
+    expect(closed.right <= 420.5 and closed.width >= 4 * unit and closed.width <= 10 * unit)
+    scene.check_pixels(embed_text("probes/tab_row_full-01.txt"))?
+}
+
+test tab_row_hover {
+    scene = ui.new_test<TabsExample>("tab_row_hover", 600, 600, 1)?
+    scene.root.configure([open_tab("zsh") open_tab("cargo build") closed_tab("htop")])
+    scene.next_frame?
+    expect(scene.root.row.cells.count == 3 and scene.root.row.cells[2].bounds.width > 0)
+    scene.inject_touches("{scene.root.x(1, false)} 40 m")?
+    expect(scene.root.row.cells[1].hover.inside and not scene.root.row.cells[1].mark.hover.inside)
+    scene.check_pixels(embed_text("probes/tab_row_hover-01.txt"))?
+    scene.inject_touches("{scene.root.x(1, true)} 40 m")?
+    expect(scene.root.row.cells[1].mark.hover.inside)
+    scene.check_pixels(embed_text("probes/tab_row_hover-02.txt"))?
+    scene.inject_touches("{scene.root.x(2, false)} 40 m")?
+    expect(scene.root.row.cells[2].hover.inside)
+    scene.check_pixels(embed_text("probes/tab_row_hover-03.txt"))?
+    scene.inject_touches("{scene.root.x(0, false)} 40 m")?
+    scene.check_pixels(embed_text("probes/tab_row_hover-04.txt"))?
+}
+
+test tab_row_over_strip {
+    scene = ui.new_test<TabsExample>("tab_row_over_strip", 600, 600, 1)?
+    scene.root.strip.hidden = false
+    scene.root.strip.touch_enabled = true
+    scene.root.strip.touch_time = ui.monotonic
+    scene.root.strip.place.frame(20, 20, 560, 40)
+    scene.root.strip.set_color(ui.hex("#c8c8c8")?)
+    scene.root.label.hidden = false
+    scene.root.label.place.frame(460, 20, 120, 40)
+    scene.root.label.style = ui.Typography { ink: ui.rgb(28, 28, 30) }
+    scene.root.label.set_text("strip")
+    scene.root.label.size = 16
+    scene.root.status.hidden = false
+    scene.root.row.place.width = 440
+    scene.root.configure([open_tab("zsh") open_tab("cargo build")])
+    scene.next_frame?
+    expect(scene.root.row.cells.count == 2 and scene.root.row.cells[1].bounds.width > 0)
+    scene.capture?
+    x = round(scene.root.row.add.bounds.center_x + 20)
+    tab_press(scene, x, false, "add")?
+    scene.capture?
+    x = scene.root.x(1, false)
+    tab_press(scene, x, false, "pick 1")?
+    scene.capture?
+    x = round((20 + scene.root.row.add.bounds.right + 460) / 2)
+    tab_press(scene, x, false, "strip")?
+    scene.capture?
+    tab_press(scene, 520, false, "strip")?
+    scene.capture?
+}
+
+test tab_row_drag {
+    scene = ui.new_test<TabsExample>("tab_row_drag", 600, 600, 1)?
+    scene.root.configure([open_tab("one") closed_tab("closed") open_tab("two") open_tab("three")])
+    scene.next_frame?
+    expect(scene.root.row.cells.count == 4 and scene.root.row.cells[3].bounds.width > 0)
+    start = scene.root.x(0, false)
+    two = scene.root.row.cells[2].bounds
+    past = round(20 + two.left + two.width * 0.75)
+    scene.inject_touches("{start} 40 b\n{start + 15} 40 m")?
+    scene.next_frame?
+    expect(scene.root.row.from == 0 and scene.root.row.cells[0].hidden)
+    scene.capture?
+    scene.inject_touches("{past} 40 m")?
+    expect(scene.root.order == "closed|two|one|three")
+    scene.capture?
+    scene.inject_touches("{past} 340 m")?
+    scene.next_frame?
+    expect(scene.root.row.carried.count == 1)
+    picture = scene.root.row.carried[0].bounds
+    expect(picture.top >= 0 and picture.bottom <= scene.root.row.bounds.height + 0.5)
+    expect(scene.root.order == "closed|two|one|three")
+    scene.capture?
+    scene.inject_touches("{past} 340 e")?
+    scene.next_frame?
+    expect(scene.root.asks.join("|") == "move 0 2")
+    expect(scene.root.row.picked == 2 and scene.root.row.from == -1)
+    scene.capture?
+    start = scene.root.x(1, false)
+    two = scene.root.row.cells[2].bounds
+    past = round(20 + two.left + two.width * 0.75)
+    scene.inject_touches("{start} 40 b\n{start + 15} 40 m\n{past} 40 m")?
+    expect(scene.root.order == "closed|one|two|three")
+    scene.inject_key("Escape")
+    scene.inject_touches("{past} 40 e")?
+    scene.next_frame?
+    expect(scene.root.order == "closed|two|one|three")
+    expect(scene.root.asks.count == 1 and scene.root.row.from == -1)
+    scene.capture?
+    mark = scene.root.x(1, true)
+    scene.inject_touches("{mark} 40 b\n{mark + 15} 40 m")?
+    expect(scene.root.row.from == -1)
+    scene.inject_touches("{mark + 15} 40 e")?
+    closed = scene.root.x(0, false)
+    scene.inject_touches("{closed} 40 b\n{closed - 15} 40 m")?
+    expect(scene.root.row.from == -1)
+    scene.inject_touches("{closed - 15} 40 e")?
+    scene.capture?
+}

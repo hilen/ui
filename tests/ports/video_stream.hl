@@ -1,0 +1,270 @@
+import std.math
+import std.thread
+import std.system
+import std.net
+import std.file
+import std.text
+
+StreamFixture {
+    listener: TcpListener
+    file: Text
+    stall: I64
+    gate: Atomic<Bool> = Atomic.new(false)
+    hold: Atomic<Bool> = Atomic.new(false)
+    requests: Channel<Text> = Channel.new
+}
+
+StreamRequest {
+    server: StreamFixture
+    peer: TcpStream
+}
+
+stream_reply(request: StreamRequest) -> Result {
+    server = request.server
+    peer = request.peer
+    crlf = letter(13) + "\n"
+    head = ""
+    while not head.contains(crlf + crlf) {
+        part = peer.read?
+        if part.is_empty { return Err("incomplete video request") }
+        head += part.lowercase
+    }
+    server.requests.send(head.clone())
+    file = read_bytes(server.file)?
+    total = file.count
+    start: I64 = 0
+    for line in head.lines {
+        if line.starts_with("range: bytes=") {
+            start = I64(line.split("=")[1].split("-")[0].number.value_or(0))
+            start = min(total, max(0, start))
+        }
+    }
+    while server.hold.load { sleep(0.005).join }
+    mime = if server.file.ends_with("mp4") { "video/mp4" } else { "video/x-matroska" }
+    peer.write("HTTP/1.1 206 Partial Content{crlf}Content-Type: {mime}{crlf}Accept-Ranges: bytes{crlf}Content-Range: bytes {start}-{total - 1}/{total}{crlf}Content-Length: {total - start}{crlf}Connection: close{crlf}{crlf}")?
+    limit = max(server.stall, start)
+    if start < limit { peer.write_bytes(file.slice(start, limit - 1).clone())? }
+    while not server.gate.load and not server.listener.stopped { sleep(0.005).join }
+    if limit < total { peer.write_bytes(file.slice(limit, total - 1).clone())? }
+    Ok
+}
+
+stream_server(server: StreamFixture) -> Result {
+    jobs: [Thread<Result>] = []
+    while not server.listener.stopped {
+        server.listener.accept_for(15).join {
+            Ok(peer) {
+                job = Thread.spawn(StreamRequest { server: server.clone() peer: peer }, stream_reply)
+                jobs.append(job)
+            }
+            Err(message) {
+                if not server.listener.stopped { return Err(message) }
+            }
+        }
+    }
+    for job in jobs {
+        job.join {
+            Ok {}
+            Err(message) { eprint(message) }
+        }
+    }
+    Ok
+}
+
+StreamPage: ui.View {
+    title: ui.Label
+    video: ui.VideoView
+    status: ui.Label
+    states: [ui.VideoState] = []
+}
+
+StreamPage {
+    configure(text: Text, sound: Bool) {
+        movie_note(title, 40, text)
+        title.size = 24
+        title.place.height = 40
+        movie_note(status, 470, "state: Empty")
+        status.size = 24
+        status.place.height = 40
+        video.place.frame(20, 100, 560, 350)
+        video.image_mode = ui.ImageMode.Fill
+        video.sound_enabled = sound
+        video.volume = 0
+    }
+
+    after_layout {
+        while true {
+            video.changes.try_receive {
+                Some(event) {
+                    states.append(event)
+                    name = event {
+                        Empty "Empty"
+                        Loading "Loading"
+                        Paused "Paused"
+                        Playing "Playing"
+                        Buffering "Buffering"
+                        Finished "Finished"
+                        Failed "Failed"
+                    }
+                    status.set_text("state: {name}")
+                }
+                None { break }
+            }
+        }
+    }
+}
+
+wait_video(scene: T, state: ui.VideoState, min_time: F64, max_time: F64) -> Result {
+    start = ui.monotonic
+    while true {
+        scene.next_frame?
+        if not scene.root.video.error.is_empty { return Err(scene.root.video.error.clone()) }
+        at = scene.root.video.position
+        if scene.root.video.state == state and at >= min_time and at < max_time { break }
+        if ui.monotonic - start > 10 { return Err("timed out at {at}, {scene.root.status.title}") }
+        sleep(0.01).join
+    }
+    Ok
+}
+
+test video_stream {
+    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ports/video/stream.mp4" stall: 53966 }
+    port = server.listener.port?
+    job = Thread.spawn(server.clone(), stream_server)
+    scene = ui.new_test<StreamPage>("video_stream", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure("video over http, the server stalls at 3 s", false)
+    scene.root.video.stream("http://127.0.0.1:{port}/stream.mp4", ["X-Hilen-Token: secret-of-the-test"])?
+    wait_video(scene, ui.VideoState.Paused, 0, 10)?
+    scene.capture?
+    scene.root.video.play()
+    wait_video(scene, ui.VideoState.Buffering, 0, 10)?
+    held = scene.root.video.position
+    expect(held > 1 and held < 3.5)
+    sleep(0.3).join
+    scene.next_frame?
+    expect(abs(scene.root.video.position - held) < 2.220446049250313e-16)
+    expect(scene.root.video.is_playing)
+    scene.capture?
+    server.gate.store(true)
+    wait_video(scene, ui.VideoState.Finished, 0, 10)?
+    scene.capture?
+    expected = [ui.VideoState.Loading ui.VideoState.Paused ui.VideoState.Playing ui.VideoState.Buffering ui.VideoState.Playing ui.VideoState.Finished]
+    expect(scene.root.states.count == expected.count)
+    for i = 0..expected.count { expect(scene.root.states[i] == expected[i]) }
+    scene.root.video.close_stream?
+    server.listener.stop()
+    job.join?
+    count: I64 = 0
+    while true {
+        server.requests.try_receive {
+            Some(head) {
+                count++
+                found = false
+                for line in head.lines {
+                    if line.trim == "x-hilen-token: secret-of-the-test" { found = true }
+                }
+                expect(found)
+            }
+            None { break }
+        }
+    }
+    expect(count > 0)
+}
+
+test video_stalled_seek {
+    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ports/video/stalled.mkv" stall: 61490 }
+    port = server.listener.port?
+    job = Thread.spawn(server.clone(), stream_server)
+    scene = ui.new_test<StreamPage>("video_stalled_seek", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure("a seek while the stream is stalled at 2.5 s", true)
+    scene.root.video.stream("http://127.0.0.1:{port}/stalled.mkv", [])?
+    wait_video(scene, ui.VideoState.Paused, 0, 10)?
+    scene.root.video.play()
+    wait_video(scene, ui.VideoState.Buffering, 0, 10)?
+    held = scene.root.video.position
+    expect(held > 1 and held < 3)
+    scene.capture?
+    scene.root.video.seek_to(0.5)
+    wait_video(scene, ui.VideoState.Playing, 0.7, 2.4)?
+    scene.capture?
+    server.gate.store(true)
+    wait_video(scene, ui.VideoState.Finished, 0, 10)?
+    scene.capture?
+    scene.root.video.close_stream?
+    server.listener.stop()
+    job.join?
+}
+
+NetworkHold {
+    flag: Atomic<Bool>
+    blocked: Bool
+}
+
+release_network(hold: NetworkHold) -> Bool {
+    deadline = ui.monotonic + 2
+    while hold.flag.load == hold.blocked and ui.monotonic < deadline { sleep(0.005).join }
+    hold.flag.store(not hold.blocked)
+    true
+}
+
+PlaybackChange {
+    Play
+    DoubleSpeed
+    SecondTrack
+    Seek
+}
+
+held_call(video: ui.VideoView, flag: Atomic<Bool>, blocked: Bool, change: PlaybackChange) -> F64 {
+    flag.store(blocked)
+    job = Thread.spawn(NetworkHold { flag: flag.clone() blocked: blocked }, release_network)
+    start = ui.monotonic
+    change {
+        Play video.play()
+        DoubleSpeed video.set_speed(2)
+        SecondTrack video.select_audio(2)
+        Seek video.seek_to(0.5)
+    }
+    elapsed = ui.monotonic - start
+    flag.store(not blocked)
+    expect(job.join)
+    elapsed
+}
+
+test video_slow_sound {
+    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ports/video/slow_sound.mkv" stall: 50000 }
+    port = server.listener.port?
+    job = Thread.spawn(server.clone(), stream_server)
+    scene = ui.new_test<StreamPage>("video_slow_sound", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure("the sound opens while the network is shut", true)
+    scene.root.video.stream("http://127.0.0.1:{port}/slow_sound.mkv", [])?
+    wait_video(scene, ui.VideoState.Paused, 0, 10)?
+    scene.root.video.seek_to(3)
+    play = held_call(scene.root.video, server.gate, false, Play)
+    wait_video(scene, ui.VideoState.Playing, 3.1, 10)?
+    scene.capture?
+    scene.root.video.pause()
+    scene.root.video.seek_to(0.5)
+    speed = held_call(scene.root.video, server.hold, true, DoubleSpeed)
+    track = held_call(scene.root.video, server.hold, true, SecondTrack)
+    deadline = ui.monotonic + 10
+    while scene.root.video.tracks.selected != 2 {
+        expect(ui.monotonic < deadline)
+        sleep(0.01).join
+        scene.next_frame?
+    }
+    scene.root.video.set_speed(1)
+    scene.root.video.play()
+    wait_video(scene, ui.VideoState.Finished, 0, 10)?
+    seek = held_call(scene.root.video, server.hold, true, Seek)
+    scene.root.video.play()
+    wait_video(scene, ui.VideoState.Playing, 0.7, 3.5)?
+    scene.capture?
+    wait_video(scene, ui.VideoState.Finished, 0, 10)?
+    expect(play <= 0.3 and speed <= 0.3 and track <= 0.3 and seek <= 0.3)
+    scene.root.video.close_stream?
+    server.listener.stop()
+    job.join?
+}

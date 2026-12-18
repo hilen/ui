@@ -1,0 +1,92 @@
+import std.math
+
+BoxLetters: ui.View {
+    caption: ui.Label
+    body: ui.MarkdownView
+}
+
+BoxLetters {
+    show(title: Text, table: Text, font: [U8], size: F64, pitch: F64, darkening: F64) {
+        markdown_caption(caption, title, 0, 0, 296)
+        caption.place.frame(0, 0, 296, 30)
+        body.style.font = font.clone()
+        body.style.mono = font
+        body.style.size = size
+        body.style.code_size = size
+        body.style.pitch = pitch
+        body.style.darkening = darkening
+        body.style.breaks = pitch > 0
+        body.set_text_color(ui.color(0, 0, 0))
+        if pitch > 0 {
+            body.set_text(table)
+        } else {
+            body.set_text("```\n{table}\n```")
+        }
+        h = body.height_for_width(296)
+        body.place.frame(0, 30, 296, h)
+    }
+
+    check_lines(shot: ui.Canvas) -> Result {
+        label = body.labels[0]
+        w = label.bounds.width
+        x = bounds.left + label.bounds.left + label.style.inset
+        top = bounds.top + body.bounds.top + label.bounds.top
+        pitch = label.style.pitch(label.title, w, label.size)
+        count = label.style.line_count(label.title, w, label.size)
+        start = I64(label.line_metric(w, 7, 1))
+        corner = I64(label.line_metric(w, 8, 0)) - 3
+        bar = I64(round(x + (label.line_metric(w, 13, start) + label.line_metric(w, 13, start + 3)) / 2))
+        left = I64(ceil(x + label.line_metric(w, 13, 3)))
+        right = I64(floor(x + label.line_metric(w, 13, corner)))
+        first = I64(ceil(top + pitch / 2))
+        last = I64(floor(top + pitch * (F64(count) - 0.5)))
+        low = bar - 2
+        high = bar + 3
+        for y = first..last + 1 {
+            darkest: I64 = 255
+            for col = low..high {
+                pixel = shot.pixel(I32(col), I32(y))?
+                darkest = min(darkest, (I64(pixel.red) + I64(pixel.green) + I64(pixel.blue)) / 3)
+            }
+            expect(darkest <= 160)
+        }
+        for col = left..right + 1 {
+            darkest: I64 = 255
+            for y = I64(ceil(top))..I64(floor(top + pitch)) {
+                pixel = shot.pixel(I32(col), I32(y))?
+                darkest = min(darkest, (I64(pixel.red) + I64(pixel.green) + I64(pixel.blue)) / 3)
+            }
+            expect(darkest <= 160)
+        }
+        Ok
+    }
+}
+
+BoxLetterPairs: ui.View {
+    gothic: BoxLetters
+    proto: BoxLetters
+    tall: BoxLetters
+    short: BoxLetters
+}
+
+test markdown_box_chars {
+    scene = ui.new_test<BoxLetterPairs>("markdown_box_chars", 640, 560, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.gothic.place.frame(16, 44, 296, 256)
+    scene.root.proto.place.frame(328, 44, 296, 256)
+    scene.root.tall.place.frame(16, 300, 296, 260)
+    scene.root.short.place.frame(328, 300, 296, 260)
+    table = embed_text("markdown_box_chars-table.txt")
+    font = embed_bytes("0xProtoBoxChars.ttf")
+    scene.root.gothic.show("DotGothic16 code block", embed_text("markdown_box_chars-wide_table.txt"), embed_bytes("DotGothic16-Regular.ttf"), 14, 0, 0)
+    scene.root.proto.show("0xProto code block", table.clone(), font.clone(), 16, 0, 0.3)
+    scene.root.tall.show("0xProto text, line height 30", table.clone(), font.clone(), 16, 30, 0.3)
+    scene.root.short.show("0xProto text, line height 19", table, font, 16, 19, 0.3)
+    scene.probe_count = 96
+    scene.check_pixels(embed_text("probes/markdown_box_chars-01.txt"))?
+    shot = scene.render?
+    scene.root.gothic.check_lines(shot)?
+    scene.root.proto.check_lines(shot)?
+    scene.root.tall.check_lines(shot)?
+    scene.root.short.check_lines(shot)?
+}

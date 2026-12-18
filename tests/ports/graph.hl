@@ -1,0 +1,29 @@
+GraphLook: ui.View {
+    graph: ui.GraphView
+    status: ui.Label
+}
+
+test graph_view_look {
+    scene = ui.new_test<GraphLook>("graph_view_look", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.graph.place.frame(10, 10, 580, 400)
+    scene.root.status.size = 16
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+    scene.root.status.place.frame(10, 420, 580, 170)
+    found = ui.curve_graphs("y = sin(x)\ny = x^2/10\nx = -6..6")?
+    expect(found.count == 1)
+    texts = found[0].texts.clone()
+    scene.root.graph.set_graph(found[0], false)?
+    scene.root.status.set_text("light: sin(x) red and x^2/10 blue, from -6 to 6")
+    expect(texts.count == 2 and texts[0] == "y = sin(x)" and texts[1] == "y = x^2/10")
+    scene.next_frame?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/graph_view-light.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.set_color(ui.color(0, 0, 0))
+    scene.root.status.set_text_color(ui.rgb(255, 255, 255))
+    scene.root.status.set_text("dark: the same curves in their dark colors")
+    scene.next_frame?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/graph_view-dark.txt"))?
+}

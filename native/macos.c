@@ -3,6 +3,7 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <ImageIO/ImageIO.h>
+#include <IOKit/pwr_mgt/IOPMLib.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,7 +199,7 @@ HlImage hl_image_new(const uint8_t *bytes, size_t count) {
     return texture_new(image);
 }
 
-HlImage hl_image_raw(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+static HlImage texture_rgba(const uint8_t *bytes, size_t count, int32_t w, int32_t h, bool mipmaps) {
     if (w <= 0 || h <= 0 || count != (size_t)w * h * 4) return NULL;
     CFDataRef data = CFDataCreate(NULL, bytes, count);
     if (!data) return NULL;
@@ -210,7 +211,15 @@ HlImage hl_image_raw(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
                                      source, NULL, true, kCGRenderingIntentDefault);
     CGColorSpaceRelease(space);
     CGDataProviderRelease(source);
-    return texture_new(image);
+    return texture_from_image(image, mipmaps);
+}
+
+HlImage hl_image_raw(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+    return texture_rgba(bytes, count, w, h, true);
+}
+
+HlImage hl_video_rgba(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+    return texture_rgba(bytes, count, w, h, false);
 }
 
 void hl_image_retain(HlImage image) {
@@ -237,9 +246,11 @@ void hl_canvas_image(HlCanvas canvas, HlImage image, double w, double h, bool fl
     if (w <= 0 || h <= 0) return;
     CGRect box = CGContextConvertRectToDeviceSpace(canvas, CGRectMake(0, 0, w, h));
     Texture *texture = image;
+    texture->drawn_at = frame_number;
     bool enlarged = box.size.width > hl_image_dimension(image, false) || box.size.height > hl_image_dimension(image, true);
-    if (!texture->tree && tint < 0 && !nearest && (enlarged || !CGRectEqualToRect(box, CGRectIntegral(box)))) {
-        fractional_image(canvas, image, box, flip_x, flip_y);
+    bool reduced = box.size.width < hl_image_dimension(image, false) || box.size.height < hl_image_dimension(image, true);
+    if (!texture->tree && tint < 0 && !nearest && (enlarged || reduced || !CGRectEqualToRect(box, CGRectIntegral(box)))) {
+        fractional_image(canvas, image, box, flip_x, flip_y, false);
         return;
     }
     CGImageRef sample = texture->tree
@@ -348,7 +359,7 @@ double hl_monotonic(void) {
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) * 1e-9;
 }
 
-static void blur_pass(CGContextRef source, CGContextRef dest, double sigma, bool vertical) {
+static void blur_pass(CGContextRef source, CGContextRef dest, double sigma, bool vertical, const uint8_t *outside) {
     int w = CGBitmapContextGetWidth(source), h = CGBitmapContextGetHeight(source);
     size_t stride = CGBitmapContextGetBytesPerRow(source);
     size_t output_stride = CGBitmapContextGetBytesPerRow(dest);
@@ -367,6 +378,7 @@ static void blur_pass(CGContextRef source, CGContextRef dest, double sigma, bool
                 int px = vertical ? x : fmin(w - 1, fmax(0, x + i));
                 int py = vertical ? fmin(h - 1, fmax(0, y + i)) : y;
                 const uint8_t *p = input + py * stride + 4 * px;
+                if (outside && (vertical ? y + i >= h : x + i >= w)) p = outside;
                 for (int j = 0; j < 4; j++) channels[j] += weights[abs(i)] * p[j];
             }
             for (int j = 0; j < 4; j++)
@@ -375,7 +387,7 @@ static void blur_pass(CGContextRef source, CGContextRef dest, double sigma, bool
     }
 }
 
-void hl_canvas_blur(HlCanvas canvas, double radius) {
+static void canvas_blur(HlCanvas canvas, double radius, const uint8_t *outside) {
     size_t w = CGBitmapContextGetWidth(canvas), h = CGBitmapContextGetHeight(canvas);
     CGContextRef half = half_size(canvas);
     if (!half) return;
@@ -388,8 +400,8 @@ void hl_canvas_blur(HlCanvas canvas, double radius) {
         return;
     }
     double sigma = fmax(0.5, radius * fabs(CGContextGetCTM(canvas).a) / 4);
-    blur_pass(quarter, temp, sigma, false);
-    blur_pass(temp, quarter, sigma, true);
+    blur_pass(quarter, temp, sigma, false, outside);
+    blur_pass(temp, quarter, sigma, true, outside);
     CGContextRelease(temp);
     CGImageRef image = CGBitmapContextCreateImage(quarter);
     CGContextRelease(quarter);
@@ -400,6 +412,15 @@ void hl_canvas_blur(HlCanvas canvas, double radius) {
     CGContextDrawImage(canvas, CGRectMake(0, 0, w, h), image);
     CGContextRestoreGState(canvas);
     CGImageRelease(image);
+}
+
+void hl_canvas_blur(HlCanvas canvas, double radius) {
+    canvas_blur(canvas, radius, NULL);
+}
+
+void hl_canvas_blur_in_frame(HlCanvas canvas, double radius, double r, double g, double b) {
+    const uint8_t clear[] = {lround(r * 255), lround(g * 255), lround(b * 255), 255};
+    canvas_blur(canvas, radius, clear);
 }
 
 void hl_canvas_cut(HlCanvas canvas, HlImage image, double w, double h, bool vertical,
@@ -470,4 +491,124 @@ double hl_frame_delay(HlFrames frames, int64_t index) {
 
 HlImage hl_frame_image(HlFrames frames, int64_t index) {
     return texture_new(CGImageSourceCreateImageAtIndex(frames, index, NULL));
+}
+
+bool hl_image_set_svg(HlImage image, const uint8_t *bytes, size_t count) {
+    Texture *texture = image;
+    uint32_t width, height;
+    void *tree = hl_svg_parse(bytes, count, &width, &height);
+    if (!tree) return false;
+    for (unsigned i = 0; i < texture->count; i++) CGImageRelease(texture->levels[i]);
+    texture->count = 0;
+    drop_vector(texture);
+    texture->tree = tree;
+    texture->width = width;
+    texture->height = height;
+    return true;
+}
+
+static HlPng encode_canvas(HlCanvas canvas, CFStringRef type) {
+    CGImageRef image = CGBitmapContextCreateImage(canvas);
+    if (!image) return NULL;
+    CFMutableDataRef data = CFDataCreateMutable(NULL, 0);
+    CGImageDestinationRef dest = data ? CGImageDestinationCreateWithData(data, type, 1, NULL) : NULL;
+    if (dest) CGImageDestinationAddImage(dest, image, NULL);
+    bool saved = dest && CGImageDestinationFinalize(dest);
+    if (dest) CFRelease(dest);
+    CGImageRelease(image);
+    if (!saved && data) CFRelease(data);
+    return saved ? data : NULL;
+}
+
+HlPng hl_canvas_encode(HlCanvas canvas) { return encode_canvas(canvas, CFSTR("public.png")); }
+HlPng hl_canvas_jpeg(HlCanvas canvas) { return encode_canvas(canvas, CFSTR("public.jpeg")); }
+
+int64_t hl_png_size(HlPng data) { return CFDataGetLength(data); }
+uint8_t hl_png_byte(HlPng data, int64_t index) {
+    if (index < 0 || index >= CFDataGetLength(data)) return 0;
+    return CFDataGetBytePtr(data)[index];
+}
+void hl_png_drop(HlPng data) { CFRelease(data); }
+
+int32_t hl_canvas_alpha(HlCanvas canvas, int32_t x, int32_t y) {
+    if ((size_t)x >= CGBitmapContextGetWidth(canvas) || (size_t)y >= CGBitmapContextGetHeight(canvas)) return -1;
+    const uint8_t *pixels = CGBitmapContextGetData(canvas);
+    return pixels[y * CGBitmapContextGetBytesPerRow(canvas) + (size_t)x * 4 + 3];
+}
+
+void hl_canvas_scale(HlCanvas canvas, double scale) {
+    CGContextScaleCTM(canvas, scale, scale);
+}
+
+__asm__(".linker_option \"-framework\", \"IOKit\"");
+
+static IOPMAssertionID display_hold = kIOPMNullAssertionID;
+static unsigned display_requests;
+static bool app_active = true;
+
+static bool apply_display_hold(void) {
+    if (display_requests && app_active) {
+        if (display_hold != kIOPMNullAssertionID) return true;
+        return IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep,
+            kIOPMAssertionLevelOn, CFSTR("hilen app keeps the screen on"), &display_hold) == kIOReturnSuccess;
+    }
+    if (display_hold == kIOPMNullAssertionID) return true;
+    if (IOPMAssertionRelease(display_hold) != kIOReturnSuccess) return false;
+    display_hold = kIOPMNullAssertionID;
+    return true;
+}
+
+bool hl_screen_acquire(void) {
+    display_requests++;
+    if (apply_display_hold()) return true;
+    display_requests--;
+    return false;
+}
+
+void hl_screen_release(void) {
+    if (display_requests) display_requests--;
+    apply_display_hold();
+}
+
+bool hl_screen_awake(void) {
+    return display_hold != kIOPMNullAssertionID;
+}
+
+void hl_screen_active(bool active) {
+    app_active = active;
+    apply_display_hold();
+}
+
+int64_t hl_image_drawn_at(HlImage image) {
+    return ((Texture *)image)->drawn_at;
+}
+
+bool hl_canvas_matches(HlCanvas first, HlCanvas second) {
+    size_t width = CGBitmapContextGetWidth(first), height = CGBitmapContextGetHeight(first);
+    if (width != CGBitmapContextGetWidth(second) || height != CGBitmapContextGetHeight(second)) return false;
+    const uint8_t *a = CGBitmapContextGetData(first), *b = CGBitmapContextGetData(second);
+    for (size_t y = 0; y < height; ++y) {
+        if (memcmp(a, b, 4 * width)) return false;
+        a += CGBitmapContextGetBytesPerRow(first);
+        b += CGBitmapContextGetBytesPerRow(second);
+    }
+    return true;
+}
+
+int32_t hl_canvas_extent(HlCanvas canvas, bool vertical) {
+    return vertical ? CGBitmapContextGetHeight(canvas) : CGBitmapContextGetWidth(canvas);
+}
+
+void hl_canvas_clear(HlCanvas canvas, double w, double h) {
+    CGContextClearRect(canvas, CGRectMake(0, 0, w, h));
+}
+
+bool hl_image_same(HlImage first, HlImage second) { return first == second; }
+
+void hl_canvas_repeat(HlCanvas canvas, HlImage image, double w, double h, double period) {
+    Texture *texture = image;
+    if (texture->tree || period <= 0) return;
+    CGRect box = CGRectMake(w / 2, h / 2 - period, period, period);
+    texture->drawn_at = frame_number;
+    fractional_image(canvas, texture, CGContextConvertRectToDeviceSpace(canvas, box), false, false, true);
 }

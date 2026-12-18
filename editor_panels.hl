@@ -1,0 +1,262 @@
+import std.math
+
+Completion {
+    label: Text
+    note: Text = ""
+    detail: Text = ""
+    icon: Image? = None
+}
+
+Completion {
+    title -> Text = if note.is_empty { label.clone() } else { "{label} {note}" }
+}
+
+CompletionList: View {
+    items: [Completion] = []
+    backgrounds: [Container] = []
+    names: [Label] = []
+    details: [Label] = []
+    icons: [ImageView] = []
+    bar: Container
+    top: I64 = 0
+    selected: I64 = -1
+    name_width: F64 = 0
+    width: F64 = 0
+    with_icons: Bool = false
+}
+
+CompletionList {
+    setup {
+        hidden = true
+        radius = 6
+        border_width = 1
+        shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        style_scroll_bar(bar)
+    }
+
+    height = F64(min(8, items.count)) * 24
+
+    populate(rows: [Completion], font: Typography, size: F64, palette: [ThemeColor]) {
+        items = rows
+        top = 0
+        selected = 0
+        hidden = items.is_empty
+        set_theme_fill(palette[17])
+        set_theme_border(palette[18])
+        names = []
+        details = []
+        icons = []
+        backgrounds = []
+        name_width = 0
+        with_icons = false
+        max_detail: F64 = 0
+        for item in items {
+            name = Label { style: font.clone() size: size }
+            name.style.grid = false
+            name.style.ellipsis = Ellipsis.Tail
+            name.set_text(item.title)
+            name.set_theme_ink(palette[0])
+            muted = palette[2]
+            if not item.note.is_empty {
+                name.style.runs.append(TextColor {
+                    start: item.label.size + 1 end: name.title.size light: muted.light.bytes dark: muted.dark.bytes
+                })
+            }
+            detail = Label { style: font.clone() size: size }
+            detail.style.grid = false
+            detail.style.alignment = TextAlignment.Right
+            detail.style.ellipsis = Ellipsis.Tail
+            detail.set_theme_ink(muted)
+            detail.set_text(item.detail.clone())
+            name_width = max(name_width, ceil(name.style.metric(name.title, 100000, size, 0, 0)))
+            if not item.detail.is_empty {
+                max_detail = max(max_detail, ceil(detail.style.metric(detail.title, 100000, size, 0, 0)))
+            }
+            symbol = ImageView {}
+            item.icon {
+                Some(icon) {
+                    with_icons = true
+                    symbol.set_icon(icon.clone(), muted)
+                }
+                None { symbol.hidden = true }
+            }
+            icons.append(symbol)
+            names.append(name)
+            details.append(detail)
+            backgrounds.append(Container {})
+        }
+        fixed = if with_icons { 54.0 } else { 32.0 }
+        width = min(720.0, max(420.0, fixed + name_width + max_detail))
+        if fixed + name_width + max_detail > width {
+            name_width = min(name_width, floor((width - fixed) * 0.6))
+        }
+    }
+
+    arrange {
+        left = if with_icons { 30.0 } else { 8.0 }
+        x = left + name_width + 16
+        for i = 0..items.count {
+            y = F64(i - top) * 24
+            backgrounds[i].bounds = rect(0, y, width, 24)
+            backgrounds[i].hidden = i != selected
+            names[i].bounds = rect(left, y, name_width, 24)
+            details[i].bounds = rect(x, y, max(0.0, width - x - 8), 24)
+            icons[i].bounds = rect(24, y + 4, 16, 16)
+        }
+        position_scroll_bar(bar, bounds, F64(items.count) * 24, -F64(top) * 24, false, false)
+    }
+}
+
+EditorFloat: View {
+    note: Label
+    panel: Label
+    list: CompletionList
+    scroll: ScrollView
+    at: CodePos = CodePos {}
+    note_at: CodePos = CodePos {}
+    has_note: Bool = false
+    width: F64 = 0
+    height: F64 = 0
+    note_width: F64 = 0
+    note_height: F64 = 0
+}
+
+EditorFloat {
+    setup {
+        clips = false
+        hidden = true
+        panel.hidden = true
+        note.hidden = true
+        scroll.hidden = true
+        scroll.hover.enabled = true
+    }
+
+    frame -> Frame {
+        if not list.hidden { return list.bounds }
+        if not panel.hidden { return panel.bounds }
+        if not scroll.hidden { return scroll.bounds }
+        Frame {}
+    }
+}
+
+CodeEditor {
+    show_completions(at: CodePos, items: [Completion]) {
+        hide_panel()
+        if items.is_empty { return }
+        floating.at = at
+        floating.list.populate(items, measure.style.clone(), size, palette.clone())
+        floating.width = floating.list.width
+        floating.height = floating.list.height
+        for i = 0..floating.list.backgrounds.count { floating.list.backgrounds[i].set_theme_fill(palette[19]) }
+        for tell in marked { tell(0); }
+    }
+
+    hide_completions {
+        floating.list.hidden = true
+        floating.list.selected = -1
+    }
+
+    pick_completion(index: I64) {
+        if index < 0 or index >= floating.list.items.count { return }
+        hide_completions()
+        for send in picked { send(index); }
+    }
+
+    completion_key(key: Text) -> Bool {
+        if floating.list.hidden { return false }
+        if key == "ArrowDown" or key == "ArrowUp" {
+            delta: I64 = if key == "ArrowDown" { 1 } else { -1 }
+            index = max(0, min(floating.list.items.count - 1, floating.list.selected + delta))
+            if index != floating.list.selected {
+                floating.list.selected = index
+                floating.list.top = max(index - 7, min(floating.list.top, index))
+                for tell in marked { tell(index); }
+            }
+            return true
+        }
+        if key == "Enter" or key == "Tab" {
+            pick_completion(floating.list.selected)
+            return true
+        }
+        if key == "Escape" or key == "ArrowLeft" or key == "ArrowRight" or key == "Home" or key == "End" or key == "PageUp" or key == "PageDown" {
+            hide_completions()
+            return key == "Escape"
+        }
+        false
+    }
+
+    hide_panel {
+        hide_completions()
+        floating.panel.hidden = true
+        floating.scroll.hidden = true
+    }
+
+    show_panel(at: CodePos, content: Label, width: F64, height: F64) {
+        hide_panel()
+        floating.at = at
+        floating.panel = content
+        floating.panel.hidden = false
+        floating.width = width
+        floating.height = height
+    }
+
+    show_note(at: CodePos, content: Label, width: F64, height: F64) {
+        floating.note_at = at
+        floating.note = content
+        floating.has_note = true
+        floating.note_width = width
+        floating.note_height = height
+    }
+
+    hide_note {
+        floating.has_note = false
+        floating.note.hidden = true
+    }
+
+    floating_frame(at: CodePos, width: F64, height: F64, note: Bool) -> Frame {
+        p = point_of(at)
+        above = bounds.top + p.y - pitch / 2 - 2 - height
+        below = bounds.top + p.y + pitch / 2 + 2
+        fits = below + height <= parent.height
+        over = if note { above >= 0 or not fits } else { not fits and above >= 0 }
+        y = if over { above } else { below }
+        x = max(0.0, min(parent.width - width, bounds.left + p.x))
+        rect(round(x) - bounds.left, round(y) - bounds.top, width, height)
+    }
+
+    layout_floats {
+        panel = not floating.panel.hidden or not floating.list.hidden or not floating.scroll.hidden
+        floating.hidden = not panel and not floating.has_note
+        clips = floating.hidden
+        if floating.hidden { return }
+        floating.bounds = rect(0, 0, bounds.width, bounds.height)
+        if panel {
+            frame = floating_frame(floating.at, floating.width, floating.height, false)
+            floating.list.place.frame(frame.left, frame.top, frame.width, frame.height)
+            floating.panel.place.frame(frame.left, frame.top, frame.width, frame.height)
+            floating.scroll.place.frame(frame.left, frame.top, frame.width, frame.height)
+        }
+        if floating.has_note {
+            frame = floating_frame(floating.note_at, floating.note_width, floating.note_height, true)
+            floating.note.hidden = false
+            if panel and floating.at.line == floating.note_at.line {
+                other = floating_frame(floating.at, floating.width, floating.height, false)
+                center = point_of(floating.at).y
+                floating.note.hidden = (other.top < center) == (frame.top < center)
+            }
+            floating.note.place.frame(frame.left, frame.top, frame.width, frame.height)
+        }
+    }
+}
+
+CodeEditor {
+    show_scroll_panel(pos: CodePos, width: F64, height: F64, content_height: F64) {
+        hide_panel()
+        floating.at = pos
+        floating.width = width
+        floating.height = height
+        floating.scroll.hidden = false
+        floating.scroll.set_content_size(width, content_height)
+        floating.scroll.set_content_offset(0)
+    }
+}

@@ -1,0 +1,6 @@
+- **Done.** an item that starts with bold text
+- **Docs.**
+  - a nested item
+  - a second nested item
+
+**A paragraph that is bold as a whole.**

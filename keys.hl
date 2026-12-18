@@ -117,9 +117,36 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
 }
 
 dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
+    if key == "Escape" and finish_drag(view, false) { return true }
     view.modifiers = held
     if key == "Escape" and view.mouse.captured {
         capture_mouse(view, false)
+        return true
+    }
+    if route_menu(view, key) {
+        return true
+    }
+    if focus_key(view, key, held.shift) {
+        return true
+    }
+    if key == "Escape" {
+        if close_lists(view, Point {}, true) {
+            return true
+        }
+        if edit_selected(view, key, held) {
+            order = FieldOrder {}
+            collect_fields(view, "", order)
+            if order.current < 0 {
+                run_bindings(view, key, held, false)
+            }
+            return true
+        }
+        layer = active_layer(view, Pointer {})
+        if dismiss_modal(view, layer) {
+            return true
+        }
+    }
+    if navigation_key(view, key) {
         return true
     }
     active = held.clone()
@@ -132,6 +159,18 @@ dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
     }
     fallback = not physical.is_empty and key != physical and (key.size > 1 or (physical.byte(0) >= '0' and physical.byte(0) <= '9'))
     if run_bindings(view, key, active, true) or (fallback and run_bindings(view, physical, active, true)) {
+        return true
+    }
+    if key == "Tab" and edit_selected(view, key, held) {
+        return true
+    }
+    if key == "Tab" and tab_field(view, held.shift) {
+        return true
+    }
+    if edit_selected(view, key, held) {
+        return true
+    }
+    if fallback and held.command and edit_selected(view, physical, held) {
         return true
     }
     ran = run_bindings(view, key, active, false)

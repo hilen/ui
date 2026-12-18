@@ -1,0 +1,2 @@
+dark theme. The same picture in the dark colors of the style,
+no label got new color runs.

@@ -1,0 +1,203 @@
+import std.math
+import std.text
+
+FileEntry {
+    name: Text
+    parent: Text
+    bytes: I64 = -1
+    hidden: Bool = false
+    date: Text = ""
+    modified: I64 = 0
+}
+
+file_extension(name: Text) -> Text {
+    parts = name.split(".")
+    if parts.count < 2 or (parts.count == 2 and parts[0].is_empty) { return "" }
+    parts[parts.count - 1].lowercase
+}
+
+file_size(bytes: I64) -> Text {
+    if bytes < 0 { return "" }
+    if bytes < 1000 { return "{bytes} B" }
+    value = F64(bytes)
+    unit = ""
+    for next in ["KB" "MB" "GB" "TB" "PB"] {
+        if value < 1000 { break }
+        unit = next.clone()
+        value = value / 1000
+    }
+    if value >= 99.95 { return "{I64(round(value))} {unit}" }
+    digits = I64(round(value * 10))
+    "{digits / 10}.{digits % 10} {unit}"
+}
+
+FileEntry {
+    folder = bytes < 0
+    path = parent + "/" + name
+    extension = file_extension(name)
+    icon -> I64 {
+        if folder { return 0 }
+        ext = extension
+        if ext.is_empty { return 1 }
+        categories = [
+            "txt md pdf doc docx rtf log csv xls xlsx"
+            "png jpg jpeg gif webp svg bmp ico heic tiff"
+            "mp4 mkv mov avi webm m4v"
+            "mp3 wav flac ogg m4a aac opus"
+            "zip tar gz tgz 7z rar xz bz2 zst"
+            "rs c cpp h hpp js ts py go java kt swift sh json toml yaml yml xml html css sql wgsl"
+        ]
+        for i = 0..categories.count {
+            for word in categories[i].words {
+                if word == ext { return i + 2 }
+            }
+        }
+        1
+    }
+
+    kind -> Text {
+        if folder { return "Folder" }
+        if extension.is_empty { return "File" }
+        names = ["folder" "file" "document" "image" "video" "audio" "archive" "code"]
+        extension.uppercase + " " + names[icon]
+    }
+}
+
+FilePlace {
+    path: Text
+    title: Text
+    icon: I64
+}
+
+FileListing {
+    folder: Text
+    entries: [FileEntry] = []
+    error: Text = ""
+    request: I64 = 0
+}
+
+MemoryFiles {
+    root: Text
+    files: [FileEntry] = []
+    places: [FilePlace] = []
+    writable: Bool = false
+    holding: Bool = false
+    waiting: [FileListing] = []
+    fail_next: Text = ""
+}
+
+MemoryFiles {
+    index(path: Text) -> I64 {
+        for i = 0..files.count {
+            if files[i].path == path { return i }
+        }
+        -1
+    }
+
+    add(relative: Text, bytes: I64, modified: I64, date: Text) {
+        directory = root.clone()
+        parts = relative.split("/")
+        for i = 0..parts.count {
+            name = parts[i].clone()
+            path = directory + "/" + name
+            at = index(path)
+            if at < 0 {
+                at = files.count
+                files.append(FileEntry { parent: directory.clone() name: name.clone() hidden: name.starts_with(".") })
+            }
+            if i + 1 == parts.count {
+                files[at].bytes = bytes
+                files[at].modified = modified
+                files[at].date = date.clone()
+            }
+            directory = path
+        }
+    }
+
+    list(folder: Text, request: I64) -> FileListing {
+        result = FileListing { folder: folder.clone() request: request }
+        if not fail_next.is_empty {
+            result.error = fail_next.clone()
+            fail_next = ""
+            return result
+        }
+        at = index(folder)
+        if folder != root and (at < 0 or not files[at].folder) {
+            result.error = "No such folder: {folder}"
+            return result
+        }
+        for item in files {
+            if item.parent == folder { result.entries.append(item.clone()) }
+        }
+        result
+    }
+}
+
+FileSort {
+    Name
+    Size
+    Kind
+    Modified
+}
+
+file_before(a: FileEntry, b: FileEntry, key: FileSort, ascending: Bool) -> Bool {
+    if a.folder != b.folder { return a.folder }
+    if key == FileSort.Size and a.bytes != b.bytes { return (a.bytes < b.bytes) == ascending }
+    if key == FileSort.Modified and a.modified != b.modified { return (a.modified < b.modified) == ascending }
+    if key == FileSort.Kind and a.kind != b.kind { return (a.kind < b.kind) == ascending }
+    if a.name.lowercase != b.name.lowercase { return (a.name.lowercase < b.name.lowercase) == ascending }
+    if ascending { a.name < b.name } else { a.name > b.name }
+}
+
+has_file_name(names: [Text], value: Text) -> Bool {
+    for name in names {
+        if name == value { return true }
+    }
+    false
+}
+
+parent_folder(path: Text) -> Text {
+    parts = path.split("/")
+    if parts.count > 1 { parts.remove(parts.count - 1) }
+    parts.join("/")
+}
+
+MemoryFiles {
+    change_name(parent: Text, old: Text, name: Text) -> Result {
+        if not writable or name.is_empty or name.contains("/") or name == "." or name == ".." {
+            return Err("Invalid folder or file name")
+        }
+        next = parent + "/" + name
+        if index(next) >= 0 { return Err("Name already in use") }
+        if old.is_empty {
+            files.append(FileEntry { parent: parent name: name.clone() hidden: name.starts_with(".") })
+            return Ok
+        }
+        previous = parent + "/" + old
+        at = index(previous)
+        if at < 0 { return Err("Missing file") }
+        files[at].name = name.clone()
+        files[at].hidden = name.starts_with(".")
+        for i = 0..files.count {
+            path = files[i].parent.clone()
+            if path == previous {
+                files[i].parent = next.clone()
+            } else if path.starts_with(previous + "/") {
+                files[i].parent = next + path.part(previous.size, path.size - 1)
+            }
+        }
+        Ok
+    }
+
+    delete_entry(path: Text) -> Result {
+        if not writable or index(path) < 0 { return Err("Cannot delete {path}") }
+        i = files.count
+        while i > 0 {
+            i = i - 1
+            if files[i].path == path or files[i].path.starts_with(path + "/") {
+                files.remove(i)
+            }
+        }
+        Ok
+    }
+}

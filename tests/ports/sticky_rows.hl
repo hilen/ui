@@ -1,0 +1,55 @@
+check_pins(table: ui.TableView, indices: [I64], tops: [F64]) {
+    expect(table.pinned.count == indices.count)
+    for i = 0..indices.count {
+        expect(table.pinned_indices[i] == indices[i])
+        expect(table.pinned[i].bounds.top == tops[i] and table.pinned[i].bounds.height == 40)
+    }
+}
+
+test table_sticky_rows {
+    scene = ui.new_test<LargeTable>("table_sticky_rows", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    scene.root.table.place.frame(0, 0, 400, 600)
+    data: [ui.TableRow] = []
+    for i = 0..200 {
+        header = i % 10 == 0
+        data.append(ui.TableRow {
+            height: 40
+            size: 32
+            pinned: header
+            title: if header { "Section {i / 10}" } else { "Row {i}" }
+            ink: if header { ui.rgb(255, 255, 255) } else { ui.rgb(32, 38, 44) }
+            background: if header { ui.hex("#3a4a5a")? } else if i % 2 == 0 { ui.hex("#f2f5f8")? } else { ui.hex("#e2e8ee")? }
+        })
+    }
+    scene.root.table.reload(data)
+    scene.inject_touches(embed_text("touches/table_sticky_rows-01.txt"))?
+    scene.root.check_taps("|0||1|")
+    scene.check_pixels(embed_text("probes/table_sticky_rows-01.txt"))?
+    scene.root.table.set_content_offset(-100)
+    check_pins(scene.root.table, [0 10], [0.0 300.0])
+    scene.inject_touches(embed_text("touches/table_sticky_rows-02.txt"))?
+    scene.root.check_taps("|0||3||10|")
+    scene.check_pixels(embed_text("probes/table_sticky_rows-02.txt"))?
+    scene.root.table.set_content_offset(-370)
+    check_pins(scene.root.table, [0 10 20], [-10.0 30.0 430.0])
+    scene.inject_touches(embed_text("touches/table_sticky_rows-03.txt"))?
+    scene.root.check_taps("|0||10|")
+    scene.check_pixels(embed_text("probes/table_sticky_rows-03.txt"))?
+    scene.root.table.set_content_offset(-450)
+    check_pins(scene.root.table, [10 20], [0.0 350.0])
+    scene.inject_touches(embed_text("touches/table_sticky_rows-04.txt"))?
+    scene.root.check_taps("|10||12|")
+    scene.check_pixels(embed_text("probes/table_sticky_rows-04.txt"))?
+    scene.root.table.set_content_offset(-4020)
+    check_pins(scene.root.table, [100 110], [0.0 380.0])
+    scene.inject_touches(embed_text("touches/table_sticky_rows-05.txt"))?
+    scene.root.check_taps("|100||102||110|")
+    scene.check_pixels(embed_text("probes/table_sticky_rows-05.txt"))?
+    scene.root.table.set_content_offset(-1000000)
+    check_pins(scene.root.table, [180 190], [0.0 200.0])
+    scene.inject_touches(embed_text("touches/table_sticky_rows-06.txt"))?
+    scene.root.check_taps("|180||190||199|")
+    scene.check_pixels(embed_text("probes/table_sticky_rows-06.txt"))?
+}

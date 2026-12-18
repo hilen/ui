@@ -1,0 +1,54 @@
+CodePress {
+    pos: CodePos
+    command: Bool
+}
+
+CodeRest {
+    point: Point = Point {}
+    pending: CodePos = CodePos { line: -1 }
+    told: CodePos = CodePos { line: -1 }
+    started: F64 = 0
+    leave_at: F64 = -1
+}
+
+CodeEditor {
+    notify_rest(pos: CodePos) {
+        resting.told = pos
+        for send in rest_events { send(pos); }
+    }
+
+    update_rest {
+        if rest_events.is_empty or pitch <= 0 { return }
+        if not floating.scroll.hidden and floating.scroll.hover.inside {
+            resting.leave_at = -1
+            resting.pending = CodePos { line: -1 }
+            return
+        }
+        at = CodePos { line: -1 }
+        if hover.inside {
+            at = text_at(resting.point).value_or(CodePos { line: -1 })
+        }
+        if at.line != resting.pending.line or at.byte != resting.pending.byte {
+            resting.pending = at
+            resting.started = frame_seconds
+        }
+        if resting.told.line >= 0 {
+            if resting.told.line == at.line and resting.told.byte == at.byte {
+                resting.leave_at = -1
+                return
+            }
+            if resting.leave_at < 0 { resting.leave_at = frame_seconds + 0.3 }
+            if floating.frame.width == 0 or frame_seconds >= resting.leave_at {
+                resting.leave_at = -1
+                notify_rest(CodePos { line: -1 })
+            }
+        }
+        if at.line >= 0 and resting.told.line < 0 and frame_seconds - resting.started >= 0.4 {
+            notify_rest(at)
+        }
+    }
+}
+
+CodeEditor {
+    wants_frames = resting.leave_at >= 0 or (not rest_events.is_empty and resting.pending.line >= 0 and resting.told.line < 0)
+}

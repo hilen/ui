@@ -10,7 +10,14 @@ View {
     measured: Frame = Frame {}
     motion: Motion = Motion {}
     frame_seconds: F64 = 0
+    stepped_time: Bool = false
     keep_frames: Bool = false
+    loops: [LoopAnimation] = []
+    repeats: [F64 -> Bool] = []
+    endless_warned: Bool = false
+    activity: AppActivity = AppActivity {}
+    accessibility_label: Text? = None
+    tooltip: Text = ""
     mouse: MouseState = MouseState {}
     hover: Hover = Hover {}
     clear_light: Color = Color {}
@@ -25,6 +32,10 @@ View {
     dark_theme: Bool = false
     hidden: Bool = false
     enabled: Bool = true
+    is_selected: Bool = false
+    keeps_selection: Bool = false
+    high_priority: Bool = false
+    touch_time: F64 = 0
     touch_enabled: Bool = false
     modifiers: Modifiers = Modifiers {}
     keys: Keymap = Keymap {}
@@ -34,6 +45,8 @@ View {
     opacity: F64 = 1
     group_opacity: Bool = false
     clips: Bool = true
+    clips_shadow: Bool = false
+    border_behind_children: Bool = false
     radius: F64 = 0
     radii: Corners = Corners {}
     border: Color = Color {}
@@ -51,6 +64,12 @@ View {
 }
 
 View {
+    set_link(value: Text) { identity.link = value }
+
+    copy_text(value: Text) { identity.clipboard = TextClipboard { value: value } }
+    copy_image(value: ClipboardImage) { identity.clipboard = TextClipboard { image: Some(value) } }
+    clipboard_text = identity.clipboard.value.clone()
+
     animate(property: Property, start: F64, end: F64, duration: F64) {
         motion = Motion { property: property start: start end: end duration: duration active: true }
     }
@@ -100,12 +119,14 @@ View {
     }
 
     on_tap(action: Point -> Bool) {
+        touch_time = monotonic
         tap_actions.append(action)
         touch_enabled = true
     }
 
     disable_touch {
         touch_enabled = false
+        touch_time = 0
         tap_actions = []
     }
 
@@ -114,6 +135,11 @@ View {
             action(point)
         }
         not tap_actions.is_empty
+    }
+
+    set_tooltip(text: Text) {
+        tooltip = text
+        hover.enabled = true
     }
 
     set_hovered(value: Bool) { hover.inside = value }
@@ -162,27 +188,32 @@ View {
 Container: View {}
 
 Label: View {
-    style: Typography = Typography { system_font: true ink: Rgb { red: 23 green: 20 blue: 46 } }
+    style: Typography = Typography { alignment: Automatic system_font: true ink: Rgb { red: 23 green: 20 blue: 46 } }
     title: Text = ""
     size: F64 = 20
 }
 
 Label {
-    set_theme_ink(pair: ThemeColor) {
+    use_styled_text {
+        if style.alignment == TextAlignment.Automatic { style.alignment = TextAlignment.Left }
         style.system_font = false
+    }
+
+    set_theme_ink(pair: ThemeColor) {
+        use_styled_text()
         style.gradient = None
         style.theme_ink = Some(pair)
     }
 
     set_text_color(value: Rgb) {
         style.theme_ink = None
-        style.system_font = false
+        use_styled_text()
         style.ink = value
         style.gradient = None
     }
 
     set_text_gradient(start: Color, end: Color) {
-        style.system_font = false
+        use_styled_text()
         style.gradient = Some(Gradient { start: start end: end })
     }
 
@@ -194,6 +225,7 @@ Label {
         title = value
         style.runs = []
         style.fonts = []
+        style.rooms = []
         style.backgrounds = []
     }
 
@@ -287,6 +319,9 @@ ButtonStyle {
 }
 
 Styles {
+    dates: DateStyle? = None
+    segments: SegmentedStyle? = None
+    numbers: NumberStyle? = None
     buttons: ButtonStyle? = None
 }
 
@@ -311,7 +346,7 @@ create_styled<T>(styles: Styles) -> Result<T> = T.type {
                         None { continue }
                     }
                     child.method("view_frame") {
-                        Some(_) draft.set(field, create_styled(styles)?)
+                        Some(_) draft.set(field, create_styled(styles.clone())?)
                         None {}
                     }
                 }
@@ -341,6 +376,81 @@ create_styled<T>(styles: Styles) -> Result<T> = T.type {
                     Some(setup) setup.call(made)
                     None {}
                 }
+                if T.type == SegmentedControl.type {
+                    styles.segments {
+                        Some(style) { made.style = style }
+                        None {}
+                    }
+                }
+                if T.type == MarkdownView.type { made.configure_markdown? }
+                if T.type == RingChart.type { made.configure_rings? }
+                if T.type == FileBrowser.type { made.configure_browser? }
+                if T.type == CodeEditor.type { made.configure_editor? }
+                if T.type == NumberField.type {
+                    style = default_date_style?
+                    made.set_theme_fill(style.fill)
+                    made.theme_border = Some(style.edge)
+                    made.field.ink = style.ink
+                    made.unit.set_theme_ink(theme_pair("#6e6e73", "#a1a1a6")?)
+                }
+                if T.type == TimeField.type {
+                    styles.dates {
+                        Some(style) { made.configure(style) }
+                        None { made.configure(default_date_style?) }
+                    }
+                }
+                if T.type == ColorPicker.type {
+                    made.configure(default_date_style?)
+                }
+                if T.type == TabRow.type {
+                    made.colors = Some(default_tab_colors?)
+                }
+                if T.type == DiffPanel.type {
+                    made.configure?
+                }
+                if T.type == LogView.type {
+                    made.configure?
+                }
+                if T.type == TabBar.type {
+                    made.configure?
+                }
+                if T.type == DrawerBar.type {
+                    made.configure?
+                }
+                if T.type == TreeTable.type {
+                    made.right = Some(image(embed_bytes("icons/fb_chevron_right.svg"))?)
+                    made.down = Some(image(embed_bytes("icons/tree_chevron_down.svg"))?)
+                    made.tint = theme_pair("#1c1c1e", "#f2f2f4")?
+                }
+                if T.type == DateField.type {
+                    styles.dates {
+                        Some(style) { made.configure(style)? }
+                        None { made.configure(default_date_style?)? }
+                    }
+                }
+                if T.type == ContextMenu.type {
+                    made.mark = Some(image(embed_bytes("icons/check.svg"))?)
+                }
+                if T.type == DropDown.type {
+                    made.arrow_light = Some(image(embed_bytes("icons/chevron_down.svg"))?)
+                    made.arrow_dark = Some(image(embed_bytes("icons/chevron_down_dark.svg"))?)
+                }
+                if T.type == ToolButton.type {
+                    made.default_colors?
+                }
+                if T.type == StickView.type {
+                    made.base.set_image(image(embed_bytes("icons/joystick.png"))?)
+                    made.knob.set_image(image(embed_bytes("icons/handle.png"))?)
+                }
+                if T.type == NumberView.type {
+                    styles.numbers {
+                        Some(style) made.apply_style(style)
+                        None {
+                            made.up.set_image(image(embed_bytes("icons/up.png"))?)
+                            made.down.set_image(image(embed_bytes("icons/down.png"))?)
+                        }
+                    }
+                }
                 Ok(made)
             }
             None Err("missing required field in {info.name}")
@@ -361,6 +471,21 @@ subviews(view: T) -> [Text] {
                             None {}
                         }
                     }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            names.append(field.get(view)[i].view_label.clone())
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
                     _ {}
                 }
             }
@@ -373,7 +498,7 @@ subviews(view: T) -> [Text] {
 add_subview<T, U>(parent: T, child: U) -> I64 {
     index = parent.children.count
     if not child.custom_z {
-        child.z_position = parent.z_position - 0.00001 - F64(index) * 0.0000002
+        child.z_position = F64(F32(parent.z_position) - F32(0.00001) - F32(index) * F32(0.0000002))
     }
     parent.children.append(child)
     index
@@ -387,6 +512,10 @@ Shadow {
 }
 
 Polygon {
+    paint: PathPaint? = None
+    path: VectorPath = VectorPath {}
+    stroke: StrokeStyle = StrokeStyle { width: 0 }
+    even_odd: Bool = false
     points: [Point]
     tint: Color
 }

@@ -1,0 +1,84 @@
+import C "hilen_ui" <hilen_ui.h> {
+    hl_media_set(title: Text, artist: Text, album: Text, duration: F64)
+    hl_media_playback(playing: Bool, position: F64)
+    hl_media_command(kind: I32, position: F64)
+    hl_media_next -> I32
+    hl_media_take -> F64
+    hl_media_matches(title: Text, duration: F64, position: F64, playing: Bool) -> Bool
+    hl_media_clear()
+    hl_media_empty -> Bool
+}
+
+MediaCommand {
+    Play
+    Pause
+    Toggle
+    Stop
+    Next
+    Previous
+    SeekTo(F64)
+}
+
+NowPlaying {
+    title: Text
+    artist: Text
+    album: Text
+    duration: F64
+}
+
+MediaSession {
+    active: Bool = false
+    on_command: [MediaCommand -> Bool] = []
+}
+
+MediaSession {
+    set_now_playing(info: NowPlaying?) {
+        info {
+            Some(data) {
+                hl_media_set(data.title, data.artist, data.album, data.duration)
+                active = true
+            }
+            None {
+                hl_media_clear()
+                active = false
+            }
+        }
+    }
+
+    set_playback(playing: Bool, position: F64) {
+        if active { hl_media_playback(playing, position) }
+    }
+
+    deliver(command: MediaCommand) {
+        command {
+            Play hl_media_command(1, 0)
+            Pause hl_media_command(2, 0)
+            Toggle hl_media_command(3, 0)
+            Stop hl_media_command(4, 0)
+            Next hl_media_command(5, 0)
+            Previous hl_media_command(6, 0)
+            SeekTo(seconds) hl_media_command(7, seconds)
+        }
+        poll()
+    }
+
+    poll {
+        while active {
+            kind = hl_media_next
+            if kind == 0 { break }
+            position = hl_media_take
+            command: MediaCommand = Play
+            if kind == 2 { command = Pause }
+            if kind == 3 { command = Toggle }
+            if kind == 4 { command = Stop }
+            if kind == 5 { command = Next }
+            if kind == 6 { command = Previous }
+            if kind == 7 { command = SeekTo(position) }
+            for callback in on_command { callback(command.clone()) }
+        }
+    }
+
+    drop {
+        if active { hl_media_clear() }
+    }
+}

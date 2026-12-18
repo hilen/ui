@@ -1,0 +1,217 @@
+DragPayload {
+    Number(I64)
+    String(Text)
+}
+
+DragItem {
+    data: DragPayload
+    picture: Label
+}
+
+DropZone {
+    frame: Frame
+    accepts_text: Bool = false
+}
+
+DragSession: View {
+    finger_scroll: Bool = false
+    watching: Bool = false
+    use_mouse: Bool = false
+    started: F64 = 0
+    last_step: F64 = 0
+    origin: Point = Point {}
+    position: Point = Point {}
+    grab: Point = Point {}
+    over: I64 = -1
+    item: DragPayload? = None
+    active: Bool = false
+    preview: Label
+}
+
+DragSession {
+    setup {
+        place.all_sides(0)
+        preview.hidden = true
+    }
+
+    watch(next: DragItem?, point: Point, time: F64, from_mouse: Bool) {
+        started = time
+        origin = point
+        position = point
+        use_mouse = from_mouse or not finger_scroll
+        watching = false
+        next {
+            Some(source) {
+                item = Some(source.data)
+                preview = source.picture
+                box = preview.bounds
+                preview.place.frame(box.left, box.top, box.width, box.height)
+                preview.hidden = true
+                watching = true
+            }
+            None { item = None }
+        }
+    }
+
+    lift {
+        watching = false
+        item {
+            Some(source) {
+                active = true
+                preview.hidden = false
+                preview.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+                grab = Point { x: origin.x - preview.bounds.left y: origin.y - preview.bounds.top }
+            }
+            None {}
+        }
+    }
+
+    aim(point: Point, zones: [DropZone]) {
+        position = point
+        preview.bounds.left = point.x - grab.x
+        preview.bounds.top = point.y - grab.y
+        preview.place.left = preview.bounds.left
+        preview.place.top = preview.bounds.top
+        over = -1
+        item {
+            Some(source) {
+                text = source {
+                    String(_) true
+                    Number(_) false
+                }
+                for i = 0..zones.count {
+                    if zones[i].accepts_text == text and zones[i].frame.contains(point.x, point.y) {
+                        over = i
+                    }
+                }
+            }
+            None {}
+        }
+    }
+
+    scroll_edge(scroll: T) {
+        box = scroll.bounds
+        if not active or not box.contains(position.x, position.y) { return }
+        y = position.y - box.top
+        if y < 48 {
+            scroll.set_content_offset(scroll.offset + 14 * (1 - y / 48))
+        } else if y > box.height - 48 {
+            scroll.set_content_offset(scroll.offset - 14 * (1 - (box.height - y) / 48))
+        }
+    }
+}
+
+finish_drag(view: T, drop: Bool) -> Bool {
+    T.type {
+        Struct(info) {
+            info.method("drag_source") {
+                Some(_) {
+                    view.drag.watching = false
+                    if not view.drag.active { return false }
+                    target = if drop { view.drag.over } else { -1 }
+                    point = view.drag.position
+                    held = view.drag.item.clone()
+                    view.drag.active = false
+                    view.drag.over = -1
+                    view.drag.item = None
+                    view.drag.preview.hidden = true
+                    held {
+                        Some(source) view.drop_result(source, target, point)
+                        None {}
+                    }
+                    return true
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+lift_drag(view: T, pointer: Pointer) {
+    view.drag.lift()
+    pointer.holding = false
+    deliver_pointer(view, pointer.target, Ended, pointer.position.x, pointer.position.y)
+    pointer.target = ""
+}
+
+tick_drag(view: T, pointer: Pointer, time: F64) -> Bool {
+    T.type {
+        Struct(info) {
+            info.method("drag_source") {
+                Some(_) {
+                    if view.drag.watching and time - view.drag.started >= 0.4 {
+                        lift_drag(view, pointer)
+                        view.drag.last_step = time
+                        return true
+                    }
+                    if view.drag.active and view.drag.over >= 0 and time - view.drag.last_step >= 0.0166666 {
+                        view.drag.last_step = time
+                        info.method("drag_scroll") {
+                            Some(step) {
+                                step.call(view)
+                                return true
+                            }
+                            None {}
+                        }
+                    }
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) -> Bool {
+    T.type {
+        Struct(info) {
+            info.method("drag_source") {
+                Some(source) {
+                    event {
+                        Begin(x y) {
+                            if not view.drag.active and active_layer(view, pointer).is_empty {
+                                point = Point { x: x y: y }
+                                next = source.call(view, point)
+                                view.drag.watch(next, point, time, pointer.mouse_input)
+                            }
+                        }
+                        Move(x y) {
+                            point = Point { x: x y: y }
+                            if view.drag.watching and view.drag.origin.distance_squared(point) >= 100 {
+                                if not view.drag.use_mouse {
+                                    view.drag.watching = false
+                                    return false
+                                }
+                                lift_drag(view, pointer)
+                                view.drag.last_step = time
+                            }
+                            if view.drag.active {
+                                pointer.position = point
+                                zones = view.drop_zones
+                                view.drag.aim(point, zones)
+                                return true
+                            }
+                        }
+                        End(_ _) { return finish_drag(view, true) }
+                        Cancel { return finish_drag(view, false) }
+                    }
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+Test {
+    inject_mouse_touches(sequence: Text) -> Result {
+        pointer.mouse_input = true
+        result = inject_touches(sequence)
+        pointer.mouse_input = false
+        result
+    }
+}

@@ -1,0 +1,79 @@
+import std.math
+
+import C "hilen_ui" <hilen_ui.h> {
+    MathHandle = HlMath
+    hl_math_ratio(data: [U8]) -> F64
+    hl_math_new(text: Text, size: F64, display: Bool) -> MathHandle?
+    hl_math_field(formula: MathHandle, index: I64, field: I32) -> F64
+    hl_math_drop MathHandle
+}
+
+MathView: View {
+    glyphs: [Label] = []
+    rules: [View] = []
+    width: F64 = 0
+    ascent: F64 = 0
+    depth: F64 = 0
+    darkening: F64 = 0
+    scale: F64 = 1
+}
+
+MathView {
+    formula_height -> F64 = ascent + depth
+
+    set_latex(text: Text, size: F64, display: Bool, ink: ThemeColor) -> Bool {
+        glyphs = []
+        rules = []
+        width = 0
+        ascent = 0
+        depth = 0
+        hl_math_new(text, size, display) {
+            None { return false }
+            Some(doc) {
+                width = hl_math_field(doc, -1, 0)
+                ascent = hl_math_field(doc, -1, 1)
+                depth = hl_math_field(doc, -1, 2)
+                for i = 0..I64(hl_math_field(doc, -1, 3)) {
+                    id = I32(hl_math_field(doc, i, 0))
+                    x = hl_math_field(doc, i, 1)
+                    y = hl_math_field(doc, i, 2)
+                    w = hl_math_field(doc, i, 3)
+                    h = hl_math_field(doc, i, 4)
+                    if id < 0 {
+                        rule = View {}
+                        thick = max(1.0 / scale, h)
+                        rule.set_theme_fill(ink)
+                        rule.place.frame(x, y - (thick - h) / 2, w, thick)
+                        rules.append(rule)
+                    } else {
+                        advance = hl_math_field(doc, i, 5)
+                        reach = hl_math_field(doc, i, 6)
+                        glyph = Label { size: w }
+                        glyph.set_text("x")
+                        glyph.set_theme_ink(ink)
+                        glyph.style.glyph = id
+                        glyph.style.darkening = darkening
+                        glyph.style.alignment = TextAlignment.Center
+                        glyph.place.frame(x - w, y - h - reach - w, advance + 2 * w, 2 * (reach + w))
+                        glyphs.append(glyph)
+                    }
+                }
+                hl_math_drop(doc)
+            }
+        }
+        true
+    }
+}
+
+Label {
+    line_metric(width: F64, key: I32, line: I64) -> F64 = style.metric(title, width, size, key, line)
+
+    baseline_at(width: F64, byte: I64) -> F64 {
+        line: I64 = 0
+        count = style.line_count(title, width, size)
+        while line + 1 < count and I64(line_metric(width, 7, line + 1)) <= byte {
+            line++
+        }
+        line_metric(width, 9, line) + line_metric(width, 10, line)
+    }
+}

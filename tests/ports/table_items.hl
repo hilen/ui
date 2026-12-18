@@ -1,0 +1,250 @@
+import std.math
+import std.thread
+
+MeasuredTable: ui.View {
+    under: ui.Container
+    table: ui.TableView
+    step: ui.Label
+    asked: Channel<I64> = Channel.new
+    built: Channel<I64> = Channel.new
+    heights: [F64] = []
+    first: I64 = 0
+}
+
+measure_item(queue: Channel<I64>, name: I64, height: F64) -> F64 {
+    queue.send(name)
+    height
+}
+
+build_item(queue: Channel<I64>, name: I64, height: F64, note: Text) -> ui.TableRow {
+    queue.send(name)
+    even = ui.color(207.0 / 255, 227.0 / 255, 1)
+    odd = ui.color(1, 226.0 / 255, 184.0 / 255)
+    ui.TableRow {
+        height: height
+        size: 14
+        title: "row {name}, {I64(height)} high{note}"
+        background: if name % 2 == 0 { even } else { odd }
+    }
+}
+
+ShownRow {
+    name: I64
+    top: F64
+    height: F64
+}
+
+same_rows(before: [ShownRow], after: [ShownRow]) {
+    kept: I64 = 0
+    for row in after {
+        for old in before {
+            if old.name == row.name {
+                kept++
+                expect(abs(old.top - row.top) < 0.01 and abs(old.height - row.height) < 0.01)
+            }
+        }
+    }
+    expect(kept > 3)
+}
+
+calls(queue: Channel<I64>) -> [I64] {
+    names: [I64] = []
+    while true {
+        queue.try_receive {
+            Some(name) { names.append(name) }
+            None { break }
+        }
+    }
+    names
+}
+
+check_calls(queue: Channel<I64>, expected: [I64]) {
+    actual = calls(queue)
+    expect(actual.count == expected.count)
+    for i = 0..actual.count { expect(actual[i] == expected[i]) }
+}
+
+MeasuredTable {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        under.set_color(ui.color(59.0 / 255, 66.0 / 255, 82.0 / 255))
+        under.place.frame(0, 0, 400, 600)
+        table.place.frame(0, 0, 400, 600)
+        table.spacing = 4
+        step.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true top: true }
+        step.size = 13
+        step.place.frame(410, 12, 182, 200)
+    }
+
+    item(name: I64, height: F64, note: Text) -> ui.TableItem {
+        measurements = asked.clone()
+        builds = built.clone()
+        ui.TableItem {
+            measure: measure_item(measurements, name, height)
+            build: build_item(builds, name, b, note)
+        }
+    }
+
+    load(count: I64, varied: Bool) {
+        data: [ui.TableItem] = []
+        for i = 0..count {
+            height = if varied and i % 3 == 0 { 70.0 } else { 40.0 }
+            heights.append(height)
+            data.append(item(i, height, if varied { "" } else { ", as loaded" }))
+        }
+        step.set_text("{count} rows as loaded")
+        table.reload_items(data)
+    }
+
+    drop_rows(count: I64) {
+        first += count
+        table.drop_first_cells(count)
+    }
+
+    shown -> [ShownRow] {
+        result: [ShownRow] = []
+        for i = 0..table.indices.count {
+            box = table.visible[i].bounds
+            result.append(ShownRow { name: first + table.indices[i] top: box.top height: box.height })
+        }
+        result
+    }
+
+    verify -> Text {
+        expect(not table.visible.is_empty)
+        top = 0.0
+        frames = "{table.extent}/{table.offset}"
+        for i = 0..heights.count {
+            for j = 0..table.indices.count {
+                if table.indices[j] == i {
+                    box = table.visible[j].bounds
+                    expect(abs(box.top - table.offset - top) < 0.01)
+                    expect(abs(box.height - heights[i]) < 0.01)
+                    frames += "/{i}:{box.top}:{box.height}"
+                }
+            }
+            top += heights[i] + 4
+        }
+        expect(abs(table.extent - top + 4) < 0.01)
+        frames
+    }
+
+    update_row(index: I64, height: F64, note: Text) {
+        heights[index] = height
+        replacement = item(index, height, note)
+        table.reload_item(index, replacement)
+    }
+}
+
+test table_drop_first_cells {
+    scene = ui.new_test<MeasuredTable>("table_drop_first_cells", 600, 600, 1)?
+    scene.root.load(40, true)
+    scene.next_frame?
+    scene.next_frame?
+    scene.inject_touches("200 300 b\n200 300 e")?
+    scene.inject_wheel(0, -700)
+    scene.next_frame?
+    middle = scene.root.shown
+    for row in middle { expect(row.name >= 6) }
+    scene.root.step.set_text("scrolled to the middle\nrows 0 to 5 are above the screen")
+    scene.check_pixels(embed_text("probes/table_drop_first_cells-01.txt"))?
+    calls(scene.root.asked)
+    calls(scene.root.built)
+    scene.root.drop_rows(6)
+    scene.next_frame?
+    expect(calls(scene.root.asked).is_empty)
+    for name in calls(scene.root.built) {
+        for row in middle { expect(row.name != name) }
+    }
+    dropped = scene.root.shown
+    same_rows(middle, dropped)
+    scene.root.step.set_text("rows 0 to 5 left the data\nno row on screen moved\nno height was asked")
+    scene.check_pixels(embed_text("probes/table_drop_first_cells-02.txt"))?
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(calls(scene.root.asked).count == 34)
+    reloaded = scene.root.shown
+    same_rows(dropped, reloaded)
+    expect(reloaded.count == dropped.count)
+    scene.inject_wheel(0, 100000)
+    scene.next_frame?
+    calls(scene.root.asked)
+    calls(scene.root.built)
+    scene.root.drop_rows(4)
+    scene.next_frame?
+    expect(calls(scene.root.asked).is_empty)
+    top = scene.root.shown
+    expect(not top.is_empty and top[0].name == 10 and abs(top[0].top) < 0.01)
+    scene.root.step.set_text("at the top, rows 6 to 9 left the data\nrow 10 is the first row now")
+    scene.check_pixels(embed_text("probes/table_drop_first_cells-03.txt"))?
+}
+
+test table_reload_cell {
+    scene = ui.new_test<MeasuredTable>("table_reload_cell", 600, 600, 1)?
+    scene.probe_count = 48
+    scene.root.load(12, false)
+    scene.next_frame?
+    scene.next_frame?
+    scene.root.verify
+    expect(scene.root.table.visible.count == 12)
+    scene.check_pixels(embed_text("probes/table_reload_cell-01.txt"))?
+    calls(scene.root.asked)
+    calls(scene.root.built)
+    scene.root.update_row(3, 100, ", grew")
+    scene.next_frame?
+    check_calls(scene.root.asked, [3])
+    check_calls(scene.root.built, [3])
+    grew = scene.root.verify
+    scene.root.step.set_text("row 3 grew to 100\nthe rows under it moved down\nno other row was asked or set up")
+    scene.check_pixels(embed_text("probes/table_reload_cell-02.txt"))?
+    scene.root.update_row(1, 40, ", new text")
+    scene.next_frame?
+    check_calls(scene.root.asked, [1])
+    check_calls(scene.root.built, [1])
+    expect(scene.root.verify == grew)
+    scene.root.step.set_text("row 1 has a new text\nnothing moved")
+    scene.check_pixels(embed_text("probes/table_reload_cell-03.txt"))?
+    tail: [I64] = []
+    for i = 0..20 {
+        height = scene.root.heights[11] + 12
+        scene.root.update_row(11, height, ", grows like a reply")
+        scene.root.table.scroll_to_bottom()
+        scene.next_frame?
+        tail.append(11)
+    }
+    check_calls(scene.root.asked, tail)
+    check_calls(scene.root.built, tail)
+    scene.root.verify
+    last = scene.root.table.visible.count - 1
+    expect(abs(scene.root.table.visible[last].bounds.bottom - 600) < 0.01)
+    scene.root.step.set_text("row 11 grew 20 times to 280\nthe table followed it to the end\nonly row 11 was asked and set up")
+    scene.check_pixels(embed_text("probes/table_reload_cell-04.txt"))?
+    added: [ui.TableItem] = []
+    for i = 12..15 {
+        scene.root.heights.append(40)
+        added.append(scene.root.item(i, 40, ", new"))
+    }
+    scene.root.table.append_items(added)
+    scene.root.table.scroll_to_bottom()
+    scene.next_frame?
+    check_calls(scene.root.asked, [12 13 14])
+    check_calls(scene.root.built, [12 13 14])
+    scene.root.verify
+    expect(scene.root.table.indices.last.value_or(-1) == 14)
+    scene.root.step.set_text("3 new rows at the end\nonly they were asked and set up")
+    scene.check_pixels(embed_text("probes/table_reload_cell-05.txt"))?
+    for index in scene.root.table.indices { expect(index != 3) }
+    scene.root.update_row(3, 40, ", shrank")
+    scene.root.table.scroll_to_bottom()
+    scene.next_frame?
+    check_calls(scene.root.asked, [3])
+    for index in calls(scene.root.built) { expect(index != 3 and index < 12) }
+    shrunk = scene.root.verify
+    scene.root.step.set_text("row 3, above the screen, shrank to 40\nthe content is 60 shorter\nthe end stays in view")
+    scene.check_pixels(embed_text("probes/table_reload_cell-06.txt"))?
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(calls(scene.root.asked).count == 15)
+    expect(scene.root.verify == shrunk)
+    scene.check_pixels(embed_text("probes/table_reload_cell-06.txt"))?
+}

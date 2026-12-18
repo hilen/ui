@@ -1,0 +1,5 @@
+// The area of a circle.
+let TAU = 2 * 3.14159;
+area(radius: R) -> R { TAU / 2 * radius^2 }
+Point { x: R, y: R }
+main { let z = 4i; if z.r < 1.5e-7 { print(area(3)); } }

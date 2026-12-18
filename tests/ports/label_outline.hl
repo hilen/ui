@@ -9,6 +9,7 @@ LabelOutline: ui.View {
 
 effect_label(label: ui.Label, text: Text, size: F64, frame: ui.Frame) {
     label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    label.style.alignment = ui.TextAlignment.Center
     label.set_text(text)
     label.set_text_color(ui.rgb(255, 255, 255))
     label.size = size

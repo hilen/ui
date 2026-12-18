@@ -1,0 +1,89 @@
+import std.math
+import std.file
+import std.system
+import std.thread
+
+ExportPage: ui.View {
+    title: ui.Label
+    list: ui.Label
+    video: ui.VideoView
+    status: ui.Label
+    second: ui.Label
+}
+
+ExportPage {
+    setup {
+        movie_note(title, 50, "a list of pieces written into an mp4 file")
+        movie_note(list, 80, "ramp 50 to 55, then blue for 0.5 s, 128 by 72 at 30 a second")
+        video.place.frame(20, 120, 320, 180)
+        video.image_mode = ui.ImageMode.Fill
+        movie_note(status, 320, "the export starts")
+        movie_note(second, 350, "")
+    }
+}
+
+test video_export_to_file {
+    scene = ui.new_test<ExportPage>("video_export_to_file", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    directory = temp_path(true)?
+    written = join_path(directory, "written.mp4")
+    cancelled = join_path(directory, "cancelled.mp4")
+    ramp = ui.open_video("tests/ports/video/ramp.mp4")?
+    colors = ui.open_video("tests/ports/video/colors.mp4")?
+    blue = ui.VideoPiece { clip: colors start: 2 end: 2.5 }
+    settings = ui.ExportSettings { width: 128 height: 72 rate: 30 bit_rate: 3000000 }
+    export = ui.export_video([ramp_piece(ramp, 50, 56) blue], written.clone(), settings)?
+    export.wait?
+    expect(export.events.count >= 2)
+    progress = 0.0
+    for i = 0..export.events.count {
+        export.events[i] {
+            Progress(value) {
+                expect(i < export.events.count - 1 and value >= progress)
+                progress = value
+                scene.root.status.set_text("the export runs")
+            }
+            Finished {
+                expect(i == export.events.count - 1)
+                scene.root.video.set_source(written)?
+                scene.root.status.set_text("the export finished, the view plays the file")
+            }
+            _ { expect(false) }
+        }
+    }
+    expect(abs(progress - 1) < 1.1920929e-7 and abs(export.progress - 1) < 1.1920929e-7)
+    scene.next_frame?
+    expect(scene.root.video.state == ui.VideoState.Paused)
+    expect(abs(scene.root.video.duration - 0.7) < 0.05)
+    first = scene.render?
+    gray = first.pixel(180, 210)?
+    expect(abs(I64(gray.red) - 174) <= 5 and abs(I64(gray.green) - 174) <= 5 and abs(I64(gray.blue) - 174) <= 5)
+    scene.check_pixels(embed_text("probes/video_export-written.txt"))?
+    scene.root.status.set_text("the file at 0.4 s, the blue piece with black at its sides")
+    scene.root.video.seek_to(0.4)
+    start = ui.monotonic
+    while true {
+        scene.next_frame?
+        shot = scene.render?
+        middle = shot.pixel(180, 210)?
+        if I64(middle.blue) > I64(middle.red) + 60 { break }
+        expect(ui.monotonic - start < 10)
+        sleep(0.01).join
+    }
+    second = scene.render?
+    center = second.pixel(180, 210)?
+    expect(abs(I64(center.red) - 52) <= 16 and abs(I64(center.green) - 151) <= 16 and abs(I64(center.blue) - 219) <= 16)
+    side = second.pixel(40, 210)?
+    expect(side.red <= 16 and side.green <= 16 and side.blue <= 16)
+    scene.check_pixels(embed_text("probes/video_export-second_piece.txt"))?
+    scene.root.second.set_text("a second export starts and is cancelled")
+    other = ui.export_video([ramp_piece(ramp, 0, 60)], cancelled.clone(), settings)?
+    other.cancel?
+    other.events[other.events.count - 1] {
+        Cancelled { scene.root.second.set_text("the second export was cancelled, no file is left") }
+        _ { expect(false) }
+    }
+    expect(not file_exists(cancelled))
+    scene.check_pixels(embed_text("probes/video_export-cancelled.txt"))?
+    remove_tree(directory)?
+}

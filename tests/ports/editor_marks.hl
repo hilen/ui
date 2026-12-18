@@ -1,0 +1,180 @@
+import std.math
+import std.text
+
+editor_dark(scene: T) {
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.set_color(ui.color(0, 0, 0))
+    scene.root.status.set_text_color(ui.rgb(255, 255, 255))
+    scene.root.status.set_text("the same in the dark theme")
+}
+
+test code_editor_look {
+    scene = ui.new_test<EditorPage>("code_editor_look", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(380)
+    scene.root.editor.set_mark(12, ui.MarkKind.Error, "unknown module undefined_part")
+    scene.root.editor.set_highlight(6, 8)
+    scene.root.status.set_text("light theme: numbers 1 to 13 in the gutter, the colors of the code, lines 7 and 8 lit yellow, line 13 red with its message")
+    expect(scene.root.editor.mark(12) == "unknown module undefined_part")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_look-01.txt"))?
+    editor_dark(scene)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_look-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+test code_editor_line_grounds {
+    scene = ui.new_test<EditorPage>("code_editor_line_grounds", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.root.scad(380)
+    blue = ui.theme_pair("#bfdbfe", "#1e3a5f")?
+    green = ui.theme_pair("#dcfce7", "#14532d")?
+    scene.root.editor.set_highlight(5, 12)
+    scene.root.editor.set_ground(1, 4, blue)
+    scene.root.editor.set_ground(7, 9, green)
+    scene.root.editor.set_mark(8, ui.MarkKind.Error, "an error over the green")
+    scene.root.status.set_text("light theme: lines 2 to 4 on blue, line 8 on green, line 9 red with an error, lines 6, 7 and 10 to 12 on the yellow highlight")
+    expect(scene.root.editor.bands.count == 2)
+    a = scene.root.editor.bands[0]
+    b = scene.root.editor.bands[1]
+    expect(a.start == 1 and a.end == 4 and b.start == 7 and b.end == 9)
+    expect(a.tint.light.bytes.packed == blue.light.bytes.packed and a.tint.dark.bytes.packed == blue.dark.bytes.packed)
+    expect(b.tint.light.bytes.packed == green.light.bytes.packed and b.tint.dark.bytes.packed == green.dark.bytes.packed)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_line_grounds-01.txt"))?
+    editor_dark(scene)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_line_grounds-02.txt"))?
+    scene.root.editor.clear_grounds()
+    scene.root.status.set_text("the blue and the green are gone, lines 6 to 12 on the highlight, line 9 red")
+    expect(scene.root.editor.bands.is_empty)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_line_grounds-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+rows_of_mark(editor: ui.CodeEditor, index: I64) -> F64 {
+    top = editor.point_of(ui.code_pos(index, 0)).y
+    next = editor.point_of(ui.code_pos(index + 1, 0)).y
+    return (next - top) / editor.pitch
+}
+
+test code_editor_long_mark {
+    scene = ui.new_test<EditorPage>("code_editor_long_mark", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(490)
+    scene.root.editor.place.frame(10, 100, 580, 490)
+    scene.root.status.place.frame(10, 10, 580, 80)
+    scene.root.editor.set_mark(1, ui.MarkKind.Note, "used in 2 places\nline 6 reads it")
+    scene.root.editor.set_mark(11, ui.MarkKind.Error, "unknown module `plate`, no file of the project and no library defines a module with this name. Write the module or include the file that has it")
+    scene.root.status.set_text("line 2 is blue with its note in 2 rows under the code, line 12 is red with its error\nunder the code wrapped at the right edge, line 13 stands under the error")
+    scene.next_frame?
+    expect(abs(rows_of_mark(scene.root.editor, 1) - 3) < 0.01)
+    wide = rows_of_mark(scene.root.editor, 11)
+    expect(wide >= 3 and abs(wide - round(wide)) < 0.01)
+    scene.check_pixels(embed_text("probes/code_editor_long_mark-01.txt"))?
+    p = scene.root.editor.point_of(ui.code_pos(1, 2))
+    p.y += scene.root.editor.pitch
+    scene.root.editor.text_at(p) {
+        Some(_) { expect(false) }
+        None {}
+    }
+    selection_click(scene, ui.Point { x: 10 + p.x y: 100 + p.y })?
+    scene.next_frame?
+    expect(scene.root.editor.cursor.line == 1)
+    scene.root.editor.place.frame(10, 100, 380, 490)
+    scene.root.status.set_text("the editor is narrower, the error of line 12 wraps into more rows\nand line 13 moved down under them")
+    scene.next_frame?
+    expect(rows_of_mark(scene.root.editor, 11) > wide)
+    scene.check_pixels(embed_text("probes/code_editor_long_mark-02.txt"))?
+    scene.root.editor.set_mark(7, ui.MarkKind.Warning, "r is smaller than the wall of the plate")
+    scene.root.status.set_text("line 8 is yellow, its warning stands under the code from the c of cylinder,\nwrapped at the right edge")
+    scene.next_frame?
+    expect(rows_of_mark(scene.root.editor, 7) >= 3)
+    scene.check_pixels(embed_text("probes/code_editor_long_mark-03.txt"))?
+}
+
+test code_editor_long_file {
+    scene = ui.new_test<EditorPage>("code_editor_long_file", 600, 600, 1)?
+    scene.probe_count = 64
+    lines: [Text] = []
+    for i = 0..10000 {
+        code = "translate([{i}, 0, 0]) "
+        if i == 4999 {
+            for j = 0..20 { code += "cube(1); " }
+        } else {
+            code += "cube(1);"
+        }
+        lines.append(code)
+    }
+    scene.root.prepare(lines.join("\n"), 10, 400)
+    for i = 0..10000 { scene.root.editor.set_colors(i, scad_runs(lines[i])) }
+    scene.next_frame?
+    scene.root.status.set_text("10 000 lines, the first ones on screen")
+    tree = ui.inspect_tree(scene.root.editor)
+    labels: I64 = 0
+    for node in tree.nodes {
+        if node.kind == "Label" { labels++ }
+    }
+    expect(labels < 300)
+    scene.root.editor.set_cursor(ui.code_pos(4999, 0))
+    scene.root.status.set_text("the cursor set to line 5000, it scrolls there")
+    scene.next_frame?
+    tree = ui.inspect_tree(scene.root.editor)
+    numbers: I64 = 0
+    for node in tree.nodes {
+        if node.kind == "Label" and not node.hidden and node.text == "5000" { numbers++ }
+    }
+    expect(numbers == 1)
+    scene.check_pixels(embed_text("probes/code_editor_long_file-01.txt"))?
+    editor_click(scene, 4999, 0)?
+    scene.inject_key("End")
+    scene.root.status.set_text("End on the long line 5000, the code moves left, the gutter stays")
+    pos = scene.root.editor.cursor
+    p = scene.root.editor.point_of(pos)
+    scene.next_frame?
+    expect(pos.byte > 200 and p.x > 0 and p.x < scene.root.editor.bounds.width)
+    scene.check_pixels(embed_text("probes/code_editor_long_file-02.txt"))?
+}
+
+test code_editor_decor {
+    scene = ui.new_test<EditorPage>("code_editor_decor", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(380)
+    red = ui.theme_pair("#cf222e", "#ff7b72")?
+    yellow = ui.theme_pair("#9a6700", "#d29922")?
+    same = ui.theme_pair("#cfe3ff", "#1f3a5f")?
+    scene.root.editor.set_mark(12, ui.MarkKind.Error, "unknown module undefined_part")
+    scene.root.editor.set_underlines(12, [ui.EditorUnderline { start: 0 end: 14 tint: red }])
+    scene.root.editor.set_mark(7, ui.MarkKind.Warning, "r is smaller than the wall")
+    scene.root.editor.set_underlines(7, [ui.EditorUnderline { start: 29 end: 34 tint: yellow }])
+    scene.root.editor.set_mark(1, ui.MarkKind.Note, "used in 2 places")
+    scene.root.editor.set_backgrounds(1, [scad_span(0, 4, same.light.bytes, same.dark.bytes)])
+    scene.root.editor.set_backgrounds(5, [scad_span(13, 17, same.light.bytes, same.dark.bytes)])
+    scene.root.editor.set_underlines(11, [ui.EditorUnderline { start: 8 end: 8 tint: red }])
+    scene.root.status.set_text("light theme: line 2 blue with a note and size on blue, size on blue in line 6, line 8 yellow with a warning and a yellow line under r = 5, a red line 1 char wide after plate();, line 13 red with an error and a red line under undefined_part")
+    expect(scene.root.editor.mark_kind(7).value_or(ui.MarkKind.Note) == ui.MarkKind.Warning)
+    expect(scene.root.editor.mark(1) == "used in 2 places")
+    expect(scene.root.editor.decor[12].underlines.count == 1)
+    line = scene.root.editor.decor[12].underlines[0]
+    expect(line.start == 0 and line.end == 14)
+    expect(line.tint.light.bytes.packed == red.light.bytes.packed and line.tint.dark.bytes.packed == red.dark.bytes.packed)
+    expect(scene.root.editor.decor[5].backgrounds.count == 1)
+    span = scene.root.editor.decor[5].backgrounds[0]
+    expect(span.start == 13 and span.end == 17)
+    expect(span.light.packed == same.light.bytes.packed and span.dark.packed == same.dark.bytes.packed)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_decor-01.txt"))?
+    editor_dark(scene)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_decor-02.txt"))?
+    scene.root.editor.clear_underlines()
+    scene.root.editor.clear_backgrounds()
+    scene.root.status.set_text("the lines under the code and the colors behind size are gone, the 3 marks stay")
+    expect(scene.root.editor.decor[12].underlines.is_empty and scene.root.editor.decor[5].backgrounds.is_empty)
+    expect(scene.root.editor.mark_kind(12).value_or(ui.MarkKind.Note) == ui.MarkKind.Error)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_decor-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

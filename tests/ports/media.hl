@@ -1,0 +1,72 @@
+import std.thread
+
+MediaPage: ui.View {
+    title: ui.Label
+    state: ui.Label
+    commands: [ui.MediaCommand] = []
+    inbox: Channel<ui.MediaCommand> = Channel.new
+}
+
+MediaPage {
+    setup {
+        title.place.frame(20, 40, 560, 40)
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        title.size = 32
+        title.set_text("Now Playing and the media keys")
+        state.place.frame(20, 100, 560, 40)
+        state.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        state.size = 32
+        state.set_text("no command yet")
+    }
+
+    receive {
+        while true {
+            inbox.try_receive {
+                Some(command) {
+                    commands.append(command.clone())
+                    command {
+                        Toggle state.set_text("command: Toggle")
+                        Next state.set_text("command: Next")
+                        SeekTo(position) state.set_text("command: SeekTo({position})")
+                        _ {}
+                    }
+                }
+                None { break }
+            }
+        }
+    }
+}
+
+test media_session_test {
+    scene = ui.new_test<MediaPage>("media_session_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    session = ui.MediaSession {}
+    queue = scene.root.inbox.clone()
+    session.on_command.append(queue.send(a))
+    session.set_now_playing(Some(ui.NowPlaying { title: "A test film" artist: "hilen" album: "" duration: 5400 }))
+    session.set_playback(true, 12)
+    expect(ui.hl_media_matches("A test film", 5400, 12, true))
+    scene.capture?
+    session.set_playback(false, 30)
+    expect(ui.hl_media_matches("A test film", 5400, 30, false))
+    session.deliver(ui.MediaCommand.Toggle)
+    session.deliver(ui.MediaCommand.Next)
+    session.deliver(ui.MediaCommand.SeekTo(90))
+    scene.root.receive()
+    expect(scene.root.commands.count == 3)
+    scene.root.commands[0] {
+        Toggle {}
+        _ { expect(false) }
+    }
+    scene.root.commands[1] {
+        Next {}
+        _ { expect(false) }
+    }
+    scene.root.commands[2] {
+        SeekTo(position) { expect(position == 90) }
+        _ { expect(false) }
+    }
+    scene.capture?
+    session.set_now_playing(None)
+    expect(ui.hl_media_empty)
+}

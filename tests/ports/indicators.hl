@@ -1,0 +1,110 @@
+RingPage: ui.View {
+    card: ui.Container
+    big: ui.RingSpinner
+    small: ui.RingSpinner
+}
+
+test ring_spinner_test {
+    scene = ui.new_test<RingPage>("ring_spinner_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.clock.enter_stepped()
+    ring = ui.ThemeColor { light: ui.hex("#374151")? dark: ui.hex("#d1d5db")? }
+    scene.root.card.set_theme_fill(ui.ThemeColor { light: ui.color(1, 1, 1) dark: ui.hex("#1f2329")? })
+    scene.root.card.place.frame(20, 20, 300, 300)
+    scene.root.big.ink = ring
+    scene.root.big.line_width = 24
+    scene.root.big.set_speed(0)
+    scene.root.big.place.frame(50, 50, 240, 240)
+    scene.root.small.ink = ring
+    scene.root.small.set_speed(0)
+    scene.root.small.place.frame(164, 300, 12, 12)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    ui.set_system_dark(scene.root, false)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/ring_spinner_test-01.txt"))?
+    scene.root.big.set_angle(0.5)
+    scene.root.small.set_angle(0.5)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/ring_spinner_test-02.txt"))?
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/ring_spinner_test-03.txt"))?
+    expect(not ui.continuous(scene.root))
+    scene.root.big.set_speed(1)
+    scene.root.big.set_angle(0)
+    scene.step_frames(2)?
+    expect(scene.root.big.angle > 0)
+    scene.root.big.hidden = true
+    scene.root.small.hidden = true
+    scene.step_frames(2)?
+    expect(not ui.continuous(scene.root))
+    scene.root.big.hidden = false
+    scene.next_frame?
+    expect(ui.continuous(scene.root))
+}
+
+SpinnerFrames: ui.View {
+    shown: ui.Spinner
+    scroll: ui.ScrollView
+}
+
+test spinner_drives_frames {
+    scene = ui.new_test<SpinnerFrames>("spinner_drives_frames", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.shown.dot_color = ui.hex("#00daff")?
+    scene.root.shown.place.frame(40, 40, 200, 200)
+    scene.root.scroll.place.frame(40, 300, 200, 120)
+    clipped = ui.create<ui.Spinner>()?
+    clipped.dot_color = ui.hex("#00daff")?
+    clipped.place.frame(0, 200, 120, 120)
+    scene.root.scroll.content.spinners.append(clipped)
+    scene.next_frame?
+    expect(ui.continuous(scene.root))
+    before = scene.root.shown.dots[0].bounds
+    scene.step_frames(2)?
+    after = scene.root.shown.dots[0].bounds
+    expect(before.left != after.left or before.top != after.top)
+    scene.capture?
+    scene.root.shown.hidden = true
+    scene.step_frames(2)?
+    expect(not ui.continuous(scene.root))
+    scene.capture?
+    scene.root.shown.hidden = false
+    scene.next_frame?
+    expect(ui.continuous(scene.root))
+    scene.capture?
+}
+
+SpinnerBox: ui.View {
+    spinner: ui.Spinner
+}
+
+SpinnerPage: ui.View {
+    content: SpinnerBox
+    full: ui.Spinner
+    overlay: ui.Spinner
+}
+
+test test_spinner {
+    scene = ui.new_test<SpinnerPage>("test_spinner", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.content.set_color(ui.hex("#f3f3f3")?)
+    scene.root.content.place.frame(20, 20, 50, 50)
+    scene.root.overlay.place.center(140, 140, 0)
+    scene.root.overlay.set_color(ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255).with_alpha(0.8))
+    scene.root.overlay.radius = 20
+    scene.root.overlay.dot_color = ui.hex("#00daff")?
+    scene.root.overlay.modal = true
+    scene.root.overlay.touch_enabled = true
+    scene.check_pixels(embed_text("probes/test_spinner-01.txt"))?
+    scene.root.overlay.hidden = true
+    scene.check_pixels(embed_text("probes/test_spinner-02.txt"))?
+    scene.root.overlay.hidden = false
+    scene.root.content.spinner.place.all_sides(0)
+    scene.root.content.spinner.period = 2.2
+    scene.root.full.place.all_sides(0)
+    scene.root.full.dot_color = ui.color(1, 1, 1)
+    scene.root.full.period = 5
+    scene.next_frame?
+}

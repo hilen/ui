@@ -1,0 +1,214 @@
+import std.math
+import std.thread
+
+side_drag(y: I64, start: I64, end: I64, step: I64, release: Bool) -> Text {
+    x = start
+    events = "{x} {y} b\n"
+    while x != end {
+        x = if end > x {
+            min(end, x + step)
+        } else {
+            max(end, x - step)
+        }
+        events += "{x} {y} m\n"
+    }
+    if release {
+        events += "{x} {y} e\n"
+    }
+    events
+}
+
+swipe_status(label: ui.Label) {
+    label.style = ui.Typography {}
+    label.place.frame(0, 0, 600, 80)
+    label.set_text("no swipe yet")
+    label.set_color(ui.color(0.95, 0.9, 0.7))
+    label.size = 24
+}
+
+SideSwipeTest: ui.View {
+    status: ui.Label
+    scroll: ui.ScrollView
+    strip: ui.ScrollView
+    taps: Atomic<I64> = Atomic.new(0)
+    moves: I64 = 0
+    offset: F64 = 0
+    lefts: I64 = 0
+    rights: I64 = 0
+    backs: I64 = 0
+}
+
+SideSwipeTest {
+    setup {
+        set_color(ui.color(0.2, 0.2, 0.25))
+        swipe_status(status)
+        scroll.set_color(ui.color(0.3, 0.3, 0.35))
+        scroll.place.frame(0, 80, 600, 400)
+        scroll.set_content_size(600, 1200)
+        page = ui.Container {}
+        page.set_color(ui.color(0.35, 0.55, 0.85))
+        page.place.frame(0, 0, 600, 1200)
+        scroll.content.items.append(page)
+        button = ui.Button { size: 32 }
+        button.set_text("button")
+        button.set_color(ui.color(1, 0.9, 0.5))
+        button.place.frame(200, 100, 200, 100)
+        count = taps.clone()
+        button.on_tap(count.add(1) >= 0)
+        scroll.content.buttons.append(button)
+        strip.set_color(ui.color(0.3, 0.7, 0.4))
+        strip.place.frame(0, 480, 600, 120)
+        strip.set_content_size(1500, 120)
+        label = ui.Label { style: ui.Typography {} size: 24 }
+        label.set_color(ui.color(0.75, 0.92, 0.78))
+        label.set_text("sideways scroll")
+        label.place.frame(20, 20, 300, 60)
+        strip.content.labels.append(label)
+    }
+
+    swipe_area = bounds
+
+    swiped(event: ui.SwipeEvent) {
+        position = 0.0
+        event {
+            Moved(x) {
+                moves++
+                offset = x
+                position = x
+                status.set_text("page moved {I64(x)}")
+            }
+            Left {
+                lefts++
+                status.set_text("went Left")
+            }
+            Right {
+                rights++
+                status.set_text("went Right")
+            }
+            Back {
+                backs++
+                status.set_text("went Back")
+            }
+        }
+        scroll.content.items[0].place.left = position
+        scroll.content.buttons[0].place.left = 200 + position
+    }
+}
+
+test side_swipe_test {
+    scene = ui.new_test<SideSwipeTest>("side_swipe_test", 600, 600, 1)?
+    scene.check_pixels(embed_text("probes/side_swipe_test-01.txt"))?
+    scene.inject_touches("300 230 b\n300 230 e")?
+    expect(scene.root.taps.load == 1)
+    scene.inject_touches(side_drag(230, 300, 150, 5, false))?
+    expect(abs(scene.root.offset + 150) < 0.5 and abs(scene.root.scroll.offset) < 0.5)
+    scene.check_pixels(embed_text("probes/side_swipe_test-02.txt"))?
+    scene.inject_touches("150 230 e")?
+    expect(scene.root.backs == 1 and scene.root.taps.load == 1)
+    scene.check_pixels(embed_text("probes/side_swipe_test-03.txt"))?
+    scene.inject_touches(side_drag(400, 500, 100, 5, true))?
+    expect(scene.root.lefts == 1)
+    scene.inject_touches(side_drag(400, 100, 150, 5, false) + "180 400 m\n180 400 e")?
+    expect(scene.root.rights == 1)
+    moves = scene.root.moves
+    scene.inject_touches(side_drag(540, 500, 200, 10, true))?
+    expect(scene.root.moves == moves and scene.root.strip.offset_x < 0)
+    scene.check_pixels(embed_text("probes/side_swipe_test-04.txt"))?
+    scene.inject_touches("300 440 b\n302 425 m\n400 420 m\n450 420 e")?
+    expect(scene.root.moves == moves)
+    scene.root.scroll.set_content_offset(0)
+    scene.inject_touches("300 440 b\n300 420 m\n300 380 m\n300 300 e")?
+    expect(scene.root.moves == moves and scene.root.scroll.offset < 0)
+}
+
+SlideExample: ui.View {
+    status: ui.Label
+    page: ui.Container
+    title: ui.Label
+    button: ui.Button
+    index: I64 = 0
+    arrived: I64 = 0
+    taps: I64 = 0
+    direction: I64 = 0
+}
+
+SlideExample {
+    setup {
+        set_color(ui.color(0.2, 0.2, 0.25))
+        swipe_status(status)
+        page.place.frame(0, 80, 600, 520)
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(242, 242, 242) }
+        title.size = 32
+        title.place.frame(20, 100, 300, 50)
+        button.set_text("button")
+        button.size = 32
+        button.set_color(ui.color(1, 0.9, 0.5))
+        button.place.frame(200, 200, 200, 100)
+        show_page()
+    }
+
+    show_page {
+        colors = [ui.color(0.35, 0.55, 0.85) ui.color(0.85, 0.45, 0.35) ui.color(0.4, 0.75, 0.45)]
+        page.set_color(colors[index])
+        title.set_text("page {index + 1}")
+    }
+
+    swipe_area = page.bounds
+
+    button_tapped {
+        taps++
+        status.set_text("taps {taps}")
+    }
+
+    swiped(event: ui.SwipeEvent) {
+        event {
+            Moved(x) {
+                page.place.left = x
+                return
+            }
+            Left { direction = 1 }
+            Right { direction = -1 }
+            Back { direction = 0 }
+        }
+        page.animate(ui.Property.X, page.place.left, -F64(direction) * bounds.width, 0.2)
+    }
+
+    page_finished {
+        if direction == 0 {
+            arrived++
+            status.set_text("page {index + 1} is in place")
+        } else {
+            index = min(2, max(0, index + direction))
+            show_page()
+            page.place.left = F64(direction) * bounds.width
+            direction = 0
+            page.animate(ui.Property.X, page.place.left, 0, 0.2)
+        }
+    }
+}
+
+wait_slide(scene: T, count: I64) -> Result {
+    for i = 0..600 {
+        scene.next_frame?
+        if scene.root.arrived >= count {
+            return Ok
+        }
+    }
+    Err("slide never completed")
+}
+
+test side_swipe_slide {
+    scene = ui.new_test<SlideExample>("side_swipe_slide", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.capture?
+    scene.inject_touches(side_drag(400, 500, 100, 10, true))?
+    wait_slide(scene, 1)?
+    expect(scene.root.index == 1 and abs(scene.root.page.bounds.left) < 0.5)
+    scene.capture?
+    scene.inject_touches("300 250 b\n300 250 e")?
+    expect(scene.root.taps == 1)
+    scene.inject_touches(side_drag(400, 100, 500, 10, true))?
+    wait_slide(scene, 2)?
+    expect(scene.root.index == 0)
+    scene.capture?
+}

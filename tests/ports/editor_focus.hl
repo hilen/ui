@@ -1,0 +1,184 @@
+import std.thread
+
+EditorDialog: ui.ModalLayer {
+    title: ui.Label
+    field: ui.TextField
+}
+
+EditorDialog {
+    arrange {
+        box = card.bounds
+        title.bounds = ui.rect(box.left + 10, box.top + 10, 300, 30)
+        field.bounds = ui.rect(box.left + 10, box.top + 50, 300, 36)
+    }
+}
+
+EditorFocusPage: ui.View {
+    editor: ui.CodeEditor
+    status: ui.Label
+    button: ui.Button
+    field: ui.TextField
+    count: ui.Label
+    dialog: EditorDialog
+    closed: I64 = 0
+    ended: Atomic<I64> = Atomic.new(0)
+}
+
+EditorFocusPage {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        editor.place.frame(10, 10, 580, 380)
+        editor.set_text(embed_text("editor-scad.txt"))
+        editor.colors.append(scad_runs(a))
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        status.size = 16
+        status.place.frame(10, 400, 580, 190)
+        button.hidden = true
+        field.hidden = true
+        count.hidden = true
+        dialog.hidden = true
+        dialog.modal = true
+        dialog.touch_enabled = true
+        dialog.place.all_sides(0)
+    }
+
+    point(line: I64, byte: I64) -> ui.Point {
+        p = editor.point_of(ui.code_pos(line, byte))
+        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+    }
+
+    open {
+        dialog.present(320, 110, 0.3, true)
+        dialog.card.set_color(ui.color(1, 1, 1))
+        dialog.card.radius = 12
+        dialog.title.set_text("a dialog, its field has the keys")
+        dialog.title.style = ui.Typography {}
+        dialog.title.size = 16
+        dialog.field.set_text("")
+    }
+
+    update {
+        if dialog.cancelled {
+            closed++
+            dialog.cancelled = false
+        }
+        if not count.hidden { count.set_text("editing ended: {ended.load}") }
+    }
+}
+
+open_editor_dialog(scene: T) -> Result {
+    scene.root.open()
+    ui.focus_modal(scene.root, "dialog", "field")
+    scene.next_frame?
+    expect(scene.root.dialog.field.is_selected and not scene.root.dialog.hidden)
+    Ok
+}
+
+close_editor_dialog(scene: T) -> Result {
+    before = scene.root.closed
+    scene.inject_key("Escape")
+    scene.next_frame?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.closed == before + 1 and scene.root.dialog.hidden)
+    scene.next_frame
+}
+
+test code_editor_keys_back {
+    scene = ui.new_test<EditorFocusPage>("code_editor_keys_back", 600, 600, 1)?
+    scene.next_frame?
+    editor_click(scene, 11, 2)?
+    scene.inject_key("a")
+    expect(scene.root.editor.line(11) == "plaate();")
+    open_editor_dialog(scene)?
+    expect(not scene.root.editor.is_selected)
+    scene.root.status.set_text("the letter a went into plate in line 12. Then a dialog opened, its field has the keys, the code has no caret")
+    scene.next_frame?
+    scene.capture?
+    close_editor_dialog(scene)?
+    expect(scene.root.editor.is_selected)
+    scene.inject_key("b")
+    expect(scene.root.editor.line(11) == "plabate();")
+    expect(scene.root.editor.cursor.line == 11 and scene.root.editor.cursor.byte == 4)
+    scene.root.status.set_text("Escape closed the dialog. The caret is back in line 12 and the letter b went in after pla, with no press on the code")
+    scene.next_frame?
+    scene.capture?
+    open_editor_dialog(scene)?
+    scene.inject_touches("300 560 b\n300 560 e")?
+    scene.next_frame?
+    expect(scene.root.closed == 2 and scene.root.editor.is_selected)
+    scene.inject_key("c")
+    expect(scene.root.editor.line(11) == "plabcate();")
+    ui.select_view(scene.root, "")
+    open_editor_dialog(scene)?
+    close_editor_dialog(scene)?
+    sleep(0.3).join
+    expect(not scene.root.editor.is_selected)
+    scene.inject_key("d")
+    expect(scene.root.editor.line(11) == "plabcate();")
+}
+
+settle_editor(scene: T) -> Result {
+    scene.next_frame?
+    scene.next_frame
+}
+
+editor_session(scene: T, message: Text) -> Result {
+    scene.root.status.set_text(message)
+    scene.next_frame?
+    scene.capture
+}
+
+test code_editor_editing_ended {
+    scene = ui.new_test<EditorFocusPage>("code_editor_editing_ended", 600, 600, 1)?
+    scene.root.button.hidden = false
+    scene.root.field.hidden = false
+    scene.root.count.hidden = false
+    scene.root.button.set_text("another view")
+    scene.root.button.size = 16
+    scene.root.button.set_color(ui.hex("#d0e4ff")?)
+    scene.root.button.place.frame(10, 400, 200, 44)
+    scene.root.field.placeholder = "another field"
+    scene.root.field.label.size = 16
+    scene.root.field.set_color(ui.hex("#eeeeee")?)
+    scene.root.field.place.frame(220, 400, 370, 44)
+    scene.root.count.size = 20
+    scene.root.count.place.frame(10, 454, 580, 30)
+    scene.root.status.place.frame(10, 494, 580, 96)
+    count = scene.root.ended.clone()
+    scene.root.editor.endings.append(count.add(1) >= 0)
+    scene.next_frame?
+    editor_click(scene, 11, 2)?
+    expect(scene.root.editor.is_selected and scene.root.ended.load == 0)
+    field_command(scene, "f")
+    settle_editor(scene)?
+    expect(not scene.root.editor.search.hidden and not scene.root.editor.is_selected)
+    expect(scene.root.ended.load == 0)
+    editor_session(scene, "Cmd F: the find bar has the keys, the count stays at 0")?
+    scene.inject_key("Escape")
+    settle_editor(scene)?
+    expect(scene.root.editor.is_selected and scene.root.ended.load == 0)
+    editor_session(scene, "Escape: the bar is gone, the code has the keys again, the count stays at 0")?
+    box = scene.root.button.bounds
+    selection_click(scene, ui.Point { x: box.center_x y: box.center_y })?
+    scene.next_frame?
+    expect(scene.root.ended.load == 1 and not scene.root.editor.is_selected)
+    editor_session(scene, "a press on another view took the keys, the count is 1")?
+    editor_click(scene, 3, 2)?
+    expect(scene.root.editor.is_selected)
+    field_command(scene, "f")
+    settle_editor(scene)?
+    expect(not scene.root.editor.search.hidden and scene.root.ended.load == 1)
+    ui.select_view(scene.root, "field")
+    settle_editor(scene)?
+    expect(scene.root.ended.load == 2)
+    editor_session(scene, "the find bar was open, another field took its keys, the count is 2")?
+    scene.root.editor.close_find()
+    editor_click(scene, 1, 2)?
+    settle_editor(scene)?
+    expect(scene.root.editor.is_selected and scene.root.ended.load == 2)
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.ended.load == 3 and not scene.root.editor.is_selected)
+    editor_session(scene, "Escape with no selection ended the editing in the code, the count is 3")?
+}

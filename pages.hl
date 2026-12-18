@@ -1,0 +1,293 @@
+import std.math
+
+Page: View {
+    index: I64 = 0
+    slot: I64 = 0
+    labels: [Label] = []
+    buttons: [Button] = []
+}
+
+PageTurn {
+    index: I64
+    completed: Bool
+}
+
+PageView: View {
+    pages: [Page] = []
+    sources: [I64 -> Page] = []
+    will_turn: [I64 -> Bool] = []
+    turned: [PageTurn -> Bool] = []
+    made: [I64 -> Bool] = []
+    dropped: [I64 -> Bool] = []
+    count: I64 = 0
+    current: I64 = 0
+    first: I64 = 0
+    offset: F64 = 0
+    spacing: F64 = 0
+    pressed: Bool = false
+    moving: Bool = false
+    gliding: Bool = false
+    wheeling: Bool = false
+    announced: Bool = false
+    vertical: Bool = false
+    start: Point = Point {}
+    previous_x: F64 = 0
+    raw: F64 = 0
+    samples: [Point] = []
+    glide_time: F64 = 0
+    glide_from: F64 = 0
+    glide_to: F64 = 0
+    last_wheel: F64 = 0
+}
+
+PageView {
+    setup { touch_enabled = true }
+
+    set_source(total: I64, make: I64 -> Page) {
+        clear()
+        count = total
+        sources = [make]
+    }
+
+    step = bounds.width + spacing
+    can_scroll = current > 0
+    wants_frames = gliding or wheeling
+
+    arrange {
+        for i = 0..pages.count {
+            x = offset + F64(pages[i].slot) * step
+            pages[i].bounds = rect(x, 0, bounds.width, bounds.height)
+        }
+    }
+
+    add(index: I64, slot: I64) {
+        for make in sources {
+            page = make(index)
+            page.index = index
+            page.slot = slot
+            pages.append(page)
+            for callback in made {
+                callback(index)
+            }
+        }
+        if slot != 0 {
+            announced = true
+            for callback in will_turn {
+                callback(index)
+            }
+        }
+    }
+
+    drop_others(all: Bool) {
+        i = pages.count
+        while i > 0 {
+            i = i - 1
+            if all or pages[i].slot != 0 {
+                for callback in dropped {
+                    callback(pages[i].index)
+                }
+                pages.remove(i)
+            }
+        }
+    }
+
+    clear {
+        drop_others(true)
+        current = 0
+        offset = 0
+        announced = false
+        gliding = false
+        moving = false
+        wheeling = false
+        pressed = false
+    }
+
+    set_page(index: I64) {
+        if current == index or index < 1 or index > count {
+            return
+        }
+        clear()
+        current = index
+        add(index, 0)
+    }
+
+    neighbor(slot: I64) -> I64 {
+        for page in pages {
+            if page.slot == slot {
+                return page.index
+            }
+        }
+        0
+    }
+
+    shift(value: F64) {
+        offset = value
+        while step > 0 and offset != 0 {
+            slot: I64 = if offset < 0 { 1 } else { -1 }
+            index = neighbor(slot)
+            if index == 0 {
+                index = current + slot
+                if index < 1 or index > count {
+                    pull = abs(offset)
+                    offset = -F64(slot) * (1 - 1 / (pull * 0.55 / step + 1)) * step
+                    return
+                }
+                add(index, slot)
+            }
+            if abs(offset) <= step / 2 {
+                return
+            }
+            current = index
+            for i = 0..pages.count {
+                pages[i].slot = pages[i].slot - slot
+            }
+            distance = F64(slot) * step
+            offset += distance
+            raw += distance
+            for i = 0..samples.count {
+                samples[i].x += distance
+            }
+            glide_from += distance
+            glide_to += distance
+        }
+    }
+
+    turn_to(index: I64, forward: Bool) {
+        if current == index or index < 1 or index > count {
+            return
+        }
+        if current == 0 {
+            set_page(index)
+            return
+        }
+        first = current
+        drop_others(false)
+        slot: I64 = if forward { 1 } else { -1 }
+        add(index, slot)
+        glide(slot)
+    }
+
+    glide(slot: I64) {
+        glide_time = frame_seconds
+        glide_from = offset
+        glide_to = -F64(slot) * step
+        gliding = true
+    }
+
+    finish {
+        gliding = false
+        offset = 0
+        drop_others(false)
+        if announced {
+            announced = false
+            for callback in turned {
+                callback(PageTurn { index: current completed: current != first })
+            }
+        }
+    }
+
+    update {
+        if wheeling and frame_seconds - last_wheel >= 0.12 {
+            wheeling = false
+            release(last_wheel)
+        }
+        if gliding {
+            time = frame_seconds - glide_time
+            damped = 16.5 * sqrt(1 - 0.9 * 0.9)
+            fade = exp(-14.85 * time)
+            delta = fade * (glide_from - glide_to) * (cos(damped * time) + 14.85 / damped * sin(damped * time))
+            if abs(delta) < 0.5 or time >= 2 {
+                shift(glide_to)
+                finish()
+            } else {
+                shift(glide_to + delta)
+            }
+        }
+    }
+
+    begin_motion {
+        if not gliding {
+            first = current
+        }
+        gliding = false
+        raw = offset
+        samples = []
+    }
+
+    follow(dx: F64) {
+        raw += dx
+        samples.append(Point { x: raw y: frame_seconds })
+        while samples.count > 1 and frame_seconds - samples[0].y > 0.0501 {
+            samples.remove(0)
+        }
+        shift(raw)
+    }
+
+    release(time: F64) {
+        speed = 0.0
+        if samples.count > 1 {
+            last = samples[samples.count - 1]
+            duration = last.y - samples[0].y
+            if time - last.y <= 0.05 and duration > 0 {
+                speed = (last.x - samples[0].x) / duration
+            }
+        }
+        if speed <= -300 and offset < 0 and neighbor(1) != 0 {
+            glide(1)
+        } else if speed >= 300 and offset > 0 and neighbor(-1) != 0 {
+            glide(-1)
+        } else {
+            glide(0)
+        }
+    }
+
+    wheel_by(dx: F64, dy: F64) {
+        if abs(dx) <= abs(dy) {
+            return
+        }
+        if not wheeling {
+            begin_motion()
+            wheeling = true
+        }
+        last_wheel = frame_seconds
+        follow(dx)
+    }
+
+    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+        if current == 0 {
+            return false
+        }
+        if action == PointerAction.Began {
+            begin_motion()
+            wheeling = false
+            moving = false
+            vertical = false
+            pressed = true
+            start = point
+        } else if action == PointerAction.Moved and pressed and not vertical {
+            if not moving {
+                dx = abs(point.x - start.x)
+                dy = abs(point.y - start.y)
+                if max(dx, dy) < 10 {
+                    return false
+                }
+                if dy >= dx {
+                    vertical = true
+                    return false
+                }
+                moving = true
+                previous_x = point.x
+            }
+            follow(point.x - previous_x)
+            previous_x = point.x
+            return true
+        } else if action == PointerAction.Ended and pressed {
+            pressed = false
+            if moving or offset != 0 {
+                release(frame_seconds)
+            }
+            return moving
+        }
+        action == PointerAction.Tap and moving
+    }
+}

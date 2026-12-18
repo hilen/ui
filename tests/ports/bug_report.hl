@@ -1,0 +1,106 @@
+ReportPage: ui.View {
+    dialog: ui.BugReport
+}
+
+ReportPage {
+    open_dialog -> Result {
+        recent = [
+            ui.ReportKey { code: "KeyS" modifiers: ["Meta"] at_ms: 1000 }
+            ui.ReportKey { code: "Escape" at_ms: 2500 }
+        ]
+        dialog.open(ui.default_report_style?, "", 120, recent, [])?
+        Ok
+    }
+
+    cancelled -> Bool = dialog.result {
+        Cancelled true
+        _ false
+    }
+
+    check_sent -> Result {
+        dialog.result {
+            Sent(data) {
+                expect(data.email == "test@example.com")
+                expect(data.description == "This report is long enough to send")
+                expect(data.keys.value_or([]).count == 2)
+            }
+            _ { return Err("Send did not return the report") }
+        }
+        Ok
+    }
+}
+
+test bug_report_dialog {
+    scene = ui.new_test<ReportPage>("bug_report_dialog", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.open_dialog?
+    scene.next_frame?
+    scene.next_frame?
+    expect(not scene.root.dialog.form.attach_keys.on)
+    expect(scene.root.dialog.form.keys_panel.content.labels[0].title == "+0.00s  Meta+KeyS\n+1.50s  Escape")
+    expect(scene.root.dialog.form.counter.title == "0 / 5 (5 more)")
+    scene.check_pixels(embed_text("probes/report-open_probes.txt"))?
+    scene.inject_touches("530 572 b\n530 572 e")?
+    scene.root.dialog.result {
+        Open {}
+        _ { expect(false) }
+    }
+    scene.inject_touches("34 489 b\n34 489 e")?
+    ui.select_view(scene.root, "dialog.form.email")
+    scene.inject_key("Tab")
+    expect(scene.root.dialog.form.description.is_selected)
+    ui.select_view(scene.root, "")
+    expect(scene.root.dialog.form.attach_keys.on)
+    scene.root.dialog.form.email.set_text("test@example.com")
+    scene.root.dialog.form.description.set_text("This report is long enough to send")
+    scene.next_frame?
+    expect(scene.root.dialog.form.counter.title == "34 / 5")
+    scene.check_pixels(embed_text("probes/report-filled_probes.txt"))?
+    scene.inject_touches("530 572 b\n530 572 e")?
+    scene.root.check_sent?
+    scene.check_pixels(embed_text("probes/report-sent_probes.txt"))?
+    scene.root.open_dialog?
+    scene.next_frame?
+    scene.inject_touches("413 572 b\n413 572 e")?
+    expect(scene.root.cancelled)
+    scene.root.open_dialog?
+    scene.next_frame?
+    scene.inject_touches("570 24 b\n570 24 e")?
+    expect(scene.root.cancelled)
+    scene.check_pixels(embed_text("probes/report-closed_probes.txt"))?
+}
+
+report_color(value: Text) -> Result<ui.ThemeColor> = Ok(ui.fixed_color(ui.hex(value)?))
+
+test bug_report_styled {
+    scene = ui.new_test<ReportPage>("bug_report_styled", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    style = ui.ReportStyle {
+        page: report_color("#14100d")?
+        text: report_color("#f3e6d8")?
+        muted: report_color("#b08a6e")?
+        panel: report_color("#241b15")?
+        line: report_color("#3a2a20")?
+        selected: report_color("#33251c")?
+        accent: report_color("#ff8a3d")?
+        accent_text: report_color("#14100d")?
+        disabled: Some(report_color("#3a2a20")?)
+        disabled_text: Some(report_color("#7a6454")?)
+        check: Some(ui.CheckColors {
+            fill: report_color("#241b15")? edge: report_color("#4a3426")? mark: report_color("#ff8a3d")?
+        })
+    }
+    scene.root.dialog.open(style, "player@example.com", 120, [], [])?
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.dialog.form.email.text == "player@example.com")
+    scene.check_pixels(embed_text("probes/report-empty_form.txt"))?
+    scene.root.dialog.form.description.set_text("The game froze on the map screen")
+    scene.root.dialog.form.attach_keys.set_on(true)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/report-filled_form.txt"))?
+    x = I64(scene.root.dialog.bounds.width - 30)
+    scene.inject_touches("{x} 24 b\n{x} 24 e")?
+    scene.next_frame?
+    expect(scene.root.cancelled)
+}

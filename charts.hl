@@ -1,0 +1,283 @@
+import std.math
+
+chart_ink(dark: Bool) -> Rgb = if dark { rgb(242, 242, 244) } else { rgb(28, 28, 30) }
+
+chart_label(text: Text, frame: Frame, size: F64, align: TextAlignment, ink: Rgb) -> Label {
+    label = Label { bounds: frame size: size style: Typography { alignment: align inset: 0 ink: ink } }
+    label.set_text(text)
+    label
+}
+
+BarValue {
+    name: Text
+    value: F64
+    display: Text
+}
+
+BarChart: View {
+    values: [BarValue] = []
+    name_width: F64 = 120
+    maximum: F64 = 0
+    tracks: [Container] = []
+    bars: [Container] = []
+    labels: [Label] = []
+}
+
+BarChart {
+    arrange {
+        bounds.height = max(0.0, F64(values.count) * 36 - 8)
+        width = max(0.0, bounds.width - name_width - 88)
+        limit = maximum
+        if limit <= 0 {
+            for item in values { limit = max(limit, item.value) }
+        }
+        ink = chart_ink(dark_theme)
+        track = if dark_theme { color(44.0 / 255, 44.0 / 255, 48.0 / 255) } else { color(239.0 / 255, 239.0 / 255, 244.0 / 255) }
+        fill = if dark_theme { color(64.0 / 255, 156.0 / 255, 1) } else { color(10.0 / 255, 132.0 / 255, 1) }
+        tracks = []
+        bars = []
+        labels = []
+        for i = 0..values.count {
+            y = F64(i) * 36
+            share = if limit > 0 { min(1.0, max(0.0, values[i].value / limit)) } else { 0.0 }
+            tracks.append(Container { bounds: rect(name_width + 8, y + 6, width, 16) radius: 4 background: track })
+            bars.append(Container { bounds: rect(name_width + 8, y + 6, width * share, 16) radius: 4 background: fill })
+            labels.append(chart_label(values[i].name.clone(), rect(0, y, name_width, 28), 14, TextAlignment.Left, ink))
+            labels.append(chart_label(values[i].display.clone(), rect(bounds.width - 72, y, 72, 28), 14, TextAlignment.Right, ink))
+        }
+    }
+}
+
+chart_value(number: F64, formats: [F64 -> Text]) -> Text {
+    for format in formats { return format(number) }
+    "{number}"
+}
+
+HeatGrid: View {
+    rows: [Text] = []
+    columns: [Text] = []
+    values: [F64?] = []
+    formats: [F64 -> Text] = []
+    labels: [Label] = []
+}
+
+HeatGrid {
+    arrange {
+        bounds.height = 25 + F64(rows.count) * 35
+        labels = []
+        if columns.is_empty { return }
+        ink = chart_ink(dark_theme)
+        low = 0.0
+        high = 0.0
+        found = false
+        for sample in values {
+            sample {
+                Some(value) {
+                    if not found {
+                        low = value
+                        high = value
+                        found = true
+                    }
+                    low = min(low, value)
+                    high = max(high, value)
+                }
+                None {}
+            }
+        }
+        first = max(60.0, min(140.0, bounds.width * 0.22))
+        width = (bounds.width - first) / F64(columns.count) - 3
+        for i = 0..columns.count {
+            x = first + 3 + F64(i) * (width + 3)
+            labels.append(chart_label(columns[i].clone(), rect(x, 0, width, 22), 12, TextAlignment.Center, ink))
+        }
+        for j = 0..rows.count {
+            y = 25 + F64(j) * 35
+            labels.append(chart_label(rows[j].clone(), rect(0, y, first, 32), 12, TextAlignment.Left, ink))
+            for i = 0..columns.count {
+                x = first + 3 + F64(i) * (width + 3)
+                label = chart_label("", rect(x, y, width, 32), 12, TextAlignment.Center, ink)
+                label.radius = 4
+                label.set_color(if dark_theme { color(44.0 / 255, 44.0 / 255, 48.0 / 255) } else { color(242.0 / 255, 242.0 / 255, 247.0 / 255) })
+                at = j * columns.count + i
+                if at < values.count {
+                    values[at] {
+                        Some(value) {
+                            t = if high > low { (value - low) / (high - low) } else { 0.5 }
+                            tint = color((232 - 222 * t) / 255, (241 - 162 * t) / 255, (255 - 64 * t) / 255)
+                            label.set_color(tint)
+                            dark = 0.299 * tint.r + 0.587 * tint.g + 0.114 * tint.b < 0.45
+                            label.set_text_color(if dark { rgb(255, 255, 255) } else { rgb(28, 28, 30) })
+                            label.set_text(chart_value(value, formats))
+                        }
+                        None {}
+                    }
+                }
+                labels.append(label)
+            }
+        }
+    }
+}
+
+ChartSeries {
+    points: [Point]
+    tint: Color
+    thickness: F64 = 2
+}
+
+ChartBand {
+    low: F64
+    high: F64
+    tint: Color
+}
+
+ChartMarker {
+    x: F64
+    tint: Color
+}
+
+chart_ticks(low: F64, high: F64) -> [F64] {
+    result: [F64] = []
+    raw = (high - low) / 5
+    if raw <= 0 { return result }
+    power = 1.0
+    while power < raw / 10 { power = power * 10 }
+    while power > raw { power = power / 10 }
+    step = power
+    for m in [1.0 2.0 5.0 10.0] {
+        step = power * m
+        if step >= raw { break }
+    }
+    value = ceil(low / step) * step
+    while value <= high + step * 0.000000001 and result.count < 20 {
+        result.append(value)
+        value += step
+    }
+    result
+}
+
+LineChart: View {
+    series: [ChartSeries] = []
+    bands: [ChartBand] = []
+    markers: [ChartMarker] = []
+    x_formats: [F64 -> Text] = []
+    x0: F64 = 0
+    x1: F64 = 1
+    y0: F64 = 0
+    y1: F64 = 1
+    plot: DrawingView
+    labels: [Label] = []
+}
+
+LineChart {
+    ranges {
+        found = false
+        for line in series {
+            for p in line.points {
+                if not found {
+                    x0 = p.x
+                    x1 = p.x
+                    y0 = p.y
+                    y1 = p.y
+                    found = true
+                }
+                x0 = min(x0, p.x)
+                x1 = max(x1, p.x)
+                y0 = min(y0, p.y)
+                y1 = max(y1, p.y)
+            }
+        }
+        if not found {
+            x0 = 0
+            x1 = 1
+            y0 = 0
+            y1 = 1
+        }
+        for band in bands {
+            y0 = min(y0, band.low)
+            y1 = max(y1, band.high)
+        }
+        if x1 == x0 {
+            x0 = x0 - 1
+            x1 += 1
+        }
+        padding = if y1 == y0 { 1.0 } else { (y1 - y0) * 0.06 }
+        y0 = y0 - padding
+        y1 += padding
+    }
+
+    px(x: F64) -> F64 = (x - x0) / (x1 - x0) * plot.bounds.width
+    py(y: F64) -> F64 = (y1 - y) / (y1 - y0) * plot.bounds.height
+
+    trace_series(line: ChartSeries) {
+        if line.points.count < 2 { return }
+        count = max(1, I64(plot.bounds.width))
+        path = VectorPath {}
+        if line.points.count <= count * 2 {
+            path.move_to(px(line.points[0].x), py(line.points[0].y))
+            for i = 1..line.points.count { path.line_to(px(line.points[i].x), py(line.points[i].y)) }
+        } else {
+            sums: [Point] = []
+            sizes: [F64] = []
+            for i = 0..count {
+                sums.append(Point {})
+                sizes.append(0)
+            }
+            for point in line.points {
+                column = min(count - 1, max(0, I64(px(point.x))))
+                sums[column].x += point.x
+                sums[column].y += point.y
+                sizes[column] += 1
+            }
+            for i = 0..count {
+                if sizes[i] == 0 { continue }
+                x = px(sums[i].x / sizes[i])
+                y = py(sums[i].y / sizes[i])
+                if path.steps.is_empty { path.move_to(x, y) }
+                else { path.line_to(x, y) }
+            }
+        }
+        plot.add_stroke(path, line.tint, StrokeStyle { width: line.thickness })
+    }
+
+    arrange {
+        w = bounds.width - 60
+        h = bounds.height - 32
+        if w <= 0 or h <= 0 { return }
+        plot.bounds = rect(48, 8, w, h)
+        plot.paths = []
+        labels = []
+        ranges()
+        ink = if dark_theme { rgb(161, 161, 166) } else { rgb(110, 110, 115) }
+        grid = if dark_theme { color(58.0 / 255, 58.0 / 255, 60.0 / 255) } else { color(229.0 / 255, 229.0 / 255, 234.0 / 255) }
+        for band in bands {
+            path = VectorPath {}
+            path.rectangle(0, py(band.high), w, py(band.low) - py(band.high))
+            plot.add_fill(path, band.tint, false)
+        }
+        for y in chart_ticks(y0, y1) {
+            line = VectorPath {}
+            at = round(py(y)) + 0.5
+            line.move_to(0, at)
+            line.line_to(w, at)
+            plot.add_stroke(line, grid, StrokeStyle { width: 1 })
+            text = if y == round(y) { "{I64(y)}" } else { "{y}" }
+            labels.append(chart_label(text, rect(0, py(y), 42, 16), 12, TextAlignment.Right, ink))
+        }
+        for x in chart_ticks(x0, x1) {
+            text = chart_value(x, x_formats)
+            labels.append(chart_label(text, rect(px(x) + 8, h + 12, 80, 16), 12, TextAlignment.Center, ink))
+        }
+        for i = 0..series.count {
+            item = series[i].clone()
+            trace_series(item)
+        }
+        for marker in markers {
+            at = round(px(marker.x)) + 0.5
+            if at < 0 or at > w { continue }
+            path = VectorPath {}
+            path.move_to(at, 0)
+            path.line_to(at, h)
+            plot.add_stroke(path, marker.tint, StrokeStyle { width: 2 })
+        }
+    }
+}

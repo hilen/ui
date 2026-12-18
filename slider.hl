@@ -1,0 +1,106 @@
+Slider: View {
+    horizontal: Bool = false
+    thumb_inside: Bool = false
+    thumb_radius: F64 = 14
+    track_thickness: F64 = 8
+    minimum: F64 = 0
+    maximum: F64 = 1
+    fraction: F64 = 0
+    dragging: Bool = false
+    track: Container
+    fill: Container
+    thumb: Container
+}
+
+Slider {
+    setup {
+        touch_enabled = true
+        track.set_color(color(209.0 / 255, 209.0 / 255, 214.0 / 255))
+        fill.set_color(color(10.0 / 255, 132.0 / 255, 1))
+        thumb.set_color(color(1, 1, 1))
+        thumb.shadow = Shadow { y: 3 radius: 8 tint: color(0, 0, 0).with_alpha(0.35) }
+    }
+
+    set_range(low: F64, high: F64) {
+        minimum = low
+        maximum = high
+    }
+
+    value = minimum + fraction * (maximum - minimum)
+
+    set_value(number: F64) {
+        if maximum == minimum {
+            fraction = 0
+        } else {
+            set_fraction((number - minimum) / (maximum - minimum))
+        }
+    }
+
+    set_fraction(number: F64) {
+        fraction = number
+        if fraction < 0 {
+            fraction = 0
+        }
+        if fraction > 1 {
+            fraction = 1
+        }
+    }
+
+    inset = if thumb_inside and track_thickness / 2 > thumb_radius {
+        track_thickness / 2
+    } else {
+        thumb_radius
+    }
+
+    length = if horizontal {
+        bounds.width
+    } else {
+        bounds.height
+    }
+
+    travel = if length > 2 * inset {
+        length - 2 * inset
+    } else {
+        0.0
+    }
+
+    indicator_position = if horizontal {
+        inset + travel * fraction
+    } else {
+        inset + travel * (1 - fraction)
+    }
+
+    drag_value(point: Point) -> F64 {
+        dragging = true
+        if travel > 0 {
+            if horizontal {
+                set_fraction((point.x - inset) / travel)
+            } else {
+                set_fraction(1 - (point.y - inset) / travel)
+            }
+        }
+        value
+    }
+
+    arrange {
+        r = thumb_radius
+        t = track_thickness
+        track.radius = t / 2
+        fill.radius = t / 2
+        thumb.radius = r
+        start = if thumb_inside { 0.0 } else { inset }
+        span = length - 2 * start
+        filled = travel * fraction + 2 * (inset - start)
+        if horizontal {
+            y = (bounds.height - t) / 2
+            track.bounds = rect(start, y, span, t)
+            fill.bounds = rect(start, y, filled, t)
+            thumb.bounds = rect(indicator_position - r, bounds.height / 2 - r, 2 * r, 2 * r)
+        } else {
+            x = (bounds.width - t) / 2
+            track.bounds = rect(x, start, t, span)
+            fill.bounds = rect(x, start + span - filled, t, filled)
+            thumb.bounds = rect(bounds.width / 2 - r, indicator_position - r, 2 * r, 2 * r)
+        }
+    }
+}

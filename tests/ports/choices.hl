@@ -1,0 +1,214 @@
+RadioExample: ui.View {
+    group: ui.RadioGroup
+    changes: Text = ""
+}
+
+RadioExample {
+    group_changed(index: I64) { changes += group.value + "\n" }
+}
+
+test radio_group_test_view {
+    scene = ui.new_test<RadioExample>("radio_group_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.group.place.frame(200, 40, 200, 120)
+    scene.root.group.size = 32
+    scene.root.group.set_values(["Male" "Female" "Other"])?
+    expect(scene.root.group.value == "Male")
+    scene.check_pixels(embed_text("probes/radio_group_test_view-01.txt"))?
+    scene.inject_touches("300 100 b\n300 100 e")?
+    expect(scene.root.group.value == "Female" and scene.root.changes == "Female\n")
+    scene.check_pixels(embed_text("probes/radio_group_test_view-02.txt"))?
+    scene.inject_touches("300 100 b\n300 100 e")?
+    expect(scene.root.group.value == "Female" and scene.root.changes == "Female\n")
+    expect(scene.root.group.set_value("Other"))
+    expect(scene.root.group.value == "Other" and scene.root.changes == "Female\n")
+    expect(not scene.root.group.set_value("Nonexistent"))
+    expect(scene.root.group.value == "Other")
+    scene.root.group.set_values(["Male" "Female" "Other"])?
+    expect(scene.root.group.value == "Male" and scene.root.changes == "Female\n")
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+SegmentsPage: ui.View {
+    status: ui.Label
+    caption: ui.Label
+    picker: ui.SegmentedControl
+    extra: ui.Label
+    custom: ui.SegmentedControl
+    marker: ui.Container
+}
+
+SegmentsPage {
+    setup {
+        status.place.frame(10, 10, 580, 30)
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.size = 18
+        caption.place.frame(20, 60, 560, 24)
+        caption.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        caption.size = 14
+        extra.place.frame(20, 150, 560, 24)
+        extra.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        extra.size = 14
+        marker.set_color(ui.color(0, 0, 0))
+        marker.border_width = 2
+        marker.border = ui.color(1, 1, 1)
+        marker.hidden = true
+    }
+}
+
+test segmented_style_test {
+    style = ui.SegmentedStyle {
+        track: ui.theme_pair("#dce3f5", "#1b2340")?
+        picked: ui.theme_pair("#3d5afe", "#5b73ff")?
+        picked_ink: Some(ui.fixed_color(ui.color(1, 1, 1)))
+    }
+    scene = ui.styled_test<SegmentsPage>("segmented_style_test", 600, 600, 1, ui.Styles { segments: Some(style) })?
+    scene.root.set_theme_fill(ui.theme_pair("#f4f6fc", "#0e1222")?)
+    scene.root.status.set_text("Quarters picked by code")
+    scene.root.status.set_theme_ink(ui.theme_pair("#1c1c1e", "#f2f2f4")?)
+    scene.root.caption.set_text("segmented control with the style of the app")
+    scene.root.caption.set_theme_ink(ui.theme_pair("#55596a", "#9aa0b4")?)
+    scene.root.picker.set_texts(["Weeks" "Months" "Quarters"])?
+    scene.root.picker.picked = 2
+    scene.root.picker.place.frame(20, 100, 360, 32)
+    scene.check_pixels(embed_text("probes/segmented_style_test-01.txt"))?
+    scene.inject_touches("80 116 b\n80 116 e")?
+    expect(scene.root.picker.picked_text == "Weeks")
+    scene.root.status.set_text("Weeks picked by a tap")
+    scene.check_pixels(embed_text("probes/segmented_style_test-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/segmented_style_test-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+test segmented_look {
+    scene = ui.new_test<SegmentsPage>("segmented_look", 600, 600, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#ffffff", "#111113")?)
+    scene.root.status.set_text("Inbox and Week picked by code")
+    scene.root.status.set_theme_ink(ui.theme_pair("#202020", "#edeef0")?)
+    scene.root.caption.set_text("default look")
+    scene.root.caption.set_theme_ink(ui.theme_pair("#646464", "#b0b4ba")?)
+    scene.root.picker.set_texts(["Inbox" "Drafts" "Sent" "Spam"])?
+    scene.root.picker.place.frame(20, 90, 360, 32)
+    scene.root.extra.set_text("own style: taller, round, no ring, thick lines, bold 16")
+    scene.root.extra.set_theme_ink(ui.theme_pair("#646464", "#b0b4ba")?)
+    scene.root.custom.style = ui.SegmentedStyle {
+        track: ui.theme_pair("#f3e9dd", "#2a221b")?
+        picked: ui.fixed_color(ui.hex("#e8590c")?)
+        picked_ink: Some(ui.fixed_color(ui.color(1, 1, 1)))
+        ink: ui.theme_pair("#6b5b4d", "#c9b8a6")?
+        line: ui.theme_pair("#cdb59a", "#5a4a3b")?
+        hover: ui.theme_pair("#eadbc9", "#3a2f25")?
+        height: 40 radius: 20 ring_width: 0 line_width: 2 line_inset: 10 text_size: 16 picked_weight: 700
+    }
+    scene.root.custom.set_texts(["Day" "Week" "Month" "Year"])?
+    scene.root.custom.picked = 1
+    scene.root.custom.place.frame(20, 180, 360, 40)
+    scene.check_pixels(embed_text("probes/segmented_look-01.txt"))?
+    scene.inject_touches("245 106 b\n245 106 e")?
+    expect(scene.root.picker.picked_text == "Sent")
+    scene.root.status.set_text("Sent picked by a tap")
+    scene.check_pixels(embed_text("probes/segmented_look-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/segmented_look-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+segment_pointer(scene: T, x: I64, y: I64, text: Text) -> Result {
+    scene.inject_touches("{x} {y} m")?
+    scene.root.marker.hidden = false
+    scene.root.marker.place.frame(F64(x) - 5, F64(y) - 5, 10, 10)
+    scene.root.status.set_text(text)
+    scene.step_frames(3)
+}
+
+test segmented_hover {
+    scene = ui.new_test<SegmentsPage>("segmented_hover", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.status.set_text("pointer away, List picked")
+    scene.root.picker.style.hover = ui.theme_pair("#b9ccff", "#33406a")?
+    scene.root.picker.set_texts(["List" "Grid" "Map"])?
+    scene.root.picker.place.frame(20, 80, 360, 32)
+    scene.clear_hover_state()
+    segment_pointer(scene, 250, 104, "pointer on Grid, it takes the blue hover")?
+    scene.check_pixels(embed_text("probes/segmented_hover-01.txt"))?
+    segment_pointer(scene, 130, 104, "pointer on the picked List, its pill stays")?
+    scene.check_pixels(embed_text("probes/segmented_hover-02.txt"))?
+    segment_pointer(scene, 300, 400, "pointer away, no segment is lit")?
+    scene.check_pixels(embed_text("probes/segmented_hover-03.txt"))?
+}
+
+ChipsSegmented: ui.View {
+    status: ui.Label
+    many: ui.Chips
+    one: ui.Chips
+    picker: ui.SegmentedControl
+    events: [Text] = []
+}
+
+index_text(values: [I64]) -> Text {
+    labels: [Text] = []
+    for value in values {
+        labels.append("{value}")
+    }
+    "[" + labels.join(", ") + "]"
+}
+
+ChipsSegmented {
+    many_changed(index: I64) {
+        text = index_text(many.on_indexes)
+        events.append("many {text}")
+        status.set_text("many on: {text}")
+    }
+
+    one_changed(index: I64) { events.append("one [{index}]") }
+    picker_changed(index: I64) { events.append("segment {index}") }
+}
+
+chip_center(chips: ui.Chips, index: I64) -> Text {
+    x = chips.bounds.left + chips.items[index].bounds.center_x
+    y = chips.bounds.top + chips.items[index].bounds.center_y
+    "{x} {y} b\n{x} {y} e"
+}
+
+test chips_segmented {
+    scene = ui.new_test<ChipsSegmented>("chips_segmented", 600, 600, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#f7f7fa", "#1c1c1e")?)
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.status.set_text("tap the chips")
+    scene.root.status.size = 18
+    scene.root.status.set_theme_ink(ui.theme_pair("#1c1c1e", "#f2f2f4")?)
+    scene.root.status.place.frame(10, 10, 580, 30)
+    scene.root.many.multiple = true
+    scene.root.many.set_texts(["Air" "Soil" "Light" "Water level" "CO2" "Humidity"])?
+    scene.root.many.place.frame(20, 50, 300, 0)
+    scene.root.one.set_texts(["Day" "Week" "Month"])?
+    scene.root.one.place.frame(20, 200, 400, 0)
+    scene.root.picker.set_texts(["List" "Grid" "Map"])?
+    scene.root.picker.place.frame(20, 260, 300, 32)
+    scene.next_frame?
+    expect(scene.root.many.items[5].bounds.top > scene.root.many.items[0].bounds.top)
+    expect(scene.root.many.bounds.height == scene.root.many.items[5].bounds.bottom)
+    expect(scene.root.one.picked == 0)
+    scene.root.many.set_on_indexes([1 3])
+    scene.root.picker.picked = 2
+    expect(scene.root.events.is_empty)
+    scene.check_pixels(embed_text("probes/chips_segmented-01.txt"))?
+    first = chip_center(scene.root.many, 0)
+    second = chip_center(scene.root.many, 1)
+    month = chip_center(scene.root.one, 2)
+    scene.inject_touches(first)?
+    scene.inject_touches(second)?
+    scene.inject_touches(month)?
+    scene.inject_touches(month)?
+    scene.inject_touches("70 276 b\n70 276 e")?
+    expect(scene.root.events.join("|") == "many [0, 1, 3]|many [0, 3]|one [2]|segment 0")
+    expect(scene.root.many.on_texts.join("|") == "Air|Water level")
+    expect(scene.root.picker.picked_text == "List")
+    scene.check_pixels(embed_text("probes/chips_segmented-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/chips_segmented-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

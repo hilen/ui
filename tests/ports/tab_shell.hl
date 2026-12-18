@@ -1,0 +1,168 @@
+import std.math
+import std.thread
+
+ShellExample: ui.View {
+    shell: ui.TabShell
+    builds: Channel<I64> = Channel.new
+    pushes: Channel<Bool> = Channel.new
+    built: Text = ""
+    opened: Text = ""
+}
+
+shell_page(text: Text, shade: ui.Color) -> ui.NavigationPage {
+    page = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
+    page.set_color(shade)
+    label = ui.Label { style: ui.Typography {} size: 32 }
+    label.set_text(text)
+    label.place.all_sides(0)
+    page.labels.append(label)
+    page
+}
+
+make_tab(index: I64, builds: Channel<I64>, colors: [ui.Color]) -> ui.NavigationPage {
+    builds.send(index)
+    shell_page("page {index}", colors[index])
+}
+
+swipe_tab(pushes: Channel<Bool>) -> ui.NavigationPage {
+    page = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
+    page.set_color(ui.color(0.85, 0.3, 0.3))
+    button = ui.Button { size: 32 }
+    button.set_text("push detail")
+    button.set_color(ui.color(0.95, 0.95, 0.95))
+    button.place.center(220, 64, 0)
+    button.on_tap(pushes.send(true))
+    page.buttons.append(button)
+    page
+}
+
+ShellExample {
+    setup { shell.place.all_sides(0) }
+
+    tabs -> Result {
+        shell.bar.add_tab("Lists", ui.image(embed_bytes("tab_lists.svg"))?)
+        shell.bar.add_tab("Friends", ui.image(embed_bytes("tab_friends.svg"))?)
+        Ok
+    }
+
+    update {
+        builds.try_receive {
+            Some(index) { built += "{index}|" }
+            None {}
+        }
+        shell.changed.try_receive {
+            Some(index) { opened += "{index}|" }
+            None {}
+        }
+        pushes.try_receive {
+            Some(_) {
+                detail = shell_page("detail page", ui.color(0.3, 0.45, 0.85))
+                detail.labels[0].size = 24
+                detail.labels[0].set_color(ui.color(0.75, 0.82, 0.95))
+                detail.labels[0].place.frame(0, 0, 0, 80)
+                detail.labels[0].place.right = 0
+                shell.navigation.push(detail)
+            }
+            None {}
+        }
+    }
+
+    same_bar(frame: ui.Frame) {
+        box = shell.bar.bounds
+        expect(box.top == frame.top and box.left == frame.left)
+        expect(box.width == frame.width and box.height == frame.height)
+    }
+}
+
+open_shell_tab(scene: T, index: I64) -> Result {
+    bar = scene.root.shell.bar.bounds
+    x = round(bar.left + bar.width * (F64(index) + 0.5) / 3)
+    y = round(bar.center_y)
+    scene.inject_touches("{x} {y} b\n{x} {y} e")?
+    scene.next_frame?
+    expect(scene.root.shell.selected == index)
+    expect(scene.root.shell.navigation.depth == 1)
+    Ok
+}
+
+shell_settled(scene: T, depth: I64) -> Result {
+    for i = 0..120 {
+        scene.next_frame?
+        if scene.root.shell.navigation.depth == depth and not scene.root.shell.navigation.sliding and scene.root.shell.navigation.pages[depth - 1].bounds.left == 0 {
+            return Ok
+        }
+    }
+    Err("navigation did not settle")
+}
+
+test tab_shell_test {
+    scene = ui.new_test<ShellExample>("tab_shell_test", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.tabs?
+    scene.root.shell.bar.add_tab("Account", ui.image(embed_bytes("tab_account.svg"))?)
+    colors = [ui.hex("#f4d6d6")? ui.hex("#d6f4da")? ui.hex("#d6def4")?]
+    queue = scene.root.builds.clone()
+    scene.root.shell.build.append(make_tab(a, queue, colors))
+    scene.root.shell.select(0)
+    scene.next_frame?
+    expect(scene.root.shell.selected == 0 and scene.root.shell.navigation.depth == 1)
+    scene.check_pixels(embed_text("probes/tab_shell_test-01.txt"))?
+    open_shell_tab(scene, 2)?
+    scene.check_pixels(embed_text("probes/tab_shell_test-02.txt"))?
+    open_shell_tab(scene, 1)?
+    scene.root.shell.navigation.push(shell_page("detail of page 1", ui.hex("#f4eed6")?))
+    shell_settled(scene, 2)?
+    expect(scene.root.shell.selected == 1 and scene.root.shell.navigation.depth == 2)
+    scene.check_pixels(embed_text("probes/tab_shell_test-03.txt"))?
+    expect(scene.root.built == "0|2|1|" and scene.root.opened == "0|2|1|")
+}
+
+test tab_shell_screen_edge {
+    scene = ui.new_test<ShellExample>("tab_shell_screen_edge", 600, 600, 1)?
+    scene.root.tabs?
+    bar = ui.hex("#2060c0")?
+    white = ui.color(1, 1, 1)
+    scene.root.shell.bar.set_theme_fill(ui.fixed_color(bar))
+    scene.root.shell.bar.line.set_theme_fill(ui.fixed_color(bar))
+    scene.root.shell.bar.selected = ui.fixed_color(white)
+    scene.root.shell.bar.normal = ui.fixed_color(white)
+    scene.root.shell.build.append(shell_page("page", white))
+    scene.root.shell.select(0)
+    for inset in [0.0 34.0] {
+        scene.root.shell.bottom_inset = inset
+        scene.next_frame?
+        scene.next_frame?
+        shot = scene.render?
+        x = scene.width / 2
+        for y in [scene.height - 2 scene.height - 2 - I32(inset / 2)] {
+            seen = shot.pixel(x, y)?
+            expect(ui.hl_color_difference(seen.packed, bar.bytes.packed) < 12)
+        }
+        scene.capture?
+    }
+}
+
+test navigation_shell_swipe {
+    scene = ui.new_test<ShellExample>("navigation_shell_swipe", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.root.tabs?
+    queue = scene.root.pushes.clone()
+    scene.root.shell.build.append(swipe_tab(queue.clone()))
+    scene.root.shell.select(0)
+    shell_settled(scene, 1)?
+    bar = scene.root.shell.bar.bounds
+    scene.inject_touches("300 270 b\n300 270 e")?
+    shell_settled(scene, 2)?
+    scene.root.same_bar(bar)
+    scene.check_pixels(embed_text("probes/navigation_shell_swipe-01.txt"))?
+    scene.inject_touches(nav_drag(300, 10, 200, 5, false))?
+    scene.root.same_bar(bar)
+    scene.check_pixels(embed_text("probes/navigation_shell_swipe-02.txt"))?
+    scene.inject_touches("200 300 e")?
+    shell_settled(scene, 2)?
+    scene.inject_touches(nav_drag(300, 10, 400, 5, true))?
+    shell_settled(scene, 1)?
+    scene.root.same_bar(bar)
+    expect(scene.root.shell.selected == 0)
+    scene.check_pixels(embed_text("probes/navigation_shell_swipe-03.txt"))?
+}

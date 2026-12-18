@@ -1,0 +1,263 @@
+import std.math
+import std.thread
+import std.time
+
+DateStyle {
+    fill: ThemeColor
+    edge: ThemeColor
+    invalid: ThemeColor
+    ink: ThemeColor
+    faint: ThemeColor
+    button: ThemeColor
+    hover: ThemeColor
+    picked: ThemeColor
+    picked_ink: ThemeColor
+}
+
+default_date_style -> Result<DateStyle> {
+    Ok(DateStyle {
+        fill: theme_pair("#ffffff", "#1c1c1e")?
+        edge: theme_pair("#d1d1d6", "#48484e")?
+        invalid: theme_pair("#ff3b30", "#ff453a")?
+        ink: theme_pair("#1c1c1e", "#f2f2f4")?
+        faint: theme_pair("#8e8e93", "#8e8e93")?
+        button: theme_pair("#1c1c1e", "#f2f2f4")?
+        hover: theme_pair("#ececf0", "#323236")?
+        picked: theme_pair("#e1ecff", "#1f3352")?
+        picked_ink: theme_pair("#0a6cff", "#5aa5ff")?
+    })
+}
+
+date_box(field: TextField, style: DateStyle, hint: Text) {
+    field.label.style.alignment = TextAlignment.Center
+    field.label.size = 15
+    field.ink = style.ink
+    field.placeholder = hint
+    field.set_theme_fill(style.fill)
+    field.theme_border = Some(style.edge)
+    field.radius = 8
+    field.border_width = 1
+}
+
+date_button(button: ToolButton, text: Text, style: DateStyle) {
+    button.label.set_text(text)
+    button.tint = style.button
+    button.hover_color = style.hover
+}
+
+CalendarPanel: View {
+    previous: ToolButton
+    next: ToolButton
+    month: Label
+    weekdays: [Label] = []
+    days: [ToolButton] = []
+    shown: Time = now
+    chosen: Time? = None
+    first: Time? = None
+    last: Time? = None
+    picks: Channel<I64> = Channel.new
+}
+
+CalendarPanel {
+    setup {
+        hidden = true
+        touch_enabled = true
+        high_priority = true
+        radius = 8
+        border_width = 1
+        shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        month.style = Typography {}
+        month.size = 15
+    }
+
+    configure(style: DateStyle) -> Result {
+        set_theme_fill(style.fill)
+        theme_border = Some(style.edge)
+        date_button(previous, "Previous", style)
+        date_button(next, "Next", style)
+        month.set_theme_ink(style.ink)
+        weekdays = []
+        days = []
+        for name in ["Mo" "Tu" "We" "Th" "Fr" "Sa" "Su"] {
+            label = Label { style: Typography {} size: 12 }
+            label.set_theme_ink(style.faint)
+            label.set_text(name.clone())
+            weekdays.append(label)
+        }
+        for i = 1..32 {
+            day = create<ToolButton>()?
+            date_button(day, "{i}", style)
+            day.centered = true
+            day.on_color = Some(style.picked)
+            day.on_hover_color = Some(style.picked)
+            day.on_tint = style.picked_ink
+            day.high_priority = true
+            selected = picks.clone()
+            day.on_tap(selected.send(i))
+            days.append(day)
+        }
+        Ok
+    }
+
+    clamp_date(date: Time) -> Time {
+        low = first.value_or(date)
+        high = last.value_or(date)
+        if date.days < low.days {
+            return low
+        }
+        if date.days > high.days {
+            return high
+        }
+        date
+    }
+
+    previous_tapped {
+        year = shown.year
+        m = shown.month
+        shown = if m == 1 { time(year - 1, 12, 1, 12, 0, 0) } else { time(year, m - 1, 1, 12, 0, 0) }
+    }
+
+    next_tapped {
+        year = shown.year
+        m = shown.month
+        shown = if m == 12 { time(year + 1, 1, 1, 12, 0, 0) } else { time(year, m + 1, 1, 12, 0, 0) }
+    }
+
+    arrange {
+        width = bounds.width
+        previous.bounds = rect(4, 4, previous.fit_width, 32)
+        next.bounds = rect(width - 4 - next.fit_width, 4, next.fit_width, 32)
+        month.bounds = rect(90, 0, width - 180, 40)
+        names = ["January" "February" "March" "April" "May" "June" "July" "August" "September" "October" "November" "December"]
+        month.set_text("{names[shown.month - 1]} {shown.year}")
+        for i = 0..weekdays.count {
+            weekdays[i].bounds = rect(width * F64(i) / 7, 40, width / 7, 24)
+        }
+        lead = time(shown.year, shown.month, 1, 12, 0, 0).weekday - 1
+        w = floor(width / 7)
+        for i = 0..days.count {
+            slot = lead + i
+            date = time(shown.year, shown.month, i + 1, 12, 0, 0)
+            days[i].hidden = date.month != shown.month
+            days[i].on = chosen {
+                Some(pick) pick.days == date.days
+                None false
+            }
+            days[i].enabled = clamp_date(date).days == date.days
+            days[i].bounds = rect(F64(slot % 7) * w, 64 + F64(slot / 7) * 36, w, days[i].place.height)
+        }
+    }
+}
+
+DateField: View {
+    field: TextField
+    button: ToolButton
+    calendar: CalendarPanel
+    parent_height: F64 = 0
+    format: Text = "%Y-%m-%d"
+    value: Text = ""
+    changes: Channel<Text> = Channel.new
+    editing: Bool = false
+    invalid: Bool = false
+    edge: ThemeColor = fixed_color(Color {})
+    error_edge: ThemeColor = fixed_color(Color {})
+}
+
+DateField {
+    setup {
+        clips = false
+        place.height = 36
+    }
+
+    configure(style: DateStyle) -> Result {
+        date_box(field, style, "YYYY-MM-DD")
+        edge = style.edge
+        error_edge = style.invalid
+        date_button(button, "Calendar", style)
+        calendar.configure(style)
+    }
+
+    set_range(start: Time, end: Time) {
+        if start.days <= end.days {
+            calendar.first = Some(start)
+            calendar.last = Some(end)
+        } else {
+            calendar.first = Some(end)
+            calendar.last = Some(start)
+        }
+        calendar.chosen {
+            Some(pick) { set_date(pick) }
+            None {}
+        }
+    }
+
+    set_date(input: Time) {
+        date = calendar.clamp_date(input)
+        calendar.shown = date
+        calendar.chosen = Some(date)
+        value = date.text.part(0, 9).clone()
+        field.theme_border = Some(edge)
+        invalid = false
+        if not field.is_selected and format == "%b %-d" {
+            names = ["Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"]
+            field.set_text("{names[date.month - 1]} {date.day}")
+        } else {
+            field.set_text(value.clone())
+        }
+    }
+
+    user_date(date: Time) {
+        old = value.clone()
+        set_date(date)
+        if old != value {
+            changes.send(value.clone());
+        }
+    }
+
+    set_open(open: Bool) { calendar.hidden = not open }
+    button_tapped { set_open(calendar.hidden) }
+
+    update {
+        calendar.picks.try_receive {
+            Some(day) {
+                date = time(calendar.shown.year, calendar.shown.month, day, 12, 0, 0)
+                user_date(date)
+                set_open(false)
+            }
+            None {}
+        }
+        if editing != field.is_selected {
+            editing = field.is_selected
+            if editing {
+                field.set_text(value.clone())
+            } else {
+                fields = field.text.split("-")
+                invalid = true
+                if fields.count == 3 {
+                    y = I64(fields[0].number.value_or(0))
+                    m = I64(fields[1].number.value_or(0))
+                    d = I64(fields[2].number.value_or(0))
+                    if y >= 1 and y <= 9999 and m >= 1 and m <= 12 and d >= 1 and d <= 31 {
+                        date = time(y, m, d, 12, 0, 0)
+                        if date.day == d {
+                            user_date(date)
+                        }
+                    }
+                }
+                if invalid {
+                    field.theme_border = Some(error_edge)
+                }
+            }
+        }
+    }
+
+    arrange {
+        w = button.fit_width
+        button.bounds = rect(bounds.width - w, 2, w, 32)
+        field.bounds = rect(0, 0, bounds.width - w - 4, 36)
+        below = parent_height - bounds.bottom - 4
+        above = bounds.top - 4
+        y = if below >= 280 or below >= above { bounds.height + 4 } else { -284.0 }
+        calendar.bounds = rect(0, y, max(bounds.width, 300.0), 280)
+    }
+}

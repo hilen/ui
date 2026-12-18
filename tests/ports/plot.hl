@@ -1,0 +1,171 @@
+import std.math
+
+PlotFixture: ui.View {
+    status: ui.Label
+    plot: ui.PlotView
+    describe_range: Bool = false
+}
+
+PlotFixture {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        status.style = ui.Typography { alignment: ui.TextAlignment.Center }
+        status.size = 20
+        status.set_text_color(ui.rgb(27, 31, 36))
+        status.place.frame(0, 0, 600, 44)
+        plot.place.frame(12, 52, 576, 536)
+        plot.set_color(ui.color(1, 1, 1))
+        plot.set_x_range(-5, 5, 0)
+    }
+
+    after_layout {
+        if describe_range {
+            status.set_text("blue parabola, red sine, green points   x {ui.plot_number(plot.left_x, 0.01)} to {ui.plot_number(plot.right_x, 0.01)}")
+        }
+    }
+
+    check_range(shift: F64) {
+        expect(abs(plot.left_x + 5 + shift) < 1e-6 and abs(plot.right_x - 5 + shift) < 1e-6)
+    }
+}
+
+test plot_huge_values {
+    scene = ui.new_test<PlotFixture>("plot_huge_values", 600, 600, 1)?
+    scene.root.status.set_text("x^100, 1e300 * x and 1/x draw with no panic")
+    scene.root.plot.set_x_range(-10, 10, 0)
+    scene.root.plot.curves = [
+        ui.PlotCurve { functions: [a^100] tint: ui.hex("#1F5FBF")? }
+        ui.PlotCurve { functions: [1e300 * a] tint: ui.hex("#D7263D")? }
+        ui.PlotCurve { functions: [1.0 / a] tint: ui.hex("#2D8A3E")? }
+        ui.PlotCurve { points: [ui.Point { x: -5 y: -1e200 } ui.Point {} ui.Point { x: 5 y: 1e200 }] tint: ui.hex("#7B2CBF")? }
+    ]
+    scene.next_frame?
+    scene.root.plot.zoom_at(ui.Point { x: 300 y: 300 }, 0.001)
+    scene.next_frame?
+    expect(scene.root.plot.right_x - scene.root.plot.left_x > 10000)
+}
+
+test plot_pan_zoom {
+    scene = ui.new_test<PlotFixture>("plot_pan_zoom", 600, 600, 1)?
+    scene.root.describe_range = true
+    scene.root.plot.border = ui.hex("#9AA4B2")?
+    scene.root.plot.border_width = 2
+    scene.root.plot.curves = [
+        ui.PlotCurve { functions: [a * a / 2 - 3] tint: ui.hex("#1F5FBF")? }
+        ui.PlotCurve { functions: [sin(a)] tint: ui.hex("#D7263D")? }
+        ui.PlotCurve { points: [ui.Point { x: -4 y: 3 } ui.Point { x: -2 y: 4 } ui.Point { x: 1 y: 2.5 } ui.Point { x: 3 y: 4.5 }] tint: ui.hex("#2D8A3E")? }
+    ]
+    scene.root.check_range(0)
+    scene.check_pixels(embed_text("probes/plot_pan_zoom-01.txt"))?
+    width = scene.root.plot.bounds.width
+    scene.inject_touches("300 300 b\n400 300 m\n400 300 e")?
+    scene.root.check_range(1000 / width)
+    scene.check_pixels(embed_text("probes/plot_pan_zoom-02.txt"))?
+    scene.inject_touches("300 300 m")?
+    cursor = ui.Point { x: 300 - scene.root.plot.bounds.left y: 300 - scene.root.plot.bounds.top }
+    before = scene.root.plot.graph_point(cursor)
+    scene.inject_wheel(0, 60)
+    after = scene.root.plot.graph_point(cursor)
+    expect(abs(before.x - after.x) < 1e-6 and abs(before.y - after.y) < 1e-6)
+    expect(abs(scene.root.plot.right_x - scene.root.plot.left_x - 10 / exp(0.12)) < 1e-6)
+    scene.check_pixels(embed_text("probes/plot_pan_zoom-03.txt"))?
+}
+
+plot_field(p: ui.Point) -> ui.Color {
+    if p.x * p.x + p.y * p.y < 4 { return ui.color(32.0 / 255, 40.0 / 255, 48.0 / 255) }
+    if p.x < 0 { return ui.color(44.0 / 255, 123.0 / 255, 182.0 / 255) }
+    ui.color(215.0 / 255, 25.0 / 255, 28.0 / 255)
+}
+
+test plot_color_field {
+    scene = ui.new_test<PlotFixture>("plot_color_field", 600, 600, 1)?
+    scene.root.status.set_text("blue left of 0, red right, a dark disc in the middle")
+    scene.root.plot.fields.append(plot_field(a))
+    scene.root.plot.curves = [ui.PlotCurve { functions: [a / 2] tint: ui.color(1, 1, 1) }]
+    scene.check_pixels(embed_text("probes/plot_color_field-01.txt"))?
+    scene.inject_touches("300 300 b\n200 300 m\n200 300 e")?
+    scene.check_pixels(embed_text("probes/plot_color_field-02.txt"))?
+    scene.root.status.set_text("the field is removed, the white background is back")
+    scene.root.plot.fields = []
+    scene.check_pixels(embed_text("probes/plot_color_field-03.txt"))?
+}
+
+PlotCell: ui.View {
+    name: ui.Label
+    plot: ui.PlotView
+}
+
+PlotList: ui.ScrollView {
+    cell: PlotCell
+    below: ui.Label
+    taps: I64 = 0
+}
+
+PlotList {
+    cell_tapped { taps++ }
+
+    after_layout {
+        cell.bounds.top = 12 + offset
+        below.bounds.top = 320 + offset
+    }
+
+    unchanged {
+        expect(abs(cell.plot.left_x + 5) < 1e-6 and abs(cell.plot.right_x - 5) < 1e-6)
+    }
+}
+
+PlotInList: ui.View {
+    status: ui.Label
+    scroll: PlotList
+}
+
+PlotInList {
+    after_layout {
+        status.set_text("cell taps {scroll.taps}   plot x {ui.plot_number(scroll.cell.plot.left_x, 0.01)} to {ui.plot_number(scroll.cell.plot.right_x, 0.01)}")
+    }
+}
+
+test plot_in_list {
+    scene = ui.new_test<PlotInList>("plot_in_list", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(27, 31, 36) }
+    scene.root.status.size = 18
+    scene.root.status.place.frame(0, 0, 600, 44)
+    scene.root.scroll.set_color(ui.hex("#F4F5F7")?)
+    scene.root.scroll.place.frame(12, 52, 576, 536)
+    scene.root.scroll.set_content_size(576, 1200)
+    scene.root.scroll.cell.set_color(ui.hex("#DCE3EC")?)
+    scene.root.scroll.cell.radius = 8
+    scene.root.scroll.cell.touch_enabled = true
+    scene.root.scroll.cell.place.frame(12, 12, 420, 280)
+    scene.root.scroll.cell.name.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(27, 31, 36) }
+    scene.root.scroll.cell.name.set_text("cell, a tap counts")
+    scene.root.scroll.cell.name.size = 14
+    scene.root.scroll.cell.name.place.frame(8, 8, 404, 24)
+    scene.root.scroll.cell.plot.set_color(ui.color(1, 1, 1))
+    scene.root.scroll.cell.plot.place.frame(8, 36, 404, 236)
+    scene.root.scroll.cell.plot.set_x_range(-5, 5, 0)
+    scene.root.scroll.cell.plot.curves = [ui.PlotCurve { functions: [sin(a)] tint: ui.hex("#1F5FBF")? }]
+    scene.root.scroll.cell.plot.touch_enabled = false
+    scene.root.scroll.below.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(91, 100, 114) }
+    scene.root.scroll.below.set_text("list content below the cell")
+    scene.root.scroll.below.size = 14
+    scene.root.scroll.below.place.frame(12, 320, 300, 24)
+    scene.check_pixels(embed_text("probes/plot_in_list-01.txt"))?
+    scene.inject_touches("200 220 m")?
+    scene.inject_wheel(0, -60)
+    expect(abs(scene.root.scroll.offset) > 1)
+    scene.root.scroll.unchanged()
+    scene.check_pixels(embed_text("probes/plot_in_list-02.txt"))?
+    scene.inject_touches("200 200 b\n200 200 e")?
+    expect(scene.root.scroll.taps == 1)
+    scene.root.scroll.unchanged()
+    scene.check_pixels(embed_text("probes/plot_in_list-03.txt"))?
+    scene.root.scroll.cell.plot.touch_enabled = true
+    scene.inject_touches("200 200 m")?
+    offset = scene.root.scroll.offset
+    scene.inject_wheel(0, 60)
+    expect(abs(scene.root.scroll.offset - offset) < 0.5)
+    expect(scene.root.scroll.cell.plot.right_x - scene.root.scroll.cell.plot.left_x < 9)
+    scene.check_pixels(embed_text("probes/plot_in_list-04.txt"))?
+}

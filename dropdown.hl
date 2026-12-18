@@ -1,0 +1,313 @@
+import std.math
+import std.thread
+
+DropCellStyle {
+    icon_size: F64 = 16
+    icon_left: F64 = 10
+    text_left: F64 = 12
+    inset: F64 = 16
+    selected: Color = Color {}
+    hover: Color = Color {}
+    hover_enabled: Bool = true
+}
+
+DropDown: View {
+    label: Label
+    icon: ImageView
+    arrow: ImageView
+    arrow_light: Image? = None
+    arrow_dark: Image? = None
+    cell_style: DropCellStyle? = None
+    titles: [Text] = []
+    icons: [Image] = []
+    selected_index: Atomic<I64> = Atomic.new(0)
+    opened: Atomic<Bool> = Atomic.new(false)
+    changes: Channel<Text> = Channel.new
+    accent: ThemeColor = fixed_color(color(0, 218.0 / 255, 1))
+    ink: ThemeColor = ThemeColor { light: color(0, 0, 0) dark: color(242.0 / 255, 242.0 / 255, 244.0 / 255) }
+    fill: ThemeColor = ThemeColor { light: color(1, 1, 1) dark: color(42.0 / 255, 45.0 / 255, 51.0 / 255) }
+    edge: ThemeColor = fixed_color(Color {})
+    idle_border: Color? = None
+    row_height: F64 = 36
+    size: F64 = 20
+}
+
+DropDown {
+    setup {
+        touch_enabled = true
+        hover.enabled = true
+        label.style = Typography { alignment: TextAlignment.Left inset: 0 ellipsis: Tail }
+    }
+
+    remember_border {
+        idle_border {
+            Some(_) {}
+            None { idle_border = Some(edge.resolve(dark_theme)) }
+        }
+    }
+
+    set_values(values: [Text]) {
+        titles = values
+        selected_index.store(0)
+        opened.store(false)
+    }
+
+    set_value(title: Text) -> Bool {
+        for i = 0..titles.count {
+            if titles[i] == title {
+                selected_index.store(i)
+                return true
+            }
+        }
+        false
+    }
+
+    value -> Text {
+        index = selected_index.load
+        if index < 0 or index >= titles.count {
+            return ""
+        }
+        titles[index].clone()
+    }
+
+    arrange {
+        base = fill.resolve(dark_theme)
+        tint = accent.resolve(dark_theme)
+        if hover.inside or opened.load {
+            remember_border()
+            border = tint
+        } else {
+            border = idle_border.value_or(edge.resolve(dark_theme))
+        }
+        if hover.inside {
+            set_color(color(base.r * 0.92 + tint.r * 0.08, base.g * 0.92 + tint.g * 0.08, base.b * 0.92 + tint.b * 0.08))
+        } else {
+            set_color(base)
+        }
+        index = selected_index.load
+        icon.hidden = index >= icons.count
+        if not icon.hidden {
+            icon.set_icon(icons[index].clone(), ink)
+            icon.bounds = rect(12, (bounds.height - 16) / 2, 16, 16)
+        }
+        label.set_theme_ink(ink)
+        label.size = size
+        label.set_text(value)
+        x = if icon.hidden { 12.0 } else { 36.0 }
+        label.bounds = rect(x, 0, bounds.width - x - 34, bounds.height)
+        cell_style {
+            Some(style) {
+                side = style.icon_size
+                icon.bounds = rect(style.icon_left, (bounds.height - side) / 2, side, side)
+                if not icon.hidden {
+                    icon.set_image(icons[index].clone())
+                }
+                label.style.inset = style.inset
+                label.bounds = rect(style.text_left, 0, bounds.width - style.text_left - 36, bounds.height)
+            }
+            None {}
+        }
+        arrow.picture = if dark_theme { arrow_dark.clone() } else { arrow_light.clone() }
+        arrow.bounds = rect(bounds.width - 26, (bounds.height - 16) / 2, 16, 16)
+    }
+}
+
+DropRow: View {
+    icon: ImageView
+    label: Label
+    mark: DrawingView
+    active: Bool = false
+    cell_style: DropCellStyle? = None
+    accent: Color = Color {}
+}
+
+DropRow {
+    arrange {
+        cell_style {
+            Some(style) {
+                if active {
+                    set_color(style.selected)
+                } else if hover.inside {
+                    set_color(style.hover)
+                } else {
+                    set_color(Color {})
+                }
+                side = style.icon_size
+                icon.bounds = rect(style.icon_left, (bounds.height - side) / 2, side, side)
+                label.bounds = rect(style.text_left, 0, bounds.width - style.text_left - 8, bounds.height)
+                return
+            }
+            None {}
+        }
+        if hover.inside {
+            set_color(accent.with_alpha(0.14))
+        } else if active {
+            set_color(accent.with_alpha(0.08))
+        } else {
+            set_color(Color {})
+        }
+        icon.bounds = rect(8, (bounds.height - 16) / 2, 16, 16)
+        x = if icon.hidden { 8.0 } else { 32.0 }
+        label.bounds = rect(x, 0, bounds.width - x - 26, bounds.height)
+        mark.bounds = rect(bounds.width - 22, (bounds.height - 14) / 2, 14, 14)
+    }
+}
+
+DropPanel: View {
+    owner: Atomic<Bool> = Atomic.new(false)
+    selection: Atomic<I64> = Atomic.new(0)
+    changes: Channel<Text> = Channel.new
+    rows: [DropRow] = []
+    box: Frame = Frame {}
+    bar: Container
+    offset: F64 = 0
+    row_height: F64 = 36
+    picked: I64 = 0
+}
+
+DropPanel {
+    setup {
+        hidden = true
+        touch_enabled = true
+        high_priority = true
+        hover.enabled = true
+        shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        style_scroll_bar(bar)
+    }
+
+    dismiss {
+        hidden = true
+        owner.store(false)
+    }
+
+    toggle(control: DropDown, anchor: Frame, screen_height: F64) {
+        closing = control.opened.load
+        dismiss()
+        if closing or control.titles.is_empty {
+            return
+        }
+        box = anchor
+        hidden = false
+        owner = control.opened.clone()
+        owner.store(true)
+        selection = control.selected_index.clone()
+        changes = control.changes.clone()
+        offset = 0
+        row_height = control.row_height
+        set_theme_fill(control.fill)
+        control.remember_border()
+        border = control.idle_border.value_or(control.edge.resolve(control.dark_theme))
+        border_width = control.border_width
+        radius = control.radius
+        rows = []
+        for i = 0..control.titles.count {
+            item = DropRow { label: Label {} icon: ImageView {} mark: DrawingView {} }
+            item.hover.enabled = true
+            item.radius = 6
+            item.active = i == selection.load
+            item.accent = control.accent.resolve(control.dark_theme)
+            item.label.style = Typography { alignment: TextAlignment.Left inset: 0 ellipsis: Tail }
+            item.label.set_text(control.titles[i].clone())
+            item.label.size = control.size
+            text_color = if item.active { control.accent } else { control.ink }
+            item.label.set_theme_ink(text_color)
+            item.icon.hidden = i >= control.icons.count
+            if not item.icon.hidden {
+                item.icon.set_icon(control.icons[i].clone(), text_color)
+            }
+            if item.active {
+                item.mark.add_path([
+                    Point { x: 0.7 y: 8.3 } Point { x: 2.3 y: 6.7 }
+                    Point { x: 5.4 y: 9.9 } Point { x: 11.7 y: 2.3 }
+                    Point { x: 13.3 y: 3.7 } Point { x: 5.6 y: 13.1 }
+                ], item.accent)
+            }
+            item.cell_style = control.cell_style
+            control.cell_style {
+                Some(style) {
+                    item.radius = 0
+                    item.mark.hidden = true
+                    item.hover.enabled = style.hover_enabled
+                    item.label.style.inset = style.inset
+                    item.label.set_theme_ink(control.ink)
+                    if not item.icon.hidden {
+                        item.icon.set_image(control.icons[i].clone())
+                    }
+                }
+                None {}
+            }
+            rows.append(item)
+        }
+        wanted = F64(rows.count) * row_height + 8
+        below = screen_height - anchor.bottom - 14
+        above = anchor.top - 14
+        down = wanted <= below or below >= above
+        room = if down { below } else { above }
+        height = min(wanted, max(44.0, room))
+        y = if down { anchor.bottom + 6 } else { anchor.top - height - 6 }
+        place.frame(anchor.left, y, anchor.width, height)
+    }
+
+    can_scroll = F64(rows.count) * row_height > bounds.height - 8
+
+    wheel_by(dx: F64, dy: F64) {
+        offset = scroll_offset(offset + dy, F64(rows.count) * row_height, bounds.height - 8)
+    }
+
+    pick_at(point: Point) -> Bool {
+        if point.y < 4 or point.y >= bounds.height - 4 {
+            return false
+        }
+        index = I64((point.y - offset - 4) / row_height)
+        if index < 0 or index >= rows.count {
+            return false
+        }
+        selection.store(index)
+        picked = index
+        changes.send(rows[index].label.title.clone())
+        dismiss()
+        true
+    }
+
+    arrange {
+        if not owner.load {
+            hidden = true
+            return
+        }
+        for i = 0..rows.count {
+            rows[i].bounds = rect(4, 4 + offset + F64(i) * row_height, bounds.width - 8, row_height)
+        }
+        position_scroll_bar(bar, rect(0, 0, bounds.width - 8, bounds.height - 8), F64(rows.count) * row_height, offset, false, false)
+        bar.bounds.top += 4
+        bar.bounds.left += 4
+    }
+}
+
+close_lists(view: T, point: Point, escape: Bool) -> Bool {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == DateField.type {
+                    if not field.get(view).calendar.hidden {
+                        box = field.get(view).bounds
+                        calendar = field.get(view).calendar.bounds
+                        if escape or (not box.contains(point.x, point.y) and not calendar.contains(point.x - box.left, point.y - box.top)) {
+                            field.get(view).set_open(false)
+                            return true
+                        }
+                    }
+                }
+                if field.type == DropPanel.type {
+                    if not field.get(view).hidden {
+                        if escape or (not field.get(view).bounds.contains(point.x, point.y) and not field.get(view).box.contains(point.x, point.y)) {
+                            field.get(view).dismiss()
+                            return true
+                        }
+                    }
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}

@@ -1,0 +1,513 @@
+import std.math
+import std.text
+import std.thread
+
+LogExample: ui.View {
+    log: ui.LogView
+    status: ui.Label
+    asked: Channel<I64> = Channel.new
+}
+
+LogExample {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        log.style.font = embed_bytes("RobotoMono.ttf")
+        log.style.weight = 400
+        log.size = 16
+        log.place.frame(10, 10, 580, 380)
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true top: true }
+        status.size = 14
+        status.place.frame(10, 400, 580, 180)
+    }
+
+    find_line(part: Text) -> I64 {
+        for i = 0..log.labels.count {
+            box = log.labels[i].bounds
+            if box.bottom > 0 and box.top < log.bounds.height and log.labels[i].title.contains(part) {
+                return i
+            }
+        }
+        -1
+    }
+
+    end_shown -> Bool {
+        i = find_line("line {log.counts.count - 1} of")
+        i >= 0 and log.labels[i].bounds.bottom <= log.bounds.height + 0.5
+    }
+}
+
+log_digits(index: I64, digits: I64) -> Text {
+    padded = "{index}"
+    while padded.size < digits {
+        padded = "0" + padded
+    }
+    padded
+}
+
+log_settle(scene: T) -> Result {
+    scene.next_frame?
+    scene.next_frame
+}
+
+test log_view_wrap {
+    scene = ui.new_test<LogExample>("log_view_wrap", 600, 600, 1)?
+    scene.root.log.lines = [
+        ui.LogLine { prefix: "10:00:01" text: "a short line" }
+        ui.LogLine { prefix: "10:00:02" text: "a long line that does not fit into the width of the log, so it wraps and goes on under its own start, beside the prefix column" }
+        ui.LogLine { prefix: "10:00:03" text: "the line after the long one" }
+        ui.LogLine { text: "a line with no prefix starts in the text column" }
+        ui.LogLine { prefix: "10:00:05" text: "the last line" }
+    ]
+    scene.root.log.reload(5)
+    scene.root.status.set_text("5 lines, the second one is long and wraps")
+    log_settle(scene)?
+    wide = scene.root.log.labels[1].bounds
+    after = scene.root.log.labels[2].bounds.top
+    expect(wide.height > scene.root.log.labels[0].bounds.height * 1.5)
+    expect(abs(after - wide.bottom) < 0.5)
+    expect(abs(wide.left - scene.root.log.labels[3].bounds.left) < 0.5)
+    expect(scene.root.log.prefixes[1].bounds.right <= wide.left + 0.5)
+    scene.check_pixels(embed_text("probes/log_view_wrap-01.txt"))?
+    scene.root.log.place.width = 340
+    scene.root.status.set_text("the log is narrower\nthe long line takes more rows")
+    log_settle(scene)?
+    narrow = scene.root.log.labels[1].bounds
+    expect(narrow.height > wide.height)
+    expect(abs(scene.root.log.labels[2].bounds.top - narrow.bottom) < 0.5)
+    scene.check_pixels(embed_text("probes/log_view_wrap-02.txt"))?
+    scene.root.log.place.width = 580
+    scene.root.status.set_text("the log is wide again\nthe rows are as at the start")
+    log_settle(scene)?
+    expect(abs(scene.root.log.labels[1].bounds.height - wide.height) < 0.5)
+    expect(abs(scene.root.log.labels[2].bounds.top - after) < 0.5)
+    scene.check_pixels(embed_text("probes/log_view_wrap-03.txt"))?
+}
+
+follow_line(index: I64) -> ui.LogLine {
+    ui.LogLine { prefix: log_digits(index, 3) text: "line {index} of the log" }
+}
+
+follow_add(scene: T, message: Text) -> Result {
+    count = scene.root.log.counts.count
+    scene.root.log.lines_added(count + 5)
+    scene.root.status.set_text(message)
+    log_settle(scene)
+}
+
+test log_view_follow {
+    scene = ui.new_test<LogExample>("log_view_follow", 600, 600, 1)?
+    scene.root.log.place.frame(10, 10, 420, 300)
+    scene.root.status.place.frame(10, 320, 580, 260)
+    scene.root.status.set_text("40 lines, the log shows its end\nno button")
+    scene.root.log.set_source(40, follow_line(a))
+    log_settle(scene)?
+    expect(scene.root.log.following and scene.root.end_shown)
+    scene.check_pixels(embed_text("probes/log_view_follow-01.txt"))?
+    follow_add(scene, "5 lines were added\nthe log followed them, line 44 is the last")?
+    expect(scene.root.log.following and scene.root.end_shown)
+    scene.check_pixels(embed_text("probes/log_view_follow-02.txt"))?
+    scene.inject_touches("200 150 b\n200 150 e")?
+    scene.inject_wheel(0, 350)
+    scene.next_frame?
+    scene.root.status.set_text("scrolled up\nthe log does not follow now\nthe button shows in the corner")
+    scene.next_frame?
+    expect(not scene.root.log.following and not scene.root.end_shown)
+    i = scene.root.find_line("line 20 of")
+    expect(i >= 0)
+    marker = scene.root.log.labels[i].bounds.top
+    scene.check_pixels(embed_text("probes/log_view_follow-03.txt"))?
+    follow_add(scene, "5 more lines were added\nthe log stayed where it was")?
+    expect(not scene.root.log.following and not scene.root.end_shown)
+    i = scene.root.find_line("line 20 of")
+    expect(i >= 0 and scene.root.log.labels[i].bounds.top == marker)
+    scene.check_pixels(embed_text("probes/log_view_follow-04.txt"))?
+    box = scene.root.log.bounds
+    expect(scene.send_tap(box.right - 28, box.bottom - 28)?)
+    scene.root.status.set_text("a tap on the button\nthe log shows its end again, line 49\nthe button is gone")
+    log_settle(scene)?
+    expect(scene.root.log.following and scene.root.end_shown)
+    scene.check_pixels(embed_text("probes/log_view_follow-05.txt"))?
+    follow_add(scene, "5 lines were added\nthe log follows again, line 54 is the last")?
+    expect(scene.root.log.following and scene.root.end_shown)
+    scene.check_pixels(embed_text("probes/log_view_follow-06.txt"))?
+    scene.inject_wheel(0, 200)
+    scene.next_frame?
+    expect(not scene.root.log.following)
+    scene.inject_wheel(0, -2000)
+    log_settle(scene)?
+    expect(scene.root.log.following and scene.root.find_line("line 54 of") >= 0)
+}
+
+resize_line(index: I64, asked: Channel<I64>) -> ui.LogLine {
+    asked.send(index)
+    text = if index % 5 == 0 {
+        "line {index} is a longer line, it wraps into more rows when the log gets narrower than this"
+    } else {
+        "line {index} is short"
+    }
+    ui.LogLine { prefix: log_digits(index, 5) text: text }
+}
+
+append_line(index: I64, asked: Channel<I64>) -> ui.LogLine {
+    asked.send(index)
+    text = if index % 7 == 0 {
+        "line {index}: a longer line that wraps in a log of this width, so rows have different heights"
+    } else {
+        "line {index}: a short line"
+    }
+    ui.LogLine { prefix: log_digits(index, 5) text: text }
+}
+
+log_queries(queue: Channel<I64>) -> [I64] {
+    list: [I64] = []
+    while true {
+        queue.try_receive {
+            Some(index) { list.append(index) }
+            None { break }
+        }
+    }
+    list
+}
+
+show_queries(scene: T, step: Text) -> Result<I64> {
+    count = log_queries(scene.root.asked).count
+    scene.root.status.set_text("{step}\nthe data was asked for {count} lines of 20000")
+    scene.next_frame?
+    Ok(count)
+}
+
+first_log_line(log: ui.LogView) -> I64 {
+    for i = 0..log.labels.count {
+        if log.labels[i].bounds.top >= 0 and log.labels[i].title.contains(" is ") {
+            return i
+        }
+    }
+    -1
+}
+
+test log_view_resize {
+    scene = ui.new_test<LogExample>("log_view_resize", 600, 600, 1)?
+    scene.probe_count = 64
+    queue = scene.root.asked.clone()
+    scene.root.log.set_source(20000, resize_line(a, queue))
+    scene.root.status.set_text("20000 lines")
+    log_settle(scene)?
+    expect(scene.root.find_line("line 19999 is") >= 0)
+    show_queries(scene, "20000 lines, the log shows its end")?
+    scene.check_pixels(embed_text("probes/log_view_resize-01.txt"))?
+    scene.root.log.place.width = 400
+    log_settle(scene)?
+    scene.next_frame?
+    expect(show_queries(scene, "the log is narrower, still at its end")? <= 400)
+    expect(scene.root.find_line("line 19999 is") >= 0 and scene.root.log.following)
+    scene.check_pixels(embed_text("probes/log_view_resize-02.txt"))?
+    scene.inject_touches("200 200 b\n200 200 e")?
+    scene.inject_wheel(0, 60000)
+    log_settle(scene)?
+    expect(show_queries(scene, "scrolled far up, into rows that were never on screen")? <= 400)
+    i = first_log_line(scene.root.log)
+    expect(i >= 0)
+    first = scene.root.log.labels[i].title.clone()
+    before = scene.root.log.labels[i].bounds.top
+    scene.check_pixels(embed_text("probes/log_view_resize-03.txt"))?
+    scene.root.log.place.width = 580
+    log_settle(scene)?
+    scene.next_frame?
+    expect(show_queries(scene, "the log is wide again\nthe first line on screen stayed at its place")? <= 400)
+    i = first_log_line(scene.root.log)
+    expect(i >= 0 and scene.root.log.labels[i].title == first)
+    expect(abs(scene.root.log.labels[i].bounds.top - before) < 0.5)
+    scene.check_pixels(embed_text("probes/log_view_resize-04.txt"))?
+}
+
+test log_view_append {
+    scene = ui.new_test<LogExample>("log_view_append", 600, 600, 1)?
+    queue = scene.root.asked.clone()
+    scene.root.log.set_source(200, append_line(a, queue))
+    scene.root.status.set_text("200 lines")
+    log_settle(scene)?
+    expect(scene.root.find_line("line 199:") >= 0)
+    scene.capture?
+    log_queries(scene.root.asked)
+    start = ui.monotonic
+    scene.root.log.lines_added(10200)
+    took = I64((ui.monotonic - start) * 1000)
+    log_settle(scene)?
+    asked = log_queries(scene.root.asked)
+    seen: [Bool] = []
+    for i = 0..10200 { seen.append(false) }
+    old: I64 = 0
+    for index in asked {
+        if index < 200 {
+            old++
+        }
+        seen[index] = true
+    }
+    scene.root.status.set_text("10000 lines were added in {took} ms\nthe data was asked {asked.count} times\n{old} of them for a line from before")
+    scene.next_frame?
+    scene.capture?
+    expect(old == 0 and asked.count <= 10040)
+    for i = 200..10200 { expect(seen[i]) }
+    expect(scene.root.find_line("line 10199:") >= 0)
+    expect(took < 4000)
+}
+
+test log_view_colors {
+    scene = ui.new_test<LogExample>("log_view_colors", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.root.set_theme_fill(ui.theme_pair("#ffffff", "#1c1c1e")?)
+    scene.root.status.set_theme_ink(ui.theme_pair("#000000", "#ffffff")?)
+    scene.root.status.set_text("light theme\nevery line says how it is drawn")
+    esc = letter(27)
+    bell = letter(7)
+    scene.root.log.lines = [
+        ui.LogLine { prefix: "{esc}[36mapi{esc}[0m" text: "plain text with no codes" }
+        ui.LogLine { prefix: "{esc}[36mapi{esc}[0m" text: "{esc}[31mred: the request failed{esc}[0m" }
+        ui.LogLine { prefix: "{esc}[35mworker{esc}[0m" text: "{esc}[32mgreen: done{esc}[0m and plain after the reset" }
+        ui.LogLine { prefix: "{esc}[35mworker{esc}[0m" text: "{esc}[1;33mbold yellow warning{esc}[0m" }
+        ui.LogLine { prefix: "{esc}[36mapi{esc}[0m" text: "{esc}[2mdim: a debug line{esc}[0m" }
+        ui.LogLine { prefix: "{esc}[36mapi{esc}[0m" text: "{esc}[94mbright blue{esc}[0m {esc}[4munderlined{esc}[0m {esc}[9mstruck{esc}[0m" }
+        ui.LogLine { prefix: "" text: "{esc}[38;5;208mcolor 208 of the table{esc}[0m, no prefix" }
+        ui.LogLine { prefix: "" text: "{esc}[38;2;200;0;120mthe color 200, 0, 120{esc}[0m" }
+        ui.LogLine { prefix: "{esc}[36mapi{esc}[0m" text: "{esc}[2K{esc}]0;a title{bell}codes that are no colors are dropped" }
+    ]
+    scene.root.log.reload(9)
+    log_settle(scene)?
+    expect(scene.root.log.labels[0].title == "plain text with no codes")
+    expect(scene.root.log.labels[0].style.runs.count == 0 and scene.root.log.labels[0].style.fonts.count == 0)
+    expect(scene.root.log.labels[1].title == "red: the request failed")
+    expect(scene.root.log.labels[1].style.runs.count == 1 and scene.root.log.labels[1].style.fonts.count == 0)
+    expect(scene.root.log.labels[2].title == "green: done and plain after the reset")
+    expect(scene.root.log.labels[2].style.runs.count == 1 and scene.root.log.labels[2].style.fonts.count == 0)
+    expect(scene.root.log.labels[3].title == "bold yellow warning")
+    expect(scene.root.log.labels[3].style.runs.count == 1 and scene.root.log.labels[3].style.fonts.count == 1)
+    expect(scene.root.log.labels[4].title == "dim: a debug line")
+    expect(scene.root.log.labels[4].style.runs.count == 1 and scene.root.log.labels[4].style.fonts.count == 0)
+    expect(scene.root.log.labels[5].title == "bright blue underlined struck")
+    expect(scene.root.log.labels[5].style.runs.count == 1 and scene.root.log.labels[5].style.fonts.count == 2)
+    expect(scene.root.log.labels[6].title == "color 208 of the table, no prefix")
+    expect(scene.root.log.labels[6].style.runs.count == 1 and scene.root.log.labels[6].style.fonts.count == 0)
+    expect(scene.root.log.labels[7].title == "the color 200, 0, 120")
+    expect(scene.root.log.labels[7].style.runs.count == 1 and scene.root.log.labels[7].style.fonts.count == 0)
+    expect(scene.root.log.labels[8].title == "codes that are no colors are dropped")
+    expect(scene.root.log.labels[8].style.runs.count == 0 and scene.root.log.labels[8].style.fonts.count == 0)
+    expect(scene.root.log.prefixes[2].title == "worker" and scene.root.log.prefixes[2].style.runs.count == 1)
+    scene.check_pixels(embed_text("probes/log_view_colors-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.status.set_text("dark theme\nthe colors of the style changed with it")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/log_view_colors-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    scene.root.status.set_text("light theme again")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/log_view_colors-03.txt"))?
+}
+
+log_point(label: ui.Label, part: Text, after: Bool) -> ui.Point {
+    point = selection_point(label, part, after)
+    ui.Point { x: point.x + 10 y: point.y + 10 }
+}
+
+show_log_selection(scene: T, step: Text) -> Result<Text> {
+    text = scene.root.log.selected_text
+    shown = text.replace("\n", "\\n")
+    scene.root.status.set_text("{step}\na copy holds:\n{shown}")
+    scene.next_frame?
+    Ok(text)
+}
+
+test log_view_selection {
+    scene = ui.new_test<LogExample>("log_view_selection", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.root.log.place.height = 300
+    scene.root.status.place.frame(10, 320, 580, 270)
+    scene.root.status.set_text("nothing is selected")
+    long = "this line is long and wraps into a second row of text, the selection goes over both of its rows"
+    esc = letter(27)
+    scene.root.log.lines = [
+        ui.LogLine { prefix: "10:00:01" text: "the server starts" }
+        ui.LogLine { prefix: "10:00:02" text: "listening on port 8080" }
+        ui.LogLine { prefix: "10:00:03" text: long.clone() }
+        ui.LogLine { text: "a line with no prefix" }
+        ui.LogLine { prefix: "10:00:05" text: "{esc}[31mthe request failed{esc}[0m with a code" }
+        ui.LogLine { prefix: "10:00:06" text: "the server stops" }
+    ]
+    scene.root.log.reload(6)
+    log_settle(scene)?
+    start = log_point(scene.root.log.labels[1], "port", false)
+    end = log_point(scene.root.log.labels[3], "a line", true)
+    selection_drag(scene, start, end)?
+    text = show_log_selection(scene, "a drag from `port` of row 1 to the end of `a line` of row 3")?
+    expect(text == "port 8080\n10:00:03 {long}\na line")
+    scene.check_pixels(embed_text("probes/log_view_selection-01.txt"))?
+    start = log_point(scene.root.log.prefixes[4], "00:05", false)
+    end = log_point(scene.root.log.labels[5], "the server", true)
+    selection_drag(scene, start, end)?
+    text = show_log_selection(scene, "a drag from inside the prefix of row 4 into row 5")?
+    expect(text == "00:05 the request failed with a code\n10:00:06 the server")
+    scene.check_pixels(embed_text("probes/log_view_selection-02.txt"))?
+    scene.root.log.select_all()
+    text = show_log_selection(scene, "select all")?
+    expect(text == "10:00:01 the server starts\n10:00:02 listening on port 8080\n10:00:03 {long}\na line with no prefix\n10:00:05 the request failed with a code\n10:00:06 the server stops")
+    scene.check_pixels(embed_text("probes/log_view_selection-03.txt"))?
+    beside = log_point(scene.root.log.labels[5], "stops", true)
+    beside.x += 60
+    selection_click(scene, beside)?
+    text = show_log_selection(scene, "a click beside the text")?
+    expect(text.is_empty)
+    scene.check_pixels(embed_text("probes/log_view_selection-04.txt"))?
+}
+
+trim_line(name: I64, asked: Channel<I64>) -> ui.LogLine {
+    asked.send(name)
+    text = if name % 4 == 0 {
+        "line {name} of the log is long enough to wrap into a second row in a log this wide"
+    } else {
+        "line {name} of the log"
+    }
+    ui.LogLine { prefix: log_digits(name, 3) text: text }
+}
+
+test log_view_trim {
+    scene = ui.new_test<LogExample>("log_view_trim", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.root.log.place.height = 300
+    scene.root.status.place.frame(10, 320, 580, 270)
+    scene.root.status.set_text("60 lines, named 0 to 59")
+    base: Atomic<I64> = Atomic.new(0)
+    first = base.clone()
+    asked = scene.root.asked.clone()
+    scene.root.log.set_source(60, trim_line(first.load + a, asked))
+    log_settle(scene)?
+    scene.inject_touches("300 150 b\n300 150 e")?
+    scene.inject_wheel(0, 520)
+    log_settle(scene)?
+    i = scene.root.find_line("line 37 of")
+    j = scene.root.find_line("line 39 of")
+    expect(i >= 0 and j >= 0)
+    start = log_point(scene.root.log.labels[i], "37 of", false)
+    end = log_point(scene.root.log.labels[j], "line 39", true)
+    selection_drag(scene, start, end)?
+    scene.next_frame?
+    selected = "37 of the log\n038 line 38 of the log\n039 line 39"
+    expect(scene.root.log.selected_text == selected)
+    before = scene.root.log.labels[i].bounds.top
+    scene.root.status.set_text("in the middle of the log\nlines 37 to 39 are selected")
+    scene.check_pixels(embed_text("probes/log_view_trim-01.txt"))?
+    log_queries(scene.root.asked)
+    base.add(20)
+    scene.root.log.lines_removed(20)
+    log_settle(scene)?
+    expect(log_queries(scene.root.asked).count <= 4)
+    i = scene.root.find_line("line 37 of")
+    expect(i >= 0 and scene.root.log.labels[i].bounds.top == before)
+    expect(scene.root.log.selected_text == selected)
+    scene.root.status.set_text("lines 0 to 19 left the data\nno line on screen moved\nthe selection is on the same text")
+    scene.check_pixels(embed_text("probes/log_view_trim-02.txt"))?
+    base.add(18)
+    scene.root.log.lines_removed(18)
+    log_settle(scene)?
+    expect(scene.root.log.selected_text == "038 line 38 of the log\n039 line 39")
+    scene.root.status.set_text("lines 20 to 37 left the data\nline 38 is the first line now\nthe selection starts there")
+    scene.check_pixels(embed_text("probes/log_view_trim-03.txt"))?
+    scene.root.log.clear_selection()
+    scene.inject_wheel(0, -100000)
+    log_settle(scene)?
+    base.add(10)
+    scene.root.log.lines_removed(10)
+    log_settle(scene)?
+    expect(scene.root.log.following and scene.root.find_line("line 59 of") >= 0)
+    scene.root.status.set_text("at the end, lines 38 to 47 left the data\nthe log still shows line 59 at its end")
+    scene.check_pixels(embed_text("probes/log_view_trim-04.txt"))?
+}
+
+log_mix(index: I64, salt: I64) -> I64 {
+    mask: U128 = 18446744073709551615
+    value: U128 = (U128(index + salt) * 11400714819323198485) and mask
+    value = value xor (value shr 30)
+    value = (value * 13787848793156543929) and mask
+    value = value xor (value shr 27)
+    I64(value % 1000000)
+}
+
+big_prefix(index: I64) -> Text {
+    if log_mix(index, 6) % 23 == 0 {
+        return ""
+    }
+    services = ["api" "worker" "db" "gateway" "auth" "scheduler"]
+    colors = [36 35 34 33 32 96]
+    service = log_mix(index, 1) % services.count
+    name = services[service].clone()
+    while name.size < 9 { name += " " }
+    seconds = index / 7
+    h = log_digits(seconds / 3600 % 24, 2)
+    m = log_digits(seconds / 60 % 60, 2)
+    s = log_digits(seconds % 60, 2)
+    ms = log_digits(log_mix(index, 2) % 1000, 3)
+    esc = letter(27)
+    "{esc}[2m{h}:{m}:{s}.{ms}{esc}[0m {esc}[{colors[service]}m{name}{esc}[0m"
+}
+
+big_text(index: I64) -> Text {
+    id = log_mix(index, 3)
+    ms = log_mix(index, 4) % 900 + 1
+    esc = letter(27)
+    n = "{esc}[90m#{index}{esc}[0m"
+    kind = log_mix(index, 5) % 12
+    if kind < 4 {
+        return "{n} {esc}[32mINFO{esc}[0m  GET {esc}[4m/api/v1/users/{id}{esc}[0m {esc}[1;32m200{esc}[0m in {esc}[36m{ms}ms{esc}[0m"
+    }
+    if kind == 4 {
+        return "{n} {esc}[1;33mWARN{esc}[0m  slow query took {esc}[33m{ms}ms{esc}[0m: {esc}[2mSELECT * FROM orders WHERE user_id = {id} AND status IN ('open', 'held') ORDER BY created_at DESC LIMIT 50{esc}[0m"
+    }
+    if kind == 5 {
+        return "{n} {esc}[1;31mERROR{esc}[0m {esc}[31mconnection to 10.0.{id % 255}.{ms % 255}:5432 refused{esc}[0m, retry {esc}[1m{id % 5 + 1}{esc}[0m of 5. The pool has no free connection and the request waits. {esc}[2mat src/net/pool.rs:{ms + 40}, at src/net/client.rs:{id % 400}, at src/handlers/orders.rs:{ms}{esc}[0m"
+    }
+    if kind == 6 {
+        return "{n} {esc}[2mDEBUG cache hit for the key user:{id}:profile, ttl 300s{esc}[0m"
+    }
+    if kind == 7 {
+        start = letter(123)
+        end = letter(125)
+        return "{n} {start}{esc}[38;5;75m\"event\"{esc}[0m: {esc}[38;5;180m\"order.created\"{esc}[0m, {esc}[38;5;75m\"order\"{esc}[0m: {esc}[38;5;141m{id}{esc}[0m, {esc}[38;5;75m\"total\"{esc}[0m: {esc}[38;5;141m{ms}.50{esc}[0m, {esc}[38;5;75m\"paid\"{esc}[0m: {esc}[38;5;208mtrue{esc}[0m{end}"
+    }
+    if kind == 8 {
+        words = ["every" "word" "of" "this" "line" "has" "another" "color"]
+        for i = 0..words.count {
+            code = 16 + (id + i * 29) % 216
+            n += " {esc}[38;5;{code}m{words[i]}{esc}[0m"
+        }
+        return n
+    }
+    if kind == 9 {
+        n += " deploy "
+        for i = 0..40 {
+            n += "{esc}[38;2;{255 - i * 6};{60 + i * 4};{(id + i * 5) % 256}m#"
+        }
+        return "{n}{esc}[0m {esc}[1m{id % 101}%{esc}[0m"
+    }
+    if kind == 10 {
+        return "{n} {esc}[9mthe old endpoint /v0/ping{esc}[0m is gone, use {esc}[4;94m/v1/health{esc}[0m"
+    }
+    "{n} plain text with no color code, {id} bytes were written"
+}
+
+test log_view_big {
+    scene = ui.new_test<LogExample>("log_view_big", 600, 600, 1)?
+    scene.root.status.hidden = true
+    scene.root.log.place.all_sides(0)
+    scene.root.log.size = 12
+    scene.root.log.set_source(100000, ui.LogLine { prefix: big_prefix(a) text: big_text(a) })
+    log_settle(scene)?
+    expect(scene.root.find_line("#99999") >= 0 and scene.root.log.following)
+    scene.capture?
+    scene.inject_touches("300 300 b\n300 300 e")?
+    scene.inject_wheel(0, 1000000000)
+    log_settle(scene)?
+    expect(scene.root.find_line("#0 ") >= 0 and not scene.root.log.following)
+    scene.capture?
+    scene.inject_wheel(0, -1000000000)
+    log_settle(scene)?
+    expect(scene.root.find_line("#99999") >= 0 and scene.root.log.following)
+    scene.capture?
+}

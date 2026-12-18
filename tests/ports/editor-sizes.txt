@@ -1,0 +1,13 @@
+// a plate with a hole
+sizes = [40, 30, 10];
+
+module plate() {
+    difference() {
+        cube(size);
+        translate([20, 15, -1])
+            cylinder(h = 12, r = 5);
+    }
+}
+
+plate();
+undefined_part();

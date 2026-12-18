@@ -1,0 +1,96 @@
+WindowStrip: ui.View {
+    strip: ui.Container
+    buttons: ui.WindowButtons
+    note: ui.Label
+    marker: ui.Container
+}
+
+move_window_marker(scene: T, x: F64, y: F64) -> Result {
+    scene.root.marker.hidden = false
+    scene.root.marker.place.frame(x + 4, y + 8, 6, 6)
+    scene.inject_touches("{I64(x)} {I64(y)} m")?
+    Ok
+}
+
+test window_buttons_test {
+    scene = ui.new_test<WindowStrip>("window_buttons_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    palette = ui.default_tab_colors?
+    scene.root.strip.set_theme_fill(palette.row)
+    scene.root.strip.place.frame(20, 20, 560, 40)
+    scene.root.buttons.place.frame(442, 20, 138, 40)
+    palette.hover = ui.theme_pair("#bdbdbd", "#4a4a4a")?
+    scene.root.buttons.configure(palette)?
+    scene.root.note.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.note.size = 16
+    scene.root.note.set_text("strip with the window buttons")
+    scene.root.note.place.frame(20, 80, 560, 30)
+    scene.root.marker.set_color(ui.hex("#2a6fdb")?)
+    scene.root.marker.radius = 3
+    scene.root.marker.hidden = true
+    scene.next_frame?
+    expect(scene.root.buttons.close.bounds.width > 0 and not scene.root.buttons.close.hidden)
+    scene.check_pixels(embed_text("probes/window_buttons-rest.txt"))?
+    box = scene.root.buttons.bounds
+    first = scene.root.buttons.minimize.bounds
+    move_window_marker(scene, box.left + first.center_x, box.top + first.center_y)?
+    expect(scene.root.buttons.minimize.hover.inside)
+    scene.check_pixels(embed_text("probes/window_buttons-minimize_lit.txt"))?
+    last = scene.root.buttons.close.bounds
+    move_window_marker(scene, box.left + last.center_x, box.top + last.center_y)?
+    expect(scene.root.buttons.close.hover.inside and not scene.root.buttons.minimize.hover.inside)
+    scene.check_pixels(embed_text("probes/window_buttons-close_red.txt"))?
+    move_window_marker(scene, 300, 400)?
+    expect(not scene.root.buttons.close.hover.inside)
+    scene.check_pixels(embed_text("probes/window_buttons-left.txt"))?
+}
+
+OrientationPage: ui.View {
+    status: ui.Label
+}
+
+OrientationPage {
+    ask(value: ui.Orientations, text: Text) {
+        activity.set_orientations(value)
+        status.set_text(text)
+        expect(activity.orientations == value)
+    }
+}
+
+test screen_orientation {
+    scene = ui.new_test<OrientationPage>("screen_orientation", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.status.set_text("every way")
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.status.size = 32
+    scene.root.status.place.frame(20, 20, 560, 60)
+    expect(scene.root.activity.orientations == ui.Orientations.Any)
+    scene.root.ask(ui.Orientations.Landscape, "landscape")
+    scene.capture?
+    scene.root.ask(ui.Orientations.Portrait, "portrait")
+    scene.capture?
+    scene.root.ask(ui.Orientations.Any, "every way")
+}
+
+PlacerPage: ui.View {
+    placer: ui.PlacerView
+    sample: ui.Container
+}
+
+test placer_view_test {
+    scene = ui.new_test<PlacerPage>("placer_view_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.set_scale(2)?
+    scene.root.placer.place.frame(0, 0, 200, 800)
+    scene.root.sample.set_color(ui.color(0, 1, 1))
+    scene.root.sample.place.center(80, 200, 0)
+    scene.next_frame?
+    tree = ui.inspect_tree(scene.root.sample)
+    scene.root.placer.set_view(tree.nodes[0])?
+    scene.next_frame?
+    expect(scene.root.placer.rules.count == 3)
+    expect(scene.root.placer.rules[0].anchor.title == "Center")
+    expect(scene.root.placer.rules[1].value.text == "80")
+    expect(scene.root.placer.rules[2].value.text == "200")
+    scene.set_scale(1)?
+}

@@ -1,0 +1,98 @@
+import C "hilen_ui" <hilen_ui.h> {
+    hl_canvas_extent(handle: CanvasHandle, vertical: Bool) -> I32
+}
+
+Canvas {
+    pixel_width = hl_canvas_extent(handle, false)
+    pixel_height = hl_canvas_extent(handle, true)
+}
+
+WindowInfo {
+    number: I64
+    title: Text
+    width: I32
+    height: I32
+}
+
+HeadlessWindows {
+    windows: [Test<T>] = []
+    numbers: [I64] = []
+    serial: I64 = 0
+}
+
+headless_windows<T>(name: Text, width: I32, height: I32) -> Result<HeadlessWindows<T>> {
+    main = new_test<T>(name, width, height, 1)?
+    Ok(HeadlessWindows { windows: [main] numbers: [0] })
+}
+
+HeadlessWindows {
+    open(title: Text, width: I32, height: I32) -> Result<I64> {
+        serial++
+        prefix = windows[0].name.clone()
+        scene = new_test<T>("{prefix}-window-{serial}", width, height, 1)?
+        scene.set_title(title)
+        scene.next_frame?
+        windows.append(scene)
+        numbers.append(serial)
+        Ok(serial)
+    }
+
+    list -> [WindowInfo] {
+        entries: [WindowInfo] = []
+        for i = 0..windows.count {
+            entries.append(WindowInfo { number: numbers[i] title: windows[i].window_title width: windows[i].width height: windows[i].height })
+        }
+        entries
+    }
+
+    slot(number: I64) -> Result<I64> {
+        for i = 0..numbers.count {
+            if numbers[i] == number { return Ok(i) }
+        }
+        Err("No window {number}")
+    }
+
+    ready(number: I64) -> Bool {
+        for i = 0..numbers.count {
+            if numbers[i] == number { return windows[i].root.bounds.width > 0 }
+        }
+        false
+    }
+
+    close(number: I64) -> Result {
+        if number == 0 { return Err("cannot close the main window") }
+        i = slot(number)?
+        windows.remove(i)
+        numbers.remove(i)
+        Ok
+    }
+
+    next_frame -> Result {
+        for i = 0..windows.count { windows[i].next_frame? }
+        Ok
+    }
+
+    screenshot(number: I64) -> Result<Canvas> {
+        i = slot(number)?
+        windows[i].render
+    }
+
+    touches(number: I64, sequence: Text) -> Result {
+        i = slot(number)?
+        windows[i].inject_touches(sequence)
+    }
+
+    key(number: I64, value: Text) -> Result {
+        i = slot(number)?
+        windows[i].inject_key(value)
+        Ok
+    }
+}
+
+Test {
+    clear_test_canvas -> Result {
+        resize(screen_width / scale, screen_height / scale)
+    }
+
+    safe_area -> Frame = rect(0, 0, F64(width) / zoom, F64(height) / zoom)
+}

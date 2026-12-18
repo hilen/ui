@@ -4,6 +4,7 @@ import std.thread
 
 import C "hilen_ui" <hilen_ui.h> {
     hl_defer_failure -> Bool
+    hl_canvas_clear(canvas: CanvasHandle, w: F64, h: F64)
     hl_preview_error -> CText
     hl_preview(canvas: CanvasHandle, test_name: Text, w: I32, h: I32, x: F64, y: F64, pause: Bool) -> Bool
     hl_canvas_rgb(canvas: CanvasHandle, x: I32, y: I32) -> I32
@@ -29,11 +30,17 @@ valid_test_size(w: I32, h: I32, scale: I32) -> Bool {
 }
 
 Test {
+    custom_title: Text? = None
+    levels: [Level] = []
+    transparent: Bool = false
+    screen_width: I32 = 1200
+    screen_height: I32 = 1000
     root: T
     name: Text
     width: I32
     height: I32
     scale: I32
+    zoom: F64 = 1
     clear_color: Color = Color {}
     visible: Bool
     recording: Bool
@@ -42,6 +49,7 @@ Test {
     checks: I64 = 0
     probe_count: I64 = 32
     pointer: Pointer = Pointer {}
+    contacts: [Contact] = []
     clock: FrameClock = FrameClock {}
 }
 
@@ -89,6 +97,8 @@ Test {
         pointer.hit.cursor
     }
 
+    open_link(url: Text) { clock.pending_links.append(OpenedLink { url: url }) }
+
     next_frame -> Result {
         if root.paused {
             return Ok
@@ -96,11 +106,11 @@ Test {
         advance_frame(root, clock)
         process_pending(root, pointer, clock.seconds)
         if not pointer.hit.path.is_empty {
-            layout(root, F64(width), F64(height))
+            layout(root, F64(width) / zoom, F64(height) / zoom)
             refresh_hover(root, pointer, false)
         }
         canvas = render?
-        if visible and not hl_preview(canvas.handle, name, width, height, -1, -1, false) {
+        if visible and not hl_preview(canvas.handle, window_title, width, height, -1, -1, false) {
             return Err(hl_preview_error)
         }
         Ok
@@ -145,6 +155,15 @@ Test {
         Ok
     }
 
+
+    set_zoom(value: F64) -> Result {
+        if value <= 0 {
+            return Err("zoom must be positive")
+        }
+        zoom = value
+        show(-1, -1)
+    }
+
     set_scale(value: I32) -> Result {
         pixels_w = width * scale
         pixels_h = height * scale
@@ -172,14 +191,27 @@ Test {
     inject_modifiers(held: Modifiers) { root.modifiers = held }
 
     inject_touches(sequence: Text) -> Result {
-        events = read_touches(sequence)?
-        inject(events)
+        for line in sequence.lines {
+            parts = line.words
+            if parts.count == 4 {
+                events = read_touches("{parts[0]} {parts[1]} {parts[2]}")?
+                time = input_time
+                dispatch_contact(root, contacts, parts[3], events[0], F64(width) / zoom, F64(height) / zoom, time)
+                events[0] {
+                    End(x y) { show(x, y)? }
+                    _ {}
+                }
+            } else if not parts.is_empty {
+                inject(read_touches(line)?)?
+            }
+        }
+        Ok
     }
 
     inject(events: [Touch]) -> Result {
         for event in events {
             time = input_time
-            dispatch_touch(root, pointer, event, F64(width), F64(height), time)
+            dispatch_touch(root, pointer, event, F64(width) / zoom, F64(height) / zoom, time)
             event {
                 End(x y) { show(x, y)? }
                 _ {}
@@ -200,7 +232,7 @@ Test {
 
     send_click(x: F64, y: F64, button: MouseButton) -> Result<Bool> {
         time = input_time
-        handled = click(root, pointer, x, y, F64(width), F64(height), button, time)
+        handled = click(root, pointer, x, y, F64(width) / zoom, F64(height) / zoom, button, time)
         show(x, y)?
         Ok(handled)
     }
@@ -210,7 +242,7 @@ Test {
             return Ok
         }
         canvas = render?
-        if not hl_preview(canvas.handle, name, width, height, x, y, false) {
+        if not hl_preview(canvas.handle, window_title, width, height, x, y, false) {
             return Err(hl_preview_error)
         }
         Ok
@@ -225,7 +257,7 @@ Test {
         join_path(shots, "{name}-{number}.png")
     }
 
-    checkpoint(x: F64, y: F64) -> Result<Canvas> = labeled_checkpoint(name, x, y)
+    checkpoint(x: F64, y: F64) -> Result<Canvas> = labeled_checkpoint(window_title, x, y)
 
     labeled_checkpoint(label: Text, x: F64, y: F64) -> Result<Canvas> {
         canvas = render?
@@ -243,11 +275,14 @@ Test {
     }
 
     render -> Result<Canvas> {
-        canvas = new_canvas(width * scale, height * scale, F64(width), F64(height))?
+        canvas = new_canvas(width * scale, height * scale, F64(width) / zoom, F64(height) / zoom)?
+        canvas.outside = clear_color
+        if transparent { hl_canvas_clear(canvas.handle, F64(width) / zoom, F64(height) / zoom) }
         if clear_color.alpha > 0 {
-            canvas.fill(F64(width), F64(height), clear_color)
+            canvas.fill(F64(width) / zoom, F64(height) / zoom, clear_color)
         }
-        paint(root, canvas, F64(width), F64(height))
+        for i = 0..levels.count { levels[i].draw(canvas, F64(width) / zoom, F64(height) / zoom) }
+        paint(root, canvas, F64(width) / zoom, F64(height) / zoom)
         Ok(canvas)
     }
 
@@ -261,7 +296,7 @@ Test {
 
     failure(canvas: Canvas, x: I32, y: I32, reason: Text) -> Result {
         if not shots.is_empty and defer_failures {
-            tree = view_tree(root, F64(width), F64(height), "")
+            tree = view_tree(root, F64(width) / zoom, F64(height) / zoom, "")
             eprint("{name} check {checks} at {scale}x: {reason}\n{shot_path}\n{tree}")
             if not hl_defer_failure {
                 return Err("cannot defer test failure")
@@ -278,7 +313,7 @@ Test {
         } else {
             "cannot save {path}"
         }
-        tree = view_tree(root, F64(width), F64(height), "")
+        tree = view_tree(root, F64(width) / zoom, F64(height) / zoom, "")
         Err("{name} {width}x{height} at {scale}x: {reason}\nFailure screenshot at {image}\nView tree\n{tree}")
     }
 
@@ -319,7 +354,7 @@ Test {
                     if not hl_canvas_png(canvas.handle, path, x, y) {
                         return Err("cannot save {path}")
                     }
-                    tree = view_tree(root, F64(width), F64(height), "")
+                    tree = view_tree(root, F64(width) / zoom, F64(height) / zoom, "")
                     reason = "\n        Test: {name} has failed.\n        Color diff is too big: {difference}. Max: 45. Position: Point \{ x: {x}.0, y: {y}.0 }.\n        Expected: {expected}, got: {found}.\n        {line}"
                     return Err("{reason}\nFailure screenshot: {path}\nView tree\n{tree}")
                 }
@@ -476,4 +511,33 @@ Canvas {
         }
         Ok(unpack_color(value))
     }
+}
+
+Test {
+    inject_wheel(dx: F64, dy: F64) {
+        layout(root, F64(width) / zoom, F64(height) / zoom)
+        wheel(root, pointer, dx, dy);
+    }
+
+    inject_trackpad(pixels: F64, ended: Bool) {
+        if not ended {
+            inject_wheel(0, pixels / F64(scale))
+        }
+    }
+}
+
+Test {
+    type_text(text: Text) {
+        i: I64 = 0
+        while i < text.size {
+            end = next_boundary(text, i)
+            inject_key(text.part(i, end - 1))
+            i = end
+        }
+    }
+}
+
+Test {
+    window_title -> Text = custom_title.value_or(name)
+    set_title(text: Text) { custom_title = Some(text) }
 }

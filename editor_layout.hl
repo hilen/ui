@@ -1,0 +1,170 @@
+import std.math
+
+CodeEditor {
+    can_scroll = extent > bounds.height or widest + start_x + padding > bounds.width
+
+    wheel_by(dx: F64, dy: F64) {
+        reveal = false
+        load_top = -1
+        offset = scroll_offset(offset + dy, extent, bounds.height)
+        offset_x = scroll_offset(offset_x + dx, widest + start_x + padding, bounds.width)
+        if told_top != -offset {
+            told_top = -offset
+            for notify in scrolled { notify(told_top); }
+        }
+    }
+
+    scroll_to_line(index: I64) {
+        load_top = index
+        reveal = false
+    }
+
+    line_y(index: I64) -> F64 = search.height + offset + line_top(index)
+
+    show_cursor {
+        pos = cursor
+        y = line_y(pos.line)
+        if y < search.height { offset = offset + search.height - y }
+        if y + pitch > bounds.height - 12 {
+            offset = offset - (y + pitch - bounds.height + 12)
+        }
+        x = x_for(pos.line, pos.byte) + offset_x
+        if x < 0 { offset_x = offset_x - x }
+        if x + start_x + 12 + cell > bounds.width {
+            offset_x = offset_x - (x + start_x + 12 + cell - bounds.width)
+        }
+        reveal = false
+    }
+
+    arrange {
+        measure.size = size
+        metrics = measure.cell_size
+        cell = metrics.width
+        pitch = metrics.height + spacing
+        if pitch <= 0 or cell <= 0 or bounds.width <= 0 { return }
+        count = line_count
+        largest = if numbers.is_empty { count } else { 0 }
+        for number in numbers { largest = max(number, largest) }
+        digits_count = max(2, "{largest}".size)
+        gutter = F64(digits_count + 2) * cell
+        if keep_icons or not icons.is_empty {
+            gutter = ceil(16 + F64(digits_count) * cell + icon_side + 8)
+        }
+        start_x = gutter + padding
+        if measured_version != version {
+            widest = F64(buffer.info(15, 0) + 2) * cell
+            for item in inlays {
+                widest = max(widest, F64(shown_line(item.line).size + 2) * cell)
+            }
+            measured_version = version
+        }
+        layout_marks()
+        search.bounds = rect(0, 0, bounds.width, search.height)
+        gutter_fill.bounds = rect(0, 0, gutter, bounds.height)
+        if load_top >= 0 {
+            offset = -line_top(load_top)
+            load_top = -1
+        }
+        if reveal { show_cursor() }
+        wheel_by(0, 0)
+        first = max(0, line_at(-offset))
+        last = min(count, line_at(bounds.height - search.height - offset - 0.001) + 1)
+        bars = []
+        caret_line.hidden = true
+        pos = cursor
+        used: I64 = 0
+        for i = first..last {
+            if used == rows.count {
+                rows.append(Label {})
+                digits.append(Label {})
+                selections.append(Container {})
+                grounds.append(Container {})
+                messages.append(Label {})
+                gutter_patches.append(Container {})
+            }
+            value = shown_line(i)
+            y = line_y(i)
+            x = start_x + offset_x
+            rows[used].style = measure.style.clone()
+            rows[used].size = size
+            rows[used].set_theme_ink(palette[0])
+            rows[used].set_text(value.clone())
+            spans = shown_colors(i, runs(i), false)
+            rows[used].set_colors(spans)
+            grounds_for_line: [TextColor] = []
+            if i < decor.count { grounds_for_line = decor[i].backgrounds.clone() }
+            for marked in find_colors(i) { grounds_for_line.append(marked) }
+            tinted = shown_colors(i, grounds_for_line, true)
+            rows[used].style.backgrounds = tinted
+            if i < decor.count {
+                for span in decor[i].underlines {
+                    left = x + measure.style.metric(value, 0, size, 5, shown_byte(i, span.start, 1))
+                    right = x + measure.style.metric(value, 0, size, 5, shown_byte(i, span.end, -1))
+                    bar = Container {}
+                    bar.set_dark(dark_theme)
+                    bar.set_theme_fill(span.tint)
+                    bar.bounds = rect(left, y + pitch - 3, max(cell, right - left), 2)
+                    bars.append(bar)
+                }
+            }
+            rows[used].bounds = rect(x - 16, y, widest + 16, pitch)
+            digits[used].style = measure.style.clone()
+            digits[used].style.grid = false
+            digits[used].size = size
+            digits[used].style.alignment = TextAlignment.Left
+            show_ground(used, i, gutter, x, y)
+            number = if numbers.is_empty { i + 1 } else if i < numbers.count { numbers[i] } else { -1 }
+            digits[used].set_text(if number < 0 { "" } else { "{number}" })
+            digits[used].bounds = rect(0, y, F64(digits_count + 1) * cell + 16, pitch)
+            a = buffer.info(12, i)
+            selections[used].hidden = a < 0
+            if a >= 0 {
+                left = x + x_for(i, a)
+                right = x + x_for(i, buffer.info(13, i))
+                if buffer.info(14, i) == 1 { right += cell }
+                selections[used].set_color(color(0.2, 0.5, 1).with_alpha(0.35))
+                selections[used].bounds = rect(left, y, right - left, pitch)
+            }
+            if is_selected and i == pos.line {
+                caret_line.hidden = false
+                caret_line.bounds = rect(x + x_for(i, pos.byte) - 1, y + 1, 2, pitch - 2)
+            }
+            used++
+        }
+        while rows.count > used {
+            rows.remove(used)
+            digits.remove(used)
+            selections.remove(used)
+            grounds.remove(used)
+            messages.remove(used)
+            gutter_patches.remove(used)
+        }
+        layout_icons(gutter)
+        layout_floats()
+        width = widest + start_x + padding
+        height = extent
+        viewport = rect(0, 0, bounds.width, bounds.height - search.height)
+        position_scroll_bar(scroll_bar, viewport, height - search.height, offset, false, width > bounds.width)
+        scroll_bar.bounds.top += search.height
+        position_scroll_bar(horizontal, bounds, width, offset_x, true, height > bounds.height)
+    }
+}
+
+CodeEditor {
+    set_scroll_top(top: F64) {
+        load_top = -1
+        reveal = false
+        offset = -max(0.0, top)
+        if bounds.height > 0 and pitch > 0 { offset = scroll_offset(offset, extent, bounds.height) }
+        told_top = -offset
+    }
+
+    scroll_top = -offset
+}
+
+CodeEditor {
+    set_cursor(pos: CodePos) {
+        move_to(pos, false)
+        if pitch > 0 and bounds.height > 0 { wheel_by(0, 0) }
+    }
+}

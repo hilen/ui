@@ -9,6 +9,7 @@ typedef struct Input {
     SDL_Keymod held;
     SDL_Keycode key;
     SDL_Scancode code;
+    char *file;
     struct Input *next;
 } Input;
 
@@ -42,6 +43,19 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
             input.x = event->button.x;
             input.y = event->button.y;
             break;
+        case SDL_EVENT_PINCH_UPDATE:
+            if (event->pinch.windowID != events->window) return true;
+            input.kind = 13;
+            input.dx = event->pinch.scale;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            if (event->wheel.windowID != events->window) return true;
+            input.kind = 12;
+            input.x = event->wheel.mouse_x;
+            input.y = event->wheel.mouse_y;
+            input.dx = event->wheel.x;
+            input.dy = event->wheel.y;
+            break;
         case SDL_EVENT_MOUSE_MOTION:
             if (event->motion.windowID != events->window) return true;
             input.kind = 3;
@@ -58,6 +72,18 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
             input.held = event->key.mod;
             input.code = event->key.scancode;
             break;
+        case SDL_EVENT_DROP_FILE:
+            if (event->drop.windowID != events->window || !event->drop.data) return true;
+            input.kind = 14;
+            input.file = SDL_strdup(event->drop.data);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        case SDL_EVENT_WINDOW_HIDDEN:
+        case SDL_EVENT_WINDOW_SHOWN:
+            if (event->window.windowID != events->window) return true;
+            input.kind = event->type == SDL_EVENT_WINDOW_FOCUS_GAINED ? 15 :
+                event->type == SDL_EVENT_WINDOW_HIDDEN ? 16 : 17;
+            break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             if (event->window.windowID != events->window) return true;
@@ -67,12 +93,14 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
     }
     SDL_LockMutex(events->lock);
     Input *node = malloc(sizeof(*node));
-    if (node) {
+    if (node && (input.kind != 14 || input.file)) {
         *node = input;
         if (events->last) events->last->next = node;
         else events->first = node;
         events->last = node;
     } else {
+        SDL_free(input.file);
+        free(node);
         events->failed = true;
     }
     SDL_UnlockMutex(events->lock);
@@ -104,11 +132,13 @@ HlEvents hl_events_new(HlWindow window) {
 void hl_events_drop(HlEvents handle) {
     Events *events = handle;
     SDL_RemoveEventWatch(observe, events);
+    SDL_free(events->current.file);
     if (events->hidden) SDL_ShowCursor();
     if (events->cursor) SDL_DestroyCursor(events->cursor);
     while (events->first) {
         Input *node = events->first;
         events->first = node->next;
+        SDL_free(node->file);
         free(node);
     }
     SDL_DestroyMutex(events->lock);
@@ -120,6 +150,7 @@ int32_t hl_events_next(HlEvents handle) {
     SDL_LockMutex(events->lock);
     Input *node = events->first;
     if (node) {
+        SDL_free(events->current.file);
         events->current = *node;
         events->first = node->next;
         if (!events->first) events->last = NULL;
@@ -148,6 +179,15 @@ bool hl_events_modifier(HlEvents handle, int32_t key) {
 const char *hl_events_key(HlEvents handle, bool physical) {
     Input *input = &((Events *)handle)->current;
     SDL_Keycode code = physical ? SDL_GetKeyFromScancode(input->code, SDL_KMOD_NONE, false) : input->key;
+    if (physical) {
+        if (input->code >= SDL_SCANCODE_1 && input->code <= SDL_SCANCODE_9) {
+            code = '1' + input->code - SDL_SCANCODE_1;
+        } else if (input->code == SDL_SCANCODE_0) {
+            code = '0';
+        } else if (code > 126 && input->code >= SDL_SCANCODE_A && input->code <= SDL_SCANCODE_Z) {
+            code = 'a' + input->code - SDL_SCANCODE_A;
+        }
+    }
     switch (code) {
         case SDLK_LEFT: return "ArrowLeft";
         case SDLK_RIGHT: return "ArrowRight";
@@ -177,6 +217,7 @@ bool hl_events_cursor(HlEvents handle, int32_t icon) {
         case 1: which = SDL_SYSTEM_CURSOR_POINTER; break;
         case 2: which = SDL_SYSTEM_CURSOR_EW_RESIZE; break;
         case 3: which = SDL_SYSTEM_CURSOR_TEXT; break;
+        case 4: which = SDL_SYSTEM_CURSOR_NS_RESIZE; break;
         default: which = SDL_SYSTEM_CURSOR_DEFAULT; break;
     }
     SDL_Cursor *cursor = icon ? SDL_CreateSystemCursor(which) : SDL_GetDefaultCursor();
@@ -207,4 +248,8 @@ bool hl_events_mouse(HlEvents handle, bool captured, bool hidden) {
         events->hidden = hidden;
     }
     return true;
+}
+
+const char *hl_events_file(HlEvents handle) {
+    return ((Events *)handle)->current.file;
 }

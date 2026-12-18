@@ -1,0 +1,144 @@
+import std.text
+
+DiffExample: ui.View {
+    panel: ui.DiffPanel
+    status: ui.Label
+    menu: ui.ContextMenu
+    calls: [Text] = []
+    patch: Text = ""
+}
+
+sample_diff -> ui.DiffHunk {
+    open = letter(123)
+    ui.DiffHunk {
+        old: 1
+        new: 1
+        lines: [
+            ui.DiffLine { kind: " " text: "fn main() {open}" old: 1 new: 1 }
+            ui.DiffLine { kind: "-" text: "    let n = 1;" old: 2 }
+            ui.DiffLine { kind: "+" text: "    let n = 2;" new: 2 }
+            ui.DiffLine { kind: "+" text: "    let m = 3;" new: 3 }
+            ui.DiffLine { kind: " " text: "    run(n + m);" old: 3 new: 4 }
+            ui.DiffLine { kind: " " text: letter(125) old: 4 new: 5 }
+        ]
+    }
+}
+
+DiffExample {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        panel.place.frame(10, 10, 580, 400)
+        panel.font = embed_bytes("RobotoMono.ttf")
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        status.size = 16
+        status.place.frame(10, 420, 580, 170)
+        panel.show("src/main.rs", true)
+    }
+
+    panel_secondary {
+        panel.open_menu(menu, pointer_position)
+    }
+
+    serve -> Result {
+        menu.picked.try_receive {
+            Some(_) { panel.request_discard() }
+            None {}
+        }
+        while true {
+            panel.requests.try_receive {
+                Some(event) {
+                    event {
+                        Load(file) {
+                            calls.append("load {file}")
+                            panel.loaded([sample_diff])?
+                        }
+                        Confirm(question action) {
+                            calls.append("confirm {question} {action}")
+                            panel.confirm(true)
+                        }
+                        Discard(value) {
+                            patch = value
+                            calls.append("discard {patch}")
+                            panel.discarded()
+                        }
+                        Report(message) { calls.append("report {message} Ok(())") }
+                        Close { calls.append("close") }
+                        Mode(split) { calls.append("split {split}") }
+                    }
+                }
+                None { break }
+            }
+        }
+        Ok
+    }
+
+    target(x: F64, y: F64) -> I64 {
+        panel.discard_at(ui.Point { x: x - panel.bounds.left y: y - panel.bounds.top })
+    }
+}
+
+test diff_panel_look {
+    scene = ui.new_test<DiffExample>("diff_panel_look", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.status.set_text("unified: the file name on top, the old line red, the 2 new lines green, the numbers of both sides in the gutter")
+    for i = 0..600 {
+        scene.root.serve?
+        if scene.root.panel.runs > 0 {
+            break
+        }
+        scene.next_frame?
+    }
+    expect(scene.root.panel.runs > 0)
+    scene.next_frame?
+    expect(scene.root.calls.join("|") == "load src/main.rs")
+    scene.check_pixels(embed_text("probes/diff_panel_look-01.txt"))?
+    scene.root.panel.set_split(true)
+    scene.root.status.set_text("split: the old line on the left, the new lines on the right")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/diff_panel_look-02.txt"))?
+}
+
+diff_press(scene: T, x: I64, y: I64) -> Result {
+    scene.inject_touches("{x} {y} b")?
+    scene.step_frames(32)?
+    scene.inject_touches("{x} {y} e")
+}
+
+test diff_panel_menu {
+    scene = ui.new_test<DiffExample>("diff_panel_menu", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.probe_count = 48
+    scene.root.serve?
+    scene.step_frames(2)?
+    expect(scene.root.target(200, 52) == -2 and scene.root.panel.pending_hunk == 0)
+    expect(scene.root.target(200, 71) == -1)
+    expect(scene.root.target(200, 89) == 1 and scene.root.panel.pending_hunk == 0)
+    expect(scene.root.target(200, 107) == 2 and scene.root.panel.pending_hunk == 0)
+    scene.root.status.set_text("a long press on the removed line: a menu with Discard line")
+    diff_press(scene, 200, 89)?
+    expect(not scene.root.menu.hidden and scene.root.menu.rows.count == 1 and scene.root.menu.rows[0].label.title == "Discard line")
+    scene.check_pixels(embed_text("probes/diff_panel_menu-01.txt"))?
+    frame = scene.root.menu.frame
+    expect(scene.send_tap(frame.left + 50, frame.top + 18)?)
+    scene.next_frame?
+    scene.root.serve?
+    expect(scene.root.menu.hidden)
+    expect(scene.root.calls[1].starts_with("confirm Discard this line") and scene.root.calls[1].ends_with("Discard line"))
+    expect(scene.root.calls[3] == "report Line discarded Ok(())")
+    expect(scene.root.patch.contains("@@ -1,6 +1,5 @@") and scene.root.patch.contains("-    let n = 1;"))
+    scene.root.status.set_text("a long press on the hunk title: a menu with Discard hunk")
+    diff_press(scene, 200, 52)?
+    expect(not scene.root.menu.hidden and scene.root.menu.rows.count == 1 and scene.root.menu.rows[0].label.title == "Discard hunk")
+    scene.inject_key("Escape")
+    diff_press(scene, 200, 71)?
+    expect(scene.root.menu.hidden)
+    scene.root.panel.set_split(true)
+    scene.next_frame?
+    expect(scene.root.target(200, 89) == 1 and scene.root.panel.pending_hunk == 0)
+    expect(scene.root.target(450, 89) == 2 and scene.root.panel.pending_hunk == 0)
+    scene.root.status.set_text("split: a long press on the added line on the right")
+    diff_press(scene, 450, 89)?
+    expect(not scene.root.menu.hidden and scene.root.menu.rows.count == 1 and scene.root.menu.rows[0].label.title == "Discard line")
+    scene.check_pixels(embed_text("probes/diff_panel_menu-02.txt"))?
+    scene.inject_key("Escape");
+}

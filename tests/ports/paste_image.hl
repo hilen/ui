@@ -1,0 +1,118 @@
+import std.thread
+
+ImagePaste: ui.View {
+    field_title: ui.Label
+    field: ui.TextField
+    status_title: ui.Label
+    status: ui.Label
+    picture_title: ui.Label
+    photo: ui.ImageView
+    pasted: [ui.ClipboardImage] = []
+    inbox: Channel<ui.ClipboardImage> = Channel.new
+}
+
+paste_title(label: ui.Label, text: Text, y: F64) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    label.size = 18
+    label.set_text(text)
+    label.place.frame(20, y, 560, 26)
+}
+
+ImagePaste {
+    setup {
+        paste_title(field_title, "text field, paste with Cmd or Ctrl and V", 20)
+        field.label.size = 20
+        field.place.frame(20, 50, 560, 44)
+        paste_title(status_title, "what the image_pasted event gave", 120)
+        status.size = 18
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true top: true }
+        status.place.frame(20, 150, 560, 60)
+        status.set_text("not fired yet")
+        paste_title(picture_title, "the pasted picture", 230)
+        photo.place.frame(20, 262, 120, 80)
+        queue = inbox.clone()
+        field.image_pasted.append(queue.send(a))
+    }
+
+    receive -> Result {
+        while true {
+            inbox.try_receive {
+                Some(item) {
+                    photo.set_image(ui.image(item.png)?)
+                    pasted.append(item.clone())
+                    status.set_text("fired {pasted.count} time, a png of {item.width} by {item.height} pixels")
+                }
+                None { break }
+            }
+        }
+        Ok
+    }
+}
+
+paste_shortcut(scene: T) {
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("v")
+    scene.inject_modifiers(ui.Modifiers {})
+}
+
+copied_picture -> Result<ui.ClipboardImage> {
+    pixels: [U8] = []
+    for y = 0..80 {
+        for x = 0..120 {
+            tint = if y < 40 {
+                if x < 60 { ui.rgb(220, 40, 40) } else { ui.rgb(40, 180, 80) }
+            } else {
+                if x < 60 { ui.rgb(40, 90, 220) } else { ui.rgb(240, 200, 40) }
+            }
+            pixels.append(tint.red)
+            pixels.append(tint.green)
+            pixels.append(tint.blue)
+            pixels.append(255)
+        }
+    }
+    ui.clipboard_image(pixels, 120, 80)
+}
+
+test text_field_image_paste {
+    scene = ui.new_test<ImagePaste>("text_field_image_paste", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.copy_text("a text")
+    ui.select_view(scene.root, "field")
+    paste_shortcut(scene)
+    scene.root.receive?
+    expect(scene.root.field.text == "a text" and scene.root.pasted.is_empty)
+    scene.capture?
+    copied = copied_picture?
+    scene.root.copy_image(copied.clone())
+    paste_shortcut(scene)
+    for i = 0..120 {
+        scene.root.receive?
+        if not scene.root.pasted.is_empty { break }
+        scene.next_frame?
+    }
+    expect(scene.root.pasted.count == 1)
+    item = scene.root.pasted[0]
+    expect(item.width == 120 and item.height == 80)
+    expect(item.png.count == copied.png.count)
+    for i = 0..item.png.count { expect(item.png[i] == copied.png[i]) }
+    expect(scene.root.field.text == "a text")
+    expect(scene.root.status.title == "fired 1 time, a png of 120 by 80 pixels")
+    scene.capture?
+}
+
+SelectionSlot: ui.View {
+    field: ui.TextField
+}
+
+test stale_selection {
+    scene = ui.new_test<SelectionSlot>("stale_selection", 600, 600, 1)?
+    scene.root.field.place.frame(20, 20, 300, 40)
+    ui.select_view(scene.root, "field")
+    dead = scene.root.field.identity.weak
+    scene.root.field = ui.create<ui.TextField>()?
+    scene.root.field.place.frame(20, 20, 300, 40)
+    expect(not dead.alive)
+    ui.select_view(scene.root, "field")
+    scene.type_text("abc")
+    expect(scene.root.field.text == "abc")
+}

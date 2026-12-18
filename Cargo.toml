@@ -4,12 +4,23 @@ resolver = "3"
 
 [workspace.dependencies]
 ab_glyph = "0.2"
+anyhow = "1.0"
+base64 = "0.23"
+qoi = "0.4"
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+rqrr = { version = "0.11", default-features = false }
 fontdb = "0.24"
+linkify = "0.12"
 memmap2 = "0.9"
+pulldown-cmark = { version = "0.13", default-features = false }
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 tiny-skia = "0.12"
+regex = "1.13"
 resvg = "0.51"
 rustybuzz = "0.20"
 unicode-linebreak = "0.1"
+url = "2.5"
 unicode-width = "0.2"
 
 [workspace.lints.clippy]

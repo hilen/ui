@@ -11,15 +11,19 @@ frames before drawing and hit testing.
 
 The Mac renderer draws into a bitmap. Rustybuzz positions glyphs and
 ab_glyph draws their outlines. Core Text handles simple system labels.
-The graphics package presents the finished bitmap.
+The graphics package presents the finished bitmap. Surface plots use a software
+renderer. Rectangle batches and the sample count tests use Metal offscreen.
 
 ## Run the tests
 
 To build from source, keep [window](https://github.com/hilen/window) beside this repo.
+The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
 Run commands from the root of this repo so the script wrapping test can read its fonts.
 
 - `make check` runs the library tests, preview controls, screenshot tests and ports.
 - `hl test tests/ports --list` lists the ported tests without running them.
+- `UI_PORT_NETWORK=1 hl test tests/ports --test-name rest_request` sends the
+  network request during a headless run.
 - `make visible-ports` builds `target/visible-ports`. Run that executable to watch
   the tests advance in one window. The title shows progress. Closing the window stops the run.
 - `make human TEST=outline` pauses at each check and at the end. Release Ctrl to advance.
@@ -27,5 +31,9 @@ Run commands from the root of this repo so the script wrapping test can read its
   A failed pixel check still allows later frames to be saved. The run reports failure.
 
 The [ports](tests/ports) use the original pixel and touch data from
-[test-engine](https://github.com/hilen/test-engine/tree/cb205eb9434b2ec683b630c1bff14574e046f725).
+[test-engine](https://github.com/hilen/test-engine/tree/19ce8f930c4a0ae1039a97890312c66bb6d8eac4).
+The suite has 532 tests with matching names in that revision and one extra
+date field test. Seven browser tests and two iOS keyboard tests need other
+targets. Headless runs do not check native window layers.
+
 Use recording only for new tests. Keep the original checks when a port fails.

@@ -1,0 +1,425 @@
+import std.system
+import std.thread
+
+FieldsInOrder: ui.View {
+    fields: [ui.TextField] = []
+    button: ui.Button
+    invisible: ui.TextField
+    more: [ui.TextField] = []
+}
+
+test tab_focus {
+    scene = ui.new_test<FieldsInOrder>("tab_focus", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.invisible.hidden = true
+    scene.root.invisible.place.frame(320, 520, 260, 36)
+    scene.root.button.set_text("Not a field")
+    scene.root.button.size = 32
+    scene.root.button.set_color(ui.color(1, 1, 1))
+    scene.root.button.place.frame(20, 520, 260, 36)
+    for i = 0..20 {
+        field = ui.create<ui.TextField>()?
+        field.label.style.alignment = ui.TextAlignment.Center
+        field.label.size = 32
+        field.placeholder = "Field {i + 1}"
+        x = if i < 10 { 20.0 } else { 320.0 }
+        field.place.frame(x, 20 + 48 * F64(i % 10), 260, 36)
+        if i < 10 {
+            scene.root.fields.append(field)
+        } else {
+            scene.root.more.append(field)
+        }
+    }
+    ui.select_view(scene.root, "fields[0]")
+    scene.check_pixels(embed_text("probes/tab_focus-01.txt"))?
+    for i = 0..20 {
+        scene.inject_key(letter(97 + i))
+        scene.inject_key("Tab");
+    }
+    scene.check_pixels(embed_text("probes/tab_focus-02.txt"))?
+    scene.root.modifiers.shift = true
+    scene.inject_key("Tab")
+    scene.root.modifiers.shift = false
+    scene.inject_key("z")
+    scene.check_pixels(embed_text("probes/tab_focus-03.txt"))?
+    for i = 0..10 {
+        expect(scene.root.fields[i].text == letter(97 + i))
+        suffix = if i == 9 { "z" } else { "" }
+        expect(scene.root.more[i].text == letter(107 + i) + suffix)
+    }
+    expect(scene.root.invisible.text.is_empty)
+}
+
+FocusPage: ui.View {
+    title: ui.Label
+    background_area: ui.Container
+    buttons: [ui.Button] = []
+    state: ui.Label
+    ring: ui.KeyFocus
+    taps: Channel<Text> = Channel.new
+    tapped: Text = "nothing"
+}
+
+FocusPage {
+    setup {
+        title.place.frame(10, 10, 580, 40)
+        state.place.frame(10, 550, 580, 40)
+        state.set_text("ring: none")
+    }
+
+    add_button(name: Text, box: ui.Frame, size: F64) {
+        button = ui.Button {}
+        button.set_text(name.clone())
+        button.size = size
+        button.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        button.radius = 10
+        button.place.frame(box.left, box.top, box.width, box.height)
+        queue = taps.clone()
+        button.on_tap(queue.send(name.clone()))
+        buttons.append(button)
+        ring.frames.append(box)
+    }
+
+    focus_input(key: Text, reverse: Bool) -> Bool {
+        if key == "Enter" and not ring.hidden {
+            index = ring.index
+            return buttons[index].fire_tap(ui.Point {})
+        }
+        ring.move_key(key, reverse)
+    }
+
+    show_focus {
+        taps.try_receive {
+            Some(name) { tapped = name }
+            None {}
+        }
+        name = if ring.hidden { "none" } else { buttons[ring.index].title.clone() }
+        state.set_text("ring: {name}, tapped: {tapped}")
+    }
+}
+
+focus_press(scene: T, key: Text, index: I64) -> Result {
+    scene.inject_key(key)
+    scene.next_frame?
+    expect(not scene.root.ring.hidden and scene.root.ring.index == index)
+    scene.root.show_focus()
+    scene.next_frame
+}
+
+test key_focus {
+    scene = ui.new_test<FocusPage>("key_focus", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("arrows move the ring, Enter taps")
+    scene.root.background_area.set_color(ui.hex("#eef1f5")?)
+    scene.root.background_area.place.frame(0, 60, 600, 480)
+    scene.root.background_area.touch_enabled = true
+    for i = 0..6 {
+        scene.root.add_button("{i + 1}", ui.rect(40 + F64(i % 3) * 180, 120 + F64(i / 3) * 110, 140, 70), 24)
+    }
+    scene.root.add_button("far, up goes to 1", ui.rect(330, 440, 230, 70), 18)
+    scene.root.buttons[6].set_color(ui.hex("#f0d060")?)
+    scene.root.ring.overrides.append(ui.FocusNeighbor { source: 6 key: "ArrowUp" target: 0 })
+    expect(scene.root.ring.hidden)
+    focus_press(scene, "ArrowRight", 0)?
+    scene.capture?
+    focus_press(scene, "ArrowRight", 1)?
+    scene.capture?
+    focus_press(scene, "ArrowRight", 2)?
+    focus_press(scene, "ArrowRight", 2)?
+    scene.capture?
+    focus_press(scene, "ArrowDown", 5)?
+    focus_press(scene, "ArrowLeft", 4)?
+    focus_press(scene, "ArrowUp", 1)?
+    focus_press(scene, "ArrowDown", 4)?
+    focus_press(scene, "Enter", 4)?
+    expect(scene.root.tapped == "5")
+    scene.capture?
+    focus_press(scene, "ArrowRight", 5)?
+    focus_press(scene, "ArrowDown", 6)?
+    scene.capture?
+    focus_press(scene, "ArrowUp", 0)?
+    scene.capture?
+    scene.inject_touches("300 30 b\n300 30 e")?
+    expect(scene.root.ring.hidden)
+    scene.root.show_focus()
+    scene.capture?
+    focus_press(scene, "ArrowLeft", 0)?
+    scene.capture?
+}
+
+test key_focus_pointer {
+    scene = ui.new_test<FocusPage>("key_focus_pointer", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("a moved pointer costs no key")
+    for i = 0..3 {
+        scene.root.add_button("{i + 1}", ui.rect(40 + F64(i) * 180, 200, 140, 70), 24)
+    }
+    focus_press(scene, "ArrowRight", 0)?
+    scene.capture?
+    focus_press(scene, "ArrowRight", 1)?
+    scene.inject_touches("300 30 m")?
+    expect(scene.root.ring.hidden)
+    scene.capture?
+    focus_press(scene, "ArrowRight", 2)?
+    scene.capture?
+    scene.inject_touches("300 30 b\n300 30 e")?
+    expect(scene.root.ring.hidden)
+    focus_press(scene, "ArrowLeft", 2)?
+    scene.capture?
+    scene.inject_touches("310 30 m\n310 30 b\n310 30 e")?
+    expect(scene.root.ring.hidden)
+    focus_press(scene, "ArrowLeft", 2)?
+    scene.capture?
+    scene.inject_touches("300 30 b\n300 30 e\n320 30 m")?
+    expect(scene.root.ring.hidden)
+    focus_press(scene, "ArrowLeft", 2)?
+    scene.capture?
+}
+
+test key_focus_tab {
+    scene = ui.new_test<FocusPage>("key_focus_tab", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("Tab goes on in reading order")
+    scene.root.add_button("a", ui.rect(40, 100, 150, 40), 22)
+    scene.root.add_button("b", ui.rect(220, 90, 150, 70), 22)
+    scene.root.add_button("c", ui.rect(400, 110, 150, 50), 22)
+    scene.root.add_button("wide", ui.rect(40, 220, 510, 60), 22)
+    scene.root.add_button("e", ui.rect(40, 320, 240, 60), 22)
+    scene.root.add_button("f", ui.rect(310, 320, 240, 60), 22)
+    for i = 0..6 {
+        focus_press(scene, "Tab", i)?
+        scene.capture?
+    }
+    focus_press(scene, "Tab", 0)?
+    scene.capture?
+    scene.root.modifiers.shift = true
+    for i = 0..3 {
+        focus_press(scene, "Tab", 5 - i)?
+    }
+    scene.root.modifiers.shift = false
+    scene.capture?
+}
+
+FocusRows: ui.View {
+    title: ui.Label
+    button: ui.Button
+    table: ui.TableView
+    state: ui.Label
+    ring: ui.KeyFocus
+    selected_row: I64 = -1
+    held_row: I64 = -1
+    taps: I64 = 0
+    holds: I64 = 0
+}
+
+FocusRows {
+    setup {
+        title.place.frame(10, 10, 580, 40)
+        state.place.frame(10, 550, 580, 40)
+        button.hidden = true
+        table.place.frame(60, 60, 480, 470)
+    }
+
+    build_rows(count: I64) -> Result {
+        data: [ui.TableRow] = []
+        for i = 0..count {
+            tint = if i % 2 == 0 { ui.hex("#e3e8ef")? } else { ui.hex("#f4f6f9")? }
+            data.append(ui.TableRow { title: "row {i + 1}" height: 60 size: 22 background: tint })
+        }
+        table.reload(data)
+        Ok
+    }
+
+    button_tapped { taps++ }
+    button_secondary { holds++ }
+    table_tapped { selected_row = table.index_at(pointer_position) }
+    table_secondary { held_row = table.index_at(pointer_position) }
+
+    focus_input(key: Text, reverse: Bool) -> Bool {
+        if key == "Enter" and not ring.hidden {
+            box = ring.frames[ring.index]
+            return ui.activate_focus(self, box, false)
+        }
+        ring.frames = []
+        if not button.hidden {
+            ring.frames.append(button.bounds)
+        }
+        for i = 0..table.rows.count {
+            ring.frames.append(ui.rect(table.bounds.left, table.bounds.top + table.offset + table.starts[i], table.bounds.width, table.rows[i].height))
+        }
+        if not ring.move_key(key, reverse) {
+            return false
+        }
+        if button.hidden or ring.index > 0 {
+            target = ring.frames[ring.index]
+            before = table.offset
+            if target.bottom > table.bounds.bottom {
+                table.scroll(table.bounds.bottom - target.bottom - 12)
+            } else if target.top < table.bounds.top {
+                table.scroll(table.bounds.top - target.top + 12)
+            }
+            ring.frames[ring.index].top += table.offset - before
+            index = ring.index
+            ring.focus(index)
+        }
+        true
+    }
+}
+
+test key_focus_table {
+    scene = ui.new_test<FocusRows>("key_focus_table", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("down walks past the shown rows")
+    scene.root.build_rows(30)?
+    scene.next_frame?
+    for i = 0..15 {
+        scene.inject_key("ArrowDown")
+        scene.next_frame?
+        expect(scene.root.ring.index == i and not scene.root.ring.hidden)
+        expect(scene.root.ring.frames[i].bottom <= scene.root.table.bounds.bottom)
+        scene.root.state.set_text("ring on row: {i + 1}, selected: none")
+        if i == 0 or i == 14 {
+            scene.capture?
+        }
+    }
+    scene.inject_key("Enter")
+    expect(scene.root.selected_row == 14)
+    scene.root.state.set_text("ring on row: 15, selected: 15")
+    scene.capture?
+    for i = 0..4 {
+        scene.inject_key("ArrowUp")
+        scene.next_frame?
+        expect(scene.root.ring.index == 13 - i)
+    }
+    scene.root.state.set_text("ring on row: 11, selected: 15")
+    scene.capture?
+}
+
+hold_enter(scene: T, duration: F64, repeats: I64) -> Result {
+    time = scene.clock.seconds
+    scene.root.ring.key_down(time)
+    for i = 0..repeats {
+        scene.root.ring.key_down(time + duration * F64(i + 1) / F64(repeats + 1))
+    }
+    secondary = scene.root.ring.key_up(time + duration)
+    frame = scene.root.ring.frames[scene.root.ring.index]
+    expect(ui.activate_focus(scene.root, frame, secondary))
+    scene.next_frame
+}
+
+test key_focus_long_press {
+    scene = ui.new_test<FocusRows>("key_focus_long_press", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("Enter held is a long press")
+    scene.root.button.hidden = false
+    scene.root.button.set_text("tap or hold")
+    scene.root.button.size = 22
+    scene.root.button.radius = 10
+    scene.root.button.set_color(ui.hex("#cfd8e3")?)
+    scene.root.button.place.frame(60, 60, 480, 60)
+    scene.root.table.place.frame(60, 140, 480, 390)
+    scene.root.build_rows(5)?
+    scene.next_frame?
+    scene.root.ring.frames = [scene.root.button.bounds]
+    scene.root.ring.focus(0)
+    scene.inject_key("Enter")
+    expect(scene.root.taps == 1 and scene.root.holds == 0)
+    hold_enter(scene, 0.7, 3)?
+    expect(scene.root.taps == 1 and scene.root.holds == 1)
+    scene.root.state.set_text("1 tap and 1 hold on the button")
+    scene.capture?
+    hold_enter(scene, 0.05, 3)?
+    expect(scene.root.taps == 2 and scene.root.holds == 1)
+    scene.inject_key("ArrowDown")
+    scene.next_frame?
+    scene.inject_key("ArrowDown")
+    scene.next_frame?
+    expect(scene.root.ring.index == 2)
+    hold_enter(scene, 0.7, 0)?
+    expect(scene.root.held_row == 1 and scene.root.selected_row == -1)
+    scene.root.state.set_text("held row 2, no selection")
+    scene.capture?
+    scene.inject_key("Enter")
+    expect(scene.root.selected_row == 1)
+}
+
+FocusModal: ui.View {
+    open: ui.Button
+    other: ui.Button
+    form: FormLayer
+    ring: ui.KeyFocus
+    result: Text = "nothing"
+}
+
+FocusModal {
+    setup {
+        open.set_text("Open the modal")
+        open.place.frame(40, 60, 240, 60)
+        open.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        open.size = 20
+        open.radius = 10
+        other.set_text("under the modal")
+        other.place.frame(320, 60, 240, 60)
+        other.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        other.size = 20
+        other.radius = 10
+    }
+
+    open_tapped {
+        form.show_buttons()
+        form.card.place.center(340, 170, 0)
+        form.title.set_text("modal, the ring stays inside")
+        ui.layout(self, 600, 600)
+        ring.frames = [form.cancel.bounds form.save.bounds]
+        ring.focus(0)
+    }
+
+    other_tapped { result = "other" }
+
+    focus_input(key: Text, reverse: Bool) -> Bool {
+        if form.hidden {
+            ring.frames = [open.bounds other.bounds]
+        }
+        if key == "Enter" and not ring.hidden {
+            area = ring.frames[ring.index]
+            return ui.activate_focus(self, area, false)
+        }
+        ring.move_key(key, reverse)
+    }
+
+    update {
+        if form.cancelled {
+            form.cancelled = false
+            result = "cancel"
+            ring.frames = [open.bounds other.bounds]
+            ring.focus(0)
+        }
+    }
+}
+
+test key_focus_modal {
+    scene = ui.new_test<FocusModal>("key_focus_modal", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    scene.inject_key("ArrowRight")
+    expect(scene.root.ring.index == 0)
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(not scene.root.form.hidden and scene.root.ring.index == 0)
+    scene.capture?
+    scene.inject_key("ArrowRight")
+    expect(scene.root.ring.index == 1)
+    scene.inject_key("ArrowUp")
+    expect(scene.root.ring.index == 1)
+    scene.inject_key("ArrowRight")
+    expect(scene.root.ring.index == 1)
+    scene.capture?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.form.hidden and scene.root.ring.index == 0)
+    expect(scene.root.result == "cancel")
+    scene.capture?
+    scene.inject_key("ArrowRight")
+    expect(scene.root.ring.index == 1)
+    scene.capture?
+}

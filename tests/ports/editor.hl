@@ -1,0 +1,382 @@
+import std.math
+import std.thread
+import std.text
+import std.json
+
+EditorPage: ui.View {
+    editor: ui.CodeEditor
+    status: ui.Label
+    menu: ui.ContextMenu
+    changes: Atomic<I64> = Atomic.new(0)
+}
+
+EditorPage {
+    prepare(source: Text, top: F64, height: F64) {
+        set_color(ui.color(1, 1, 1))
+        editor.place.frame(10, top, 580, height)
+        editor.set_text(source)
+        count = changes.clone()
+        editor.changes.append(count.add(1) >= 0)
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        status.size = 16
+        status.place.frame(10, top + height + 10, 580, 580 - top - height)
+    }
+
+    point(line: I64, byte: I64) -> ui.Point {
+        p = editor.point_of(ui.code_pos(line, byte))
+        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+    }
+
+    show(step: Text) {
+        lines: [Text] = []
+        for i = 0..editor.line_count { lines.append(json(editor.line(i))) }
+        quoted = lines.join("\n")
+        status.set_text("{step}\n{quoted}")
+    }
+
+    at(line: I64, byte: I64) -> Bool = editor.cursor.line == line and editor.cursor.byte == byte
+}
+
+editor_click(scene: T, line: I64, byte: I64) -> Result {
+    p = scene.root.point(line, byte)
+    selection_click(scene, p)?
+    scene.next_frame
+}
+
+editor_key(scene: T, key: Text, held: ui.Modifiers) {
+    scene.inject_modifiers(held)
+    scene.inject_key(key)
+    scene.inject_modifiers(ui.Modifiers {})
+}
+
+editor_hold(scene: T, step: Text) -> Result {
+    scene.next_frame?
+    scene.root.show(step)
+    scene.capture
+}
+
+test code_editor_line_clipboard {
+    scene = ui.new_test<EditorPage>("code_editor_line_clipboard", 600, 600, 1)?
+    scene.root.prepare("first\nsecond\nthird", 50, 200)
+    scene.next_frame?
+    editor_click(scene, 0, 2)?
+    field_command(scene, "c")
+    expect(scene.root.clipboard_text == "first\n")
+    editor_click(scene, 2, 3)?
+    field_command(scene, "v")
+    editor_hold(scene, "Cmd C in `first`, Cmd V in `third`: `first` is above `third`")?
+    expect(scene.root.editor.text == "first\nsecond\nfirst\nthird")
+    expect(scene.root.at(3, 3))
+    editor_click(scene, 1, 3)?
+    field_command(scene, "x")
+    expect(scene.root.clipboard_text == "second\n")
+    editor_hold(scene, "Cmd X in `second`: the line is gone")?
+    expect(scene.root.editor.text == "first\nfirst\nthird")
+    editor_click(scene, 2, 5)?
+    field_command(scene, "v")
+    editor_hold(scene, "Cmd V at the end of `third`: `second` is above it")?
+    expect(scene.root.editor.text == "first\nfirst\nsecond\nthird")
+    scene.root.editor.select(ui.code_pos(3, 0), ui.code_pos(3, 2))
+    field_command(scene, "c")
+    editor_click(scene, 0, 5)?
+    field_command(scene, "v")
+    editor_hold(scene, "a copy of `th` pastes at the cursor, at the end of `first`")?
+    expect(scene.root.editor.line(0) == "firstth")
+}
+
+test code_editor_line_keys {
+    scene = ui.new_test<EditorPage>("code_editor_line_keys", 600, 600, 1)?
+    scene.root.prepare(embed_text("code_editor_line_keys.txt"), 50, 240)
+    scene.root.editor.set_comments("main.rs")
+    scene.next_frame?
+    editor_click(scene, 1, 4)?
+    field_command(scene, "/")
+    editor_hold(scene, "Cmd /: `let a` is a comment, the cursor stays in front of `let`")?
+    expect(scene.root.editor.line(1) == "    // let a = 1;" and scene.root.at(1, 7))
+    field_command(scene, "/")
+    editor_hold(scene, "Cmd / again: the comment is gone")?
+    expect(scene.root.editor.line(1) == "    let a = 1;")
+    editor_key(scene, "ArrowDown", ui.Modifiers { alt: true })
+    editor_hold(scene, "Alt Down: `let a` moved under `let b`, the cursor with it")?
+    expect(scene.root.editor.line(1) == "    let b = 2;" and scene.root.editor.line(2) == "    let a = 1;")
+    expect(scene.root.editor.cursor.line == 2)
+    editor_key(scene, "ArrowUp", ui.Modifiers { alt: true })
+    editor_hold(scene, "Alt Up: `let a` is back above `let b`")?
+    expect(scene.root.editor.text == embed_text("code_editor_line_keys.txt"))
+    editor_key(scene, "ArrowDown", ui.Modifiers { alt: true shift: true })
+    editor_hold(scene, "Alt Shift Down: a copy of `let a`, the cursor on the lower one")?
+    expect(scene.root.editor.line(1) == "    let a = 1;" and scene.root.editor.line(2) == "    let a = 1;")
+    expect(scene.root.editor.cursor.line == 2)
+    editor_key(scene, "k", ui.Modifiers { meta: true shift: true })
+    editor_hold(scene, "Cmd Shift K: the copy is gone, the cursor on `let b`")?
+    expect(scene.root.editor.text == embed_text("code_editor_line_keys.txt"))
+    expect(scene.root.editor.cursor.line == 2)
+    field_command(scene, "Enter")
+    scene.inject_key("x")
+    editor_hold(scene, "Cmd Enter: a line under `let b` with its indent, x typed there")?
+    expect(scene.root.editor.line(3) == "    x")
+    editor_key(scene, "Enter", ui.Modifiers { meta: true shift: true })
+    scene.inject_key("y")
+    editor_hold(scene, "Cmd Shift Enter: a line above x with its indent, y typed there")?
+    expect(scene.root.editor.line(3) == "    y" and scene.root.editor.line(4) == "    x")
+    editor_click(scene, 1, 6)?
+    field_command(scene, "l")
+    expect(scene.root.editor.selected_text == "    let a = 1;\n")
+    field_command(scene, "l")
+    editor_hold(scene, "Cmd L twice: `let a` and `let b` are selected")?
+    expect(scene.root.editor.selected_text == "    let a = 1;\n    let b = 2;\n")
+    editor_click(scene, 1, 14)?
+    for i = 0..2 { editor_key(scene, "Backspace", ui.Modifiers { alt: true }) }
+    editor_hold(scene, "the word key with Backspace twice: `;`, then `1`")?
+    expect(scene.root.editor.line(1) == "    let a = ")
+}
+
+editor_ctrl(scene: T, keys: Text) {
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.type_text(keys)
+    scene.inject_modifiers(ui.Modifiers {})
+}
+
+test code_editor_control_keys {
+    scene = ui.new_test<EditorPage>("code_editor_control_keys", 600, 600, 1)?
+    scene.root.prepare(embed_text("code_editor_control_keys.txt"), 50, 200)
+    scene.root.editor.set_comments("main.rs")
+    scene.next_frame?
+    editor_click(scene, 0, 9)?
+    editor_ctrl(scene, "e")
+    expect(scene.root.at(0, 18))
+    editor_ctrl(scene, "a")
+    expect(scene.root.at(0, 4))
+    editor_ctrl(scene, "ffb")
+    expect(scene.root.at(0, 5))
+    editor_ctrl(scene, "np")
+    editor_hold(scene, "Ctrl E, A, F, F, B, N and P: the cursor after `l` of `let`")?
+    expect(scene.root.at(0, 5))
+    editor_ctrl(scene, "k")
+    editor_hold(scene, "Ctrl K: the rest of the line is cut")?
+    expect(scene.root.editor.line(0) == "    l")
+    editor_ctrl(scene, "y")
+    editor_hold(scene, "Ctrl Y: it is back")?
+    expect(scene.root.editor.line(0) == "    let value = 1;")
+    editor_click(scene, 0, 5)?
+    editor_ctrl(scene, "t")
+    editor_hold(scene, "Ctrl T after `l`: `l` and `e` changed place")?
+    expect(scene.root.editor.line(0) == "    elt value = 1;")
+    editor_ctrl(scene, "hd")
+    editor_hold(scene, "Ctrl H and Ctrl D: the chars before and after the cursor are gone")?
+    expect(scene.root.editor.line(0) == "    e value = 1;")
+    editor_ctrl(scene, "q")
+    editor_hold(scene, "Ctrl Q has no key, nothing went in")?
+    expect(scene.root.editor.line(0) == "    e value = 1;")
+    editor_click(scene, 0, 16)?
+    editor_ctrl(scene, "w")
+    editor_ctrl(scene, "j")
+    editor_hold(scene, "Ctrl W took `;`, Ctrl J joined `more` without its `//`")?
+    expect(scene.root.editor.line(0) == "    e value = 1 more")
+    editor_click(scene, 0, 11)?
+    field_command(scene, "Delete")
+    editor_hold(scene, "Cmd Delete: the rest after `value` is gone")?
+    expect(scene.root.editor.line(0) == "    e value")
+    field_command(scene, "Backspace")
+    editor_hold(scene, "Cmd Backspace: the line before the cursor is gone too")?
+    expect(scene.root.editor.line(0).is_empty and scene.root.at(0, 0))
+}
+
+EarlyEditors: ui.View {
+    left_name: ui.Label
+    right_name: ui.Label
+    status: ui.Label
+    left: ui.CodeEditor
+    right: ui.CodeEditor
+}
+
+early_text(first: Text) -> Text {
+    text = ""
+    for i = 1..201 { text += "{first} {i}\n" }
+    text
+}
+
+test code_editor_scroll_before_layout {
+    scene = ui.new_test<EarlyEditors>("code_editor_scroll_before_layout", 600, 600, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.left_name.set_text("scrolled when made")
+    scene.root.right_name.set_text("scrolled, then a new text")
+    scene.root.left_name.size = 14
+    scene.root.right_name.size = 14
+    scene.root.left_name.place.frame(10, 10, 285, 24)
+    scene.root.right_name.place.frame(305, 10, 285, 24)
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+    scene.root.status.size = 16
+    scene.root.status.place.frame(10, 400, 580, 190)
+    scene.root.left.place.frame(10, 40, 285, 340)
+    scene.root.left.set_text(early_text("line"))
+    scene.root.left.set_scroll_top(600)
+    scene.root.right.place.frame(305, 40, 285, 340)
+    scene.root.right.set_text(early_text("old"))
+    scene.root.right.set_scroll_top(600)
+    scene.root.right.set_text(early_text("new"))
+    scene.root.status.set_text("both editors were made and scrolled before their first frame, the right one got a new text after")
+    scene.next_frame?
+    expect(scene.root.left.scroll_top == 600)
+    expect(scene.root.right.scroll_top == 0)
+    scene.capture?
+}
+
+test code_editor_app_replace {
+    scene = ui.new_test<EditorPage>("code_editor_app_replace", 600, 600, 1)?
+    lines: [Text] = []
+    for i = 0..120 { lines.append("line {i}") }
+    scene.root.prepare(lines.join("\n"), 50, 380)
+    scene.root.editor.scroll_to_line(40)
+    scene.next_frame?
+    editor_click(scene, 50, 2)?
+    top = scene.root.point(40, 0).y
+    scene.next_frame?
+    expect(scene.root.at(50, 2))
+    scene.root.status.set_text("Scrolled to line 41, the caret in `line 50`")
+    scene.capture?
+    scene.root.editor.replace_kept(ui.code_pos(5, 0), ui.code_pos(8, 0), "lines 5 to 7\n", -1)
+    scene.next_frame?
+    expect(scene.root.editor.line(5) == "lines 5 to 7" and scene.root.editor.line(6) == "line 8")
+    expect(scene.root.editor.line(38) == "line 40")
+    expect(abs(scene.root.point(38, 0).y - top) < 0.5)
+    expect(scene.root.at(48, 2) and scene.root.changes.load == 1)
+    scene.root.status.set_text("3 lines above the screen became 1: `line 40` stays at the top, the caret stays in `line 50`")
+    scene.capture?
+    scene.root.editor.select(ui.code_pos(48, 5), ui.code_pos(48, 7))
+    scene.root.editor.replace_kept(ui.code_pos(48, 4), ui.code_pos(48, 5), "  ", -1)
+    scene.next_frame?
+    expect(scene.root.editor.line(48) == "line  50")
+    expect(scene.root.editor.start.line == 48 and scene.root.editor.start.byte == 6)
+    expect(scene.root.editor.end.line == 48 and scene.root.editor.end.byte == 8)
+    scene.root.status.set_text("2 spaces before the selected `50`: the selection keeps `50`")
+    scene.capture?
+    scene.root.editor.scroll_to_line(80)
+    scene.next_frame?
+    top = scene.root.point(80, 0).y
+    scene.root.editor.replace_kept(ui.code_pos(10, 0), ui.code_pos(10, 0), "added\n", -1)
+    scene.next_frame?
+    expect(scene.root.editor.line(10) == "added")
+    expect(abs(scene.root.point(81, 0).y - top) < 0.5)
+    expect(scene.root.editor.point_of(ui.code_pos(scene.root.editor.cursor.line, 0)).y < 0)
+    expect(scene.root.changes.load == 3)
+    scene.root.status.set_text("A line added above while the caret is off screen: the view stays, no jump to the caret")
+    scene.capture?
+    field_command(scene, "z")
+    scene.next_frame?
+    expect(scene.root.editor.line(10) == "line 12")
+    for i = 0..scene.root.editor.line_count { expect(scene.root.editor.line(i) != "added") }
+    expect(scene.root.editor.line(48) == "line  50")
+    scene.root.status.set_text("Cmd Z: the added line is gone in 1 step, the 2 spaces stay")
+    scene.capture?
+}
+
+test code_editor_joined_undo {
+    scene = ui.new_test<EditorPage>("code_editor_joined_undo", 600, 600, 1)?
+    source = "fn main() \{\n    let map = \n}"
+    scene.root.prepare(source.clone(), 50, 260)
+    scene.next_frame?
+    editor_click(scene, 1, 14)?
+    p = scene.root.editor.cursor
+    scene.root.editor.replace(p, p, "HashMap")
+    version = scene.root.editor.version
+    zero = ui.CodePos {}
+    scene.root.editor.replace_kept(zero, zero, "use std::collections::HashMap;\n\n", version)
+    editor_hold(scene, "the name went in, then its use line came")?
+    both = scene.root.editor.text
+    expect(both == "use std::collections::HashMap;\n\nfn main() \{\n    let map = HashMap\n}")
+    expect(scene.root.at(3, 21))
+    field_command(scene, "z")
+    editor_hold(scene, "Cmd Z: the use line and the name are gone in 1 step")?
+    expect(scene.root.editor.text == source and scene.root.at(1, 14) and not scene.root.editor.can_undo)
+    editor_key(scene, "Z", ui.Modifiers { meta: true shift: true })
+    editor_hold(scene, "Cmd Shift Z: the name and the use line are back in 1 step")?
+    expect(scene.root.editor.text == both and not scene.root.editor.can_redo)
+    version = scene.root.editor.version
+    scene.type_text("::new();")
+    scene.root.editor.replace_kept(zero, zero, "// typed meanwhile\n", version)
+    editor_hold(scene, "::new(); typed, then a late line: it is a step of its own")?
+    expect(scene.root.editor.line(0) == "// typed meanwhile" and scene.root.editor.line(4) == "    let map = HashMap::new();")
+    field_command(scene, "z")
+    editor_hold(scene, "Cmd Z: only the late line is gone, the typing stays")?
+    expect(scene.root.editor.line(0) == "use std::collections::HashMap;" and scene.root.editor.line(3) == "    let map = HashMap::new();")
+    editor_click(scene, 4, 1)?
+    scene.inject_key("x")
+    version = scene.root.editor.version
+    scene.root.editor.apply_edit("joined snippet", "type T = $\{1:Self};", ui.code_pos(4, 1), ui.code_pos(4, 2), version)
+    editor_hold(scene, "a late snippet over the typed x: `Self` is selected")?
+    expect(scene.root.editor.line(4) == "}type T = Self;" and scene.root.editor.selected_text == "Self")
+    field_command(scene, "z")
+    editor_hold(scene, "Cmd Z: the snippet and the typed x are gone in 1 step")?
+    expect(scene.root.editor.line(4) == "}")
+}
+
+EditorFollow: ui.View {
+    pair: EarlyEditors
+    tops: Channel<F64> = Channel.new
+    told: I64 = 0
+}
+
+EditorFollow {
+    follow {
+        while true {
+            tops.try_receive {
+                Some(top) {
+                    told++
+                    pair.right.set_scroll_top(top)
+                }
+                None { break }
+            }
+        }
+    }
+}
+
+test code_editor_scroll_place {
+    scene = ui.new_test<EditorFollow>("code_editor_scroll_place", 600, 600, 1)?
+    scene.root.pair.place.all_sides(0)
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.pair.left_name.set_text("left, the wheel scrolls it")
+    scene.root.pair.right_name.set_text("right, it follows")
+    scene.root.pair.left_name.size = 14
+    scene.root.pair.right_name.size = 14
+    scene.root.pair.left_name.place.frame(10, 10, 285, 24)
+    scene.root.pair.right_name.place.frame(305, 10, 285, 24)
+    scene.root.pair.status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+    scene.root.pair.status.size = 16
+    scene.root.pair.status.place.frame(10, 400, 580, 190)
+    scene.root.pair.left.place.frame(10, 40, 285, 340)
+    scene.root.pair.right.place.frame(305, 40, 285, 340)
+    text = ""
+    for i = 1..201 { text += "line {i} of the text\n" }
+    scene.root.pair.left.set_text(text.clone())
+    scene.root.pair.right.set_text(text)
+    queue = scene.root.tops.clone()
+    scene.root.pair.left.scrolled.append(queue.send(a))
+    scene.next_frame?
+    scene.root.pair.status.set_text("both editors at the top")
+    scene.capture?
+    scene.inject_touches("110 140 b\n110 140 e")?
+    scene.inject_wheel(0, -300)
+    scene.next_frame?
+    scene.root.follow()
+    scene.root.pair.status.set_text("the wheel scrolled the left one down, the right one is at the same place")
+    told = scene.root.told
+    expect(told > 0 and scene.root.pair.left.scroll_top > 0)
+    expect(scene.root.pair.right.scroll_top == scene.root.pair.left.scroll_top)
+    expect(scene.root.pair.right.line_y(20) == scene.root.pair.left.line_y(20))
+    scene.capture?
+    scene.root.pair.left.set_scroll_top(0)
+    scene.root.pair.status.set_text("the app put the left one at the top, the right one stays down")
+    scene.next_frame?
+    scene.root.follow()
+    expect(scene.root.told == told)
+    expect(scene.root.pair.left.scroll_top == 0 and scene.root.pair.right.scroll_top > 0)
+    scene.capture?
+    scene.root.pair.left.set_cursor(ui.code_pos(150, 0))
+    scene.root.follow()
+    scene.root.pair.status.set_text("the cursor went to line 151, both scrolled there")
+    scene.next_frame?
+    expect(scene.root.told == told + 1)
+    expect(scene.root.pair.left.scroll_top > 0 and scene.root.pair.right.scroll_top == scene.root.pair.left.scroll_top)
+    scene.capture?
+}

@@ -1,0 +1,112 @@
+import std.text
+
+LabelSelection: ui.View {
+    single_role: ui.Label
+    single: ui.Label
+    wrapped_role: ui.Label
+    wrapped: ui.Label
+    plain_role: ui.Label
+    plain: ui.Label
+    step: ui.Label
+    selected: ui.Label
+}
+
+selection_label(label: ui.Label, value: Text, y: F64, height: F64, size: F64) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left top: size == 22 or height == 160 multiline: height == 160 }
+    if size == 14 or y == 430 {
+        label.set_text_color(ui.rgb(188, 188, 188))
+    }
+    label.set_text(value)
+    label.size = size
+    label.place.frame(12, y, 576, height)
+}
+
+LabelSelection {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        selection_label(single_role, "selectable label with a background, 1 line", 12, 20, 14)
+        selection_label(wrapped_role, "selectable label, 3 lines that wrap", 92, 20, 14)
+        selection_label(plain_role, "label that is not selectable", 292, 20, 14)
+        selection_label(single, "The quick brown fox jumps over the lazy dog.", 36, 36, 22)
+        single.set_color(ui.color(1, 243.0 / 255, 196.0 / 255))
+        single.set_selectable(true)
+        selection_label(wrapped, "First line of the text.\nSecond line, which is long enough to wrap at the width of this label, more than once.\nThird line.", 116, 160, 22)
+        wrapped.set_selectable(true)
+        selection_label(plain, "This label is not selectable at all.", 316, 36, 22)
+        selection_label(step, "nothing done yet", 400, 24, 16)
+        selection_label(selected, "selected: nothing", 430, 160, 16)
+    }
+
+    show_selection(message: Text) -> Text {
+        value = single.selected_text + wrapped.selected_text + plain.selected_text
+        step.set_text(message)
+        shown = if value.is_empty { "nothing" } else { value.replace("\n", "\\n") }
+        selected.set_text("selected: {shown}")
+        value
+    }
+}
+
+selection_point(label: ui.Label, part: Text, after: Bool) -> ui.Point {
+    pieces = label.title.split(part)
+    expect(pieces.count > 1)
+    byte = pieces[0].size + if after { part.size } else { 0 }
+    point = label.byte_point(byte)
+    ui.Point { x: label.bounds.left + point.x y: label.bounds.top + point.y }
+}
+
+selection_drag(scene: T, start: ui.Point, end: ui.Point) -> Result {
+    x = (start.x + end.x) / 2
+    y = (start.y + end.y) / 2
+    scene.inject_touches("{start.x} {start.y} b\n{x} {y} m\n{end.x} {end.y} m\n{end.x} {end.y} e")
+}
+
+selection_click(scene: T, point: ui.Point) -> Result {
+    scene.inject_touches("{point.x} {point.y} b\n{point.x} {point.y} e")
+}
+
+test label_selection {
+    scene = ui.new_test<LabelSelection>("label_selection", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.next_frame?
+    quick = selection_point(scene.root.single, "quick", false)
+    brown = selection_point(scene.root.single, "brown", true)
+    selection_drag(scene, quick, brown)?
+    expect(scene.root.show_selection("drag from quick to the end of brown") == "quick brown")
+    scene.check_pixels(embed_text("probes/label_selection-01.txt"))?
+    selection_drag(scene, brown, quick)?
+    expect(scene.root.show_selection("the same drag from right to left") == "quick brown")
+    fox = selection_point(scene.root.single, "ox jumps", false)
+    selection_click(scene, fox)?
+    selection_click(scene, fox)?
+    expect(scene.root.show_selection("double click on fox") == "fox")
+    scene.check_pixels(embed_text("probes/label_selection-02.txt"))?
+    selection_click(scene, fox)?
+    expect(scene.root.show_selection("triple click on fox") == "The quick brown fox jumps over the lazy dog.")
+    wraps = selection_point(scene.root.wrapped, "wrap at", false)
+    for i = 0..3 { selection_click(scene, wraps)? }
+    second = "Second line, which is long enough to wrap at the width of this label, more than once."
+    expect(scene.root.show_selection("triple click in the second line, it wraps") == second)
+    scene.check_pixels(embed_text("probes/label_selection-03.txt"))?
+    line = selection_point(scene.root.wrapped, "line of", false)
+    third = selection_point(scene.root.wrapped, "Third", true)
+    selection_click(scene, line)?
+    expect(scene.root.show_selection("click in the first line").is_empty)
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    selection_click(scene, third)?
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.show_selection("Shift and a click in the third line") == "line of the text.\n{second}\nThird")
+    scene.check_pixels(embed_text("probes/label_selection-04.txt"))?
+    field_command(scene, "c")
+    expect(scene.root.clipboard_text == scene.root.wrapped.selected_text)
+    expect(scene.root.clipboard_text.starts_with("line of the text."))
+    selection_drag(scene, quick, brown)?
+    expect(scene.root.show_selection("drag in the first label again") == "quick brown")
+    scene.check_pixels(embed_text("probes/label_selection-05.txt"))?
+    start = selection_point(scene.root.plain, "not", false)
+    end = selection_point(scene.root.plain, "at all", true)
+    selection_click(scene, start)?
+    expect(scene.root.show_selection("click on the label that is not selectable").is_empty)
+    selection_drag(scene, start, end)?
+    expect(scene.root.show_selection("drag over the label that is not selectable").is_empty)
+    scene.check_pixels(embed_text("probes/label_selection-06.txt"))?
+}

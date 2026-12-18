@@ -1,0 +1,32 @@
+ClipboardTest: ui.View {
+    button: ui.Button
+    label: ui.Label
+}
+
+ClipboardTest {
+    setup {
+        button.place.frame(50, 50, 100, 100)
+        button.set_text("Copy")
+        label.place.frame(200, 50, 100, 100)
+        label.style = ui.Typography {}
+        label.size = 32
+        label.set_text("Label")
+    }
+
+    button_tapped {
+        copy_text("hilen clipboard test")
+        label.set_text("copied")
+    }
+}
+
+test clipboard_test {
+    scene = ui.new_test<ClipboardTest>("clipboard_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.copy_text("probe")
+    expect(scene.root.clipboard_text == "probe")
+    scene.capture?
+    scene.inject_touches("100 100 b\n100 100 e")?
+    expect(scene.root.label.title == "copied")
+    expect(scene.root.clipboard_text == "hilen clipboard test")
+    scene.capture?
+}

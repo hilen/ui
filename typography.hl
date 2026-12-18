@@ -4,11 +4,21 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_system_fallback(enabled: Bool)
     hl_emoji_fallback(enabled: Bool) -> Bool
     hl_font_info(data: [U8], value: Text, byte: I64, field: I32) -> CText
-    hl_runs_new(grid: Bool, darkening: F64, emoji: Bool) -> RunsHandle
+    hl_runs_new(grid: Bool, boxes: Bool, darkening: F64, emoji: Bool) -> RunsHandle
     hl_runs_add(handle: RunsHandle, start: I64, end: I64, data: [U8], weight: F64)
+    hl_runs_room(handle: RunsHandle, start: I64, end: I64, width: F64, above: F64, below: F64)
+    hl_runs_glyph(handle: RunsHandle, glyph: I32)
     hl_runs_drop RunsHandle
     hl_text_metric(value: Text, data: [U8], width: F64, size: F64, inset: F64, tracking: F64, pitch: F64, wrap: Bool, break_words: Bool, weight: F64, metric: I32, runs: RunsHandle, byte: I64) -> F64
     hl_canvas_type(handle: CanvasHandle, value: Text, data: [U8], w: F64, h: F64, size: F64, inset: F64, tracking: F64, pitch: F64, align: I32, ink: I32, top: Bool, wrap: Bool, break_words: Bool, weight: F64, start: I64, end: I64, runs: RunsHandle, pass: I32, spread: F64)
+}
+
+TextRoom {
+    start: I64
+    end: I64
+    width: F64
+    above: F64 = 0
+    below: F64 = 0
 }
 
 FontRun {
@@ -28,6 +38,7 @@ Shaping {
 }
 
 TextAlignment {
+    Automatic
     Left
     Center
     Right
@@ -38,6 +49,8 @@ Typography {
     outline_color: Rgb = Rgb { red: 0 green: 0 blue: 0 }
     shadow: Shadow = Shadow {}
     system_font: Bool = false
+    rooms: [TextRoom] = []
+    glyph: I32 = -1
     weight: F64 = 0
     ellipsis: Ellipsis = Off
     max_lines: I64 = 0
@@ -45,6 +58,7 @@ Typography {
     backgrounds: [TextColor] = []
     fonts: [FontRun] = []
     grid: Bool = false
+    boxes: Bool = false
     darkening: F64 = 0
     system_emoji: Bool = false
     font: [U8] = []
@@ -76,7 +90,11 @@ Typography {
     }
 
     shaping -> Shaping {
-        handle = hl_runs_new(grid, darkening, system_emoji)
+        handle = hl_runs_new(grid, boxes, darkening, system_emoji)
+        for room in rooms {
+            hl_runs_room(handle, room.start, room.end, room.width, room.above, room.below)
+        }
+        if glyph >= 0 { hl_runs_glyph(handle, glyph) }
         for span in fonts {
             if span.regular or not span.font.is_empty {
                 hl_runs_add(handle, span.start, span.end, span.font, span.weight)
@@ -96,7 +114,9 @@ Typography {
         font.clone()
     }
 
-    margin -> F64 = if alignment == TextAlignment.Center {
+    centered = alignment == TextAlignment.Center or (alignment == TextAlignment.Automatic and system_font)
+
+    margin -> F64 = if centered {
         0
     } else {
         inset
@@ -178,11 +198,12 @@ Typography {
         if value.is_empty {
             return
         }
-        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and inherited.is_empty and not multiline and alignment == TextAlignment.Center and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
+        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
             canvas.text(value, size, w, h, false)
             return
         }
         align: I32 = alignment {
+            Automatic if system_font { 1 } else { 0 }
             Left 0
             Center 1
             Right 2

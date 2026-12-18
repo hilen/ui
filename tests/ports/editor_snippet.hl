@@ -1,0 +1,101 @@
+import std.text
+
+test code_editor_snippet {
+    scene = ui.new_test<EditorPage>("code_editor_snippet", 600, 600, 1)?
+    scene.root.prepare("struct P;\n\nimpl Add for P \{\n    fn\n}", 10, 300)
+    scene.next_frame?
+    editor_click(scene, 3, 6)?
+    scene.root.editor.apply_edit("snippet", "fn add($\{1:rhs}: $\{2:Self}) -> Self \{\n    $0\n}", ui.code_pos(3, 4), ui.code_pos(3, 6), 0)
+    editor_hold(scene, "the snippet is in, rhs is selected")?
+    expect(scene.root.editor.line(3) == "    fn add(rhs: Self) -> Self \{")
+    expect(scene.root.editor.line(4) == "        " and scene.root.editor.line(5) == "    }")
+    expect(scene.root.editor.selected_text == "rhs" and scene.root.editor.snippet_active)
+    scene.inject_key("x")
+    scene.inject_key("Tab")
+    editor_hold(scene, "x typed over rhs, Tab selected Self")?
+    expect(scene.root.editor.line(3) == "    fn add(x: Self) -> Self \{")
+    expect(scene.root.editor.selected_text == "Self")
+    editor_key(scene, "Tab", ui.Modifiers { shift: true })
+    editor_hold(scene, "Shift Tab went back to the name")?
+    expect(scene.root.editor.selected_text == "x")
+    scene.inject_key("Tab")
+    scene.inject_key("Tab")
+    editor_hold(scene, "Tab twice: the cursor is in the body, the snippet ended")?
+    expect(scene.root.at(4, 8))
+    expect(scene.root.editor.selected_text.is_empty and not scene.root.editor.snippet_active)
+    scene.root.editor.apply_edit("snippet", "$\{1:a}$0", ui.code_pos(4, 8), ui.code_pos(4, 8), 0)
+    scene.inject_key("Escape")
+    scene.next_frame?
+    scene.root.show("a second snippet, Escape ended it")
+    expect(not scene.root.editor.snippet_active)
+    scene.inject_key("Tab")
+    editor_hold(scene, "Tab after the end indents again")?
+    expect(scene.root.editor.line(4) == "        a   ")
+}
+
+linked_names(scene: T, step: Text, value: Text) -> Result {
+    editor_hold(scene, step)?
+    expect(scene.root.editor.line(2) == "impl From<{value}> for Meters \{")
+    expect(scene.root.editor.line(3) == "    fn from(value: {value}) -> Self \{")
+    Ok
+}
+
+test code_editor_linked_places {
+    scene = ui.new_test<EditorPage>("code_editor_linked_places", 600, 600, 1)?
+    scene.root.prepare("struct Meters(f64);\n\n", 10, 300)
+    scene.next_frame?
+    editor_click(scene, 2, 0)?
+    start = ui.code_pos(2, 0)
+    scene.root.editor.apply_edit("snippet", "impl From<$\{1:T}> for $\{2:Meters} \{\n    fn from(value: $\{1:T}) -> Self \{\n        $0\n    }\n}", start, start, 0)
+    linked_names(scene, "the impl is in, the first T is selected", "T")?
+    expect(scene.root.editor.selected_text == "T")
+    scene.type_text("f64")
+    linked_names(scene, "f64 typed: both copies of T hold it", "f64")?
+    scene.inject_key("Backspace")
+    linked_names(scene, "Backspace: both copies lost the 4", "f6")?
+    scene.root.editor.replace_kept(ui.code_pos(2, 10), ui.code_pos(2, 12), "f64", -1)
+    linked_names(scene, "the completion f64 picked: both copies hold it", "f64")?
+    field_command(scene, "z")
+    linked_names(scene, "Cmd Z: the pick is gone from both copies", "f6")?
+    field_command(scene, "z")
+    linked_names(scene, "Cmd Z: the 4 is back in both copies", "f64")?
+    field_command(scene, "z")
+    linked_names(scene, "Cmd Z: the typed 64 is gone from both copies", "f")?
+}
+
+test code_editor_pairs {
+    scene = ui.new_test<EditorPage>("code_editor_pairs", 600, 600, 1)?
+    scene.root.prepare("fn main() \{\n    let s = \"a /\";\n    \n}", 10, 300)
+    scene.root.editor.set_language("main.rs")
+    scene.root.editor.highlight_file("main.rs")?
+    scene.next_frame?
+    editor_click(scene, 2, 4)?
+    scene.type_text("f(")
+    editor_hold(scene, "f( typed: the editor put the ) in after the cursor")?
+    expect(scene.root.editor.line(2) == "    f()" and scene.root.at(2, 6))
+    scene.type_text("a)")
+    editor_hold(scene, "a) typed: the ) stepped over the one the editor put in")?
+    expect(scene.root.editor.line(2) == "    f(a)" and scene.root.at(2, 8))
+    scene.type_text(" \{")
+    scene.inject_key("Enter")
+    editor_hold(scene, "\{ and Enter: the } went to its own line")?
+    expect(scene.root.editor.line(2) == "    f(a) \{")
+    expect(scene.root.editor.line(3) == "        " and scene.root.editor.line(4) == "    }")
+    expect(scene.root.at(3, 8))
+    scene.inject_key("[")
+    scene.next_frame?
+    scene.root.show("[ typed: the editor put the ] in")
+    expect(scene.root.editor.line(3) == "        []")
+    scene.inject_key("Backspace")
+    editor_hold(scene, "Backspace right after the [ took out both")?
+    expect(scene.root.editor.line(3) == "        ")
+    scene.inject_key("x")
+    scene.root.editor.select(ui.code_pos(3, 8), ui.code_pos(3, 9))
+    scene.inject_key("(")
+    editor_hold(scene, "x selected and ( typed: the x is wrapped")?
+    expect(scene.root.editor.line(3) == "        (x)")
+    editor_click(scene, 1, 16)?
+    scene.inject_key("*")
+    editor_hold(scene, "* typed after the / in the string: no */ came")?
+    expect(scene.root.editor.line(1) == "    let s = \"a /*\";")
+}

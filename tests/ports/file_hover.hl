@@ -1,0 +1,67 @@
+import std.text
+
+FileHover: ui.View {
+    title: ui.Label
+    zone: ui.Label
+    order: ui.Label
+    events: Text = ""
+}
+
+held_name(path: Text) -> Text {
+    parts = path.split("/")
+    parts[parts.count - 1].clone()
+}
+
+FileHover {
+    note(event: Text) {
+        if not events.is_empty { events += " " }
+        events += event
+        order.set_text("events: {events}")
+    }
+
+    clear_zone {
+        zone.set_text("drop zone: nothing held")
+        zone.set_color(ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+    }
+
+    setup {
+        title.place.frame(20, 40, 560, 40)
+        title.set_text("a file held over the window")
+        zone.place.frame(20, 100, 560, 200)
+        clear_zone()
+        order.place.frame(20, 320, 560, 40)
+        order.set_text("events: none")
+    }
+
+    file_hovered(path: Text) {
+        zone.set_text("drop zone: holds {held_name(path)}")
+        zone.set_color(ui.color(0, 1, 0))
+        note("hover")
+    }
+
+    file_hover_ended {
+        clear_zone()
+        note("end")
+    }
+
+    file_dropped(path: Text) {
+        zone.set_text("drop zone: got {held_name(path)}")
+        note("drop")
+    }
+}
+
+test file_hover {
+    scene = ui.new_test<FileHover>("file_hover", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.inject_file(ui.FileEvent.Hover("/films/Dune"))
+    expect(scene.root.zone.title == "drop zone: holds Dune")
+    scene.capture?
+    scene.inject_file(ui.FileEvent.Leave)
+    expect(scene.root.zone.title == "drop zone: nothing held")
+    scene.capture?
+    scene.inject_file(ui.FileEvent.Hover("/films/Dune"))
+    scene.inject_file(ui.FileEvent.Drop("/films/Dune"))
+    expect(scene.root.zone.title == "drop zone: got Dune")
+    expect(scene.root.events == "hover end hover end drop")
+    scene.capture?
+}

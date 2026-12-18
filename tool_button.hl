@@ -1,0 +1,126 @@
+import std.math
+
+ToolButton: View {
+    label: Label
+    icon: ImageView
+    symbol: Image? = None
+    avatar: Image? = None
+    icon_size: F64 = 16
+    on: Bool = false
+    pressed: Bool = false
+    fills_width: Bool = false
+    centered: Bool = false
+    tint: ThemeColor = fixed_color(Color {})
+    on_tint: ThemeColor = fixed_color(Color {})
+    disabled_tint: ThemeColor = fixed_color(Color {})
+    icon_tint: ThemeColor? = None
+    hover_color: ThemeColor = fixed_color(Color {})
+    pressed_color: ThemeColor = fixed_color(Color {})
+    on_color: ThemeColor? = None
+    on_hover_color: ThemeColor? = None
+    default_on: ThemeColor = fixed_color(Color {})
+    default_on_hover: ThemeColor = fixed_color(Color {})
+}
+
+theme_pair(light: Text, dark: Text) -> Result<ThemeColor> {
+    Ok(ThemeColor { light: hex(light)? dark: hex(dark)? })
+}
+
+ToolButton {
+    setup {
+        radius = 6
+        touch_enabled = true
+        hover.enabled = true
+        place.height = 32
+        label.style = Typography {}
+        label.size = 14
+    }
+
+    default_colors -> Result {
+        tint = theme_pair("#1c1c1e", "#f2f2f4")?
+        on_tint = theme_pair("#0a6cff", "#5aa5ff")?
+        disabled_tint = theme_pair("#b4b4bc", "#5c5c64")?
+        hover_color = theme_pair("#ececf0", "#323236")?
+        pressed_color = theme_pair("#d6d6dd", "#46464c")?
+        default_on = theme_pair("#e1ecff", "#1f3352")?
+        default_on_hover = theme_pair("#d2e2ff", "#284068")?
+        Ok
+    }
+
+    fill -> Color {
+        if not enabled {
+            return Color {}
+        }
+        if pressed {
+            return pressed_color.resolve(dark_theme)
+        }
+        if on and hover.inside {
+            return on_hover_color.value_or(on_color.value_or(default_on_hover)).resolve(dark_theme)
+        }
+        if on {
+            return on_color.value_or(default_on).resolve(dark_theme)
+        }
+        if hover.inside {
+            return hover_color.resolve(dark_theme)
+        }
+        Color {}
+    }
+
+    icon_width -> F64 = avatar {
+        Some(_) (24 + icon_size) / 2
+        None symbol {
+            Some(_) icon_size
+            None 0.0
+        }
+    }
+
+    gap = if icon_width > 0 and not label.title.is_empty { 6.0 } else { 0.0 }
+    fit_width = 20 + icon_width + gap + label.content_size.width
+
+    arrange {
+        set_color(fill)
+        ink = if not enabled { disabled_tint } else if on { on_tint } else { tint }
+        label.set_theme_ink(ink)
+        label.hidden = label.title.is_empty
+        label.style.inset = 0
+        label.style.alignment = if fills_width { TextAlignment.Left } else { TextAlignment.Center }
+        label.style.ellipsis = if fills_width { Ellipsis.Tail } else { Ellipsis.Off }
+        width = label.content_size.width
+        if not fills_width and not centered {
+            bounds.width = fit_width
+        }
+        left = if centered { (bounds.width - fit_width) / 2 + 10 } else { 10.0 }
+        x = left + icon_width + gap
+        if fills_width and not centered {
+            width = max(0.0, min(width, bounds.width - x - 10))
+        }
+        label.bounds = rect(x, 0, width, bounds.height)
+        icon.hidden = icon_width == 0
+        avatar {
+            Some(photo) {
+                icon.radius = 12
+                icon.set_image(photo.clone())
+                icon.bounds = rect(left - (24 - icon_size) / 2, (bounds.height - 24) / 2, 24, 24)
+            }
+            None {
+                icon.radius = 0
+                symbol {
+                    Some(image) {
+                        color_pair = if enabled { icon_tint.value_or(ink) } else { ink }
+                        icon.set_icon(image.clone(), color_pair)
+                        icon.bounds = rect(left, (bounds.height - icon_size) / 2, icon_size, icon_size)
+                    }
+                    None {}
+                }
+            }
+        }
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Began or action == PointerAction.Moved {
+            pressed = point.x >= 0 and point.x < bounds.width and point.y >= 0 and point.y < bounds.height
+        } else if action == PointerAction.Ended {
+            pressed = false
+        }
+    }
+}

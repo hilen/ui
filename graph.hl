@@ -1,0 +1,185 @@
+import std.math
+import std.text
+
+CurveOp {
+    X
+    Constant(F64)
+    Negative
+    Function(Text)
+    Binary(U8)
+}
+
+CurveExpression {
+    code: [CurveOp] = []
+}
+
+CurveExpression {
+    evaluate(x: F64) -> F64 {
+        values: [F64] = []
+        for op in code.clone() {
+            top = values.count - 1
+            op {
+                X { values.append(x) }
+                Constant(n) { values.append(n) }
+                Negative { values[top] = -values[top] }
+                Function(name) {
+                    v = values[top]
+                    if name == "sin" { values[top] = sin(v) }
+                    if name == "cos" { values[top] = cos(v) }
+                    if name == "tan" { values[top] = tan(v) }
+                    if name == "ln" { values[top] = log(v) }
+                    if name == "exp" { values[top] = exp(v) }
+                    if name == "sqrt" { values[top] = sqrt(v) }
+                    if name == "abs" { values[top] = abs(v) }
+                }
+                Binary(symbol) {
+                    l = values[top - 1]
+                    r = values[top]
+                    values.remove(top)
+                    if symbol == '+' { values[top - 1] = l + r }
+                    if symbol == '-' { values[top - 1] = l - r }
+                    if symbol == '*' { values[top - 1] = l * r }
+                    if symbol == '/' { values[top - 1] = l / r }
+                    if symbol == '^' { values[top - 1] = l ^ r }
+                }
+            }
+        }
+        values[0]
+    }
+}
+
+CurveReader {
+    body: Text
+    at: I64 = 0
+    expression: CurveExpression = CurveExpression {}
+}
+
+CurveReader {
+    current -> U8 = if at < body.size { body.byte(at) } else { 0 }
+    digit = current >= '0' and current <= '9'
+    letter_here = current >= 'a' and current <= 'z'
+
+    read(minimum: I64, depth: I64) -> Result {
+        if depth > 128 { return Err("formula nested too deeply") }
+        if current == '-' or current == '+' {
+            negative = current == '-'
+            at++
+            read(3, depth + 1)?
+            if negative { expression.code.append(Negative) }
+        } else if current == 'x' {
+            expression.code.append(X)
+            at++
+        } else if digit or current == '.' {
+            start = at
+            while digit or current == '.' { at++ }
+            body.part(start, at - 1).number {
+                Some(n) { expression.code.append(Constant(n)) }
+                None { return Err("invalid number in {body}") }
+            }
+        } else {
+            start = at
+            while letter_here { at++ }
+            name = if at > start { body.part(start, at - 1).clone() } else { "" }
+            if current != '(' { return Err("expected a value in {body}") }
+            at++
+            read(0, depth + 1)?
+            if current != ')' { return Err("expected closing bracket in {body}") }
+            at++
+            if not name.is_empty {
+                if not ["sin" "cos" "tan" "exp" "ln" "sqrt" "abs"].contains(name) {
+                    return Err("unknown function {name}")
+                }
+                expression.code.append(Function(name))
+            }
+        }
+        while at < body.size and current != ')' {
+            symbol = current
+            implicit = letter_here or symbol == '('
+            if implicit { symbol = '*' }
+            priority: I64 = 0
+            if symbol == '+' or symbol == '-' { priority = 1 }
+            if symbol == '*' or symbol == '/' { priority = 2 }
+            if symbol == '^' { priority = 3 }
+            if priority == 0 { return Err("invalid operator in {body}") }
+            if priority < minimum { break }
+            if not implicit { at++ }
+            read(if priority == 3 { priority } else { priority + 1 }, depth + 1)?
+            expression.code.append(Binary(symbol))
+        }
+        Ok
+    }
+}
+
+CurveGraph {
+    texts: [Text] = []
+    expressions: [CurveExpression] = []
+    low: F64 = -10
+    high: F64 = 10
+}
+
+curve_graphs(block: Text) -> Result<[CurveGraph]> {
+    graph = CurveGraph {}
+    for raw in block.lines {
+        line = raw.trim
+        if line.is_empty { continue }
+        parts = line.split("=")
+        if parts.count == 2 and parts[0].trim == "x" {
+            limits = parts[1].split("..")
+            if limits.count != 2 { return Err("invalid range {line}") }
+            graph.low = limits[0].trim.number {
+                Some(n) n
+                None { return Err("invalid lower limit in {line}") }
+            }
+            graph.high = limits[1].trim.number {
+                Some(n) n
+                None { return Err("invalid upper limit in {line}") }
+            }
+            if graph.low >= graph.high { return Err("invalid range {line}") }
+            continue
+        }
+        if parts.count > 2 or (parts.count == 2 and parts[0].trim != "y" and parts[0].trim != "f(x)") {
+            return Err("expected a curve in {line}")
+        }
+        reader = CurveReader { body: parts[parts.count - 1].replace(" ", "") }
+        reader.read(0, 0)?
+        if reader.at != reader.body.size { return Err("unexpected text in {line}") }
+        graph.texts.append(line)
+        graph.expressions.append(reader.expression)
+    }
+    if graph.texts.is_empty { return Ok([]) }
+    Ok([graph])
+}
+
+GraphView: View {
+    plot: PlotView
+    palette: [ThemeColor] = []
+}
+
+GraphView {
+    set_graph(graph: CurveGraph, live: Bool) -> Result {
+        plot.touch_enabled = live
+        plot.set_x_range(graph.low, graph.high, 0)
+        palette = [
+            theme_pair("#C1121F", "#FF6B6B")?
+            theme_pair("#1F5FBF", "#6EA8FE")?
+            theme_pair("#2D8A3E", "#63C174")?
+            theme_pair("#C2610C", "#F5A65B")?
+            theme_pair("#7B3FA0", "#C49BE6")?
+        ]
+        plot.curves = []
+        for formula in graph.expressions {
+            evaluator = formula.clone()
+            curve = PlotCurve { tint: Color {} }
+            curve.functions.append(evaluator.evaluate(a))
+            plot.curves.append(curve)
+        }
+        Ok
+    }
+
+    arrange {
+        plot.bounds = rect(0, 0, bounds.width, bounds.height)
+        for i = 0..plot.curves.count {
+            plot.curves[i].tint = palette[i % palette.count].resolve(dark_theme)
+        }
+    }
+}

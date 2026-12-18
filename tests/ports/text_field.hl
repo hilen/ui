@@ -1,0 +1,589 @@
+import std.math
+import std.thread
+
+FieldPair: ui.View {
+    field: ui.TextField
+    other: ui.TextField
+}
+
+FieldPair {
+    setup {
+        field.place.frame(20, 20, 300, 40)
+        other.place.frame(80, 80, 300, 40)
+    }
+}
+
+test text_field_focus {
+    scene = ui.new_test<FieldPair>("text_field_focus", 600, 600, 1)?
+    ui.select_view(scene.root, "field")
+    scene.type_text("abc")
+    expect(scene.root.field.text == "abc")
+    expect(scene.root.other.text.is_empty)
+    ui.select_view(scene.root, "other")
+    scene.type_text("xy")
+    expect(scene.root.field.text == "abc")
+    expect(scene.root.other.text == "xy")
+    ui.select_view(scene.root, "field")
+    scene.type_text("d")
+    expect(scene.root.field.text == "abcd")
+}
+
+test text_field_placeholder_text {
+    scene = ui.new_test<FieldPair>("text_field_placeholder_text", 600, 600, 1)?
+    scene.root.field.place.frame(20, 20, 300, 44)
+    scene.root.other.place.frame(20, 84, 300, 44)
+    scene.root.field.label.size = 32
+    scene.root.other.label.size = 32
+    scene.root.field.placeholder = "Search"
+    expect(scene.root.field.is_placeholding)
+    expect(scene.root.field.text.is_empty)
+    scene.root.field.set_text("Zug")
+    expect(scene.root.field.text == "Zug" and not scene.root.field.is_placeholding)
+    scene.root.field.clear()
+    expect(scene.root.field.is_placeholding and scene.root.field.text.is_empty)
+    scene.root.other.placeholder = "Later"
+    expect(scene.root.other.text.is_empty)
+}
+
+SingleField: ui.View {
+    field: ui.TextField
+}
+
+test custom_text_field {
+    scene = ui.new_test<SingleField>("custom_text_field", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.field.set_text("1.eĘEŠ")
+    scene.root.field.set_color(ui.color(1, 1, 0))
+    scene.root.field.border = ui.color(0, 1, 1)
+    scene.root.field.label.size = 50
+    scene.root.field.radius = 28
+    scene.root.field.border_width = 10
+    scene.root.field.place.frame(50, 50, 200, 100)
+    scene.check_pixels(embed_text("probes/custom_text_field-01.txt"))?
+    scene.inject_touches("193 123 b\n193 123 e")?
+    expect(scene.root.field.is_selected)
+    scene.check_pixels(embed_text("probes/custom_text_field-02.txt"))?
+    scene.inject_touches("43 192 b\n43 192 e")?
+    expect(not scene.root.field.is_selected)
+    scene.check_pixels(embed_text("probes/custom_text_field-03.txt"))?
+}
+
+test text_field_placeholder_color {
+    scene = ui.new_test<SingleField>("text_field_placeholder_color", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.field.set_theme_fill(ui.ThemeColor { light: ui.hex("#f0f2f5")? dark: ui.hex("#31353c")? })
+    scene.root.field.radius = 10
+    scene.root.field.ink = ui.ThemeColor { light: ui.hex("#17191d")? dark: ui.hex("#f2f4f7")? }
+    scene.root.field.hint = ui.ThemeColor { light: ui.hex("#8a8f98")? dark: ui.hex("#6f747d")? }
+    scene.root.field.placeholder = "Search"
+    scene.root.field.label.size = 32
+    scene.root.field.place.frame(20, 20, 300, 44)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    ui.set_system_dark(scene.root, false)
+    expect(scene.root.field.is_placeholding)
+    scene.check_pixels(embed_text("probes/text_field_placeholder_color-01.txt"))?
+    scene.root.field.set_text("Zug")
+    expect(not scene.root.field.is_placeholding)
+    scene.check_pixels(embed_text("probes/text_field_placeholder_color-02.txt"))?
+    scene.root.field.clear()
+    expect(scene.root.field.is_placeholding)
+    scene.check_pixels(embed_text("probes/text_field_placeholder_color-01.txt"))?
+    ui.set_system_dark(scene.root, true)
+    scene.check_pixels(embed_text("probes/text_field_placeholder_color-03.txt"))?
+    ui.set_system_dark(scene.root, false)
+}
+
+test secure_text_field {
+    scene = ui.new_test<SingleField>("secure_text_field", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    scene.root.field.place.frame(20, 20, 400, 60)
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.field.label.size = 32
+    scene.root.field.secure = true
+    ui.select_view(scene.root, "field")
+    scene.type_text("abc")
+    expect(scene.root.field.text == "abc")
+    scene.inject_key("ArrowLeft")
+    scene.inject_key("ArrowLeft")
+    scene.type_text("xé")
+    expect(scene.root.field.text == "axébc")
+    scene.inject_key("Backspace")
+    expect(scene.root.field.text == "axbc")
+    scene.inject_key("End")
+    scene.type_text("d")
+    expect(scene.root.field.text == "axbcd")
+    scene.root.field.secure = false
+    scene.next_frame?
+    expect(scene.root.field.text == "axbcd" and scene.root.field.label.title == "axbcd")
+    scene.root.field.secure = true
+    expect(scene.root.field.text == "axbcd" and scene.root.field.secure)
+    scene.check_pixels(embed_text("probes/secure_text_field-01.txt"))?
+}
+
+field_title(label: ui.Label, message: Text, top: F64) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    label.size = 18
+    label.set_text(message)
+    label.place.frame(20, top, 560, 26)
+}
+
+EditingExample: ui.View {
+    title: ui.Label
+    field: ui.TextField
+    state: ui.Label
+}
+
+EditingExample {
+    setup {
+        field_title(title, "", 60)
+        field.label.size = 24
+        field.place.frame(20, 90, 560, 50)
+        field_title(state, "", 160)
+    }
+}
+
+test text_field_replace_range {
+    scene = ui.new_test<EditingExample>("text_field_replace_range", 600, 600, 1)?
+    scene.root.title.set_text("field, a part of the text is replaced")
+    scene.inject_touches("540 115 b\n540 115 e")?
+    expect(scene.root.field.is_selected)
+    scene.type_text("say hello wold")
+    expect(scene.root.field.text == "say hello wold")
+    expect(scene.root.field.caret == 14)
+    scene.root.field.replace_range(4, 14, "hello world")
+    expect(scene.root.field.caret == 15)
+    scene.type_text("!")
+    expect(scene.root.field.text == "say hello world!")
+    scene.capture?
+    scene.root.field.set_text("žodis ab")
+    scene.root.field.replace_range(1, 2, "Ž")
+    expect(scene.root.field.text == "Žodis ab")
+    scene.root.field.replace_range(7, 100, "cd")
+    expect(scene.root.field.text == "Žodis cd")
+    expect(scene.root.field.caret == 9)
+    scene.capture?
+}
+
+test text_field_insert {
+    scene = ui.new_test<EditingExample>("text_field_insert", 600, 600, 1)?
+    scene.root.title.set_text("field, a path goes in at the caret")
+    scene.root.state.place.height = 120
+    scene.root.state.style.multiline = true
+    scene.root.state.set_text("no change yet")
+    log: Channel<Text> = Channel.new
+    changes = log.clone()
+    scene.root.field.on_change(changes.send(a.clone()))
+    scene.inject_touches("540 115 b\n540 115 e")?
+    expect(scene.root.field.is_selected)
+    scene.type_text("ab")
+    expect(scene.root.field.text == "ab")
+    scene.root.field.insert_text("/tmp/clip.mp4 ")
+    scene.type_text("c")
+    expect(scene.root.field.text == "ab/tmp/clip.mp4 c")
+    for expected in ["a" "ab" "ab/tmp/clip.mp4 " "ab/tmp/clip.mp4 c"] {
+        expect(log.try_receive.value_or("") == expected)
+    }
+    scene.root.state.set_text("changed 4 times, last to: {scene.root.field.text}")
+    scene.capture?
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.field.is_selected)
+    scene.root.field.insert_text("/tmp/two")
+    expect(scene.root.field.text == "ab/tmp/clip.mp4 c/tmp/two")
+    expect(log.try_receive.value_or("") == scene.root.field.text)
+    expect(not scene.root.field.is_selected)
+    scene.root.state.set_text("changed 5 times, last to: {scene.root.field.text}")
+    scene.capture?
+}
+
+test text_field_focus_by_code {
+    scene = ui.new_test<EditingExample>("text_field_focus_by_code", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("a field that code puts the focus on")
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.field.set_text("Riga")
+    ui.select_view(scene.root, "field")
+    scene.root.state.set_text("focus by code, a desktop edits")
+    expect(scene.root.field.is_selected)
+    scene.capture?
+    ui.select_view(scene.root, "")
+    scene.inject_touches("540 115 b\n540 115 e")?
+    expect(scene.root.field.is_selected)
+    scene.root.state.set_text("a tap edits, a phone opens the keyboard")
+    scene.capture?
+    scene.inject_touches("300 400 b\n300 400 e")?
+    expect(not scene.root.field.is_selected)
+    ui.select_view(scene.root, "field")
+    expect(scene.root.field.is_selected)
+    scene.root.state.set_text("focus with keyboard edits everywhere")
+    scene.capture?
+    ui.select_view(scene.root, "")
+    scene.root.state.set_text("done, nothing is edited")
+    scene.check_pixels(embed_text("probes/text_field_focus_by_code-01.txt"))?
+}
+
+test text_field_font {
+    scene = ui.new_test<FieldPair>("text_field_font", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 160
+    scene.root.other.place.left = 20
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.other.label.style.alignment = ui.TextAlignment.Center
+    scene.root.field.label.size = 32
+    scene.root.other.label.size = 32
+    scene.root.other.label.style.font = embed_bytes("DroidSansMono.ttf")
+    scene.root.field.set_text("git squash 42")
+    scene.root.other.set_text("git squash 42")
+    shot = scene.render?
+    expect(not ui.regions_match(shot, scene.root.field.bounds, shot, scene.root.other.bounds, 0))
+    first = ui.hl_canvas_rgb(shot.handle, 20, 80)
+    different = false
+    for y = 80..120 {
+        for x = 20..320 {
+            if ui.hl_canvas_rgb(shot.handle, I32(x), I32(y)) != first {
+                different = true
+            }
+        }
+    }
+    expect(different)
+    scene.check_pixels(embed_text("probes/text_field_font-01.txt"))?
+}
+
+test text_field_theme {
+    scene = ui.new_test<SingleField>("text_field_theme", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    fill = ui.ThemeColor { light: ui.hex("#f0f2f5")? dark: ui.hex("#31353c")? }
+    scene.root.field.set_theme_fill(fill)
+    scene.root.field.ink = ui.ThemeColor { light: ui.hex("#17191d")? dark: ui.hex("#f2f4f7")? }
+    scene.root.field.radius = 10
+    scene.root.field.place.frame(20, 20, 300, 44)
+    scene.root.field.label.size = 32
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.field.set_text("Zug")
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    ui.set_system_dark(scene.root, false)
+    scene.next_frame?
+    expect(scene.root.field.background.bytes.packed == fill.light.bytes.packed)
+    scene.check_pixels(embed_text("probes/text_field_theme-01.txt"))?
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    expect(scene.root.field.background.bytes.packed == fill.dark.bytes.packed)
+    scene.check_pixels(embed_text("probes/text_field_theme-02.txt"))?
+    ui.set_system_dark(scene.root, false)
+}
+
+test text_field_caret_scale {
+    scene = ui.new_test<EditingExample>("text_field_caret_scale", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    scene.root.title.set_text("the caret sits before the P")
+    scene.root.title.style.alignment = ui.TextAlignment.Center
+    scene.root.title.size = 16
+    scene.root.title.place.frame(10, 20, 0, 30)
+    scene.root.title.place.right = 10
+    scene.root.field.placeholder = "Password"
+    scene.root.field.hint = ui.fixed_color(ui.hex("#bcbcbc")?)
+    scene.root.field.selected_color = Some(ui.fixed_color(ui.color(1, 1, 1)))
+    scene.root.field.label.size = 30
+    scene.root.field.place.frame(12, 70, 0, 60)
+    scene.root.field.place.right = 12
+    ui.select_view(scene.root, "field")
+    scene.check_pixels(embed_text("probes/text_field_caret_scale-01.txt"))?
+    scene.set_scale(2)?
+    scene.check_pixels(embed_text("probes/text_field_caret_scale-02.txt"))?
+    scene.set_scale(1)?
+}
+
+EditingFills: ui.View {
+    plain_title: ui.Label
+    plain: ui.TextField
+    chosen_title: ui.Label
+    chosen: ui.TextField
+}
+
+filled_field(field: ui.TextField, top: F64, tint: ui.ThemeColor) {
+    field.place.frame(20, top, 560, 50)
+    field.set_theme_fill(tint)
+    field.radius = 8
+    field.label.size = 24
+    field.label.style.alignment = ui.TextAlignment.Center
+    field.set_text("Riga")
+}
+
+test text_field_keeps_color {
+    scene = ui.new_test<EditingFills>("text_field_keeps_color", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    own = ui.ThemeColor { light: ui.hex("#e8f1ea")? dark: ui.hex("#24342a")? }
+    edit = ui.ThemeColor { light: ui.hex("#fff2c4")? dark: ui.hex("#4a3f1a")? }
+    field_title(scene.root.plain_title, "a field in its own fill", 60)
+    field_title(scene.root.chosen_title, "a field with a fill for editing", 180)
+    filled_field(scene.root.plain, 90, own)
+    filled_field(scene.root.chosen, 210, own)
+    scene.root.chosen.selected_color = Some(edit)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+    ui.set_system_dark(scene.root, false)
+    scene.inject_touches("200 115 b\n200 115 e")?
+    scene.next_frame?
+    expect(scene.root.plain.is_selected)
+    expect(scene.root.plain.background.bytes.packed == own.light.bytes.packed)
+    scene.check_pixels(embed_text("probes/text_field_keeps_color-01.txt"))?
+    scene.inject_touches("200 235 b\n200 235 e")?
+    scene.next_frame?
+    expect(scene.root.chosen.is_selected)
+    expect(scene.root.chosen.background.bytes.packed == edit.light.bytes.packed)
+    expect(scene.root.plain.background.bytes.packed == own.light.bytes.packed)
+    scene.check_pixels(embed_text("probes/text_field_keeps_color-02.txt"))?
+    scene.inject_touches("300 450 b\n300 450 e")?
+    expect(not scene.root.chosen.is_selected)
+    expect(scene.root.chosen.background.bytes.packed == own.light.bytes.packed)
+}
+
+ReplaceableField: ui.View {
+    title: ui.Label
+    children: [ui.TextField] = []
+}
+
+ReplaceableField {
+    add_field -> Result {
+        field = ui.create<ui.TextField>()?
+        field.label.size = 24
+        field.place.frame(20, 90, 560, 50)
+        children.append(field)
+        Ok
+    }
+}
+
+test text_field_dropped_while_edited {
+    scene = ui.new_test<ReplaceableField>("text_field_dropped_while_edited", 600, 600, 1)?
+    field_title(scene.root.title, "a field removed while it is edited", 60)
+    scene.root.add_field?
+    scene.inject_touches("300 115 b\n300 115 e")?
+    expect(scene.root.children[0].is_selected)
+    ui.remove_subview(scene.root, 0)?
+    scene.root.add_field?
+    scene.inject_touches("300 115 b\n300 115 e")?
+    expect(scene.root.children[0].is_selected)
+    scene.type_text("ok")
+    expect(scene.root.children[0].text == "ok" and scene.root.children[0].is_selected)
+    scene.inject_touches("300 400 b\n300 400 e")?
+    expect(not scene.root.children[0].is_selected)
+}
+
+test text_field {
+    scene = ui.new_test<FieldPair>("text_field", 640, 800, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 128
+    scene.root.field.place.center(600, 200, 0)
+    scene.root.other.place.frame(220, 210, 200, 50)
+    scene.root.field.label.size = 32
+    scene.root.other.label.size = 32
+    scene.root.field.label.style.alignment = ui.TextAlignment.Center
+    scene.root.other.label.style.alignment = ui.TextAlignment.Center
+    scene.inject_touches("389 576 b\n389 576 e\n399 292 b\n399 292 e\n427 147 b\n427 147 e\n391 237 b\n391 235 e")?
+    scene.type_text("HELLOY")
+    scene.inject_touches("452 442 b")?
+    scene.type_text("text")
+    scene.inject_touches("10 10 b")?
+    scene.check_pixels(embed_text("probes/text_field-01.txt"))?
+    scene.root.field.label.size = 140
+    scene.root.field.clear()
+    scene.inject_touches("452 442 b")?
+    scene.type_text("ŽĖЎФЪ")
+    scene.check_pixels(embed_text("probes/text_field-02.txt"))?
+}
+
+test multiline_field_grows {
+    scene = ui.new_test<EditingExample>("multiline_field_grows", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.probe_count = 96
+    scene.root.title.set_text("a text area that its owner makes higher")
+    scene.root.state.place.frame(20, 340, 560, 80)
+    scene.root.state.style.multiline = true
+    scene.root.field.label.style.multiline = true
+    scene.root.field.place.height = 44
+    scene.inject_touches("300 112 b\n300 112 e")?
+    expect(scene.root.field.is_selected)
+    lines = ["one" "two" "three" "four" "five" "six"]
+    for i = 0..lines.count {
+        if i > 0 {
+            scene.inject_key("Enter");
+        }
+        scene.type_text(lines[i])
+    }
+    expect(scene.root.field.text == lines.join("\n"))
+    scene.root.state.set_text("room for 1 line: the field shows its last line, six")
+    scene.check_pixels(embed_text("probes/multiline_field_grows-01.txt"))?
+    expect(scene.root.field.scroll_y < -100)
+    scene.root.field.place.height = 130
+    scene.root.state.set_text("room for 4 lines: the last lines show, six at the bottom edge")
+    scene.check_pixels(embed_text("probes/multiline_field_grows-02.txt"))?
+    expect(abs(scene.root.field.label.bounds.bottom - 130) < 0.5)
+    expect(scene.root.field.cursor_line.bounds.top >= 0 and scene.root.field.cursor_line.bounds.bottom <= 130.5)
+    scene.root.field.place.height = 230
+    scene.root.state.set_text("room for all 6 lines: one is at the top, nothing is scrolled")
+    scene.check_pixels(embed_text("probes/multiline_field_grows-03.txt"))?
+    expect(abs(scene.root.field.scroll_y) < 0.5)
+    scene.inject_touches("300 540 b\n300 540 e")?
+    expect(not scene.root.field.is_selected)
+}
+
+SubmitFields: ui.View {
+    name_title: ui.Label
+    name: ui.TextField
+    password_title: ui.Label
+    password: ui.TextField
+    notes_title: ui.Label
+    notes: ui.TextField
+    log: ui.Label
+    results: Channel<Text> = Channel.new
+    submits: [Text] = []
+}
+
+SubmitFields {
+    setup {
+        field_title(name_title, "single line field, Enter submits", 20)
+        field_title(password_title, "secure field, submits bullets", 120)
+        field_title(notes_title, "multiline field, Enter is a new line", 220)
+        name.place.frame(20, 50, 560, 44)
+        name.label.style.alignment = ui.TextAlignment.Center
+        password.place.frame(20, 150, 560, 44)
+        password.label.style.alignment = ui.TextAlignment.Center
+        password.secure = true
+        notes.place.frame(20, 250, 560, 110)
+        notes.label.style.alignment = ui.TextAlignment.Center
+        notes.label.style.multiline = true
+        field_title(log, "", 390)
+        log.style.multiline = true
+        log.place.height = 180
+        names = results.clone()
+        passwords = results.clone()
+        messages = results.clone()
+        name.on_submit(names.send(a.clone()))
+        password.on_submit(passwords.send(a.clone()))
+        notes.on_submit(messages.send(a.clone()))
+        update()
+    }
+
+    update {
+        results.try_receive {
+            Some(value) { submits.append(value) }
+            None {}
+        }
+        joined = submits.join(", ")
+        log.set_text("submitted {submits.count} times: {joined}")
+    }
+}
+
+test text_field_submit {
+    scene = ui.new_test<SubmitFields>("text_field_submit", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    ui.select_view(scene.root, "name")
+    scene.type_text("Ann")
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.submits.is_empty)
+    scene.check_pixels(embed_text("probes/text_field_submit-01.txt"))?
+    ui.select_view(scene.root, "name")
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(scene.root.submits.count == 1 and scene.root.submits[0] == "Ann")
+    expect(not scene.root.name.is_selected)
+    scene.check_pixels(embed_text("probes/text_field_submit-02.txt"))?
+    ui.select_view(scene.root, "password")
+    scene.type_text("key")
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(scene.root.submits.count == 2 and scene.root.submits[1] == "•••")
+    expect(scene.root.password.text == "key")
+    scene.check_pixels(embed_text("probes/text_field_submit-03.txt"))?
+    ui.select_view(scene.root, "notes")
+    scene.type_text("one")
+    scene.inject_key("Enter")
+    scene.type_text("two")
+    scene.next_frame?
+    expect(scene.root.submits.count == 2)
+    expect(scene.root.notes.text == "one\ntwo")
+    scene.check_pixels(embed_text("probes/text_field_submit-04.txt"))?
+}
+
+ChatFields: ui.View {
+    chat_title: ui.Label
+    chat: ui.TextField
+    log: ui.Label
+    plain_title: ui.Label
+    plain: ui.TextField
+    sent: [Text] = []
+    messages: Channel<Text> = Channel.new
+}
+
+ChatFields {
+    setup {
+        field_title(chat_title, "chat box, Enter sends, Shift and Enter is a new line", 20)
+        chat.label.style.multiline = true
+        chat.submit_on_enter = true
+        chat.label.size = 24
+        chat.placeholder = "message"
+        chat.place.frame(20, 50, 560, 110)
+        field_title(log, "sent 0 messages", 170)
+        log.style.multiline = true
+        log.place.height = 120
+        field_title(plain_title, "plain text area, Enter is a new line", 310)
+        plain.label.style.multiline = true
+        plain.label.size = 24
+        plain.placeholder = "notes"
+        plain.place.frame(20, 340, 560, 110)
+        first = messages.clone()
+        second = messages.clone()
+        chat.on_submit(first.send(a.clone()))
+        plain.on_submit(second.send(a.clone()))
+    }
+
+    update {
+        messages.try_receive {
+            Some(value) {
+                sent.append(value)
+                chat.clear()
+                lines = ["sent {sent.count} messages"]
+                for i = 0..sent.count {
+                    line = sent[i].split("\n").join(" / ")
+                    lines.append("{i + 1}: {line}")
+                }
+                log.set_text(lines.join("\n"))
+            }
+            None {}
+        }
+    }
+}
+
+test multiline_submit {
+    scene = ui.new_test<ChatFields>("multiline_submit", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.inject_touches("200 100 b\n200 100 e")?
+    scene.type_text("hi")
+    scene.root.modifiers.shift = true
+    scene.inject_key("Enter")
+    scene.root.modifiers.shift = false
+    scene.type_text("there")
+    scene.next_frame?
+    scene.capture?
+    expect(scene.root.chat.text == "hi\nthere" and scene.root.sent.is_empty)
+    scene.inject_key("Enter")
+    scene.next_frame?
+    scene.capture?
+    expect(scene.root.sent.count == 1 and scene.root.sent[0] == "hi\nthere")
+    expect(scene.root.chat.is_selected and scene.root.chat.text.is_empty)
+    scene.type_text("next")
+    scene.inject_key("Enter")
+    scene.next_frame?
+    scene.capture?
+    expect(scene.root.sent.count == 2 and scene.root.sent[1] == "next")
+    scene.inject_touches("200 390 b\n200 390 e")?
+    scene.type_text("a")
+    scene.inject_key("Enter")
+    scene.type_text("b")
+    scene.next_frame?
+    scene.capture?
+    expect(scene.root.plain.text == "a\nb" and scene.root.sent.count == 2)
+}

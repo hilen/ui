@@ -1,0 +1,121 @@
+import std.math
+import std.text
+
+CodeInlay {
+    line: I64
+    byte: I64
+    value: Text
+    leads: Bool = false
+}
+
+CodeEditor {
+    set_inlays(index: I64, items: [CodeInlay]) {
+        if index < 0 or index >= line_count { return }
+        kept: [CodeInlay] = []
+        for item in inlays {
+            if item.line != index { kept.append(item.clone()) }
+        }
+        code = line(index)
+        for item in items {
+            if item.value.is_empty { continue }
+            kept.append(CodeInlay {
+                line: index byte: text_boundary(code, item.byte)
+                value: item.value.clone() leads: item.leads
+            })
+        }
+        inlays = kept.sorted_by(a.line < b.line or (a.line == b.line and (a.byte < b.byte or (a.byte == b.byte and a.leads and not b.leads))))
+        measured_version = -1
+    }
+
+    clear_inlays {
+        inlays = []
+        measured_version = -1
+    }
+
+    follow_inlays(index: I64, before: Text, delta: I64) {
+        after = line(index)
+        prefix: I64 = 0
+        while prefix < before.size and prefix < after.size and before.byte(prefix) == after.byte(prefix) { prefix++ }
+        prefix = text_boundary(before, prefix)
+        old_end = before.size
+        new_end = after.size
+        while old_end > prefix and new_end > prefix and before.byte(old_end - 1) == after.byte(new_end - 1) {
+            old_end = old_end - 1
+            new_end = new_end - 1
+        }
+        kept: [CodeInlay] = []
+        for item in inlays {
+            entry = item.clone()
+            if entry.line >= index {
+                if entry.line > index + max(0, -delta) {
+                    entry.line += delta
+                } else if delta != 0 {
+                    continue
+                } else if entry.byte > prefix or (entry.byte == prefix and not entry.leads and old_end == prefix) {
+                    if entry.byte < old_end { continue }
+                    entry.byte += new_end - old_end
+                }
+            }
+            kept.append(entry)
+        }
+        inlays = kept
+    }
+
+    shown_line(index: I64) -> Text {
+        code = line(index)
+        out = ""
+        done: I64 = 0
+        for item in inlays {
+            if item.line != index { continue }
+            at = text_boundary(code, item.byte)
+            if at > done { out += code.part(done, at - 1) }
+            out += item.value
+            done = at
+        }
+        if done < code.size { out += code.part(done, code.size - 1) }
+        out
+    }
+
+    shown_byte(index: I64, byte: I64, edge: I64) -> I64 {
+        shown = byte
+        for item in inlays {
+            if item.line == index and (item.byte < byte or (item.byte == byte and (edge > 0 or (edge == 0 and item.leads)))) {
+                shown += item.value.size
+            }
+        }
+        shown
+    }
+
+    original_byte(index: I64, shown: I64, hit: Bool) -> I64 {
+        added: I64 = 0
+        for item in inlays {
+            if item.line != index { continue }
+            if shown <= item.byte + added { break }
+            if shown < item.byte + added + item.value.size {
+                if hit { return -1 }
+                return item.byte
+            }
+            added += item.value.size
+        }
+        shown - added
+    }
+
+    shown_colors(index: I64, spans: [TextColor], ground: Bool) -> [TextColor] {
+        if inlays.is_empty { return spans }
+        out: [TextColor] = []
+        for span in spans {
+            first_byte = shown_byte(index, span.start, 1)
+            last_byte = shown_byte(index, span.end, -1)
+            out.append(TextColor { start: first_byte end: max(first_byte, last_byte) light: span.light dark: span.dark })
+        }
+        tint = if ground { palette[12] } else { palette[11] }
+        added: I64 = 0
+        for item in inlays {
+            if item.line != index { continue }
+            from = item.byte + added
+            added += item.value.size
+            out.append(TextColor { start: from end: item.byte + added light: tint.light.bytes dark: tint.dark.bytes })
+        }
+        out
+    }
+}

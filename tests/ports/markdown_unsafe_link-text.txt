@@ -1,0 +1,5 @@
+[safe link](https://example.com/safe)
+
+[script link stays text](javascript:alert(document.domain))
+
+javascript://x%0Aalert(1) stays text

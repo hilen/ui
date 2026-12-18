@@ -1,0 +1,86 @@
+import C "hilen_ui" <hilen_ui.h> {
+    hl_canvas_jpeg(canvas: CanvasHandle) -> PngHandle?
+}
+
+PhotoFormat {
+    Jpeg
+}
+
+Photo {
+    format: PhotoFormat
+    width: I32
+    height: I32
+    bytes: [U8]
+}
+
+CameraFrame {
+    number: I64 = 0
+    image: Image? = None
+}
+
+Camera {
+    latest: Weak<CameraFrame>
+}
+
+Camera {
+    publish(bytes: [U8], width: I32, height: I32) -> Result {
+        if not latest.alive { return Err("camera disconnected") }
+        latest.image = Some(raw_image(bytes, width, height)?)
+        latest.number++
+        Ok
+    }
+
+    take_photo(format: PhotoFormat) -> Result<Photo> {
+        if not latest.alive { return Err("camera disconnected") }
+        latest.image {
+            Some(frame) {
+                w = frame.width
+                h = frame.height
+                canvas = new_canvas(w, h, F64(w), F64(h))?
+                draw_image(canvas, frame, F64(w), F64(h), ImageMode.Fill, false, false)
+                hl_canvas_jpeg(canvas.handle) {
+                    Some(data) {
+                        bytes: [U8] = []
+                        for i = 0..hl_png_size(data) { bytes.append(hl_png_byte(data, i)) }
+                        hl_png_drop(data)
+                        return Ok(Photo { format: format width: w height: h bytes: bytes })
+                    }
+                    None { return Err("cannot encode camera frame") }
+                }
+            }
+            None { return Err("no camera frame") }
+        }
+        Err("no camera frame")
+    }
+}
+
+CameraView: View {
+    camera: Camera? = None
+    shown_frame: I64 = 0
+}
+
+CameraView {
+    set_camera(source: Camera?) {
+        camera = source
+        shown_frame = 0
+        picture = None
+        image_mode = ImageMode.AspectFit
+    }
+
+    wants_frames -> Bool = camera {
+        Some(device) device.latest.alive and device.latest.number != shown_frame
+        None false
+    }
+
+    update {
+        camera {
+            Some(device) {
+                if device.latest.alive and shown_frame != device.latest.number {
+                    picture = device.latest.image.clone()
+                    shown_frame = device.latest.number
+                }
+            }
+            None {}
+        }
+    }
+}

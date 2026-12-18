@@ -1,0 +1,83 @@
+OpenedLink {
+    url: Text
+}
+
+OpenedLink {
+    path -> Text {
+        address = url.split("?")[0].split("#")[0].clone()
+        parts = address.split(":")
+        rest = address.clone()
+        if parts.count > 1 {
+            scheme = parts[0].lowercase
+            parts.remove(0)
+            rest = parts.join(":")
+            if (scheme == "http" or scheme == "https") and rest.starts_with("//") {
+                segments = rest.split("/")
+                if segments.count <= 3 {
+                    return ""
+                }
+                for i = 0..3 {
+                    segments.remove(0)
+                }
+                rest = segments.join("/")
+            }
+        }
+        segments = rest.split("/")
+        while not segments.is_empty and segments[0].is_empty {
+            segments.remove(0)
+        }
+        while not segments.is_empty and segments[segments.count - 1].is_empty {
+            segments.remove(segments.count - 1)
+        }
+        segments.join("/")
+    }
+}
+
+deliver_link(view: T, link: OpenedLink) -> Bool {
+    received = false
+    T.type {
+        Struct(info) {
+            info.method("opened_link") {
+                Some(callback) {
+                    callback.call(view, link)
+                    received = true
+                }
+                None {}
+            }
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                if deliver_link(field.get(view), link) {
+                                    received = true
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            if deliver_link(field.get(view)[i], link) {
+                                                received = true
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    received
+}

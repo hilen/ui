@@ -1,0 +1,155 @@
+import std.time
+
+DateExample: ui.View {
+    status: ui.Label
+    below: ui.Container
+    caption: ui.Label
+    first_name: ui.Label
+    second_name: ui.Label
+    clock_field: ui.TextField
+    empty: ui.DateField
+    date: ui.DateField
+}
+
+DateExample {
+    prepare(text: Text) -> Result {
+        set_theme_fill(ui.theme_pair("#f7f7fa", "#1c1c1e")?)
+        field_title(status, text, 10)
+        status.place.frame(10, 10, 580, 30)
+        status.set_theme_ink(ui.theme_pair("#1c1c1e", "#f2f2f4")?)
+        empty.hidden = true
+        clock_field.hidden = true
+        Ok
+    }
+}
+
+test date_field_float_test {
+    scene = ui.new_test<DateExample>("date_field_float_test", 600, 600, 1)?
+    scene.root.prepare("calendar open over the green box")?
+    scene.root.date.place.frame(20, 60, 200, 36)
+    scene.root.date.set_date(time(2026, 11, 18, 12, 0, 0))
+    green = ui.theme_pair("#2f9e44", "#2b8a3e")?
+    scene.root.below.set_theme_fill(green)
+    scene.root.below.radius = 8
+    scene.root.below.place.frame(20, 110, 420, 120)
+    scene.root.caption = stack_label("view below the field", 16, ui.rgb(255, 255, 255), 260, 120, 170, 24)
+    scene.root.caption.set_theme_fill(green)
+    scene.root.date.set_open(true)
+    scene.next_frame?
+    expect(not scene.root.date.calendar.hidden)
+    expect(scene.root.date.bounds.height == 36)
+    expect(scene.root.date.calendar.days[17].bounds.width >= 42)
+    scene.check_pixels(embed_text("probes/date_field_float_test-01.txt"))?
+    scene.inject_touches("520 520 b\n520 520 e")?
+    expect(scene.root.date.calendar.hidden)
+    scene.root.status.set_text("closed by a press outside")
+    scene.check_pixels(embed_text("probes/date_field_float_test-02.txt"))?
+}
+
+test date_field_style_test {
+    style = ui.DateStyle {
+        fill: ui.theme_pair("#fff4e6", "#2b1d0e")?
+        edge: ui.theme_pair("#f08c00", "#ffa94d")?
+        invalid: ui.theme_pair("#e03131", "#ff6b6b")?
+        ink: ui.theme_pair("#5c2b00", "#ffe8cc")?
+        faint: ui.theme_pair("#b08850", "#9c7a4e")?
+        button: ui.theme_pair("#5c2b00", "#ffe8cc")?
+        hover: ui.theme_pair("#ffe8cc", "#3d2914")?
+        picked: ui.theme_pair("#f08c00", "#ffa94d")?
+        picked_ink: ui.theme_pair("#ffffff", "#2b1d0e")?
+    }
+    scene = ui.styled_test<DateExample>("date_field_style_test", 600, 600, 1, ui.Styles { dates: Some(style) })?
+    scene.root.prepare("date and time fields with the style of the app")?
+    scene.root.set_theme_fill(ui.theme_pair("#faf7f2", "#16120d")?)
+    scene.root.status.set_theme_ink(ui.theme_pair("#3b2a14", "#f2e6d6")?)
+    scene.root.date.place.frame(20, 60, 300, 36)
+    scene.root.date.set_date(time(2026, 11, 18, 12, 0, 0))
+    scene.root.clock_field.hidden = false
+    ui.date_box(scene.root.clock_field, style, "HH:MM")
+    scene.root.clock_field.place.frame(340, 60, 100, 36)
+    scene.root.clock_field.set_text("09:30")
+    scene.root.date.set_open(true)
+    scene.check_pixels(embed_text("probes/date_field_style_test-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/date_field_style_test-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+tap_calendar_day(scene: T, day: I64) -> Result {
+    scene.next_frame?
+    anchor = scene.root.date.bounds
+    calendar = scene.root.date.calendar.bounds
+    cell = scene.root.date.calendar.days[day - 1].bounds
+    x = anchor.left + calendar.left + cell.center_x
+    y = anchor.top + calendar.top + cell.center_y
+    expect(scene.send_tap(x, y)?)
+    scene.next_frame
+}
+
+test date_field_format_test {
+    scene = ui.new_test<DateExample>("date_field_format_test", 600, 600, 1)?
+    scene.root.prepare("at rest: Nov 9 and an empty field")?
+    scene.root.date.place.frame(20, 80, 320, 36)
+    scene.root.date.format = "%b %-d"
+    scene.root.date.set_date(time(2026, 11, 9, 12, 0, 0))
+    scene.root.empty.hidden = false
+    scene.root.empty.place.frame(20, 150, 320, 36)
+    scene.root.empty.format = "%b %-d"
+    ink = ui.theme_pair("#5f6475", "#9aa3bd")?
+    tool_caption(scene.root.first_name, "field with a date", 80, ink)
+    tool_caption(scene.root.second_name, "field with no date", 150, ink)
+    scene.root.first_name.size = 16
+    scene.root.second_name.size = 16
+    scene.root.first_name.place.frame(350, 80, 230, 36)
+    scene.root.second_name.place.frame(350, 150, 230, 36)
+    expect(scene.root.date.field.text == "Nov 9")
+    scene.check_pixels(embed_text("probes/date_field_format_test-01.txt"))?
+    scene.inject_touches("120 98 b\n120 98 e")?
+    scene.next_frame?
+    expect(scene.root.date.field.text == "2026-11-09")
+    scene.root.status.set_text("pressed into the first field: 2026-11-09")
+    scene.capture?
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(scene.root.date.field.text == "Nov 9")
+    expect(scene.root.date.changes.try_receive.value_or("").is_empty)
+    scene.root.status.set_text("Enter: Nov 9 again, no change")
+    scene.capture?
+    scene.inject_touches("120 168 b\n120 168 e")?
+    scene.next_frame?
+    scene.type_text("2026-12-01")
+    scene.inject_key("Enter")
+    scene.next_frame?
+    expect(scene.root.empty.field.text == "Dec 1" and scene.root.empty.value == "2026-12-01")
+    expect(scene.root.empty.changes.try_receive.value_or("") == "2026-12-01")
+    expect(scene.root.empty.changes.try_receive.value_or("").is_empty)
+    scene.root.status.set_text("typed 2026-12-01 into the second: Dec 1")
+    scene.capture?
+    scene.root.date.set_open(true)
+    tap_calendar_day(scene, 20)?
+    expect(scene.root.date.field.text == "Nov 20")
+    expect(scene.root.date.changes.try_receive.value_or("") == "2026-11-20")
+    expect(scene.root.date.changes.try_receive.value_or("").is_empty)
+    scene.root.status.set_text("picked the 20th in the first: Nov 20")
+    scene.check_pixels(embed_text("probes/date_field_format_test-02.txt"))?
+}
+
+test date_field_range_and_position {
+    scene = ui.new_test<DateExample>("date_field_range_and_position", 600, 600, 1)?
+    scene.root.prepare("calendar above the field, November 10 through 20")?
+    scene.root.date.place.frame(20, 540, 300, 36)
+    scene.root.date.set_date(time(2026, 11, 25, 12, 0, 0))
+    scene.root.date.set_range(time(2026, 11, 20, 12, 0, 0), time(2026, 11, 10, 12, 0, 0))
+    expect(scene.root.date.value == "2026-11-20")
+    scene.root.date.set_date(time(2026, 11, 1, 12, 0, 0))
+    expect(scene.root.date.value == "2026-11-10")
+    scene.root.date.set_open(true)
+    scene.next_frame?
+    expect(scene.root.date.calendar.bounds.bottom == -4)
+    expect(not scene.root.date.calendar.days[8].enabled and not scene.root.date.calendar.days[20].enabled)
+    expect(scene.root.date.calendar.days[9].enabled and scene.root.date.calendar.days[19].enabled)
+    expect(scene.root.date.changes.try_receive.value_or("").is_empty)
+    scene.capture?
+    tap_calendar_day(scene, 20)?
+    expect(scene.root.date.changes.try_receive.value_or("") == "2026-11-20")
+}

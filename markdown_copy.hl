@@ -1,0 +1,81 @@
+import std.math
+import std.thread
+import std.text
+
+CopyTarget {
+    text: Text
+    box: Frame
+}
+
+MarkdownView {
+    add_copy(value: Text, frame: Frame) {
+        copy_icon {
+            Some(icon) {
+                button = ImageView {}
+                button.set_icon(icon.clone(), link)
+                button.place.frame(frame.left, frame.top, frame.width, frame.height)
+                copy_images.append(button)
+                copy_targets.append(CopyTarget { text: value box: frame })
+            }
+            None {}
+        }
+    }
+
+    place_copies(label: Label, block: MarkdownBlock, left: F64, top: F64, w: F64) {
+        pitch = label.style.pitch(label.title, w, label.size)
+        origin = left + label.style.inset
+        for span in block.spans {
+            if span.flags < 0 and span.end < label.title.size and label.title.part(span.end, label.title.size - 1).starts_with(" ") {
+                start = label.line_metric(w, 13, span.end)
+                finish = label.line_metric(w, 13, span.end + 3)
+                width = if finish > start { finish - start } else { label.size }
+                size = round(min(width, pitch) * 0.8)
+                x = origin + start + (width - size) / 2
+                y = top + label.baseline_at(w, span.end) - label.line_metric(w, 10, 0) + (pitch - size) / 2
+                add_copy(span.url.clone(), rect(x, y, size, size))
+            } else if span.flags >= 0 and span.flags < 32 and span.flags % 4 == 1 {
+                for line = 0..label.style.line_count(label.title, w, label.size) {
+                    start = max(span.start, I64(label.line_metric(w, 7, line)))
+                    end = min(span.end, I64(label.line_metric(w, 8, line)))
+                    if start >= end { continue }
+                    x = label.line_metric(w, 13, start)
+                    right = if end == I64(label.line_metric(w, 8, line)) {
+                        label.line_metric(w, 6, line)
+                    } else {
+                        label.line_metric(w, 13, end)
+                    }
+                    frame = rect(origin + x, top + label.line_metric(w, 11, line), right - x, label.line_metric(w, 12, line))
+                    copy_targets.append(CopyTarget { text: block.text.part(span.start, span.end - 1).clone() box: frame })
+                }
+            }
+        }
+    }
+
+    copy_piece(value: Text, over: Frame) {
+        copy_text(value.clone())
+        copied.send(value)
+        toast.set_text("Copied")
+        toast.size = 13
+        toast.style = Typography {}
+        toast.set_theme_fill(ThemeColor { light: color(0.2, 0.2, 0.22) dark: color(0.85, 0.85, 0.87) })
+        toast.set_theme_ink(ThemeColor { light: color(1, 1, 1) dark: color(0, 0, 0) })
+        toast.radius = 4
+        toast.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        w = ceil(toast.content_size.width + 16)
+        x = max(0.0, min(bounds.width - w, over.center_x - w / 2))
+        y = if bounds.top + over.top >= 30 { over.top - 30 } else { over.bottom + 6 }
+        clips = false
+        toast.place.frame(round(x), round(y), w, 24)
+        toast.hidden = false
+        toast_until = frame_seconds + 1.5
+    }
+
+    wants_frames = not toast.hidden
+
+    update {
+        if not toast.hidden and frame_seconds >= toast_until {
+            toast.hidden = true
+            clips = true
+        }
+    }
+}

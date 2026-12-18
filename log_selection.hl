@@ -1,0 +1,192 @@
+import std.math
+
+LogPosition {
+    index: I64 = -1
+    byte: I64 = 0
+}
+
+LogPosition {
+    before(other: LogPosition) = index < other.index or (index == other.index and byte < other.byte)
+
+    drop_lines(count: I64) {
+        if index < count {
+            byte = 0
+            index = 0
+        } else {
+            index = index - count
+        }
+    }
+}
+
+log_range(label: Label, first: I64, last: I64) {
+    label.is_selected = first < last
+    label.identity.range.enabled = true
+    label.identity.range.anchor = max(0, min(label.title.size, first))
+    label.identity.range.caret = max(0, min(label.title.size, last))
+}
+
+LogView {
+    clear_selection {
+        anchor = LogPosition {}
+        caret = LogPosition {}
+    }
+
+    selection_changed(active: Bool) {
+        if not active {
+            clear_selection()
+        }
+    }
+
+    select_all {
+        if counts.is_empty {
+            return
+        }
+        anchor = LogPosition { index: 0 }
+        last = counts.count - 1
+        caret = LogPosition { index: last byte: plain_row(last).size }
+    }
+
+    plain_row(index: I64) -> Text {
+        row = get_line(index)
+        text = ansi_plain(row.text)
+        if row.prefix.is_empty {
+            return text
+        }
+        ansi_plain(row.prefix) + " " + text
+    }
+
+    selection_start = if anchor.before(caret) {
+        anchor
+    } else {
+        caret
+    }
+    selection_end = if anchor.before(caret) {
+        caret
+    } else {
+        anchor
+    }
+
+    selected_text -> Text {
+        start = selection_start
+        end = selection_end
+        if start.index < 0 or not start.before(end) {
+            return ""
+        }
+        parts: [Text] = []
+        for i = start.index..end.index + 1 {
+            line = plain_row(i)
+            first = if i == start.index {
+                start.byte
+            } else {
+                0
+            }
+            last = if i == end.index {
+                end.byte
+            } else {
+                line.size
+            }
+            if last > first {
+                parts.append(line.part(first, last - 1).clone())
+            } else {
+                parts.append("")
+            }
+        }
+        parts.join("\n")
+    }
+
+    text_at(point: Point) -> LogPosition {
+        if indices.is_empty {
+            return LogPosition {}
+        }
+        row = line_at(point.y - offset)
+        slot = min(indices.count - 1, max(0, row - indices[0]))
+        y = point.y - labels[slot].bounds.top
+        lead: I64 = 0
+        if not prefixes[slot].hidden {
+            if point.x < text_left {
+                byte = prefixes[slot].byte_at(Point { x: point.x - padding y: y })
+                return LogPosition { index: row byte: byte }
+            }
+            lead = prefixes[slot].title.size + 1
+        }
+        byte = labels[slot].byte_at(Point { x: point.x - text_left y: y })
+        LogPosition { index: row byte: lead + byte }
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Began {
+            anchor = text_at(point)
+            caret = anchor
+        } else if action == PointerAction.Moved {
+            caret = text_at(point)
+        }
+    }
+
+    show_selection(slot: I64) {
+        index = indices[slot]
+        start = selection_start
+        end = selection_end
+        if index < start.index or index > end.index or not start.before(end) {
+            prefixes[slot].is_selected = false
+            labels[slot].is_selected = false
+            return
+        }
+        lead = if prefixes[slot].hidden {
+            0
+        } else {
+            prefixes[slot].title.size + 1
+        }
+        first = if index == start.index {
+            start.byte
+        } else {
+            0
+        }
+        last = if index == end.index {
+            end.byte
+        } else {
+            lead + labels[slot].title.size
+        }
+        prefixes[slot].identity.range.continues = last >= lead
+        labels[slot].identity.range.continues = index < end.index
+        log_range(prefixes[slot], first, min(lead, last))
+        log_range(labels[slot], first - lead, last - lead)
+    }
+
+    lines_removed(count: I64) {
+        if count <= 0 or count > counts.count {
+            return
+        }
+        if anchor.index >= 0 {
+            anchor.drop_lines(count)
+            caret.drop_lines(count)
+        }
+        if source.is_empty {
+            remaining: [LogLine] = []
+            for i = count..lines.count { remaining.append(lines[i].clone()) }
+            lines = remaining
+        }
+        if count == counts.count {
+            reload(0)
+            return
+        }
+        shift = tops[count] - padding
+        next_counts: [I64] = []
+        next_heights: [F64] = []
+        next_exact: [Bool] = []
+        next_tops: [F64] = []
+        for i = count..counts.count {
+            next_counts.append(counts[i])
+            next_heights.append(heights[i])
+            next_exact.append(measured_rows[i])
+            next_tops.append(tops[i] - shift)
+        }
+        counts = next_counts
+        heights = next_heights
+        measured_rows = next_exact
+        tops = next_tops
+        for i = 0..indices.count { indices[i] = indices[i] - count }
+        extent = extent - shift
+        offset += shift
+        align_end()
+    }
+}

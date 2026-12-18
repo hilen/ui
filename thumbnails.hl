@@ -1,0 +1,82 @@
+import std.math
+import std.thread
+
+FrameTime {
+    index: I64
+    seconds: F64
+}
+
+Thumbnail {
+    path: Text
+    stamp: FrameTime
+    width: I32
+    height: I32
+    image: Image
+}
+
+ThumbnailCache {
+    frames: [Thumbnail] = []
+}
+
+ThumbnailCache {
+    get(path: Text, clip: VideoClip, stamp: FrameTime, w: I32, h: I32) -> Result<Thumbnail> {
+        index = max(0, min(clip.count - 1, I64(round(stamp.seconds * clip.frame_rate))))
+        seconds = F64(index) / clip.frame_rate
+        for item in frames {
+            if item.path == path and item.stamp.seconds == seconds and item.width == w and item.height == h {
+                reused = item.clone()
+                reused.stamp.index = stamp.index
+                return Ok(reused)
+            }
+        }
+        image = clip.frame(index, w, h)?
+        made = Thumbnail { path: path stamp: FrameTime { index: stamp.index seconds: seconds } width: w height: h image: image }
+        frames.append(made.clone())
+        Ok(made)
+    }
+}
+
+ThumbnailLoad {
+    path: Text
+    times: [FrameTime]
+    width: I32
+    height: I32
+    worker: Thread<Result<VideoClip>>
+    clip: VideoClip? = None
+    pictures: [Thumbnail] = []
+    cancelled: Bool = false
+    finished: Bool = false
+    failure: Text = ""
+}
+
+load_thumbnails(path: Text, times: [F64], w: I32, h: I32) -> ThumbnailLoad {
+    order: [FrameTime] = []
+    for i = 0..times.count { order.append(FrameTime { index: i seconds: times[i] }) }
+    job = Thread.spawn(path.clone(), open_video)
+    ThumbnailLoad { path: path times: order.sorted_by(a.seconds < b.seconds) width: w height: h worker: job }
+}
+
+ThumbnailLoad {
+    cancel { cancelled = true }
+    ready = finished or not failure.is_empty
+
+    poll(cache: ThumbnailCache) {
+        if cancelled or ready or not worker.finished { return }
+        worker.join {
+            Ok(source) {
+                clip = Some(source.clone())
+                for stamp in times {
+                    cache.get(path.clone(), source, stamp, width, height) {
+                        Ok(item) { pictures.append(item) }
+                        Err(message) {
+                            failure = message
+                            return
+                        }
+                    }
+                }
+                finished = true
+            }
+            Err(message) { failure = message }
+        }
+    }
+}

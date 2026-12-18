@@ -22,6 +22,7 @@ BorderCase {
 
 border_label(panel: BorderRow, title: Text, ink: ui.Rgb, size: F64, frame: ui.Frame) -> Result {
     label = ui.create<ui.Label>()?
+    label.style.alignment = ui.TextAlignment.Center
     label.set_text(title)
     label.set_text_color(ink)
     label.size = size

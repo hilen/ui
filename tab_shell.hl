@@ -1,0 +1,86 @@
+import std.math
+import std.thread
+
+TabBar: View {
+    line: Container
+    labels: [Label] = []
+    icons: [ImageView] = []
+    picked: I64 = -1
+    normal: ThemeColor = fixed_color(Color {})
+    selected: ThemeColor = fixed_color(Color {})
+}
+
+TabBar {
+    configure -> Result {
+        touch_enabled = true
+        set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
+        line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
+        normal = fixed_color(hex("#8e8e93")?)
+        selected = theme_pair("#007aff", "#0a84ff")?
+        Ok
+    }
+
+    add_tab(title: Text, image: Image) {
+        label = Label { style: Typography {} size: 10 }
+        label.set_text(title)
+        labels.append(label)
+        icon = ImageView {}
+        icon.set_icon(image, normal)
+        icons.append(icon)
+    }
+
+    arrange {
+        line.bounds = rect(0, 0, bounds.width, 1)
+        if labels.is_empty {
+            return
+        }
+        w = bounds.width / F64(labels.count)
+        for i = 0..labels.count {
+            x = w * F64(i)
+            ink = if i == picked {
+                selected
+            } else {
+                normal
+            }
+            labels[i].bounds = rect(x, 33, w, 12)
+            labels[i].set_theme_ink(ink)
+            icons[i].bounds = rect(x + (w - 25) / 2, 6, 25, 25)
+            icons[i].theme_icon = Some(ink)
+        }
+    }
+}
+
+TabShell: View {
+    navigation: NavigationView
+    bar: TabBar
+    build: [I64 -> NavigationPage] = []
+    changed: Channel<I64> = Channel.new
+    bottom_inset: F64 = 0
+}
+
+TabShell {
+    selected = bar.picked
+
+    select(index: I64) {
+        if index < 0 or index >= bar.labels.count or build.is_empty {
+            return
+        }
+        make = build[0].clone()
+        bar.picked = index
+        navigation = NavigationView {}
+        navigation.push(make(index))
+        changed.send(index);
+    }
+
+    bar_tapped {
+        if bar.bounds.width > 0 and pointer_position.y < 49 {
+            select(I64(floor(pointer_position.x * F64(bar.labels.count) / bar.bounds.width)))
+        }
+    }
+
+    arrange {
+        height = max(0.0, bounds.height - 49 - bottom_inset)
+        navigation.bounds = rect(0, 0, bounds.width, height)
+        bar.bounds = rect(0, height, bounds.width, 49 + bottom_inset)
+    }
+}

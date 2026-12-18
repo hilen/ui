@@ -1,0 +1,96 @@
+import std.math
+import std.thread
+
+TrayClick {
+    icon: Frame? = None
+    point: Point
+}
+
+TrayIcon {
+    title: Text
+    glyph: Image
+    clicks: Channel<TrayClick> = Channel.new
+}
+
+tray_glyph(data: [U8]) -> Result<Image> {
+    if data.count < 8 or data[0] != 137 or data[1] != 80 or data[2] != 78 or data[3] != 71 {
+        return Err("tray icon needs a png")
+    }
+    image(data)
+}
+
+tray_icon(title: Text, data: [U8]) -> Result<TrayIcon> {
+    Ok(TrayIcon { title: title glyph: tray_glyph(data)? })
+}
+
+TrayIcon {
+    set_icon(data: [U8]) -> Result {
+        glyph = tray_glyph(data)?
+        Ok
+    }
+
+    click(at: TrayClick) -> Result {
+        if not clicks.send(at) { return Err("tray icon closed") }
+        Ok
+    }
+}
+
+TrayPanel {
+    width: I32
+    height: I32
+    number: I64 = -1
+    focused: Bool = false
+    away: F64 = -1
+    frame: Frame = Frame {}
+}
+
+TrayPanel {
+    frame_for(click: TrayClick, screen: Frame) -> Frame {
+        anchor = click.icon.value_or(rect(click.point.x, click.point.y, 0, 0))
+        w = F64(width)
+        h = F64(height)
+        top = if anchor.center_y < screen.center_y { anchor.bottom + 4 } else { anchor.top - h - 4 }
+        x = max(screen.left + 8, min(anchor.left, screen.right - 8 - w))
+        y = max(screen.top + 8, min(top, screen.bottom - 8 - h))
+        rect(x, y, w, h)
+    }
+
+    close(hosts: T) -> Result {
+        if number >= 0 and hosts.numbers.contains(number) { hosts.close(number)? }
+        number = -1
+        focused = false
+        Ok
+    }
+
+    toggle(hosts: T, click: TrayClick) -> Result {
+        if number >= 0 { return close(hosts) }
+        if away >= 0 and monotonic - away < 0.4 { return Ok }
+        screen = rect(0, 0, F64(hosts.windows[0].screen_width), F64(hosts.windows[0].screen_height))
+        frame = frame_for(click, screen)
+        number = hosts.open("Tray panel", width, height)?
+        i = hosts.slot(number)?
+        hosts.windows[i].transparent = true
+        hosts.windows[i].root.radius = 10
+        hosts.windows[i].root.set_theme_fill(ThemeColor {
+            light: color(0.96, 0.96, 0.96).with_alpha(0.78)
+            dark: color(0.16, 0.16, 0.17).with_alpha(0.78)
+        })
+        hosts.windows[i].root.set_theme_border(ThemeColor {
+            light: color(0, 0, 0).with_alpha(0.12)
+            dark: color(1, 1, 1).with_alpha(0.14)
+        })
+        hosts.windows[i].root.border_width = 1
+        Ok
+    }
+
+    click_away(hosts: T) -> Result {
+        away = monotonic
+        close(hosts)
+    }
+
+    report_focus(hosts: T, value: Bool) -> Result {
+        if focused and not value { click_away(hosts)? }
+        focused = value
+        Ok
+    }
+}

@@ -1,0 +1,38 @@
+import std.math
+import std.thread
+
+FilePicker: ModalLayer {
+    browser: FileBrowser
+    result: Channel<Text> = Channel.new
+}
+
+FilePicker {
+    pick(source: MemoryFiles, mode: FileMode, title: Text) {
+        present(min(760.0, bounds.width - 32), min(520.0, bounds.height - 32), 0.25, true)
+        card.radius = 10
+        card.border_width = 1
+        card.set_theme_border(browser.palette[3])
+        browser.set_mode(mode)
+        browser.choose_title = title
+        browser.set_source(source)
+        browser.is_selected = true
+    }
+
+    arrange {
+        browser.bounds = rect(card.bounds.left + 1, card.bounds.top + 1, card.bounds.width - 2, card.bounds.height - 2)
+        browser.chosen.try_receive {
+            Some(paths) {
+                result.send(paths)
+                hidden = true
+            }
+            None {}
+        }
+        if browser.cancelled.try_receive.value_or(false) { dismiss() }
+    }
+
+    take_cancel -> Bool {
+        value = cancelled
+        cancelled = false
+        value
+    }
+}

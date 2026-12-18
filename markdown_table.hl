@@ -1,0 +1,149 @@
+import std.math
+
+Label {
+    widest_line(width: F64) -> F64 {
+        widest: F64 = 0
+        for line = 0..style.line_count(title, width, size) {
+            widest = max(widest, style.metric(title, width, size, 6, line))
+        }
+        widest
+    }
+}
+
+markdown_total(values: [F64]) -> F64 {
+    total: F64 = 0
+    for value in values { total += value }
+    total
+}
+
+markdown_widths(least: [F64], most: [F64], room: F64) -> [F64] {
+    low = markdown_total(least)
+    high = markdown_total(most)
+    if high <= room { return most }
+    widths: [F64] = []
+    if low >= room {
+        left = room
+        count = F64(least.count)
+        for width in least.sorted_by(a < b) {
+            if width * count > left { break }
+            left = left - width
+            count = count - 1
+        }
+        cap = if count > 0 { left / count } else { room }
+        for width in least { widths.append(min(width, cap)) }
+    } else {
+        for i = 0..least.count {
+            widths.append(least[i] + (most[i] - least[i]) * (room - low) / (high - low))
+        }
+    }
+    widths
+}
+
+MarkdownView {
+    rule(x: F64, y: F64, w: F64, h: F64, radius: F64) {
+        bar = View { radius: radius }
+        bar.set_theme_fill(line_color)
+        bar.place.frame(x, y, w, h)
+        backgrounds.append(bar)
+    }
+
+    layout_table(first: I64, limit: I64, columns: I64, left: F64, top: F64, room: F64) -> F64 {
+        if columns <= 0 { return top }
+        widths: [F64] = []
+        least: [F64] = []
+        most: [F64] = []
+        for i = 0..columns {
+            widths.append(48)
+            least.append(0)
+            most.append(0)
+        }
+        start = labels.count
+        for i = first..limit {
+            label = make_label(blocks[i])
+            label.clips = false
+            if blocks[i].level == 1 {
+                label.style.font = embed_bytes("native/text/Roboto.ttf")
+                label.style.weight = 700
+            }
+            col = (i - first) % columns
+            widths[col] = max(widths[col], ceil(label.size_for_width(100000).width) + 20)
+            labels.append(label)
+            if i > first { lead = if col == 0 { "\n" } else { "\t" } }
+            note(labels.count - 1)
+        }
+        pad: F64 = 10
+        if markdown_total(widths) > room {
+            pad = 6
+            for i = start..labels.count {
+                col = (i - start) % columns
+                labels[i].style.inset = 0
+                least[col] = max(least[col], ceil(labels[i].widest_line(1)) + 12)
+                most[col] = max(most[col], ceil(labels[i].widest_line(100000)) + 12)
+            }
+            widths = markdown_widths(least, most, room)
+        }
+        total = markdown_total(widths)
+        y = top
+        base = start
+        while base < labels.count {
+            h = if style.pitch > 0 { style.pitch } else { ceil(style.size * 1.3) }
+            for i = 0..columns {
+                if base + i >= labels.count { break }
+                labels[base + i].style.break_words = true
+                h = max(h, labels[base + i].size_for_width(widths[i] - pad * 2).height)
+            }
+            if base == start {
+                head = View { radii: Corners { tl: 5 tr: 5 } }
+                head.set_theme_fill(table_head)
+                head.place.frame(left + 1, top + 1, total - 2, h + 11)
+                backgrounds.append(head)
+            } else {
+                rule(left, y, total, 1, 0)
+            }
+            x = left
+            for i = 0..columns {
+                if base + i >= labels.count { break }
+                labels[base + i].place.frame(x + pad, y + 6, widths[i] - 2 * pad, h)
+                x += widths[i]
+            }
+            base += columns
+            y += h + 12
+        }
+        x = left
+        stop = columns - 1
+        for i = 0..stop {
+            x += widths[i]
+            rule(x, top, 1, y - top, 0)
+        }
+        box = View { radius: 6 border_width: 1 }
+        box.set_theme_border(line_color)
+        box.place.frame(left, top, total, y - top)
+        backgrounds.append(box)
+        y
+    }
+}
+
+MarkdownView {
+    task_box(x: F64, y: F64, done: Bool) {
+        box = View { radius: 3 }
+        box.place.frame(x, y, 14, 14)
+        if done {
+            box.set_theme_fill(link)
+            check = DrawingView {}
+            check.place.frame(x, y, 14, 14)
+            check.add_path([
+                Point { x: 2.65 y: 8 }
+                Point { x: 3.75 y: 6.8 }
+                Point { x: 5.94 y: 8.86 }
+                Point { x: 10.2 y: 3.88 }
+                Point { x: 11.4 y: 4.92 }
+                Point { x: 6.06 y: 11.14 }
+            ], color(1, 1, 1))
+            checks.append(check)
+        } else {
+            box.set_theme_border(dim)
+            box.border_width = 1.5
+        }
+        backgrounds.append(box)
+    }
+}

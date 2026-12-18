@@ -1,0 +1,72 @@
+import std.thread
+
+PriorityRows: ui.View {
+    children: [ui.Button] = []
+}
+
+TouchHighPriority: ui.View {
+    list: PriorityRows
+    high: ui.Button
+    plain: ui.Button
+    status: ui.Label
+    names: Channel<Text> = Channel.new
+}
+
+TouchHighPriority {
+    setup {
+        list.place.frame(40, 40, 520, 480)
+        plain.set_text("plain")
+        plain.size = 20
+        plain.set_color(ui.color(0.9, 0.3, 0.3))
+        plain.place.frame(400, 170, 140, 40)
+        normal = names.clone()
+        plain.on_tap(normal.send("plain"))
+        high.set_text("high")
+        high.size = 20
+        high.set_color(ui.color(0.3, 0.5, 1))
+        high.place.frame(400, 290, 140, 40)
+        high.high_priority = true
+        priority = names.clone()
+        high.on_tap(priority.send("high"))
+        status.size = 22
+        status.place.frame(40, 540, 520, 40)
+        status.set_text("tapped: none")
+    }
+
+    add_rows {
+        for i = 0..8 {
+            row = ui.Button {}
+            name = "row {i + 1}"
+            row.set_text(name.clone())
+            row.size = 20
+            shade = if i % 2 == 0 { 231.0 / 255 } else { 188.0 / 255 }
+            row.set_color(ui.color(shade, shade, shade))
+            row.place.frame(0, F64(i) * 60, 520, 60)
+            channel = names.clone()
+            row.on_tap(channel.send(name.clone()))
+            list.children.append(row)
+        }
+    }
+
+    check_tap(expected: Text) {
+        tapped = names.try_receive.value_or("")
+        expect(tapped == expected)
+        status.set_text("tapped: {tapped}")
+    }
+}
+
+test touch_high_priority {
+    scene = ui.new_test<TouchHighPriority>("touch_high_priority", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.add_rows()
+    scene.capture?
+    scene.inject_touches("470 310 b\n470 310 e")?
+    scene.root.check_tap("high")
+    scene.capture?
+    scene.inject_touches("470 190 b\n470 190 e")?
+    scene.root.check_tap("row 3")
+    scene.capture?
+    scene.inject_touches("150 310 b\n150 310 e")?
+    scene.root.check_tap("row 5")
+    scene.capture?
+}

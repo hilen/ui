@@ -1,0 +1,242 @@
+import std.math
+import std.thread
+
+RingPiece {
+    value: F64
+    parent: I64
+    tint: ThemeColor? = None
+    depth: I64
+    path: Text
+    inner: F64 = 0
+    outer: F64 = 0
+    start: F64 = 0
+    end: F64 = 0
+    fill: Color = Color {}
+}
+
+ring_light(c: Color) -> Color {
+    color(c.r * 0.7 + 0.3, c.g * 0.7 + 0.3, c.b * 0.7 + 0.3).with_alpha(c.alpha)
+}
+
+ring_hue(share: F64, depth: F64, dark: Bool) -> Color {
+    base = if dark { 0.6 } else { 0.55 }
+    light = min(0.86, base + 0.06 * depth)
+    saturation = max(0.35, 0.72 - 0.04 * depth)
+    hue = 130 + 330 * share
+    sixth = (hue - 360 * floor(hue / 360)) / 60
+    chroma = (1 - abs(2 * light - 1)) * saturation
+    x = chroma * (1 - abs(sixth - 2 * floor(sixth / 2) - 1))
+    low = light - chroma / 2
+    high = low + chroma
+    mid = low + x
+    if sixth < 1 { return color(high, mid, low) }
+    if sixth < 2 { return color(mid, high, low) }
+    if sixth < 3 { return color(low, high, mid) }
+    if sixth < 4 { return color(low, mid, high) }
+    if sixth < 5 { return color(mid, low, high) }
+    color(high, low, mid)
+}
+
+ring_position(center: Point, radius: F64, angle: F64) -> Point {
+    Point { x: center.x + radius * sin(angle) y: center.y - radius * cos(angle) }
+}
+
+RingPiece {
+    sector(center: Point) -> VectorPath {
+        path_shape = VectorPath {}
+        step = 6.283185307179586 / 120
+        a = start + 1 / outer
+        b = end - 1 / outer
+        path_shape.move_to(center.x + outer * sin(a), center.y - outer * cos(a))
+        a += step
+        while a < b {
+            path_shape.line_to(center.x + outer * sin(a), center.y - outer * cos(a))
+            a += step
+        }
+        path_shape.line_to(center.x + outer * sin(b), center.y - outer * cos(b))
+        middle = (start + end) / 2
+        a = max(middle, end - 1 / inner)
+        b = min(middle, start + 1 / inner)
+        while a > b {
+            path_shape.line_to(center.x + inner * sin(a), center.y - inner * cos(a))
+            a = a - step
+        }
+        path_shape.line_to(center.x + inner * sin(b), center.y - inner * cos(b))
+        path_shape.close()
+        path_shape
+    }
+}
+
+RingChart: View {
+    rings: I64 = 4
+    falloff: F64 = 1
+    total: F64 = 0
+    hues: Bool = false
+    center_color: ThemeColor = fixed_color(Color {})
+    center_border: ThemeColor = fixed_color(Color {})
+    edge_width: F64 = 0
+    palette: [ThemeColor] = []
+    pieces: [RingPiece] = []
+    plot: DrawingView
+    lit: Text = ""
+    taps: Channel<Text> = Channel.new
+    changes: Channel<Text> = Channel.new
+    pointer: Point = Point {}
+}
+
+RingChart {
+    configure_rings -> Result {
+        touch_enabled = true
+        hover.enabled = true
+        plot.place.all_sides(0)
+        center_color = theme_pair("#e5e5ea", "#3a3a3c")?
+        palette = [
+            theme_pair("#f25c5c", "#ff6b6b")?
+            theme_pair("#f2ae2e", "#ffd166")?
+            theme_pair("#06b88f", "#06d6a0")?
+            theme_pair("#2fa4d9", "#4cc9f0")?
+            theme_pair("#8c5bdb", "#a783f5")?
+            theme_pair("#e2407a", "#f72585")?
+            theme_pair("#ee7a2f", "#ff9f5a")?
+            theme_pair("#4f72d9", "#7c9bff")?
+        ]
+        Ok
+    }
+
+    center = Point { x: bounds.width / 2 y: bounds.height / 2 }
+    radius_now = min(bounds.width, bounds.height) / 2
+
+    add_piece(parent: I64, value: F64) -> I64 {
+        index = pieces.count
+        order: I64 = 0
+        for item in pieces {
+            if item.parent == parent { order++ }
+        }
+        depth = if parent < 0 { 0 } else { pieces[parent].depth + 1 }
+        path = if parent < 0 { "{order}" } else { "{pieces[parent].path}, {order}" }
+        pieces.append(RingPiece { value: max(0.0, value) parent: parent depth: depth path: path })
+        index
+    }
+
+    hit(point: Point) -> Text {
+        distance = sqrt(center.distance_squared(point))
+        if distance <= radius_now * 0.3 { return "center" }
+        angle = atan2(point.x - center.x, center.y - point.y)
+        if angle < 0 { angle += 6.283185307179586 }
+        for item in pieces {
+            if item.inner <= distance and distance < item.outer and item.start <= angle and angle < item.end {
+                return item.path.clone()
+            }
+        }
+        ""
+    }
+
+    piece_center(path: Text) -> Result<Point> {
+        for item in pieces {
+            if item.path == path and item.outer > 0 {
+                return Ok(ring_position(center, (item.inner + item.outer) / 2, (item.start + item.end) / 2))
+            }
+        }
+        Err("no visible piece {path}")
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if action == PointerAction.Tap {
+            key = hit(point)
+            if not key.is_empty { taps.send(key); }
+        }
+    }
+
+    set_lit(value: Text) {
+        if lit == value { return }
+        lit = value
+        changes.send(lit.clone());
+    }
+
+    arrange {
+        plot.paths = []
+        if radius_now <= 0 or rings <= 0 { return }
+        core = radius_now * 0.3
+        weight = 1.0
+        sum = 0.0
+        weights: [F64] = []
+        for i = 0..rings {
+            weights.append(weight)
+            sum += weight
+            if falloff > 0 { weight = weight * falloff }
+        }
+        edges = [core]
+        for i = 0..rings {
+            edge = edges[i] + (radius_now - core) * weights[i] / sum
+            edges.append(edge)
+        }
+        totals: [F64] = [0]
+        angles: [F64] = [0]
+        for item in pieces {
+            totals[item.parent + 1] += item.value
+            totals.append(0)
+            angles.append(0)
+        }
+        whole = max(total, max(0.000000001, totals[0]))
+        turn = 6.283185307179586
+        top: I64 = 0
+        for i = 0..pieces.count {
+            parent = pieces[i].parent
+            depth = pieces[i].depth
+            pieces[i].outer = 0
+            if depth >= rings { continue }
+            sweep = turn * pieces[i].value / whole
+            inherited = palette[top % palette.count].resolve(dark_theme)
+            if parent >= 0 {
+                if pieces[parent].outer == 0 { continue }
+                span = pieces[parent].end - pieces[parent].start
+                sweep = span * pieces[i].value / max(pieces[parent].value, totals[parent + 1])
+                fill = pieces[parent].fill
+                inherited = fill.with_alpha(fill.alpha * 0.72)
+            } else { top++ }
+            start = angles[parent + 1]
+            angles[parent + 1] += sweep
+            angles[i + 1] = start
+            if sweep * edges[depth + 1] < 4 { continue }
+            if hues {
+                fraction = (start + sweep / 2) / (turn * totals[0] / whole)
+                inherited = ring_hue(fraction, F64(depth), dark_theme)
+            }
+            pieces[i].tint {
+                Some(own) { inherited = own.resolve(dark_theme) }
+                None {}
+            }
+            pieces[i].fill = inherited
+            pieces[i].inner = edges[depth] + 2
+            pieces[i].outer = edges[depth + 1]
+            pieces[i].start = start
+            pieces[i].end = start + sweep
+        }
+        outline = VectorPath {}
+        for item in pieces {
+            if item.outer <= 0 { continue }
+            sector = item.sector(center)
+            tint = item.fill
+            if lit == item.path {
+                outline = sector.clone()
+                tint = ring_light(tint)
+            }
+            plot.add_fill(sector, tint, false)
+        }
+        disc = VectorPath {}
+        disc.circle(center.x, center.y, core)
+        middle = center_color.resolve(dark_theme)
+        if lit == "center" {
+            outline = disc.clone()
+            middle = ring_light(middle)
+        }
+        plot.add_fill(disc.clone(), middle, false)
+        if edge_width > 0 {
+            plot.add_stroke(disc, center_border.resolve(dark_theme), StrokeStyle { width: edge_width })
+        }
+        if not outline.steps.is_empty {
+            ink = if dark_theme { color(242.0 / 255, 242.0 / 255, 244.0 / 255) } else { color(28.0 / 255, 28.0 / 255, 30.0 / 255) }
+            plot.add_stroke(outline, ink, StrokeStyle { width: 2 })
+        }
+    }
+}

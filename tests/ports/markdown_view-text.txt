@@ -1,0 +1,34 @@
+[The first line is a link](https://example.com/page) and plain text after it.
+
+# Heading 1
+## Heading 2
+
+Plain, **bold**, *italic*, ***both***, ~~struck~~ and `inline code`.
+
+- A bullet
+- Another bullet
+  - A nested one
+
+1. First
+2. Second
+
+- [ ] A task not done
+- [x] A task done
+
+> A quote with **bold** inside.
+
+```rust
+// A comment.
+fn main() {
+    println!(42);
+}
+```
+
+| Name | Value |
+|------|-------|
+| Rows | 2     |
+| Wide | A longer cell |
+
+---
+
+The end.

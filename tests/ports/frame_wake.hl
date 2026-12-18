@@ -1,0 +1,95 @@
+import std.thread
+import std.system
+
+test title_frames {
+    scene = ui.new_test<ui.Container>("title_frames", 600, 600, 1)?
+    scene.set_title("Custom title")
+    scene.next_frame?
+    scene.next_frame?
+    before = ui.render_frame
+    for i = 0..5 { scene.next_frame? }
+    expect(ui.render_frame > before)
+}
+
+WakeCounter: ui.View {
+    count: ui.Label
+    updates: I64 = 0
+    deadline: F64 = 0
+    changed: Atomic<Bool> = Atomic.new(false)
+    seen: Atomic<Bool> = Atomic.new(false)
+}
+
+WakeCounter {
+    setup {
+        set_color(ui.color(0, 218.0 / 255, 1))
+        count.size = 24
+        count.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        count.place.all_sides(0)
+    }
+
+    wants_frames = changed.load or (deadline > 0 and ui.monotonic >= deadline)
+
+    update {
+        updates++
+        count.set_text("update ran {updates} times")
+        if deadline > 0 and frame_seconds >= deadline {
+            deadline = 0
+            changed.store(true)
+        }
+        if changed.load {
+            changed.store(false)
+            seen.store(true)
+        }
+    }
+}
+
+IdlePage: ui.View {
+    title: ui.Label
+    state: ui.Label
+    counter: WakeCounter
+}
+
+IdlePage {
+    setup {
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        title.size = 20
+        title.set_text("the blue view counts its updates, no input")
+        title.place.frame(10, 20, 580, 40)
+        state.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        state.size = 20
+        state.set_text("nothing asks for frames")
+        state.place.frame(10, 70, 580, 40)
+        counter.place.frame(100, 140, 400, 120)
+    }
+}
+
+async change_counter(changed: Atomic<Bool>) -> Bool {
+    sleep(0.3).await
+    changed.store(true)
+    true
+}
+
+test idle_draws_no_frame {
+    scene = ui.new_test<IdlePage>("idle_draws_no_frame", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.next_frame?
+    before = scene.root.counter.updates
+    start = ui.monotonic
+    while ui.monotonic - start < 1 {
+        if ui.continuous(scene.root) { scene.next_frame? }
+        sleep(1.0 / 60).join
+    }
+    expect(scene.root.counter.updates - before <= 2)
+    scene.capture?
+    scene.root.state.set_text("a timer changes the counter")
+    signal = scene.root.counter.seen.clone()
+    scene.root.counter.deadline = ui.monotonic + 0.3
+    scene.wait_for(signal, 10)?
+    scene.capture?
+    signal.store(false)
+    scene.root.state.set_text("a task changes the counter")
+    job = spawn change_counter(scene.root.counter.changed.clone())
+    scene.wait_for(signal, 10)?
+    expect(job.join)
+    scene.capture?
+}

@@ -1,0 +1,66 @@
+MultitouchScroll: ui.View {
+    left: ui.ScrollView
+    right: ui.ScrollView
+}
+
+fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
+    scroll.set_color(ui.hex("#e9e9ee")?)
+    scroll.requested_height = 60 * 88
+    for i = 0..60 {
+        top = F64(i) * 88
+        card = ui.Container {}
+        card.place.frame(8, top, 304, 84)
+        card.radius = 10
+        card.set_color(if i % 2 == 0 { ui.color(1, 1, 1) } else { ui.color(0.95, 0.95, 0.98) })
+        scroll.content.items.append(card)
+        avatar = ui.Container {}
+        avatar.place.frame(22, top + 14, 56, 56)
+        avatar.set_color(accent)
+        avatar.radius = 12
+        scroll.content.items.append(avatar)
+        title = ui.Label {}
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        title.size = 21
+        title.set_text("{prefix} {i}")
+        title.place.frame(92, top + 16, 148, 26)
+        scroll.content.labels.append(title)
+        subtitle = ui.Label {}
+        subtitle.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(188, 188, 188) }
+        subtitle.size = 14
+        subtitle.set_text("tap to open")
+        subtitle.place.frame(92, top + 46, 148, 20)
+        scroll.content.labels.append(subtitle)
+        badge = ui.Label {}
+        badge.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+        badge.size = 14
+        badge.set_text("{i}")
+        badge.place.frame(252, top + 29, 46, 26)
+        badge.set_color(accent)
+        badge.radius = 13
+        scroll.content.labels.append(badge)
+        divider = ui.Container {}
+        divider.set_color(ui.color(0.85, 0.85, 0.88))
+        divider.place.frame(8, top + 83, 304, 1)
+        scroll.content.items.append(divider)
+    }
+    Ok
+}
+
+test multitouch_scroll {
+    scene = ui.new_test<MultitouchScroll>("multitouch_scroll", 640, 1000, 1)?
+    scene.root.left.place.left_half()
+    scene.root.right.place.right_half()
+    fill_scroll(scene.root.left, "Inbox", ui.hex("#0000e7")?)?
+    fill_scroll(scene.root.right, "Album", ui.color(0, 1, 0))?
+    sequence = "120 960 b 1\n500 960 b 2\n"
+    for i = 1..21 {
+        sequence += "120 {960 - i * 40} m 1\n500 {960 - i * 25} m 2\n"
+    }
+    scene.inject_touches(sequence)?
+    expect(scene.root.left.offset == -800 and scene.root.right.offset == -500)
+    scene.inject_touches("520 700 b 3\n520 400 m 3")?
+    expect(scene.root.left.offset == -800 and scene.root.right.offset == -500)
+    scene.inject_touches("520 400 e 3\n120 160 e 1\n500 260 m 2")?
+    expect(scene.root.right.offset == -700)
+    scene.inject_touches("500 260 e 2")?
+}

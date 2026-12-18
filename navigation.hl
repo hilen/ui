@@ -1,0 +1,220 @@
+import std.math
+
+NavigationPage: View {
+    labels: [Label] = []
+    images: [ImageView] = []
+    buttons: [Button] = []
+    back: Button
+    back_label: Label
+    pop_actions: [Text -> Bool] = []
+    return_actions: [Text -> Bool] = []
+    key_actions: [Text -> Bool] = []
+}
+
+NavigationPage {
+    setup {
+        back.hidden = true
+        back.high_priority = true
+    }
+
+    scene_title -> Text {
+        if labels.is_empty {
+            return ""
+        }
+        labels[0].title.clone()
+    }
+}
+
+NavigationView: View {
+    pages: [NavigationPage] = []
+    position: F64 = 0
+    start_position: F64 = 0
+    end_position: F64 = 0
+    started: F64 = 0
+    sliding: Bool = false
+    popping: Bool = false
+    vertical: Bool = false
+    watching: Bool = false
+    dragging: Bool = false
+    origin: Point = Point {}
+    last_move: F64 = 0
+}
+
+NavigationView {
+    depth = pages.count
+    wants_frames = sliding
+
+    push(page: NavigationPage) {
+        if sliding {
+            return
+        }
+        vertical = false
+        pages.append(page)
+        if depth > 1 {
+            position = bounds.width
+            slide(0, false)
+        }
+    }
+
+    present(page: NavigationPage) {
+        push(page)
+        vertical = true
+        position = bounds.height
+        slide(0, false)
+    }
+
+    pop {
+        if depth > 1 and not sliding {
+            slide(if vertical { bounds.height } else { bounds.width }, true)
+        }
+    }
+
+    slide(destination: F64, remove: Bool) {
+        start_position = position
+        end_position = destination
+        started = frame_seconds
+        sliding = true
+        popping = remove
+    }
+
+    update {
+        if not sliding {
+            return
+        }
+        fraction = (frame_seconds - started) / 0.3
+        if fraction < 1 {
+            position = start_position + (end_position - start_position) * fraction
+            return
+        }
+        sliding = false
+        position = 0
+        if popping {
+            top = depth - 1
+            for callback in pages[top].pop_actions {
+                callback(pages[top].scene_title)
+            }
+            pages.remove(top)
+            for callback in pages[top - 1].return_actions {
+                callback(pages[top - 1].scene_title)
+            }
+            popping = false
+        }
+    }
+
+    arrange {
+        touch_enabled = depth > 1 and not vertical
+        for i = 0..depth {
+            top = i == depth - 1
+            behind = i == depth - 2 and (dragging or sliding)
+            pages[i].hidden = not top and not behind
+            x = if top { position } else { (position - bounds.width) * 0.3 }
+            y = 0.0
+            if vertical {
+                x = 0
+                if top {
+                    y = position
+                }
+            }
+            pages[i].bounds = rect(x, y, bounds.width, bounds.height)
+        }
+    }
+
+    navigate(key: Text) -> Bool {
+        if depth == 0 {
+            return false
+        }
+        if key == "Escape" and depth > 1 {
+            pop()
+            return true
+        }
+        for callback in pages[depth - 1].key_actions {
+            if callback(key) {
+                return true
+            }
+        }
+        false
+    }
+
+    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+        if sliding {
+            return true
+        }
+        if action == PointerAction.Began {
+            dragging = false
+            watching = depth > 1 and point.x <= 24 and not vertical
+            origin = point
+            last_move = 0
+        } else if action == PointerAction.Moved and watching {
+            dx = point.x - origin.x
+            dy = abs(point.y - origin.y)
+            if not dragging {
+                if dx >= 10 and dx > dy {
+                    dragging = true
+                } else if dy >= 10 or dx <= -10 {
+                    watching = false
+                }
+            }
+            if dragging {
+                next = min(bounds.width, max(0.0, dx))
+                last_move = next - position
+                position = next
+                return true
+            }
+        } else if action == PointerAction.Ended {
+            watching = false
+            if dragging {
+                dragging = false
+                if position > bounds.width / 2 or last_move >= 8 {
+                    pop()
+                } else {
+                    slide(0, false)
+                }
+                return true
+            }
+        } else if action == PointerAction.Tap and depth > 1 {
+            back = pages[depth - 1].back.bounds
+            if not pages[depth - 1].back.hidden and back.contains(point.x, point.y) {
+                pop()
+                return true
+            }
+        }
+        false
+    }
+}
+
+navigation_key(view: T, key: Text) -> Bool {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == NavigationView.type {
+                    if not field.get(view).hidden and field.get(view).navigate(key) {
+                        return true
+                    }
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+replace_view<T, U>(parent: T, child: U, animated: Bool) {
+    child.place.all_sides(0)
+    if animated and not parent.children.is_empty {
+        child.place.frame(0, parent.bounds.height, parent.bounds.width, parent.bounds.height)
+        child.animate(Property.Y, parent.bounds.height, 0, 0.3)
+    } else {
+        parent.children = []
+    }
+    parent.children.append(child)
+}
+
+finish_replacement(parent: T) {
+    if parent.children.count > 1 {
+        last = parent.children.count - 1
+        if not parent.children[last].motion.active {
+            parent.children[last].place.all_sides(0)
+            parent.children.remove(0)
+        }
+    }
+}

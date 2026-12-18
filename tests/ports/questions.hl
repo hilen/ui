@@ -1,0 +1,52 @@
+QuestionExample: ui.View {
+    red: ui.Container
+    caption: ui.Label
+    scrim: ui.ScrimView
+}
+
+test question_test_view {
+    scene = ui.new_test<QuestionExample>("question_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.red.set_color(ui.color(1, 0, 0))
+    scene.root.red.place.frame(0, 0, 300, 600)
+    scene.root.scrim.present("Remove it?", true)?
+    scene.check_pixels(embed_text("probes/question_test_view-01.txt"))?
+    scene.inject_touches("367 331 b\n367 331 e")?
+    scene.next_frame?
+    expect(scene.root.scrim.alert.answer.value_or(false))
+    scene.root.scrim.present("Remove GemHunter1-FastTeleport and all of its files?", true)?
+    scene.check_pixels(embed_text("probes/question_test_view-02.txt"))?
+    scene.inject_touches("232 340 b\n232 340 e")?
+    scene.next_frame?
+    expect(not scene.root.scrim.alert.answer.value_or(true))
+    scene.check_pixels(embed_text("probes/question_test_view-03.txt"))?
+}
+
+test dialog_style_test {
+    scene = ui.new_test<QuestionExample>("dialog_style_test", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#0d0a08")?)
+    scene.root.caption.style = ui.Typography {}
+    scene.root.caption.set_text("app with a dark ember palette")
+    scene.root.caption.set_text_color(ui.rgb(255, 138, 61))
+    scene.root.caption.place.frame(20, 20, 560, 40)
+    scene.root.scrim.palette = Some(ui.DialogStyle {
+        background: ui.fixed_color(ui.hex("#1f1712")?)
+        ink: ui.fixed_color(ui.hex("#f3e6d8")?)
+        edge: ui.fixed_color(ui.hex("#4a3426")?)
+        button: ui.fixed_color(ui.hex("#ff8a3d")?)
+        destructive: ui.fixed_color(ui.hex("#e5484d")?)
+    })
+    scene.root.scrim.ask("Keep this mod enabled?", "No", "Keep", false)?
+    scene.check_pixels(embed_text("probes/dialog_style_test-01.txt"))?
+    scene.inject_key("Escape")
+    expect(not scene.root.scrim.alert.answer.value_or(true))
+    scene.root.scrim.ask("Delete this mod?", "Cancel", "Delete", true)?
+    scene.check_pixels(embed_text("probes/dialog_style_test-02.txt"))?
+    scene.inject_key("Escape")
+    expect(not scene.root.scrim.alert.answer.value_or(true))
+    scene.root.scrim.present("Mod deleted", false)?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/dialog_style_test-03.txt"))?
+    scene.inject_key("Escape")
+    expect(scene.root.scrim.hidden)
+}

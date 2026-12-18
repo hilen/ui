@@ -1,0 +1,163 @@
+import std.math
+
+FocusNeighbor {
+    source: I64
+    key: Text
+    target: I64
+}
+
+KeyFocus: View {
+    frames: [Frame] = []
+    overrides: [FocusNeighbor] = []
+    index: I64 = -1
+    resume: Bool = false
+    held_since: F64? = None
+}
+
+KeyFocus {
+    setup {
+        hidden = true
+        border_width = 3
+        border = color(0.23, 0.56, 1)
+        radius = 12
+    }
+
+    point(pressed: Bool) {
+        if pressed {
+            resume = false
+        } else if not hidden {
+            resume = true
+        }
+        hidden = true
+    }
+
+    focus(target: I64) {
+        if target < 0 or target >= frames.count {
+            hidden = true
+            return
+        }
+        index = target
+        hidden = false
+        resume = false
+        box = frames[target]
+        place.frame(box.left - 6, box.top - 6, box.width + 12, box.height + 12)
+    }
+
+    move_key(key: Text, reverse: Bool) -> Bool {
+        if frames.is_empty {
+            return false
+        }
+        if key == "Tab" {
+            if hidden {
+                focus(if reverse { frames.count - 1 } else { 0 })
+            } else {
+                delta: I64 = if reverse { -1 } else { 1 }
+                focus((index + delta + frames.count) % frames.count)
+            }
+            return true
+        }
+        if key != "ArrowUp" and key != "ArrowDown" and key != "ArrowLeft" and key != "ArrowRight" {
+            return false
+        }
+        if index < 0 or index >= frames.count {
+            focus(0)
+            return true
+        }
+        if hidden and not resume {
+            focus(index)
+            return true
+        }
+        for i = 0..overrides.count {
+            item = overrides[i].clone()
+            if item.source == index and item.key == key {
+                focus(item.target)
+                return true
+            }
+        }
+        best = index
+        score = 1.0e30
+        for i = 0..frames.count {
+            distance = focus_distance(frames[index], frames[i], key)
+            if distance >= 0 and distance < score {
+                score = distance
+                best = i
+            }
+        }
+        focus(best)
+        true
+    }
+}
+
+focus_distance(origin: Frame, target: Frame, key: Text) -> F64 {
+    side = key == "ArrowLeft" or key == "ArrowRight"
+    reverse = key == "ArrowLeft" or key == "ArrowUp"
+    dx = target.center_x - origin.center_x
+    dy = target.center_y - origin.center_y
+    along = if side { dx } else { dy }
+    across = if side { abs(dy) } else { abs(dx) }
+    a = if side { origin.width } else { origin.height }
+    b = if side { target.width } else { target.height }
+    width = if side { origin.height + target.height } else { origin.width + target.width }
+    if reverse {
+        along = -along
+    }
+    if along <= 0 or along + b / 2 <= a / 2 {
+        return -1
+    }
+    max(0.0, along - (a + b) / 2) + 4 * max(0.0, across - width / 2) + across * 0.01
+}
+
+focus_pointer(view: T, point: Point, pressed: Bool) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == ContextMenu.type {
+                    if not field.get(view).hidden {
+                        field.get(view).pointer_away = not field.get(view).frame.contains(point.x, point.y)
+                    }
+                }
+                if field.type == KeyFocus.type {
+                    field.get(view).point(pressed)
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+focus_key(view: T, key: Text, reverse: Bool) -> Bool {
+    T.type {
+        Struct(info) {
+            info.method("focus_input") {
+                Some(action) { return action.call(view, key, reverse) }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+activate_focus(view: T, area: Frame, secondary: Bool) -> Bool {
+    layer = active_layer(view, Pointer {})
+    x = area.center_x
+    y = area.center_y
+    path = target_at(view, layer, x, y, view.bounds.width, view.bounds.height)
+    action = if secondary { PointerAction.Secondary } else { PointerAction.Tap }
+    deliver_pointer(view, path, action, x, y)
+}
+
+KeyFocus {
+    key_down(time: F64) {
+        held_since {
+            None { held_since = Some(time) }
+            Some(_) {}
+        }
+    }
+
+    key_up(time: F64) -> Bool {
+        start = held_since.value_or(time)
+        held_since = None
+        time - start >= 0.5
+    }
+}

@@ -1,3 +1,4 @@
+import std.math
 import C "hilen_ui" <hilen_ui.h> {
     hl_monotonic -> F64
 }
@@ -5,6 +6,7 @@ import C "hilen_ui" <hilen_ui.h> {
 monotonic -> F64 = hl_monotonic
 
 FrameClock {
+    pending_links: [OpenedLink] = []
     stepped: Bool = false
     seconds: F64 = 0
     elapsed: F64 = 0
@@ -85,10 +87,36 @@ Motion {
 }
 
 continuous(view: T) -> Bool {
+    continuous_in(view, rect(0, 0, view.bounds.width, view.bounds.height), false)
+}
+
+continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
     if view.hidden {
         return false
     }
-    if view.motion.active or view.keep_frames {
+    clip = area
+    limited = bounded
+    box = view.bounds
+    if limited {
+        clip.left = clip.left - box.left
+        clip.top = clip.top - box.top
+    }
+    if view.clips and box.width > 0 and box.height > 0 {
+        if limited {
+            x = max(0.0, clip.left)
+            y = max(0.0, clip.top)
+            right = min(clip.right, box.width)
+            bottom = min(clip.bottom, box.height)
+            if right <= x or bottom <= y {
+                return view.motion.active
+            }
+            clip = rect(x, y, right - x, bottom - y)
+        } else {
+            clip = rect(0, 0, box.width, box.height)
+            limited = true
+        }
+    }
+    if view.motion.active or view.keep_frames or not view.loops.is_empty or not view.repeats.is_empty {
         return true
     }
     T.type {
@@ -106,7 +134,7 @@ continuous(view: T) -> Bool {
                     Struct(child) {
                         child.method("identify") {
                             Some(_) {
-                                if continuous(field.get(view)) {
+                                if continuous_in(field.get(view), clip, limited) {
                                     return true
                                 }
                             }
@@ -119,7 +147,7 @@ continuous(view: T) -> Bool {
                                 child.method("identify") {
                                     Some(_) {
                                         for i = 0..field.get(view).count {
-                                            if continuous(field.get(view)[i]) {
+                                            if continuous_in(field.get(view)[i], clip, limited) {
                                                 return true
                                             }
                                         }
@@ -144,6 +172,7 @@ update_frame(view: T, clock: FrameClock) -> Bool {
         return false
     }
     view.frame_seconds = clock.seconds
+    view.stepped_time = clock.stepped
     fading = view.motion.active and view.motion.property == Property.Opacity
     finished = view.motion.advance(view.place, clock.elapsed)
     if T.type == AnimatedImage.type {
@@ -156,6 +185,19 @@ update_frame(view: T, clock: FrameClock) -> Bool {
     }
     T.type {
         Struct(info) {
+            for callback in view.repeats { callback(clock.seconds) }
+            info.method("loop_pose") {
+                Some(pose) {
+                    if not view.loops.is_empty {
+                        next = view.loops[0].advance_loop(clock.elapsed)
+                        next {
+                            Some(phase) pose.call(view, phase)
+                            None {}
+                        }
+                    }
+                }
+                None {}
+            }
             if finished {
                 info.method("animation_finished") {
                     Some(callback) callback.call(view)
@@ -171,6 +213,12 @@ update_frame(view: T, clock: FrameClock) -> Bool {
                     Struct(child) {
                         child.method("identify") {
                             Some(_) {
+                                if field.type == CodeEditor.type {
+                                    if not field.get(view).resume_after.is_empty and active_layer(view, Pointer {}).is_empty {
+                                        field.get(view).resume_after = ""
+                                        select_view(view, field.name)
+                                    }
+                                }
                                 done = update_frame(field.get(view), clock)
                                 if done {
                                     info.method(field.name + "_finished") {
@@ -208,5 +256,69 @@ update_frame(view: T, clock: FrameClock) -> Bool {
 
 advance_frame(view: T, clock: FrameClock) {
     clock.tick()
+    while not clock.pending_links.is_empty {
+        link = OpenedLink { url: clock.pending_links[0].url.clone() }
+        if not deliver_link(view, link) {
+            break
+        }
+        clock.pending_links.remove(0)
+    }
     update_frame(view, clock)
+}
+
+LoopAnimation {
+    period: F64
+    elapsed: F64 = 0
+    changes: [F64] = []
+    previous: F64 = -1
+}
+
+LoopAnimation {
+    phase -> F64 {
+        value = elapsed / period
+        value - floor(value)
+    }
+
+    advance_loop(delta: F64) -> F64? {
+        elapsed += delta
+        if changes.is_empty { return Some(phase) }
+        pose = 0.0
+        for change in changes {
+            if change >= 0 and change < 1 and change <= phase + 1e-5 {
+                pose = max(pose, change)
+            }
+        }
+        if previous == pose { return None }
+        previous = pose
+        Some(pose)
+    }
+}
+
+View {
+    run_loop(period: F64, changes: [F64]) {
+        loops = []
+        if period > 0 { loops.append(LoopAnimation { period: period changes: changes }) }
+    }
+
+    loop_phase -> F64? {
+        if loops.is_empty { return None }
+        Some(loops[0].phase)
+    }
+
+    repeat_animation(action: F64 -> Bool) {
+        repeats.append(action)
+        if not endless_warned {
+            endless_warned = true
+            eprint("a repeating animation keeps drawing frames, use run_loop")
+        }
+    }
+}
+
+HeadlessWindows {
+    continuous_render -> Bool {
+        for i = 0..windows.count {
+            if continuous(windows[i].root) { return true }
+        }
+        false
+    }
 }

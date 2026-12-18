@@ -1,0 +1,256 @@
+import std.thread
+
+TransitionPage: ui.View {
+    button: ui.Button
+    actions: [Text] = []
+    next: [ui.Container] = []
+}
+
+TransitionPage {
+    setup {
+        button.set_text("To Blue")
+        button.size = 32
+        button.set_color(ui.color(1, 1, 1))
+        button.place.frame(20, 20, 200, 100)
+    }
+
+    button_tapped {
+        actions.append("Transition callback")
+        show_blue()
+    }
+
+    show_blue {
+        blue = ui.Container {}
+        blue.place.all_sides(0)
+        blue.set_color(ui.color(0, 0, 231.0 / 255))
+        next.append(blue)
+        button.hidden = true
+        actions.append("Blue setup")
+    }
+}
+
+test transition {
+    scene = ui.new_test<TransitionPage>("transition", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/transition-01.txt"))?
+    scene.inject_touches("142 88 b\n142 87 e")?
+    scene.check_pixels(embed_text("probes/transition-02.txt"))?
+    expect(scene.root.actions.join(",") == "Transition callback,Blue setup")
+}
+
+RichScreen: ui.View {
+    title: ui.Label
+    subtitle: ui.Label
+    photo: ui.ImageView
+    check: ui.CheckBox
+    toggle: ui.Switch
+    progress: ui.Container
+    number: ui.NumberView
+    card: ui.Container
+    circle: ui.Container
+    slider: ui.Slider
+    hint: ui.Label
+    next: ui.Button
+    info: ui.Button
+    freed: Atomic<Bool> = Atomic.new(false)
+}
+
+RichScreen {
+    drop { freed.store(true) }
+
+    setup {
+        title.place.frame(120, 24, 360, 56)
+        title.size = 40
+        title.set_text_color(ui.rgb(255, 255, 255))
+        subtitle.place.frame(120, 92, 360, 56)
+        subtitle.set_text_color(ui.rgb(255, 255, 255))
+        hint.size = 18
+        hint.set_text_color(ui.rgb(255, 255, 255))
+        check.place.frame(24, 160, 44, 44)
+        toggle.place.frame(24, 224, 80, 44)
+        progress.set_color(ui.color(0, 0, 231.0 / 255))
+        next.place.frame(190, 456, 220, 64)
+        next.size = 32
+        next.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        info.size = 32
+        info.set_color(ui.color(1, 1, 1))
+        info.place.frame(24, 532, 120, 44)
+    }
+
+    configure(second: Bool, animate: Bool) -> Result {
+        if not animate {
+            title.style.alignment = ui.TextAlignment.Center
+            subtitle.style.alignment = ui.TextAlignment.Center
+            hint.style.alignment = ui.TextAlignment.Center
+        }
+        if not second {
+            photo.place.frame(420, 160, 150, 150)
+            check.set_on(true)
+            toggle.set_on(true)
+            number.place.frame(24, 340, 60, 84)
+            card.place.frame(240, 160, 120, 90)
+            slider.place.frame(480, 330, 44, 160)
+            hint.place.frame(416, 536, 160, 40)
+            next.set_color(ui.hex("#f1c40f")?)
+            if animate {
+                set_color(ui.hex("#e67e22")?)
+                title.set_text("Warm screen")
+                subtitle.set_text("First view of present test")
+                subtitle.set_text_color(ui.rgb(0, 0, 0))
+                photo.set_image(ui.image(embed_bytes("palm.png"))?)
+                progress.place.frame(24, 292, 150 * 0.4, 24)
+                number.set_value(13)
+                card.set_gradient(ui.Gradient { start: ui.color(0, 1, 0) end: ui.hex("#0000e7")? })
+                card.radius = 16
+                circle.radius = 30
+                circle.place.frame(268, 280, 60, 60)
+                circle.set_color(ui.color(0, 1, 1))
+                slider.set_range(0, 50)
+                slider.set_value(20)
+                hint.set_text("slide up demo")
+                next.set_text("Present")
+                info.set_text("Later")
+            } else {
+                set_color(ui.hex("#c0392b")?)
+                title.set_text("Red screen")
+                subtitle.set_text("Instant transition test")
+                photo.set_image(ui.image(embed_bytes("shop.png"))?)
+                progress.place.frame(24, 292, 150 * 0.7, 24)
+                number.set_value(42)
+                card.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: ui.color(1, 0, 1) })
+                card.radius = 12
+                circle.radius = 32
+                circle.place.frame(268, 280, 64, 64)
+                circle.set_color(ui.color(1, 0, 1))
+                slider.set_range(0, 100)
+                slider.set_value(30)
+                hint.set_text("loop demo")
+                next.set_text("Switch")
+                info.set_text("Info")
+            }
+        } else {
+            info.hidden = true
+            photo.place.frame(436, 436, 140, 140)
+            subtitle.size = 22
+            slider.place.frame(36, 280, 44, 160)
+            slider.set_range(0, 10)
+            circle.radius = 36
+            circle.place.frame(140, 210, 72, 72)
+            number.place.frame(120, 300, 60, 84)
+            card.radius = 20
+            card.place.frame(420, 160, 130, 100)
+            hint.place.frame(24, 536, 160, 40)
+            if animate {
+                set_color(ui.hex("#8e44ad")?)
+                title.set_text("Presented")
+                subtitle.set_text("It slid from the bottom")
+                photo.set_image(ui.image(embed_bytes("ball.png"))?)
+                toggle.set_on(true)
+                slider.set_value(3)
+                progress.place.frame(110, 160, 150 * 0.9, 24)
+                circle.set_color(ui.color(0, 1, 0))
+                number.set_value(99)
+                card.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: ui.hex("#0000e7")? })
+                next.set_text("Done")
+                next.set_color(ui.hex("#2ecc71")?)
+                hint.set_text("second view")
+            } else {
+                set_color(ui.hex("#16a085")?)
+                title.set_text("Switched")
+                subtitle.set_text("Root view replaced")
+                photo.set_image(ui.image(embed_bytes("crate_box.png"))?)
+                slider.set_value(8)
+                progress.place.frame(110, 160, 150 * 0.25, 24)
+                circle.set_color(ui.color(1, 0, 0))
+                number.set_value(7)
+                card.set_gradient(ui.Gradient { start: ui.color(1, 0, 0) end: ui.color(0, 1, 0) })
+                next.set_text("Again")
+                next.set_color(ui.hex("#9b59b6")?)
+                hint.set_text("root swapped")
+            }
+        }
+        Ok
+    }
+}
+
+RichHost: ui.View {
+    children: [RichScreen] = []
+    taps: Channel<Bool> = Channel.new
+    animated: Bool = false
+    setups: I64 = 0
+    error: Text = ""
+}
+
+RichHost {
+    open(second: Bool) -> Result {
+        page = ui.create<RichScreen>()?
+        page.configure(second, animated)?
+        actions = taps.clone()
+        page.next.on_tap(actions.send(not second))
+        if not second {
+            setups++
+        }
+        slide = animated
+        ui.replace_view(self, page, slide)
+        Ok
+    }
+
+    update {
+        ui.finish_replacement(self)
+        taps.try_receive {
+            Some(second) {
+                open(second) {
+                    Ok {}
+                    Err(message) { error = message }
+                }
+            }
+            None {}
+        }
+    }
+}
+
+rich_tap(scene: T) -> Result {
+    old = scene.root.children[0].freed.clone()
+    scene.inject_touches("300 488 b\n300 488 e")?
+    scene.next_frame?
+    if not scene.root.error.is_empty {
+        return Err(scene.root.error.clone())
+    }
+    if scene.root.animated {
+        scene.step_frames(21)?
+    }
+    expect(old.load)
+    expect(scene.root.children.count == 1 and not scene.root.children[0].freed.load)
+    Ok
+}
+
+test transition_rich {
+    scene = ui.new_test<RichHost>("transition_rich", 600, 600, 1)?
+    scene.probe_count = 160
+    scene.root.open(false)?
+    setups = scene.root.setups
+    scene.check_pixels(embed_text("probes/transition_rich-01.txt"))?
+    for i = 0..4 {
+        rich_tap(scene)?
+        scene.check_pixels(embed_text("probes/transition_rich-02.txt"))?
+        rich_tap(scene)?
+        scene.check_pixels(embed_text("probes/transition_rich-01.txt"))?
+    }
+    expect(scene.root.setups == setups + 4)
+}
+
+test present_rich {
+    scene = ui.new_test<RichHost>("present_rich", 600, 600, 1)?
+    scene.probe_count = 160
+    scene.clock.enter_stepped()
+    scene.root.animated = true
+    scene.root.open(false)?
+    scene.check_pixels(embed_text("probes/present_rich-01.txt"))?
+    for i = 0..4 {
+        rich_tap(scene)?
+        scene.check_pixels(embed_text("probes/present_rich-02.txt"))?
+        rich_tap(scene)?
+        scene.check_pixels(embed_text("probes/present_rich-01.txt"))?
+    }
+    expect(scene.root.setups == 5)
+}

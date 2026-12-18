@@ -1,0 +1,95 @@
+import std.math
+
+saddle_value(p: ui.Point) -> ui.SurfaceValue {
+    ui.SurfaceValue { height: (p.x * p.x - p.y * p.y) / 10 }
+}
+
+roof_value(p: ui.Point) -> ui.SurfaceValue {
+    tint = if p.x < 0 { ui.color(45.0 / 255, 138.0 / 255, 62.0 / 255) } else { ui.color(181.0 / 255, 23.0 / 255, 158.0 / 255) }
+    ui.SurfaceValue { height: 4 - abs(p.x) tint: Some(tint) }
+}
+
+no_value(p: ui.Point) -> ui.SurfaceValue {
+    ui.SurfaceValue { height: log(-1.0) }
+}
+
+surface_label(label: ui.Label, text: Text, size: F64, x: F64, y: F64, w: F64, h: F64) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(27, 31, 36) }
+    label.set_text(text)
+    label.size = size
+    label.place.frame(x, y, w, h)
+}
+
+SurfacePage: ui.View {
+    status: ui.Label
+    plot: ui.SurfacePlotView
+}
+
+SurfacePage {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        plot.place.frame(12, 52, 576, 536)
+    }
+}
+
+test surface_colors {
+    scene = ui.new_test<SurfacePage>("surface_colors", 600, 600, 1)?
+    scene.probe_count = 64
+    surface_label(scene.root.status, "a roof, green left of the ridge, magenta right", 20, 0, 0, 600, 44)
+    scene.root.plot.set_function(roof_value(a))
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.plot.has_surface)
+    scene.check_pixels(embed_text("probes/surface_colors-01.txt"))?
+}
+
+test surface_plot {
+    scene = ui.new_test<SurfacePage>("surface_plot", 600, 600, 1)?
+    scene.probe_count = 96
+    surface_label(scene.root.status, "saddle z = (x^2 - y^2) / 10", 20, 0, 0, 600, 44)
+    scene.root.plot.set_function(saddle_value(a))
+    scene.next_frame?
+    scene.next_frame?
+    expect(scene.root.plot.has_surface)
+    scene.check_pixels(embed_text("probes/surface_plot-01.txt"))?
+    shot = scene.labeled_checkpoint("a drag to the left turns the camera around the saddle", -1, -1)?
+    before = scene.root.plot.camera.position
+    scene.inject_touches("400 300 b\n380 300 m\n340 300 m\n300 300 m\n260 300 m\n250 300 e")?
+    scene.next_frame?
+    scene.next_frame?
+    delta = scene.root.plot.camera.position.minus(before)
+    expect(sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z) > 1)
+    scene.check_pixels(embed_text("probes/surface_plot-02.txt"))?
+    scene.root.status.set_text("z = ln(-1) has no value, no surface")
+    scene.root.plot.set_function(no_value(a))
+    scene.next_frame?
+    scene.next_frame?
+    expect(not scene.root.plot.has_surface)
+    scene.check_pixels(embed_text("probes/surface_plot-03.txt"))?
+}
+
+SurfaceStillPage: ui.View {
+    status: ui.Label
+    saddle: ui.ImageView
+    empty: ui.ImageView
+    saddle_name: ui.Label
+    empty_name: ui.Label
+}
+
+test surface_still {
+    scene = ui.new_test<SurfaceStillPage>("surface_still", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.root.set_color(ui.color(1, 1, 1))
+    surface_label(scene.root.status, "still pictures of a surface plot, no scene runs", 18, 0, 0, 600, 44)
+    surface_label(scene.root.saddle_name, "saddle", 14, 12, 52, 280, 24)
+    surface_label(scene.root.empty_name, "no value, only the floor", 14, 304, 52, 280, 24)
+    scene.root.saddle.place.frame(12, 80, 280, 220)
+    scene.root.empty.place.frame(304, 80, 280, 220)
+    saddle = ui.surface_mesh(saddle_value(a), 10, 80).picture(ui.SurfaceCamera {}, 280, 220, false)?
+    empty = ui.surface_mesh(no_value(a), 10, 80).picture(ui.SurfaceCamera {}, 280, 220, false)?
+    expect(saddle.width == 280 and saddle.height == 220)
+    expect(empty.width == 280 and empty.height == 220)
+    scene.root.saddle.set_image(saddle)
+    scene.root.empty.set_image(empty)
+    scene.check_pixels(embed_text("probes/surface_still-01.txt"))?
+}

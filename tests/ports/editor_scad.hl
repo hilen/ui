@@ -1,0 +1,299 @@
+import std.text
+import std.thread
+import std.json
+
+scad_span(start: I64, end: I64, light: ui.Rgb, dark: ui.Rgb) -> ui.TextColor {
+    ui.TextColor { start: start end: end light: light dark: dark }
+}
+
+scad_runs(text: Text) -> [ui.TextColor] {
+    if text.contains("//") {
+        start = text.split("//")[0].size
+        return [scad_span(start, text.size, ui.rgb(110, 119, 129), ui.rgb(139, 148, 158))]
+    }
+    runs: [ui.TextColor] = []
+    start: I64 = -1
+    for i = 0..text.size + 1 {
+        byte = if i < text.size { text.byte(i) } else { U8(32) }
+        inside = byte == '_' or (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or (byte >= '0' and byte <= '9')
+        if inside and start < 0 { start = i }
+        if not inside and start >= 0 {
+            word = text.part(start, i - 1)
+            if word == "module" {
+                runs.append(scad_span(start, i, ui.rgb(207, 34, 46), ui.rgb(255, 123, 114)))
+            } else if word == "difference" or word == "cube" or word == "translate" or word == "cylinder" or word == "plate" {
+                runs.append(scad_span(start, i, ui.rgb(130, 80, 223), ui.rgb(210, 168, 255)))
+            } else if word.byte(0) >= '0' and word.byte(0) <= '9' {
+                runs.append(scad_span(start, i, ui.rgb(5, 80, 174), ui.rgb(121, 192, 255)))
+            }
+            start = -1
+        }
+    }
+    runs
+}
+
+EditorPage {
+    scad(height: F64) {
+        prepare(embed_text("editor-scad.txt"), 10, height)
+        editor.colors.append(scad_runs(a))
+    }
+
+    report_selection(message: Text) -> Text {
+        value = editor.selected_text
+        shown = value.replace("\n", "\\n").replace("\t", "\\t")
+        status.set_text("{message}\nselected: {shown}")
+        value
+    }
+}
+
+editor_drag(scene: T, a: I64, b: I64, c: I64, d: I64) -> Result {
+    from = scene.root.point(a, b)
+    to = scene.root.point(c, d)
+    selection_drag(scene, from, to)?
+    scene.next_frame
+}
+
+test code_editor_typing {
+    scene = ui.new_test<EditorPage>("code_editor_typing", 600, 600, 1)?
+    scene.probe_count = 64
+    source = "module part() \{\n}"
+    scene.root.prepare(source.clone(), 10, 200)
+    scene.root.editor.colors.append(scad_runs(a))
+    scene.next_frame?
+    editor_click(scene, 0, 15)?
+    expect(scene.root.editor.is_selected)
+    scene.root.show("a click after the brace, the caret is there")
+    scene.next_frame?
+    expect(scene.root.editor.text == source)
+    scene.check_pixels(embed_text("probes/code_editor_typing-01.txt"))?
+    scene.inject_key("Enter")
+    scene.type_text("cube(1);")
+    scene.root.show("Enter and `cube(1);`, the new line is 1 level in")
+    scene.next_frame?
+    expect(scene.root.editor.text == "module part() \{\n    cube(1);\n}")
+    scene.check_pixels(embed_text("probes/code_editor_typing-02.txt"))?
+    editor_key(scene, "Tab", ui.Modifiers { shift: true })
+    scene.root.show("Shift Tab, the line is 1 level out")
+    scene.next_frame?
+    expect(scene.root.editor.line(1) == "cube(1);")
+    for key in ["Home" "Tab" "End" "Backspace" "Backspace"] { scene.inject_key(key); }
+    scene.root.show("Home and Tab, then End and 2 Backspaces take `;` and `)`")
+    scene.next_frame?
+    expect(scene.root.editor.line(1) == "    cube(1")
+    field_command(scene, "z")
+    scene.root.show("undo, the 2 chars are back")
+    scene.next_frame?
+    expect(scene.root.editor.line(1) == "    cube(1);")
+    for i = 0..4 { field_command(scene, "z") }
+    scene.root.show("4 more undos, the text is as it was")
+    scene.next_frame?
+    expect(scene.root.editor.text == source)
+    scene.inject_modifiers(ui.Modifiers { meta: true shift: true })
+    for i = 0..5 { scene.inject_key("Z"); }
+    scene.inject_modifiers(ui.Modifiers {})
+    text = scene.root.editor.text
+    runs = scene.root.editor.runs(1)
+    expect(runs.count == 2 and runs[0].start == 4 and runs[0].end == 8 and runs[1].start == 9 and runs[1].end == 10)
+    scene.root.show("5 redos, every step is back")
+    scene.next_frame?
+    expect(scene.root.editor.text == text and text == "module part() \{\n    cube(1\n}")
+    expect(scene.root.at(1, 10) and scene.root.changes.load > 0)
+    scene.check_pixels(embed_text("probes/code_editor_typing-03.txt"))?
+}
+
+test code_editor_selection {
+    scene = ui.new_test<EditorPage>("code_editor_selection", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    scene.probe_count = 64
+    scene.root.scad(340)
+    scene.next_frame?
+    editor_drag(scene, 3, 7, 5, 12)?
+    expect(scene.root.report_selection("a drag from `plate` on line 4 to after `cube` on line 6") == "plate() \{\n    difference() \{\n        cube")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_selection-01.txt"))?
+    for i = 0..2 { editor_click(scene, 7, 15)? }
+    expect(scene.root.report_selection("a double click on `cylinder`") == "cylinder")
+    scene.next_frame?
+    editor_click(scene, 7, 15)?
+    expect(scene.root.report_selection("a third click takes the line") == "            cylinder(h = 12, r = 5);\n")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_selection-02.txt"))?
+    editor_click(scene, 1, 0)?
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    for key in ["ArrowDown" "ArrowDown" "End"] { scene.inject_key(key); }
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.report_selection("Shift with Down, Down and End from the start of line 2") == "size = [40, 30, 10];\n\nmodule plate() \{")
+    scene.next_frame?
+    field_command(scene, "a")
+    expect(scene.root.report_selection("Cmd or Ctrl with A takes all") == embed_text("editor-scad.txt"))
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_selection-03.txt"))?
+    scene.inject_key("Escape")
+    expect(scene.root.report_selection("Escape drops the selection, the editor keeps the keys").is_empty)
+    scene.next_frame?
+    expect(scene.root.editor.is_selected)
+    scene.inject_key("Escape")
+    expect(scene.root.report_selection("a second Escape ends the editing, the caret is gone").is_empty)
+    scene.next_frame?
+    expect(not scene.root.editor.is_selected)
+    scene.check_pixels(embed_text("probes/code_editor_selection-04.txt"))?
+}
+
+test code_editor_read_only {
+    scene = ui.new_test<EditorPage>("code_editor_read_only", 600, 600, 1)?
+    scene.root.scad(380)
+    scene.root.editor.read_only = true
+    scene.next_frame?
+    expect(scene.root.editor.read_only)
+    editor_click(scene, 1, 4)?
+    for key in ["x" "Enter" "Tab" "Backspace" "Delete"] { scene.inject_key(key); }
+    scene.root.status.set_text("read only: a press after size put the caret there, then x, Enter, Tab, Backspace and Delete changed nothing")
+    expect(scene.root.editor.text == embed_text("editor-scad.txt") and scene.root.at(1, 4))
+    scene.capture?
+    scene.inject_key("ArrowRight")
+    expect(scene.root.at(1, 5))
+    editor_drag(scene, 1, 0, 1, 4)?
+    field_command(scene, "x")
+    scene.inject_key("y")
+    field_command(scene, "z")
+    scene.root.status.set_text("read only: size is selected by a drag, then cut, y and undo changed nothing")
+    expect(scene.root.editor.text == embed_text("editor-scad.txt"))
+    expect(scene.root.editor.has_selection and not scene.root.editor.can_undo)
+    scene.capture?
+    scene.root.editor.read_only = false
+    scene.inject_key("y")
+    scene.root.status.set_text("the switch is off: y took the place of the selected size")
+    expect(scene.root.editor.text == embed_text("editor-scad-replaced.txt") and scene.root.at(1, 1))
+    scene.capture?
+}
+
+EditorPage {
+    editor_secondary { editor.open_menu(menu, pointer_position) }
+
+    report_tail(step: Text) {
+        lines: [Text] = []
+        start = editor.line_count - 3
+        for i = start..editor.line_count { lines.append(json(editor.line(i))) }
+        tail = lines.join("\n")
+        status.set_text("{step}\nthe last lines:\n{tail}")
+    }
+}
+
+test code_editor_clipboard {
+    scene = ui.new_test<EditorPage>("code_editor_clipboard", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(340)
+    scene.root.status.place.frame(10, 490, 580, 100)
+    scene.next_frame?
+    editor_click(scene, 5, 8)?
+    editor_key(scene, "End", ui.Modifiers { shift: true })
+    field_command(scene, "c")
+    expect(scene.root.clipboard_text == "cube(size);")
+    editor_click(scene, 11, 8)?
+    scene.inject_key("Enter")
+    field_command(scene, "v")
+    scene.root.report_tail("a copy of `cube(size);` pasted on a new line after `plate();`")
+    scene.next_frame?
+    expect(scene.root.editor.line(12) == "cube(size);" and scene.root.editor.line_count == 14)
+    scene.check_pixels(embed_text("probes/code_editor_clipboard-01.txt"))?
+    editor_click(scene, 12, 11)?
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_key("ArrowDown")
+    scene.inject_key("End")
+    scene.inject_modifiers(ui.Modifiers {})
+    field_command(scene, "x")
+    scene.root.report_tail("Shift with Down and End from the end of line 13, and a cut")
+    scene.next_frame?
+    expect(scene.root.editor.line(scene.root.editor.line_count - 1) == "cube(size);")
+    expect(scene.root.clipboard_text == "\nundefined_part();")
+    p = scene.root.point(12, 11)
+    expect(scene.send_click(p.x, p.y, ui.MouseButton.Right)?)
+    scene.next_frame?
+    scene.root.report_tail("a right click at the end of the last line opens the menu")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_clipboard-02.txt"))?
+    for row in scene.root.menu.rows {
+        if row.label.title == "Paste" {
+            p = ui.Point { x: row.bounds.center_x y: row.bounds.center_y }
+        }
+    }
+    selection_click(scene, p)?
+    scene.root.editor.handle_menu(scene.root.menu, scene.root.identity.clipboard)
+    scene.root.report_tail("Paste of the menu puts the cut line back")
+    scene.next_frame?
+    end = scene.root.editor.line_count
+    expect(scene.root.editor.line(end - 2) == "cube(size);" and scene.root.editor.line(end - 1) == "undefined_part();")
+    expect(scene.root.editor.is_selected)
+    scene.check_pixels(embed_text("probes/code_editor_clipboard-03.txt"))?
+}
+
+test code_editor_line_numbers {
+    scene = ui.new_test<EditorPage>("code_editor_line_numbers", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.root.scad(380)
+    numbers: [I64] = [98 99 100 101 -1 -1 -1 -1 -1 -1 102 103 104]
+    scene.root.editor.numbers = numbers.clone()
+    scene.root.editor.set_ground(3, 10, ui.theme_pair("#bfdbfe", "#1e3a5f")?)
+    scene.root.editor.grounds_in_gutter = true
+    scene.root.status.set_text("light theme: numbers 98 to 104, lines 5 to 10 with no number, lines 4 to 10 on blue from the left edge, the gutter too")
+    expect(scene.root.editor.numbers.count == numbers.count)
+    for i = 0..numbers.count { expect(scene.root.editor.numbers[i] == numbers[i]) }
+    expect(scene.root.editor.grounds_in_gutter)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_line_numbers-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.set_color(ui.color(0, 0, 0))
+    scene.root.status.set_text_color(ui.rgb(255, 255, 255))
+    scene.root.status.set_text("the same in the dark theme")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_line_numbers-02.txt"))?
+    scene.root.editor.numbers = []
+    scene.root.editor.grounds_in_gutter = false
+    scene.root.status.set_text("own numbers 1 to 13 again, lines 4 to 10 on blue right of the gutter only")
+    expect(scene.root.editor.numbers.is_empty)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_line_numbers-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+EditorPage {
+    actions {
+        p = point(1, 4)
+        p.y += editor.pitch
+        menu.show([ui.MenuItem { title: "first" } ui.MenuItem { title: "second" }], p)
+    }
+
+    unchanged(open: Bool) -> Bool {
+        editor.text == embed_text("editor-scad.txt") and at(1, 4) and editor.is_selected and menu.hidden != open
+    }
+}
+
+test code_editor_menu {
+    scene = ui.new_test<EditorPage>("code_editor_menu", 600, 600, 1)?
+    scene.root.scad(380)
+    scene.next_frame?
+    editor_click(scene, 1, 4)?
+    scene.root.actions()
+    scene.next_frame?
+    scene.inject_key("ArrowDown")
+    scene.inject_key("x")
+    scene.root.status.set_text("a menu is open under size while the editor has the keys: Down went to a row of the menu and x went nowhere, the caret still stands behind size")
+    expect(scene.root.unchanged(true))
+    expect(scene.root.menu.marked >= 0)
+    scene.capture?
+    scene.inject_key("Enter")
+    scene.next_frame?
+    picked = scene.root.menu.picked.try_receive.value_or("")
+    expect(not picked.is_empty)
+    ui.select_view(scene.root, "editor")
+    expect(scene.root.unchanged(false))
+    scene.root.actions()
+    scene.next_frame?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.unchanged(false))
+    scene.inject_key("s")
+    expect(scene.root.editor.text == embed_text("editor-sizes.txt") and scene.root.at(1, 5))
+    scene.root.status.set_text("Enter picked a row and closed the menu. Escape closed a second menu and the editor kept the keys: the s typed after it stands behind size")
+    scene.capture?
+}

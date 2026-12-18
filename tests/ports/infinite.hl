@@ -1,0 +1,127 @@
+import std.thread
+
+InfiniteScrollTest: ui.View {
+    table: ui.TableView
+    spinner: ui.Spinner
+    total: I64 = 200
+    requested: Channel<F64> = Channel.new
+    requesting: Bool = false
+    started: F64 = 0
+    taps: Text = ""
+}
+
+infinite_cell(index: I64) -> ui.TableRow {
+    ui.TableRow {
+        height: 80 title: "{index}" size: 32
+        inset_left: 20 inset_right: 20 inset_y: 5
+        background: ui.color(85.0 / 255, 85.0 / 255, 170.0 / 255).with_alpha(85.0 / 255)
+        border: ui.color(0.2, 0.2, 0.2).with_alpha(0.2)
+        border_width: 10
+    }
+}
+
+InfiniteScrollTest {
+    setup {
+        table.place.frame(0, 120, 600, 360)
+        table.columns = 2
+        table.drag_enabled = true
+        table.border = ui.color(0, 0, 0)
+        table.border_width = 5
+        table.set_source(total, 80, infinite_cell(a))
+        requests = requested.clone()
+        table.bottom_reached.append(requests.send(a))
+        spinner.place.center(60, 60, 0)
+        spinner.hidden = true
+    }
+
+    update {
+        while true {
+            requested.try_receive {
+                Some(_) {
+                    if not requesting {
+                        requesting = true
+                        started = ui.monotonic
+                        spinner.hidden = false
+                    }
+                }
+                None { break }
+            }
+        }
+        if requesting and ui.monotonic - started >= 0.5 {
+            total += 100
+            table.set_source(total, 80, infinite_cell(a))
+            requesting = false
+            spinner.hidden = true
+        }
+    }
+
+    table_tapped {
+        taps += "|{table.index_at(pointer_position)}|"
+    }
+}
+
+test infinite_scroll_test {
+    scene = ui.new_test<InfiniteScrollTest>("infinite_scroll_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/infinite_scroll_test-01.txt"))?
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-01.txt"))?
+    scene.inject_wheel(0, -400)
+    scene.check_pixels(embed_text("probes/infinite_scroll_test-01.txt"))?
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-02.txt"))?
+    scene.inject_wheel(0, -400)
+    scene.check_pixels(embed_text("probes/infinite_scroll_test-01.txt"))?
+    scene.root.taps = ""
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-03.txt"))?
+    expect(scene.root.taps == "|0||1||2||3||4||5||6||7||8||9|")
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-04.txt"))?
+    scene.inject_wheel(0, -1000)
+    scene.root.taps = ""
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-05.txt"))?
+    expect(scene.root.taps == "|24||25||26||27||28||29||30||31||32||33|")
+    scene.inject_wheel(0, -8000)
+    for i = 0..20 { scene.inject_wheel(0, -10) }
+    deadline = ui.monotonic + 10
+    while scene.root.total != 300 or scene.root.requesting {
+        expect(ui.monotonic < deadline)
+        scene.next_frame?
+    }
+    for i = 0..100 { scene.inject_wheel(0, -10) }
+    scene.root.taps = ""
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-06.txt"))?
+    expect(scene.root.taps == "|216||217||219||218||220||223||223||222|")
+    scene.root.taps = ""
+    expect(scene.root.table.offset == -8640)
+    // All three drags arrive before the next frame. Each press stops the previous fling.
+    distances = [228.0 269.0 215.0]
+    drag: I64 = 0
+    start = scene.root.table.offset
+    events = ui.read_touches(embed_text("touches/infinite_scroll_test-07.txt"))?
+    for event in events {
+        scene.inject([event.clone()])?
+        event {
+            Begin(_ _) {
+                expect(scene.root.table.held and scene.root.table.velocity == 0)
+                start = scene.root.table.offset
+            }
+            End(_ _) {
+                expect(drag < distances.count)
+                expect(scene.root.table.offset - start == distances[drag])
+                expect(not scene.root.table.held and scene.root.table.wants_frames)
+                drag++
+            }
+            _ {}
+        }
+    }
+    expect(drag == 3 and scene.root.table.velocity == 22)
+    for i = 0..300 {
+        if not scene.root.table.wants_frames {
+            break
+        }
+        scene.next_frame?
+    }
+    expect(not scene.root.table.wants_frames)
+    expect(scene.root.table.offset > -7202 and scene.root.table.offset < -7201)
+    expect(scene.root.taps.is_empty)
+    scene.inject_touches(embed_text("touches/infinite_scroll_test-08.txt"))?
+    expect(scene.root.taps == "|180||183||187|")
+}

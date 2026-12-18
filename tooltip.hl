@@ -1,0 +1,107 @@
+import std.math
+
+Tooltip: View {
+    bubble: Label
+    lines: [Label] = []
+    source: Frame = Frame {}
+    corner: Point = Point {}
+    pending: Bool = false
+    started: F64 = 0
+    custom_size: Frame = Frame {}
+    custom_text: Text = ""
+    focused: Bool = false
+}
+
+Tooltip {
+    setup {
+        place.all_sides(0)
+        bubble.hidden = true
+        bubble.size = 13
+        bubble.style = Typography {}
+        bubble.set_theme_fill(ThemeColor { light: color(0.2, 0.2, 0.22) dark: color(0.85, 0.85, 0.87) })
+        bubble.set_theme_ink(ThemeColor { light: color(1, 1, 1) dark: color(0, 0, 0) })
+        bubble.radius = 4
+        bubble.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+    }
+
+    wants_frames = pending
+    shown = not bubble.hidden
+
+    hide {
+        pending = false
+        bubble.hidden = true
+        focused = false
+        for i = 0..lines.count {
+            lines[i].hidden = true
+        }
+    }
+
+    schedule(text: Text, frame: Frame, position: Point, by_key: Bool, now: Bool) {
+        hide()
+        if text.is_empty {
+            return
+        }
+        source = frame
+        focused = by_key
+        corner = position
+        started = frame_seconds
+        pending = not now
+        bubble.hidden = pending
+        bubble.set_text(text)
+    }
+
+    focus_hint(text: Text, frame: Frame) {
+        schedule(text, frame, Point { x: frame.left y: frame.bottom + 8 }, true, false)
+    }
+
+    update {
+        if pending and frame_seconds - started >= 0.5 {
+            pending = false
+            bubble.hidden = false
+        }
+    }
+
+    arrange {
+        if not shown {
+            return
+        }
+        custom = bubble.title == custom_text and custom_size.width > 0
+        w = if custom { custom_size.width } else { ceil(bubble.content_size.width + 16) }
+        h = if custom { custom_size.height } else { 24.0 }
+        x = max(0.0, min(corner.x, bounds.width - w))
+        y = if corner.y + h <= bounds.height { corner.y } else { source.top - 8 - h }
+        box = rect(round(x), round(max(0.0, min(y, bounds.height - h))), w, h)
+        bubble.bounds = box
+        if custom {
+            bubble.background = color(1, 1, 1)
+            bubble.style.ink = rgb(255, 255, 255)
+            bubble.style.theme_ink = None
+            bubble.radius = 6
+            bubble.shadow = Shadow {}
+        } else {
+            bubble.set_theme_ink(ThemeColor { light: color(1, 1, 1) dark: color(0, 0, 0) })
+            bubble.radius = 4
+            bubble.shadow = Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) }
+        }
+        for i = 0..lines.count {
+            lines[i].hidden = not custom
+            lines[i].bounds = lines[i].view_frame(w, h)
+            lines[i].bounds.left += box.left
+            lines[i].bounds.top += box.top
+        }
+    }
+}
+
+hint_for(view: T, hit: HoverHit, cursor: Point, immediate: Bool) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == Tooltip.type {
+                    corner = Point { x: cursor.x + 12 y: cursor.y + 18 }
+                    field.get(view).schedule(hit.tip.clone(), hit.frame, corner, false, immediate)
+                }
+            }
+        }
+        _ {}
+    }
+}

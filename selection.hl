@@ -1,0 +1,238 @@
+select_view(view: T, path: Text) -> Void {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                select_child(field.get(view), field.name, path)
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            select_child(field.get(view)[i], "{field.name}[{i}]", path)
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+select_child(view: T, name: Text, path: Text) -> Void {
+    active = name == path and view.enabled and not view.hidden
+    if view.is_selected != active {
+        view.is_selected = active
+        T.type {
+            Struct(info) {
+                info.method("selection_changed") {
+                    Some(callback) callback.call(view, active)
+                    None {}
+                }
+            }
+            _ {}
+        }
+    }
+    prefix = name + "."
+    if path.starts_with(prefix) {
+        select_view(view, path.part(prefix.size, path.size - 1))
+    } else {
+        select_view(view, "")
+    }
+}
+
+edit_selected(view: T, key: Text, held: Modifiers) -> Bool {
+    clipboard = TextClipboard {}
+    if held.command and key_lower(key) == "v" {
+        clipboard = view.identity.clipboard.clone()
+    }
+    handled = edit_with_clipboard(view, key, held, clipboard)
+    if handled and not clipboard.value.is_empty and key_lower(key) != "v" {
+        view.copy_text(clipboard.value)
+    }
+    handled
+}
+
+edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboard) -> Bool {
+    if view.hidden or not view.enabled {
+        return false
+    }
+    T.type {
+        Struct(info) {
+            if T.type == ImageViewer.type {
+                if key == "ArrowRight" {
+                    view.next_tapped()
+                    return true
+                }
+                if key == "ArrowLeft" {
+                    view.previous_tapped()
+                    return true
+                }
+            }
+            if T.type == CodeEditor.type {
+                if view.find_key(key, held) { return true }
+            }
+            if T.type == CodeEditor.type and view.is_selected and held.meta {
+                if view.clipboard_key(key_lower(key), clipboard) { return true }
+            }
+            if T.type == TableView.type and view.is_selected and held.command {
+                if view.clipboard_key(key_lower(key), clipboard) { return true }
+            }
+            if T.type == MarkdownView.type and view.is_selected and held.command {
+                return view.clipboard_key(key_lower(key), clipboard)
+            }
+            if T.type == Label.type and view.is_selected and held.command {
+                return view.clipboard_key(key_lower(key), clipboard)
+            }
+            info.method("edit_key") {
+                Some(edit) {
+                    if view.is_selected {
+                        if T.type == TextField.type and held.command {
+                            if view.clipboard_key(key_lower(key), clipboard) {
+                                return true
+                            }
+                        }
+                        return edit.call(view, key, held)
+                    }
+                }
+                None {}
+            }
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                if edit_with_clipboard(field.get(view), key, held, clipboard) {
+                                    return true
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            if edit_with_clipboard(field.get(view)[i], key, held, clipboard) {
+                                                return true
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+FieldOrder {
+    paths: [Text] = []
+    current: I64 = -1
+}
+
+collect_fields(view: T, prefix: Text, order: FieldOrder) -> Void {
+    if view.hidden or not view.enabled {
+        return
+    }
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.method("identify") {
+                            Some(_) {
+                                path = prefix + field.name
+                                field_path(field.get(view), path, order)
+                            }
+                            None {}
+                        }
+                    }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            path = "{prefix}{field.name}[{i}]"
+                                            field_path(field.get(view)[i], path, order)
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+field_path(view: T, path: Text, order: FieldOrder) -> Void {
+    if not view.hidden and view.enabled {
+        if T.type == TextField.type {
+            if view.is_selected {
+                order.current = order.paths.count
+            }
+            order.paths.append(path)
+        } else {
+            collect_fields(view, path + ".", order)
+        }
+    }
+}
+
+tab_field(view: T, reverse: Bool) -> Bool {
+    order = FieldOrder {}
+    collect_fields(view, "", order)
+    if order.paths.is_empty {
+        return false
+    }
+    step: I64 = if reverse { -1 } else { 1 }
+    index = (order.current + order.paths.count + step) % order.paths.count
+    select_view(view, order.paths[index])
+    true
+}
+
+focus_modal(view: T, layer: Text, field_path: Text) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == CodeEditor.type {
+                    if field.get(view).is_selected {
+                        field.get(view).resume_after = layer.clone()
+                    }
+                }
+            }
+        }
+        _ {}
+    }
+    select_view(view, "{layer}.{field_path}")
+}

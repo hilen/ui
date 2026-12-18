@@ -1,0 +1,125 @@
+import std.math
+
+import C "hilen_ui" <hilen_ui.h> {
+    hl_canvas_matches(first: CanvasHandle, second: CanvasHandle) -> Bool
+}
+
+same_rect(a: Frame, b: Frame) -> Bool {
+    a.left == b.left and a.top == b.top and a.width == b.width and a.height == b.height
+}
+
+same_fill(a: Color, b: Color) -> Bool {
+    a.r == b.r and a.g == b.g and a.b == b.b and a.alpha == b.alpha
+}
+
+paint_bounds(node: InspectNode) -> Frame {
+    box = node.frame
+    shade = node.shadow
+    if shade.tint.alpha <= 0 { return box }
+    x = min(0.0, shade.x - shade.radius)
+    y = min(0.0, shade.y - shade.radius)
+    rect(box.left + x, box.top + y, box.width + max(0.0, shade.x + shade.radius) - x, box.height + max(0.0, shade.y + shade.radius) - y)
+}
+
+FrameDamage {
+    whole: Bool = false
+    regions: [Frame] = []
+}
+
+FrameDamage {
+    add(box: Frame) {
+        area = rect(floor(box.left), floor(box.top), ceil(box.right) - floor(box.left), ceil(box.bottom) - floor(box.top))
+        if area.width <= 0 or area.height <= 0 { return }
+        i: I64 = 0
+        while i < regions.count {
+            other = regions[i]
+            if area.left < other.right and area.right > other.left and area.top < other.bottom and area.bottom > other.top {
+                x = min(area.left, other.left)
+                y = min(area.top, other.top)
+                area = rect(x, y, max(area.right, other.right) - x, max(area.bottom, other.bottom) - y)
+                regions.remove(i)
+                i = 0
+            } else {
+                i++
+            }
+        }
+        regions.append(area)
+    }
+
+    compare(old: InspectTree, next: InspectTree) {
+        matched: I64 = 0
+        for before in old.nodes {
+            found = false
+            for after in next.nodes {
+                if before.path != after.path or before.kind != after.kind { continue }
+                matched++
+                found = true
+                if before.hidden and after.hidden { break }
+                a = paint_bounds(before)
+                b = paint_bounds(after)
+                if before.hidden != after.hidden or not same_rect(a, b) or not same_rect(before.frame, after.frame) or not same_fill(before.fill, after.fill) or before.radius != after.radius or not same_fill(before.shadow.tint, after.shadow.tint) {
+                    if not before.hidden { add(a) }
+                    if not after.hidden { add(b) }
+                } else if before.text != after.text {
+                    add(before.ink_box)
+                    add(after.ink_box)
+                }
+                break
+            }
+            if not found and not before.hidden { add(paint_bounds(before)) }
+        }
+        if matched < next.nodes.count { whole = true }
+    }
+}
+
+RetainedFrame {
+    canvas: Canvas
+    last: InspectTree = InspectTree {}
+    whole: I64 = 0
+    partial: I64 = 0
+    pixels: I64 = 0
+    width: I32
+    height: I32
+    scale: I32
+}
+
+retained_frame(width: I32, height: I32, scale: I32) -> Result<RetainedFrame> {
+    canvas = new_canvas(width * scale, height * scale, F64(width), F64(height))?
+    Ok(RetainedFrame { canvas: canvas width: width height: height scale: scale })
+}
+
+RetainedFrame {
+    draw(root: T, force: Bool) {
+        w = F64(width)
+        h = F64(height)
+        layout(root, w, h)
+        current = InspectTree { measure_ink: true }
+        inspect_nodes(root, current, "", 0, 0, false)
+        damage = FrameDamage { whole: force or whole < 2 }
+        if not damage.whole { damage.compare(last, current) }
+        last = current
+        canvas.frame = begin_frame
+        if damage.whole {
+            whole++
+            pixels += I64(width) * I64(height) * I64(scale) * I64(scale)
+            draw_view(root, canvas, w, h)
+        } else if not damage.regions.is_empty {
+            partial++
+            for area in damage.regions {
+                x = max(0.0, area.left)
+                y = max(0.0, area.top)
+                dx = min(w, area.right) - x
+                dy = min(h, area.bottom) - y
+                if dx <= 0 or dy <= 0 { continue }
+                canvas.clip(x, y, dx, dy)
+                canvas.translate(-x, -y)
+                draw_view(root, canvas, w, h)
+                canvas.restore()
+                canvas.restore()
+                pixels += I64(dx * dy) * I64(scale) * I64(scale)
+            }
+        }
+    }
+
+    matches(other: Canvas) -> Bool = hl_canvas_matches(canvas.handle, other.handle)
+}

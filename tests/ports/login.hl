@@ -1,0 +1,160 @@
+import std.thread
+
+LoginLook: ui.View {
+    button: ui.LoginButton
+    errors: Channel<Text> = Channel.new
+}
+
+LoginLook {
+    button_tapped { button.start() }
+}
+
+freeze_login(button: ui.LoginButton) {
+    button.waiting = true
+    button.spinner.set_angle(0)
+    button.spinner.set_speed(0)
+}
+
+login_look(name: Text, provider: ui.LoginProvider, idle: Text, waiting: Text, dark: Text) -> Result {
+    scene = ui.new_test<LoginLook>(name, 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.button.configure(provider)?
+    scene.root.button.place.frame(180, 280, 240, 40)
+    errors = scene.root.errors.clone()
+    scene.root.button.failures.append(errors.send(a))
+    scene.check_pixels(idle)?
+    scene.inject_touches("300 300 b\n300 300 e")?
+    scene.root.errors.try_receive {
+        Some(message) { expect(message.contains("no login server")) }
+        None { return Err("login did not report the missing server") }
+    }
+    expect(not scene.root.button.waiting)
+    freeze_login(scene.root.button)
+    scene.check_pixels(waiting)?
+    scene.inject_touches("384 300 b\n384 300 e")?
+    expect(not scene.root.button.waiting)
+    scene.check_pixels(idle)?
+    if not dark.is_empty {
+        ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+        scene.check_pixels(dark)?
+    }
+    Ok
+}
+
+test apple_login_button_look {
+    login_look("apple_login_button_look", ui.LoginProvider.Apple, embed_text("probes/apple_login_button-idle.txt"), embed_text("probes/apple_login_button-waiting.txt"), embed_text("probes/apple_login_button-dark.txt"))?
+}
+
+test discord_login_button_look {
+    login_look("discord_login_button_look", ui.LoginProvider.Discord, embed_text("probes/discord_login_button-idle.txt"), embed_text("probes/discord_login_button-waiting.txt"), embed_text("probes/discord_login_button-dark.txt"))?
+}
+
+test google_login_button_look {
+    login_look("google_login_button_look", ui.LoginProvider.Google, embed_text("probes/google_login_button-idle.txt"), embed_text("probes/google_login_button-waiting.txt"), "")?
+}
+
+LoginTexts: ui.View {
+    google_role: ui.Label
+    google: ui.LoginButton
+    apple_role: ui.Label
+    apple: ui.LoginButton
+}
+
+login_label(label: ui.Label, text: Text, y: F64, w: F64, h: F64) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Center }
+    label.set_text(text)
+    label.size = 14
+    label.place.frame((600 - w) / 2, y, w, h)
+}
+
+test login_button_texts {
+    scene = ui.new_test<LoginTexts>("login_button_texts", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    login_label(scene.root.google_role, "google button, russian texts", 204, 240, 20)
+    login_label(scene.root.apple_role, "apple button, russian texts", 304, 240, 20)
+    scene.root.google.configure(ui.LoginProvider.Google)?
+    scene.root.google.place.frame(180, 230, 240, 40)
+    scene.root.google.sign_in = "Войти через Google"
+    scene.root.google.waiting_title = "Ждём вход"
+    scene.root.google.cancel.set_text("Отмена")
+    scene.root.apple.configure(ui.LoginProvider.Apple)?
+    scene.root.apple.place.frame(180, 330, 240, 40)
+    scene.root.apple.sign_in = "Войти через Apple"
+    scene.root.apple.waiting_title = "Ждём вход"
+    scene.root.apple.cancel.set_text("Отмена")
+    scene.check_pixels(embed_text("probes/login_button_texts-idle.txt"))?
+    freeze_login(scene.root.google)
+    freeze_login(scene.root.apple)
+    scene.check_pixels(embed_text("probes/login_button_texts-waiting.txt"))?
+    scene.inject_touches("384 250 b\n384 250 e")?
+    scene.inject_touches("384 350 b\n384 350 e")?
+    expect(not scene.root.google.waiting and not scene.root.apple.waiting)
+    scene.check_pixels(embed_text("probes/login_button_texts-idle.txt"))?
+}
+
+AccountButtons: ui.View {
+    sign_in_name: ui.Label
+    sign_in: ui.LoginButton
+    link_name: ui.Label
+    link: ui.LoginButton
+    status: ui.Label
+    errors: Channel<Text> = Channel.new
+    failures: [Text] = []
+}
+
+AccountButtons {
+    sign_in_tapped { sign_in.start() }
+    link_tapped { link.start() }
+
+    update {
+        errors.try_receive {
+            Some(message) {
+                button = if failures.is_empty { "sign in" } else { "link" }
+                status.set_text("the {button} button failed, as it must with no server")
+                failures.append(message)
+            }
+            None {}
+        }
+    }
+}
+
+test google_account_buttons_look {
+    scene = ui.new_test<AccountButtons>("google_account_buttons_look", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    login_label(scene.root.sign_in_name, "sign in button, the main account", 168, 320, 24)
+    login_label(scene.root.link_name, "link button, one more account", 288, 320, 24)
+    login_label(scene.root.status, "nothing tapped yet", 420, 560, 24)
+    scene.root.sign_in.configure(ui.LoginProvider.GoogleAccount)?
+    scene.root.sign_in.place.frame(180, 200, 240, 40)
+    scene.root.link.configure(ui.LoginProvider.GoogleLink)?
+    scene.root.link.place.frame(180, 320, 240, 40)
+    first = scene.root.errors.clone()
+    second = scene.root.errors.clone()
+    scene.root.sign_in.failures.append(first.send(a))
+    scene.root.link.failures.append(second.send(a))
+    scene.check_pixels(embed_text("probes/button-idle.txt"))?
+    scene.inject_touches("300 220 b\n300 220 e")?
+    for i = 0..120 {
+        if scene.root.failures.count == 1 { break }
+        scene.next_frame?
+    }
+    expect(scene.root.failures.count == 1)
+    scene.inject_touches("300 340 b\n300 340 e")?
+    for i = 0..120 {
+        if scene.root.failures.count == 2 { break }
+        scene.next_frame?
+    }
+    expect(scene.root.failures.count == 2)
+    for message in scene.root.failures { expect(message.contains("no Google access server")) }
+    expect(not scene.root.sign_in.waiting and not scene.root.link.waiting)
+    scene.check_pixels(embed_text("probes/button-failed.txt"))?
+    scene.root.status.set_text("both buttons wait for the browser")
+    freeze_login(scene.root.sign_in)
+    freeze_login(scene.root.link)
+    scene.check_pixels(embed_text("probes/button-waiting.txt"))?
+    scene.inject_touches("384 220 b\n384 220 e")?
+    scene.inject_touches("384 340 b\n384 340 e")?
+    expect(not scene.root.sign_in.waiting and not scene.root.link.waiting)
+    scene.root.status.set_text("nothing tapped yet")
+    scene.check_pixels(embed_text("probes/button-idle.txt"))?
+}

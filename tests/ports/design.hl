@@ -1,0 +1,27 @@
+test design_build {
+    scene = ui.new_test<ui.DesignView>("design_build", 400, 300, 1)?
+    scene.root.build(embed_text("design-source.txt"))?
+    expect(scene.root.labels[0].title == "Desk lamp")
+    scene.check_pixels(embed_text("probes/design_build-01.txt"))?
+    scene.inject_touches("200 196 b\n200 196 e")?
+    expect(scene.root.labels[0].title == "Off")
+    scene.inject_touches("41 251 b\n41 251 e")?
+    scene.check_pixels(embed_text("probes/design_build-02.txt"))?
+    scene.root.build("let a = 1;\nfor i in 0..2 \{}") {
+        Err(_) { expect(scene.root.error_line == 2) }
+        Ok { expect(false) }
+    }
+    scene.root.build("self.add_view::<Nope>();") {
+        Err(message) { expect(message.contains("Nope")) }
+        Ok { expect(false) }
+    }
+    scene.root.build(embed_text("runs-source.txt"))?
+    found = false
+    for label in scene.root.labels {
+        if label.title.starts_with("Text ") {
+            expect(label.style.runs.count == 2 and label.style.backgrounds.count == 1)
+            found = true
+        }
+    }
+    expect(found)
+}

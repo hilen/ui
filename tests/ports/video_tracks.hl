@@ -1,0 +1,104 @@
+import std.math
+import std.thread
+
+TrackPage: ui.View {
+    title: ui.Label
+    video: ui.VideoView
+    line: ui.Label
+    state: ui.Label
+}
+
+TrackPage {
+    setup {
+        movie_note(title, 40, "sound tracks and subtitles")
+        movie_note(line, 470, "subtitle: none")
+        movie_note(state, 520, "")
+        title.size = 32
+        line.size = 32
+        state.size = 32
+        title.place.height = 40
+        line.place.height = 40
+        state.place.height = 40
+        video.place.frame(20, 100, 560, 350)
+        video.image_mode = ui.ImageMode.Fill
+        video.volume = 0
+        video.sound_enabled = true
+    }
+
+    describe { state.set_text("sound track: {video.tracks.selected}") }
+
+    after_layout {
+        while true {
+            video.tracks.lines.try_receive {
+                Some(text) { line.set_text(if text.is_empty { "subtitle: none" } else { "subtitle: {text}" }) }
+                None { break }
+            }
+        }
+    }
+}
+
+wait_for_subtitle(scene: T, wanted: Text) -> Result {
+    end = ui.monotonic + 10
+    while true {
+        scene.next_frame?
+        if scene.root.video.tracks.line == wanted { break }
+        if ui.monotonic > end { return Err("subtitle timeout for {wanted}") }
+        sleep(0.01).join
+    }
+    Ok
+}
+
+test video_tracks {
+    scene = ui.new_test<TrackPage>("video_tracks", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.video.set_source("tests/ports/video/tracks.mkv")?
+    scene.next_frame?
+    expect(scene.root.video.state == ui.VideoState.Paused)
+    audio = scene.root.video.tracks.audio.clone()
+    subtitles = scene.root.video.tracks.subtitles.clone()
+    expect(audio.count == 2 and audio[0].index == 1 and audio[0].language == "eng" and audio[1].index == 2 and audio[1].language == "ger")
+    expect(subtitles.count == 2 and subtitles[0].text and subtitles[1].text)
+    expect(subtitles[0].index == 3 and subtitles[0].language == "eng" and subtitles[1].index == 4 and subtitles[1].language == "ger")
+    expect(scene.root.video.tracks.selected == 1)
+    scene.root.describe()
+    scene.root.video.select_subtitles(Some(3))?
+    scene.root.video.play()
+    wait_for_subtitle(scene, "first line")?
+    expect(scene.root.video.position >= 0.5 and scene.root.video.position < 1.5)
+    scene.capture?
+    wait_for_subtitle(scene, "")?
+    expect(scene.root.video.position >= 1.5 and scene.root.video.position < 2)
+    before = scene.root.video.position
+    scene.root.video.select_audio(2)
+    scene.root.describe()
+    expect(abs(scene.root.video.position - before) < 0.3)
+    end = ui.monotonic + 10
+    while scene.root.video.tracks.selected != 2 {
+        expect(ui.monotonic < end)
+        sleep(0.01).join
+        scene.next_frame?
+    }
+    scene.root.describe()
+    wait_for_subtitle(scene, "second line")?
+    scene.capture?
+    scene.root.video.select_subtitles(Some(4))?
+    wait_for_subtitle(scene, "zweite Zeile")?
+    scene.capture?
+    scene.root.video.seek_to(0.4)
+    wait_for_subtitle(scene, "erste Zeile")?
+    scene.capture?
+    scene.root.video.pause()
+    scene.root.video.seek_to(1.7)
+    wait_for_subtitle(scene, "")?
+    scene.root.video.seek_to(1.2)
+    wait_for_subtitle(scene, "erste Zeile")?
+    scene.capture?
+    scene.root.video.pause()
+    scene.root.video.seek_to(1)
+    scene.root.video.subtitle_file("tests/ports/video/tracks.srt")?
+    wait_for_subtitle(scene, "line from a file")?
+    scene.capture?
+    scene.root.video.select_subtitles(None)?
+    wait_for_subtitle(scene, "")?
+    scene.capture?
+}

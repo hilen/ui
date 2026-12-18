@@ -1,0 +1,131 @@
+import std.thread
+import std.text
+
+FileNamePrompt: ModalLayer {
+    heading: Label
+    field: TextField
+    cancel: Button
+    confirm: Button
+    answers: Channel<Text> = Channel.new
+    original: Text = ""
+}
+
+FileNamePrompt {
+    ask_name(old: Text, palette: [ThemeColor]) {
+        present(340, 148, 0.25, true)
+        original = old
+        card.radius = 10
+        card.border_width = 1
+        card.set_theme_fill(palette[0])
+        card.set_theme_border(palette[3])
+        heading.style = Typography { alignment: TextAlignment.Left }
+        heading.size = 14
+        heading.set_theme_ink(palette[4])
+        heading.set_text(if original.is_empty { "New Folder" } else { "Rename" })
+        field.label.size = 13
+        field.ink = palette[4]
+        field.set_theme_fill(palette[2])
+        field.set_theme_border(palette[3])
+        field.radius = 6
+        field.border_width = 1
+        field.set_text(if original.is_empty { "New Folder" } else { original.clone() })
+        field.is_selected = true
+        field.selection_changed(true)
+        queue = answers.clone()
+        field.submissions = []
+        field.on_submit(queue.send(a.clone()))
+        cancel.size = 13
+        cancel.radius = 6
+        cancel.set_theme_fill(palette[9])
+        cancel.style.theme_ink = Some(palette[4])
+        cancel.set_text("Cancel")
+        confirm.size = 13
+        confirm.radius = 6
+        confirm.set_theme_fill(palette[7])
+        confirm.style.theme_ink = Some(palette[8])
+        confirm.set_text(if original.is_empty { "Create" } else { "Rename" })
+    }
+
+    cancel_tapped { dismiss() }
+    confirm_tapped { answers.send(field.text.clone()); }
+
+    arrange {
+        box = card.bounds
+        heading.bounds = rect(box.left + 16, box.top + 12, 308, 24)
+        field.bounds = rect(box.left + 16, box.top + 44, 308, 30)
+        cancel.bounds = rect(box.right - 200, box.bottom - 46, 88, 30)
+        confirm.bounds = rect(box.right - 104, box.bottom - 46, 88, 30)
+    }
+}
+
+FileBrowser {
+    show_menu(menu: ContextMenu, point: Point) {
+        menu_index = -1
+        for tile in viewport.tiles {
+            if tile.bounds.contains(point.x - rows_box.left, point.y - rows_box.top) {
+                menu_index = tile.number
+                break
+            }
+        }
+        items: [MenuItem] = []
+        if menu_index < 0 or (mode == FileMode.PickFolder and not entries[menu_index].folder) {
+            clear_selection()
+        } else {
+            if not has_file_name(selected, entries[menu_index].name) { pick(menu_index, false, false) }
+            items.append(MenuItem { title: "Open" action: "open" })
+            if not extra_items.is_empty {
+                items.append(MenuItem {})
+                for item in extra_items { items.append(item.clone()) }
+            }
+        }
+        if source.writable {
+            if selected.is_empty {
+                items.append(MenuItem { title: "New Folder" action: "new" })
+            } else {
+                items.append(MenuItem {})
+                if selected.count == 1 { items.append(MenuItem { title: "Rename" action: "rename" }) }
+                items.append(MenuItem { title: "Delete" action: "delete" danger: true })
+            }
+        }
+        if not items.is_empty {
+            menu.show(items, Point { x: bounds.left + point.x y: bounds.top + point.y })
+        }
+    }
+
+    process_menu(menu: ContextMenu, prompt: FileNamePrompt, question: ScrimView) -> Result {
+        menu.picked.try_receive {
+            Some(action) {
+                if action == "open" { activate(menu_index) }
+                else if action == "new" { prompt.ask_name("", palette) }
+                else if action == "rename" { prompt.ask_name(selected[0].clone(), palette) }
+                else if action == "delete" {
+                    what = if selected.count == 1 { "\"{selected[0]}\"" } else { "{selected.count} items" }
+                    question.ask("Delete {what}?", "Cancel", "Delete", true)?
+                } else { menu_action.send(action); }
+            }
+            None {}
+        }
+        prompt.answers.try_receive {
+            Some(value) {
+                prompt.hidden = true
+                if not value.is_empty and value != prompt.original {
+                    source.change_name(folder.clone(), prompt.original.clone(), value)?
+                    reload()
+                }
+            }
+            None {}
+        }
+        question.alert.answer {
+            Some(yes) {
+                question.alert.answer = None
+                if yes {
+                    targets = selection
+                    for name in targets { source.delete_entry(folder + "/" + name)? }
+                    reload()
+                }
+            }
+            None {}
+        }
+        Ok
+    }
+}

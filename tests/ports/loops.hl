@@ -1,0 +1,191 @@
+import std.math
+
+LoopTrack: ui.View {
+    bar: ui.Container
+}
+
+LoopTrack {
+    setup {
+        set_color(ui.color(209.0 / 255, 213.0 / 255, 219.0 / 255))
+        bar.set_color(ui.color(37.0 / 255, 99.0 / 255, 235.0 / 255))
+        bar.place.frame(0, 0, 40, 40)
+        place.frame(20, 40, 300, 40)
+    }
+
+    loop_pose(phase: F64) { bar.place.left = phase * 260 }
+}
+
+LoopPictures: ui.View {
+    poses: [F64] = []
+}
+
+LoopPictures {
+    loop_pose(phase: F64) {
+        poses.append(phase)
+        set_color(if phase < 0.5 { ui.color(220.0 / 255, 38.0 / 255, 38.0 / 255) } else { ui.color(22.0 / 255, 163.0 / 255, 74.0 / 255) })
+    }
+}
+
+loop_label(label: ui.Label, text: Text, x: F64, y: F64, w: F64) {
+    label.set_text(text)
+    label.size = 20
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    label.place.frame(x, y, w, 40)
+}
+
+DeclaredLoop: ui.View {
+    track: LoopTrack
+    track_label: ui.Label
+    ring: ui.RingSpinner
+    ring_label: ui.Label
+    pictures: LoopPictures
+    pictures_label: ui.Label
+    status: ui.Label
+    cover: ui.Container
+}
+
+DeclaredLoop {
+    setup {
+        ring.ink = ui.fixed_color(ui.color(55.0 / 255, 65.0 / 255, 81.0 / 255))
+        ring.line_width = 16
+        ring.place.frame(20, 130, 120, 120)
+        pictures.place.frame(340, 130, 80, 80)
+        loop_label(track_label, "loop bar", 340, 40, 240)
+        loop_label(ring_label, "ring", 160, 170, 120)
+        loop_label(pictures_label, "2 pictures", 430, 150, 160)
+        loop_label(status, "", 20, 300, 560)
+        cover.set_color(ui.color(245.0 / 255, 158.0 / 255, 11.0 / 255))
+        cover.place.frame(20, 130, 26, 26)
+        cover.hidden = true
+        start_loops()
+    }
+
+    start_loops {
+        pictures.poses = []
+        track.run_loop(1, [])
+        pictures.run_loop(1, [0.5])
+        ring.set_angle(0)
+    }
+}
+
+test declared_loop {
+    scene = ui.new_test<DeclaredLoop>("declared_loop", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.status.set_text("frame path, phases on stepped time")
+    scene.clock.enter_stepped()
+    scene.root.start_loops()
+    scene.step_frames(15)?
+    scene.check_pixels(embed_text("probes/loop_test-quarter_probes.txt"))?
+    expect(abs(scene.root.track.loop_phase.value_or(-1) - 0.25) < 0.001)
+    scene.step_frames(30)?
+    scene.check_pixels(embed_text("probes/loop_test-three_quarters_probes.txt"))?
+    expect(scene.root.pictures.poses.count >= 2)
+    for phase in scene.root.pictures.poses { expect(phase == 0 or phase == 0.5) }
+    expect(ui.continuous(scene.root))
+    scene.clock.exit_stepped()
+    scene.root.status.set_text("a view over the ring, the ring back on the frame")
+    scene.root.cover.hidden = false
+    scene.next_frame?
+    scene.next_frame?
+    expect(ui.continuous(scene.root))
+    scene.clock.enter_stepped()
+    scene.root.start_loops()
+    scene.step_frames(15)?
+    scene.check_pixels(embed_text("probes/loop_test-covered_probes.txt"))?
+    scene.clock.exit_stepped()
+    scene.root.status.repeat_animation(a >= 0)
+    expect(scene.root.status.endless_warned)
+}
+
+LoopMark: ui.View {
+    cells: [ui.Container] = []
+}
+
+LoopMark {
+    setup {
+        for i = 0..9 {
+            cell = ui.Container { radius: 2 }
+            cell.place.frame(13 * F64(i % 3), 13 * F64(i / 3), 10, 10)
+            cells.append(cell)
+        }
+        loop_pose(0)
+    }
+
+    loop_pose(phase: F64) {
+        starts = [0.0 0.46 0.17 0.67 0.29 0.83 0.08 0.54 0.38]
+        for i = 0..cells.count {
+            delta = phase - starts[i]
+            turn = delta - floor(delta)
+            light = max(0.0, 1 - turn / 0.35)
+            cells[i].set_color(ui.color((191 - 162 * light) / 255, (219 - 141 * light) / 255, (254 - 38 * light) / 255))
+        }
+    }
+}
+
+LoopMarks: ui.View {
+    title: ui.Label
+    status: ui.Label
+    marks: [LoopMark] = []
+}
+
+test shared_loop_pictures {
+    scene = ui.new_test<LoopMarks>("shared_loop_pictures", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    loop_label(scene.root.title, "10 marks of 1 loop", 20, 30, 560)
+    loop_label(scene.root.status, "frame path, a quarter into the loop", 20, 300, 560)
+    for i = 0..10 {
+        mark = ui.create<LoopMark>()?
+        mark.place.frame(20 + 52 * F64(i), 100, 36, 36)
+        mark.run_loop(2.4, [])
+        scene.root.marks.append(mark)
+    }
+    scene.clock.enter_stepped()
+    for i = 0..10 { scene.root.marks[i].run_loop(2.4, []) }
+    scene.step_frames(36)?
+    scene.check_pixels(embed_text("probes/loop_shared_test-quarter_probes.txt"))?
+    scene.clock.exit_stepped()
+}
+
+LoopWindowPage: ui.View {
+    track: LoopTrack
+    title: ui.Label
+}
+
+check_loop_bar(shot: ui.Canvas, phase: F64, scale: I32) {
+    x = I32((40 + phase * 260) * F64(scale))
+    other = phase + 0.5
+    free = I32((40 + (other - floor(other)) * 260) * F64(scale))
+    expect(ui.hl_canvas_rgb(shot.handle, x, 60 * scale) == ui.rgb(37, 99, 235).packed)
+    expect(ui.hl_canvas_rgb(shot.handle, free, 60 * scale) == ui.rgb(209, 213, 219).packed)
+}
+
+test loop_in_second_window {
+    hosts = ui.headless_windows<LoopWindowPage>("loop_in_second_window", 600, 600)?
+    hosts.windows[0].clear_color = ui.hex("#597c95")?
+    hosts.windows[0].root.track.hidden = true
+    loop_label(hosts.windows[0].root.title, "main window, no loop", 20, 0, 360)
+    hosts.windows[0].root.title.size = 32
+    number = hosts.open("Loop window", 400, 200)?
+    i = hosts.slot(number)?
+    hosts.windows[i].root.set_color(ui.color(1, 1, 1))
+    loop_label(hosts.windows[i].root.title, "loop in a second window", 20, 0, 360)
+    hosts.windows[i].root.title.size = 28
+    hosts.windows[i].root.title.place.height = 30
+    content = hosts.windows[i].root.identity.weak
+    expect(hosts.ready(number))
+    hosts.windows[i].clock.enter_stepped()
+    hosts.windows[i].root.track.run_loop(1, [])
+    for frame = 0..15 { hosts.next_frame? }
+    first = hosts.screenshot(number)?
+    check_loop_bar(first, 0.25, hosts.windows[i].scale)
+    hosts.windows[i].capture?
+    for frame = 0..30 { hosts.next_frame? }
+    last = hosts.screenshot(number)?
+    check_loop_bar(last, 0.75, hosts.windows[i].scale)
+    expect(hosts.continuous_render)
+    hosts.windows[i].clock.exit_stepped()
+    hosts.close(number)?
+    hosts.next_frame?
+    hosts.next_frame?
+    expect(not content.alive and not hosts.continuous_render)
+}

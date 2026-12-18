@@ -1,0 +1,81 @@
+import std.math
+
+ImageCropPrompt: ModalLayer {
+    heading: Label
+    crop: ImageCropView
+    smaller: Button
+    larger: Button
+    slider: Slider
+    separator: Container
+    divider: Container
+    cancel: Button
+    save: Button
+    output_side: I32 = 0
+    saving: Bool = false
+}
+
+ImageCropPrompt {
+    open_crop(bytes: [U8], side: I32) -> Result {
+        if side <= 0 { return Err("invalid image size") }
+        crop.set_photo(bytes)?
+        output_side = side
+        saving = false
+        w = max(160.0, min(420.0, min(bounds.width - 24, bounds.height - 150)))
+        present(w, w + 126, 0.4, true)
+        card.radius = 14
+        card.set_theme_fill(theme_pair("#f9f9f9", "#2c2c2e")?)
+        heading.style = Typography {}
+        heading.set_theme_ink(theme_pair("#1c1c1e", "#ffffff")?)
+        heading.set_text("Crop the photo")
+        heading.size = 17
+        crop.set_color(color(0, 0, 0))
+        action = theme_pair("#007aff", "#0a84ff")?
+        edge = theme_pair("#c6c6c8", "#38383a")?
+        dialog_button(cancel, "Cancel", action)
+        dialog_button(save, "Save", action)
+        dialog_button(smaller, "−", action)
+        dialog_button(larger, "+", action)
+        smaller.size = 26
+        larger.size = 26
+        slider.horizontal = true
+        slider.track_thickness = 4
+        slider.thumb_radius = 11
+        slider.set_range(1, 5)
+        slider.set_value(1)
+        slider.track.set_theme_fill(edge)
+        slider.fill.set_theme_fill(action)
+        separator.set_theme_fill(edge)
+        divider.set_theme_fill(edge)
+        Ok
+    }
+
+    arrange {
+        box = card.bounds
+        size = box.width - 32
+        top = box.top + 52 + size
+        heading.bounds = rect(box.left, box.top, box.width, 52)
+        crop.bounds = rect(box.left + 16, box.top + 52, size, size)
+        smaller.bounds = rect(box.left + 16, top, 44, 48)
+        larger.bounds = rect(box.right - 60, top, 44, 48)
+        slider.bounds = rect(box.left + 68, top, box.width - 136, 48)
+        slider.set_value(crop.zoom)
+        separator.bounds = rect(box.left, box.bottom - 51, box.width, 1)
+        divider.bounds = rect(box.center_x, box.bottom - 50, 1, 50)
+        cancel.bounds = rect(box.left, box.bottom - 50, box.width / 2, 50)
+        save.bounds = rect(box.center_x, box.bottom - 50, box.width / 2, 50)
+    }
+
+    slider_changed(value: F64) { crop.set_zoom(value) }
+    smaller_tapped { crop.set_zoom(crop.zoom / 1.25) }
+    larger_tapped { crop.set_zoom(crop.zoom * 1.25) }
+    cancel_tapped { dismiss() }
+    save_tapped { saving = true }
+
+    take_image -> Result<[U8]?> {
+        if not saving { return Ok(None) }
+        saving = false
+        data = crop.cut_png(output_side)?
+        hidden = true
+        Ok(Some(data))
+    }
+}

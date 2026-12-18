@@ -1,0 +1,154 @@
+LinkClicks: ui.View {
+    title: ui.Label
+    page: ui.Button
+    site: ui.Button
+    taps: ui.Label
+    last: ui.Label
+    page_taps: I64 = 0
+    site_taps: I64 = 0
+    opened: [Text] = []
+}
+
+LinkClicks {
+    setup {
+        title.place.frame(20, 20, 560, 30)
+        title.size = 24
+        title.set_text("middle and Cmd clicks on links")
+        page.place.frame(60, 80, 480, 80)
+        page.set_text("page link forum/12")
+        page.set_link("forum/12")
+        site.place.frame(60, 190, 480, 80)
+        site.set_text("site link example.com/mods")
+        site.set_link("https://example.com/mods")
+        taps.place.frame(20, 300, 560, 30)
+        taps.size = 24
+        last.place.frame(20, 340, 560, 30)
+        last.size = 24
+        link_status()
+    }
+
+    link_status {
+        taps.set_text("taps: page {page_taps}, site {site_taps}")
+        value = if opened.is_empty { "none" } else { opened[opened.count - 1].clone() }
+        last.set_text("opened {opened.count}, last {value}")
+    }
+
+    page_tapped {
+        page_taps += 1
+        link_status()
+    }
+
+    site_tapped {
+        site_taps += 1
+        link_status()
+    }
+
+    link_clicked(link: Text) {
+        opened.append(link)
+        link_status()
+    }
+}
+
+test link_clicks {
+    scene = ui.new_test<LinkClicks>("link_clicks", 600, 600, 1)?
+    expect(scene.send_click(300, 120, ui.MouseButton.Middle)?)
+    expect(scene.send_click(300, 230, ui.MouseButton.Middle)?)
+    expect(scene.root.opened.join(" ") == "forum/12 https://example.com/mods")
+    expect(scene.root.page_taps == 0 and scene.root.site_taps == 0)
+    scene.capture?
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    expect(scene.send_tap(300, 230)?)
+    scene.inject_touches("300 230 b\n300 120 e")?
+    expect(scene.send_tap(300, 120)?)
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.opened.join(" ") == "forum/12 https://example.com/mods https://example.com/mods")
+    expect(scene.root.page_taps == 1 and scene.root.site_taps == 0)
+    scene.capture?
+    expect(scene.send_tap(300, 120)?)
+    expect(scene.send_tap(300, 230)?)
+    expect(scene.root.page_taps == 2 and scene.root.site_taps == 1)
+    expect(scene.root.opened.count == 3)
+    scene.capture?
+}
+
+LinkListener: ui.View {
+    name: ui.Label
+    path: ui.Label
+    url: ui.Label
+    shown: I64 = 0
+}
+
+LinkListener {
+    setup {
+        set_color(ui.color(214.0 / 255, 234.0 / 255, 248.0 / 255))
+        name.place.frame(12, 8, 536, 28)
+        name.size = 18
+        path.place.frame(12, 44, 536, 40)
+        path.size = 26
+        path.set_text("path: none")
+        url.place.frame(12, 92, 536, 28)
+        url.size = 16
+        url.set_text("url: none")
+    }
+
+    opened_link(link: ui.OpenedLink) {
+        path.set_text("path: {link.path}")
+        url.set_text("url: {link.url}")
+        shown++
+    }
+}
+
+OpenedLinkTest: ui.View {
+    status: ui.Label
+    children: [LinkListener] = []
+}
+
+OpenedLinkTest {
+    setup {
+        status.place.frame(20, 48, 560, 40)
+        status.size = 20
+    }
+
+    listen(text: Text) -> Result {
+        listener = ui.create<LinkListener>()?
+        listener.name.set_text(text)
+        listener.place.frame(20, 100, 560, 130)
+        children.append(listener)
+        Ok
+    }
+}
+
+wait_for_link(scene: T, count: I64, path: Text) -> Result {
+    for i = 0..600 {
+        if scene.root.children[0].shown >= count {
+            break
+        }
+        scene.next_frame?
+    }
+    expect(scene.root.children[0].shown == count)
+    expect(scene.root.children[0].path.title == "path: {path}")
+    scene.capture
+}
+
+test opened_link_test {
+    scene = ui.new_test<OpenedLinkTest>("opened_link_test", 600, 600, 1)?
+    scene.root.listen("listener of the running app")?
+    scene.root.status.set_text("a phone link while the app runs")
+    scene.open_link("https://shopping.vladas.xyz/invite/x7k2")
+    wait_for_link(scene, 1, "invite/x7k2")?
+    scene.root.status.set_text("a desktop link of the url scheme")
+    scene.open_link("shopping://invite/second")
+    wait_for_link(scene, 2, "invite/second")?
+    ui.remove_subview(scene.root, 0)?
+    scene.root.status.set_text("nobody listens, the link waits")
+    scene.open_link("https://shopping.vladas.xyz/invite/cold")
+    for i = 0..10 { scene.next_frame? }
+    expect(scene.clock.pending_links.count == 1)
+    scene.capture?
+    scene.root.listen("listener of the first screen")?
+    scene.root.status.set_text("the first listener gets the waiting link")
+    wait_for_link(scene, 1, "invite/cold")?
+    for i = 0..10 { scene.next_frame? }
+    expect(scene.root.children[0].shown == 1)
+    expect(scene.clock.pending_links.is_empty)
+}

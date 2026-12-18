@@ -1,0 +1,185 @@
+import std.math
+import std.thread
+
+VideoPage: ui.View {
+    title: ui.Label
+    video: ui.VideoView
+    state: ui.Label
+}
+
+VideoPage {
+    configure(text: Text, center: Bool) {
+        alignment = if center { ui.TextAlignment.Center } else { ui.TextAlignment.Left }
+        title.place.frame(20, 40, 560, 40)
+        title.style = ui.Typography { alignment: alignment }
+        title.size = if center { 32 } else { 24 }
+        title.set_text(text)
+        video.place.frame(140, 100, 320, 200)
+        video.image_mode = ui.ImageMode.Fill
+        state.place.frame(20, 320, 560, 40)
+        state.style = ui.Typography { alignment: alignment }
+        state.size = 32
+    }
+
+    describe -> F64 {
+        state.set_text("speed {video.speed}, position {ui.plot_number(video.position, 0.01)} s")
+        video.position
+    }
+}
+
+test video_av1 {
+    scene = ui.new_test<VideoPage>("video_av1", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure("an AV1 file, decoded by dav1d", true)
+    scene.root.video.set_source("tests/ports/video/av1.mp4")?
+    scene.clock.enter_stepped()
+    scene.step_frames(1)?
+    expect(scene.root.video.is_loaded)
+    decoder = scene.root.video.pieces[0].clip.decoder
+    scene.root.state.set_text("decoder: {decoder}")
+    expect(decoder == "libdav1d")
+    scene.step_frames(1)?
+    scene.check_pixels(embed_text("probes/video_av1-check_1.txt"))?
+    scene.root.video.play()
+    scene.step_frames(45)?
+    scene.check_pixels(embed_text("probes/video_av1-check_2.txt"))?
+    scene.step_frames(120)?
+    scene.check_pixels(embed_text("probes/video_av1-check_3.txt"))?
+    scene.root.video.pause()
+    scene.clock.exit_stepped()
+}
+
+test video_speed {
+    scene = ui.new_test<VideoPage>("video_speed", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.configure("a 4 second video at double and half speed", false)
+    scene.root.video.set_source("tests/ports/video/colors.mp4")?
+    scene.clock.enter_stepped()
+    scene.step_frames(1)?
+    expect(scene.root.video.is_loaded)
+    scene.root.video.set_speed(2)
+    scene.root.video.play()
+    scene.step_frames(30)?
+    at = scene.root.describe
+    expect(abs(at - 1) < 0.05)
+    scene.capture?
+    scene.root.video.set_speed(0.5)
+    expect(abs(scene.root.describe - at) < 0.05)
+    scene.step_frames(60)?
+    expect(abs(scene.root.describe - 1.5) < 0.05)
+    scene.capture?
+    scene.root.video.set_speed(2)
+    scene.step_frames(60)?
+    expect(scene.root.video.is_playing)
+    scene.step_frames(30)?
+    expect(not scene.root.video.is_playing)
+    end = scene.root.describe
+    scene.capture?
+    scene.clock.exit_stepped()
+}
+
+PlaybackPage: ui.View {
+    video: ui.VideoView
+}
+
+test video_playback {
+    scene = ui.new_test<PlaybackPage>("video_playback", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.video.place.frame(100, 100, 320, 200)
+    scene.root.video.image_mode = ui.ImageMode.Fill
+    scene.root.video.set_source("tests/ports/video/colors.mp4")?
+    scene.clock.enter_stepped()
+    scene.step_frames(1)?
+    expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 4) < 0.01)
+    expect(not scene.root.video.is_playing)
+    scene.check_pixels(embed_text("probes/video_playback-red.txt"))?
+    finished = scene.root.video.finishes.clone()
+    scene.root.video.play()
+    expect(scene.root.video.is_playing)
+    scene.step_frames(45)?
+    scene.check_pixels(embed_text("probes/video_playback-green.txt"))?
+    scene.step_frames(60)?
+    scene.check_pixels(embed_text("probes/video_playback-blue.txt"))?
+    scene.step_frames(60)?
+    scene.check_pixels(embed_text("probes/video_playback-yellow.txt"))?
+    expect(not finished.try_receive.value_or(false))
+    scene.step_frames(90)?
+    expect(finished.try_receive.value_or(false))
+    expect(not scene.root.video.is_playing)
+    scene.check_pixels(embed_text("probes/video_playback-held_yellow.txt"))?
+    scene.root.video.seek_to(1)
+    scene.step_frames(1)?
+    scene.check_pixels(embed_text("probes/video_playback-sought_green.txt"))?
+    expect(abs(scene.root.video.position - 1) < 0.01)
+    scene.root.video.looping = true
+    scene.root.video.seek_to(2.2)
+    scene.root.video.play()
+    scene.step_frames(1)?
+    scene.check_pixels(embed_text("probes/video_playback-loop_blue.txt"))?
+    scene.step_frames(120)?
+    scene.check_pixels(embed_text("probes/video_playback-loop_red.txt"))?
+    expect(not finished.try_receive.value_or(false) and scene.root.video.is_playing)
+    scene.root.video.looping = false
+    scene.root.video.pause()
+    scene.clock.exit_stepped()
+}
+
+MovieTitles: ui.View {
+    video: ui.VideoView
+    title: ui.Label
+    subtitle: ui.Label
+}
+
+test video_label_over {
+    scene = ui.new_test<MovieTitles>("video_label_over", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.video.place.frame(60, 60, 480, 360)
+    scene.root.video.image_mode = ui.ImageMode.Fill
+    scene.root.video.set_source("tests/ports/video/colors.mp4")?
+    scene.root.title.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+    scene.root.title.size = 48
+    scene.root.title.set_text("Title")
+    scene.root.title.place.frame(100, 100, 400, 80)
+    scene.root.subtitle.style = ui.Typography { ink: ui.rgb(255, 255, 255) outline: 3 }
+    scene.root.subtitle.size = 48
+    scene.root.subtitle.set_text("Subtitle")
+    scene.root.subtitle.place.frame(100, 300, 400, 80)
+    scene.clock.enter_stepped()
+    scene.step_frames(1)?
+    expect(scene.root.video.is_loaded)
+    scene.check_pixels(embed_text("probes/video_label_over-over_red.txt"))?
+    scene.root.video.play()
+    scene.step_frames(45)?
+    scene.check_pixels(embed_text("probes/video_label_over-over_green.txt"))?
+    scene.root.video.pause()
+    scene.clock.exit_stepped()
+}
+
+HdrPage: ui.View {
+    labels: [ui.Label] = []
+    videos: [ui.VideoView] = []
+}
+
+test video_hdr {
+    scene = ui.new_test<HdrPage>("video_hdr", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    files = ["pq" "hlg" "sdr10"]
+    names = ["PQ" "HLG" "10 bit SDR"]
+    for i = 0..3 {
+        top = 40 + F64(i) * 150
+        label = ui.Label { size: 32 style: ui.Typography {} }
+        label.set_text(names[i].clone())
+        label.place.frame(20, top + 40, 160, 40)
+        scene.root.labels.append(label)
+        video = ui.create<ui.VideoView>()?
+        video.place.frame(200, top, 320, 120)
+        video.image_mode = ui.ImageMode.Fill
+        video.set_source("tests/ports/video/{files[i]}.mp4")?
+        scene.root.videos.append(video)
+    }
+    scene.clock.enter_stepped()
+    scene.step_frames(2)?
+    for video in scene.root.videos { expect(video.is_loaded) }
+    scene.check_pixels(embed_text("probes/video_hdr-bars.txt"))?
+    scene.clock.exit_stepped()
+}

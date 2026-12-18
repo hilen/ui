@@ -1,0 +1,188 @@
+import std.math
+import std.text
+
+LabelRange {
+    enabled: Bool = false
+    anchor: I64 = 0
+    caret: I64 = 0
+    continues: Bool = false
+    clicks: I64 = 0
+    last: F64 = -1
+    point: Point = Point {}
+}
+
+LabelRange {
+    first = if anchor < caret { anchor } else { caret }
+    last_byte = if anchor > caret { anchor } else { caret }
+}
+
+Label {
+    set_selectable(enabled: Bool) {
+        identity.range = LabelRange { enabled: enabled }
+        touch_enabled = enabled or not tap_actions.is_empty
+    }
+
+    selection_changed(active: Bool) {
+        if not active {
+            identity.range.anchor = 0
+            identity.range.caret = 0
+            identity.range.clicks = 0
+        }
+    }
+
+    selected_text -> Text {
+        if not is_selected or identity.range.first == identity.range.last_byte or identity.range.last_byte > title.size {
+            return ""
+        }
+        title.part(identity.range.first, identity.range.last_byte - 1).clone()
+    }
+
+    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+        if key == "c" and not selected_text.is_empty {
+            clipboard.value = selected_text
+            return true
+        }
+        false
+    }
+
+    text_top -> F64 {
+        if style.top {
+            return 0
+        }
+        (bounds.height - F64(style.line_count(title, bounds.width, size)) * style.pitch(title, bounds.width, size)) / 2
+    }
+
+    row_left(line: I64) -> F64 {
+        width = style.metric(title, bounds.width, size, 6, line)
+        if style.centered {
+            return (bounds.width - width) / 2
+        }
+        if style.alignment == TextAlignment.Right {
+            return bounds.width - style.inset - width
+        }
+        style.inset
+    }
+
+    byte_point(byte: I64) -> Point {
+        line: I64 = 0
+        count = style.line_count(title, bounds.width, size)
+        while line + 1 < count and I64(style.metric(title, bounds.width, size, 7, line + 1)) <= byte {
+            line++
+        }
+        start = I64(style.metric(title, bounds.width, size, 7, line))
+        pitch = style.pitch(title, bounds.width, size)
+        x = row_left(line)
+        if byte > start {
+            x += style.metric(title.part(start, byte - 1), bounds.width, size, 5, byte - start)
+        }
+        Point { x: x y: text_top + (F64(line) + 0.5) * pitch }
+    }
+
+    byte_at(point: Point) -> I64 {
+        if title.is_empty {
+            return 0
+        }
+        pitch = style.pitch(title, bounds.width, size)
+        count = style.line_count(title, bounds.width, size)
+        line = I64(max(0.0, min(F64(count - 1), floor((point.y - text_top) / pitch))))
+        nearest_byte(title, style, bounds.width, size, line, point.x - row_left(line))
+    }
+
+    press_at(action: PointerAction, point: Point) {
+        if not identity.range.enabled {
+            return
+        }
+        if action == PointerAction.Moved {
+            identity.range.caret = byte_at(point)
+        } else if action == PointerAction.Began {
+            byte = byte_at(point)
+            time = if stepped_time { frame_seconds } else { monotonic }
+            if time - identity.range.last > 0.25 or point.distance_squared(identity.range.point) > 36 {
+                identity.range.clicks = 0
+            }
+            identity.range.clicks++
+            identity.range.last = time
+            identity.range.point = point
+            identity.range.caret = byte
+            if modifiers.shift {
+                return
+            }
+            identity.range.anchor = byte
+            if identity.range.clicks >= 2 {
+                range = selection_around(title, byte, identity.range.clicks >= 3)
+                identity.range.anchor = range.anchor
+                identity.range.caret = range.caret
+            }
+        }
+    }
+
+    draw_selection(canvas: Canvas) {
+        if not identity.range.enabled or not is_selected or (identity.range.anchor == identity.range.caret and not identity.range.continues) {
+            return
+        }
+        pitch = style.pitch(title, bounds.width, size)
+        top = text_top
+        for line = 0..style.line_count(title, bounds.width, size) {
+            start = I64(style.metric(title, bounds.width, size, 7, line))
+            end = I64(style.metric(title, bounds.width, size, 8, line))
+            if identity.range.first > end or identity.range.last_byte <= start {
+                continue
+            }
+            first = max(start, identity.range.first)
+            last = min(end, identity.range.last_byte)
+            left = row_left(line)
+            right = left
+            if first > start {
+                left += style.metric(title.part(start, first - 1), bounds.width, size, 5, first - start)
+            }
+            if last > start {
+                right += style.metric(title.part(start, last - 1), bounds.width, size, 5, last - start)
+            }
+            if (end < title.size and title.byte(end) == 10 and identity.range.last_byte > end) or (end == title.size and identity.range.continues) {
+                right += pitch * 0.3
+            }
+            if right > left {
+                canvas.translate(left, top + F64(line) * pitch)
+                hl_canvas_fill(canvas.handle, right - left, pitch, 0.2, 0.5, 1, 0.35, false)
+                canvas.restore()
+            }
+        }
+    }
+}
+
+nearest_byte(text: Text, style: Typography, width: F64, size: F64, line: I64, x: F64) -> I64 {
+    first = I64(style.metric(text, width, size, 7, line))
+    end = I64(style.metric(text, width, size, 8, line))
+    byte = first
+    left = 0.0
+    while byte < end {
+        next = next_boundary(text, byte)
+        right = style.metric(text.part(first, next - 1), width, size, 5, next - first)
+        if x < (left + right) / 2 {
+            break
+        }
+        left = right
+        byte = next
+    }
+    byte
+}
+
+selection_around(text: Text, byte: I64, line: Bool) -> LabelRange {
+    caret = byte
+    first = caret
+    while first > 0 {
+        previous = text_boundary(text, first - 1)
+        if (line and text.byte(previous) == 10) or (not line and not text.part(previous, first - 1).is_alphanumeric) {
+            break
+        }
+        first = previous
+    }
+    while caret < text.size {
+        next = next_boundary(text, caret)
+        if (line and text.byte(caret) == 10) or (not line and not text.part(caret, next - 1).is_alphanumeric) {
+            break
+        }
+        caret = next
+    }
+    LabelRange { anchor: first caret: caret }
+}

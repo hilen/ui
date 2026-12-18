@@ -1,0 +1,129 @@
+import std.math
+import std.thread
+
+TableRowMoves: ui.View {
+    table: ui.TableView
+    status: ui.Label
+    order: [I64] = []
+    moves: Text = ""
+    taps: Text = ""
+    last: I64 = -1
+}
+
+TableRowMoves {
+    setup {
+        set_color(ui.color(0.2, 0.2, 0.25))
+        table.place.frame(0, 0, 400, 520)
+        table.row_moves = true
+        status.style = ui.Typography {}
+        status.size = 16
+        status.set_color(ui.color(0.95, 0.9, 0.7))
+        status.place.frame(0, 530, 600, 70)
+        for i = 0..20 { order.append(i) }
+        load_order()
+    }
+
+    first_rows = "{order[0]} {order[1]} {order[2]} {order[3]} {order[4]}"
+
+    show_order {
+        status.set_text("order {first_rows} {order[5]} .. moves {moves} taps {taps}")
+    }
+
+    load_order {
+        data: [ui.TableRow] = []
+        for name in order {
+            shade = 0.45 + 0.5 * (F64(name) / 20)
+            data.append(ui.TableRow { height: 80 title: "row {name}" size: 32 background: ui.color(shade, 0.75, 1 - shade * 0.5) })
+        }
+        table.reload(data)
+        show_order()
+    }
+
+    table_tapped {
+        index = table.index_at(pointer_position)
+        taps += "{index};"
+        show_order()
+    }
+
+    update {
+        table.moved.try_receive {
+            Some(change) {
+                name = order[change.from]
+                order.remove(change.from)
+                order.insert(change.to, name)
+                moves += "{change.from}>{change.to};"
+                last = change.to
+                load_order()
+            }
+            None {}
+        }
+    }
+}
+
+move_rows(scene: T, start: I64, end: I64, begin: Bool, release: Bool) -> Result {
+    sequence = if begin { "200 {start} b\n" } else { "" }
+    y = start
+    while y != end {
+        y = if end > y { min(end, y + 10) } else { max(end, y - 10) }
+        sequence += "200 {y} m\n"
+    }
+    if release {
+        sequence += "200 {end} e"
+    }
+    scene.inject_touches(sequence)?
+    scene.next_frame
+}
+
+test table_row_moves {
+    scene = ui.new_test<TableRowMoves>("table_row_moves", 600, 600, 1)?
+    scene.check_pixels(embed_text("probes/table_row_moves-01.txt"))?
+    move_rows(scene, 120, 300, true, false)?
+    scene.check_pixels(embed_text("probes/table_row_moves-02.txt"))?
+    scene.inject_touches("200 300 e")?
+    scene.next_frame?
+    expect(scene.root.moves == "1>3;" and scene.root.first_rows == "0 2 3 1 4")
+    scene.check_pixels(embed_text("probes/table_row_moves-03.txt"))?
+    move_rows(scene, 360, 40, true, true)?
+    expect(scene.root.moves == "1>3;4>0;" and scene.root.first_rows == "4 0 2 3 1")
+    move_rows(scene, 200, 420, true, false)?
+    scene.inject_key("Escape")
+    scene.capture?
+    scene.inject_touches("200 420 e")?
+    scene.next_frame?
+    expect(scene.root.moves == "1>3;4>0;" and scene.root.first_rows == "4 0 2 3 1")
+    expect(scene.root.taps.is_empty)
+    scene.inject_touches("200 40 b\n200 40 e")?
+    expect(scene.root.taps == "0;")
+    scene.root.table.drag_enabled = true
+    move_rows(scene, 300, 100, true, true)?
+    expect(scene.root.table.offset < -100 and scene.root.moves == "1>3;4>0;")
+    previous = scene.root.table.offset
+    for i = 0..50 {
+        sleep(0.1).join
+        scene.next_frame?
+        if abs(scene.root.table.offset - previous) < 0.01 {
+            break
+        }
+        previous = scene.root.table.offset
+    }
+    scene.root.table.set_content_offset(0)
+    scene.next_frame?
+    expect(abs(scene.root.table.offset) < 0.5)
+    scene.inject_touches("200 120 b")?
+    sleep(0.6).join
+    scene.next_frame?
+    move_rows(scene, 120, 270, false, true)?
+    expect(scene.root.moves == "1>3;4>0;1>2;" and scene.root.first_rows.starts_with("4 2 0 3 "))
+    expect(abs(scene.root.table.offset) < 0.5)
+    scene.root.table.drag_enabled = false
+    move_rows(scene, 40, 510, true, false)?
+    sleep(1.0).join
+    scene.next_frame?
+    expect(scene.root.table.offset < -200)
+    scene.capture?
+    scene.inject_touches("200 510 e")?
+    scene.next_frame?
+    to = scene.root.last
+    expect(scene.root.moves.ends_with("0>{to};"))
+    expect(to > 7 and scene.root.order[to] == 4)
+}

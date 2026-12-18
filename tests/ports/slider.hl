@@ -1,0 +1,216 @@
+import std.math
+
+SliderExample: ui.View {
+    control: ui.Slider
+    label: ui.Label
+    ticks: [ui.Label] = []
+}
+
+SliderExample {
+    setup {
+        control.set_color(ui.color(1, 1, 1))
+        control.place.center(50, 400, 0)
+        label.place.frame(135, 275, 100, 50)
+        label.set_color(ui.color(1, 1, 1))
+        label.style = ui.Typography {}
+        label.size = 32
+    }
+
+    control_changed(number: F64) {
+        cents = I64(abs(number) * 100 + 0.5)
+        sign = if number < 0 { "-" } else { "" }
+        label.set_text("{sign}{cents / 100}.{cents / 10 % 10}{cents % 10}")
+    }
+
+    add_ticks {
+        for i = -5..6 {
+            control.set_value(F64(i))
+            tick = ui.Label {}
+            tick.style = ui.Typography {}
+            tick.size = 32
+            tick.set_text("{i}")
+            tick.set_color(ui.color(1, 1, 1))
+            if control.horizontal {
+                tick.place.frame(control.indicator_position + 85, 240, 30, 20)
+            } else {
+                tick.place.frame(340, round(control.indicator_position + 90), 50, 20)
+            }
+            ticks.append(tick)
+        }
+    }
+}
+
+SliderSizing: ui.View {
+    horizontal: ui.Slider
+    vertical: ui.Slider
+}
+
+SliderSizing {
+    setup {
+        horizontal.horizontal = true
+        horizontal.place.frame(100, 100, 400, 60)
+        vertical.place.frame(270, 220, 60, 300)
+        horizontal.set_value(0.5)
+        vertical.set_value(0.5)
+    }
+}
+
+SliderDrag: ui.View {
+    control: ui.Slider
+    status: ui.Label
+    began: I64 = 0
+    ended: I64 = 0
+    changes: I64 = 0
+}
+
+SliderDrag {
+    setup {
+        control.horizontal = true
+        control.place.center(400, 50, 0)
+        control.set_color(ui.color(1, 1, 1))
+        status.place.frame(100, 355, 400, 40)
+        status.set_color(ui.color(1, 1, 1))
+        status.size = 18
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    }
+
+    refresh { status.set_text("slider: began {began}, ended {ended}, values {changes}") }
+
+    control_drag_began {
+        began++
+        refresh()
+    }
+
+    control_drag_ended {
+        ended++
+        refresh()
+    }
+
+    control_changed(number: F64) {
+        changes++
+        refresh()
+    }
+}
+
+test slider_drag {
+    scene = ui.new_test<SliderDrag>("slider_drag", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(scene.root.began == 0 and scene.root.ended == 0)
+    expect(not scene.root.control.dragging)
+    before = scene.root.changes
+    scene.inject_touches("393 300 b\n350 302 m\n260 305 m")?
+    expect(scene.root.began == 1 and scene.root.ended == 0)
+    expect(scene.root.control.dragging)
+    expect(scene.root.changes == before + 3)
+    scene.show(-1, -1)?
+    scene.inject_touches("207 301 e")?
+    expect(scene.root.began == 1 and scene.root.ended == 1)
+    expect(not scene.root.control.dragging)
+    scene.inject_touches("300 300 b\n300 300 e")?
+    expect(scene.root.began == 2 and scene.root.ended == 2)
+    expect(scene.root.changes == before + 4)
+}
+
+test slider {
+    scene = ui.new_test<SliderExample>("slider", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.inject_touches(embed_text("touches/slider-01.txt"))?
+    expect(abs(scene.root.control.value - (0.75)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.75")
+    scene.inject_touches(embed_text("touches/slider-02.txt"))?
+    expect(abs(scene.root.control.value - (0.75)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.75")
+    scene.inject_touches(embed_text("touches/slider-03.txt"))?
+    expect(abs(scene.root.control.value - (0.1451613)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.15")
+    scene.inject_touches(embed_text("touches/slider-04.txt"))?
+    expect(abs(scene.root.control.value - (0)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.00")
+    scene.inject_touches(embed_text("touches/slider-05.txt"))?
+    expect(abs(scene.root.control.value - (1)) < 0.00000011920929)
+    expect(scene.root.label.title == "1.00")
+    scene.root.control.set_range(-5, 5)
+    expect(abs(scene.root.control.value - 5) < 0.00000011920929)
+    expect(scene.root.label.title == "1.00")
+    scene.inject_touches(embed_text("touches/slider-06.txt"))?
+    expect(abs(scene.root.control.value - (-5)) < 0.00000011920929)
+    expect(scene.root.label.title == "-5.00")
+    scene.root.add_ticks()
+    scene.check_pixels(embed_text("probes/slider-01.txt"))?
+}
+
+test slider_horizontal {
+    scene = ui.new_test<SliderExample>("slider_horizontal", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.control.horizontal = true
+    scene.root.control.place.center(400, 50, 0)
+    scene.root.label.place.frame(250, 365, 100, 50)
+    scene.next_frame?
+    scene.inject_touches(embed_text("touches/slider_horizontal-01.txt"))?
+    expect(abs(scene.root.control.value - (0.75)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.75")
+    scene.inject_touches(embed_text("touches/slider_horizontal-02.txt"))?
+    expect(abs(scene.root.control.value - (0.25)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.25")
+    scene.inject_touches(embed_text("touches/slider_horizontal-03.txt"))?
+    expect(abs(scene.root.control.value - (0)) < 0.00000011920929)
+    expect(scene.root.label.title == "0.00")
+    scene.inject_touches(embed_text("touches/slider_horizontal-04.txt"))?
+    expect(abs(scene.root.control.value - (1)) < 0.00000011920929)
+    expect(scene.root.label.title == "1.00")
+    scene.root.control.set_range(-5, 5)
+    expect(abs(scene.root.control.value - 5) < 0.00000011920929)
+    expect(scene.root.label.title == "1.00")
+    scene.inject_touches(embed_text("touches/slider_horizontal-05.txt"))?
+    expect(abs(scene.root.control.value - (-5)) < 0.00000011920929)
+    expect(scene.root.label.title == "-5.00")
+    scene.root.add_ticks()
+    scene.check_pixels(embed_text("probes/slider_horizontal-01.txt"))?
+}
+
+test slider_sizing {
+    scene = ui.new_test<SliderSizing>("slider_sizing", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/slider_sizing-01.txt"))?
+    scene.root.horizontal.track_thickness = 16
+    scene.root.vertical.track_thickness = 16
+    scene.check_pixels(embed_text("probes/slider_sizing-02.txt"))?
+    scene.root.horizontal.thumb_radius = 22
+    expect(abs(scene.root.horizontal.indicator_position - 200) < 0.01)
+    scene.root.vertical.thumb_radius = 22
+    expect(abs(scene.root.vertical.indicator_position - 150) < 0.01)
+    scene.check_pixels(embed_text("probes/slider_sizing-03.txt"))?
+    scene.inject_touches(embed_text("touches/slider_sizing-01.txt"))?
+    expect(abs(scene.root.horizontal.value - 1) < 0.00000011920929)
+    scene.inject_touches(embed_text("touches/slider_sizing-02.txt"))?
+    expect(abs(scene.root.horizontal.value - 0) < 0.00000011920929)
+    scene.inject_touches(embed_text("touches/slider_sizing-03.txt"))?
+    expect(abs(scene.root.vertical.value - 0) < 0.00000011920929)
+    scene.inject_touches(embed_text("touches/slider_sizing-04.txt"))?
+    expect(abs(scene.root.vertical.value - 1) < 0.00000011920929)
+}
+
+test slider_thumb_inside {
+    scene = ui.new_test<SliderExample>("slider_thumb_inside", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.control.horizontal = true
+    scene.root.control.place.center(400, 28, 0)
+    scene.root.control.thumb_inside = true
+    scene.root.control.track_thickness = 28
+    scene.root.control.thumb_radius = 10
+    scene.root.control.thumb.shadow = ui.Shadow {}
+    scene.root.control.set_color(ui.Color {})
+    scene.root.label.hidden = true
+    scene.next_frame?
+    scene.inject_touches("207 300 b\n207 300 e")?
+    expect(abs(scene.root.control.value - 0.25) < 0.00000011920929)
+    scene.inject_touches("300 300 b\n300 300 e")?
+    expect(abs(scene.root.control.value - 0.5) < 0.00000011920929)
+    scene.check_pixels(embed_text("probes/slider_thumb_inside-01.txt"))?
+    scene.inject_touches("300 300 b\n150 300 m\n101 300 m\n101 300 e")?
+    expect(abs(scene.root.control.value - 0.0) < 0.00000011920929)
+    scene.check_pixels(embed_text("probes/slider_thumb_inside-02.txt"))?
+    scene.inject_touches("114 300 b\n300 300 m\n499 300 m\n499 300 e")?
+    expect(abs(scene.root.control.value - 1.0) < 0.00000011920929)
+    scene.check_pixels(embed_text("probes/slider_thumb_inside-03.txt"))?
+}

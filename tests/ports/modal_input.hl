@@ -1,0 +1,211 @@
+FormLayer: ui.ModalLayer {
+    title: ui.Label
+    name: ui.TextField
+    cancel: ui.Button
+    save: ui.Button
+    list: ui.TableView
+    picked: I64 = -1
+}
+
+FormLayer {
+    open_form(message: Text, width: F64, height: F64, can_cancel: Bool) {
+        present(width, height, 0.3, can_cancel)
+        card.set_color(ui.color(1, 1, 1))
+        card.radius = 12
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        title.set_text(message)
+        name.hidden = true
+        list.hidden = true
+        cancel.hidden = true
+        save.hidden = true
+    }
+
+    show_buttons {
+        open_form("form, Escape cancels", 320, 160, true)
+        cancel.hidden = false
+        save.hidden = false
+        cancel.set_text("Cancel")
+        save.set_text("Save")
+        cancel.size = 20
+        save.size = 20
+    }
+
+    cancel_tapped { dismiss() }
+    save_tapped { hidden = true }
+
+    list_tapped { picked = list.index_at(pointer_position) }
+
+    arrange {
+        box = card.bounds
+        title.bounds = ui.rect(box.left + 10, box.top + 10, box.width - 20, 40)
+        name.bounds = ui.rect(box.left + 10, box.top + 70, box.width - 20, 44)
+        cancel.bounds = ui.rect(box.left + 10, box.bottom - 50, 120, 40)
+        save.bounds = ui.rect(box.right - 130, box.bottom - 50, 120, 40)
+        list.bounds = ui.rect(box.left + 10, box.top + 10, box.width - 20, box.height - 20)
+    }
+}
+
+ModalInput: ui.View {
+    page: ui.Label
+    form: FormLayer
+    question: ui.ScrimView
+    results: [Text] = []
+}
+
+ModalInput {
+    setup {
+        page.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
+        page.place.frame(10, 510, 580, 80)
+    }
+
+    update {
+        if form.cancelled {
+            results.append("form cancel")
+            form.cancelled = false
+        }
+        question.alert.answer {
+            Some(answer) {
+                results.append("question {answer}")
+                question.alert.answer = None
+            }
+            None {}
+        }
+        if not results.is_empty {
+            page.set_text("results: " + results.join(", "))
+        }
+    }
+}
+
+test modal_escape {
+    scene = ui.new_test<ModalInput>("modal_escape", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.form.show_buttons()
+    scene.capture?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.form.hidden and scene.root.results.join(", ") == "form cancel")
+    scene.capture?
+    scene.root.form.show_buttons()
+    scene.root.question.present("Question over the form", true)?
+    scene.capture?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.results.join(", ") == "form cancel, question false")
+    expect(not scene.root.form.hidden)
+    scene.capture?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.results.join(", ") == "form cancel, question false, form cancel")
+    expect(scene.root.form.hidden)
+    scene.capture?
+    scene.root.form.open_form("no cancel, Escape does nothing", 360, 120, false)
+    scene.root.form.card.set_color(ui.hex("#f0d060")?)
+    scene.inject_key("Escape")
+    expect(not scene.root.form.hidden)
+    scene.capture?
+    scene.root.form.hidden = true
+}
+
+test modal_escape_text_field {
+    scene = ui.new_test<ModalInput>("modal_escape_text_field", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.form.open_form("form with a text field", 320, 160, true)
+    scene.root.form.name.hidden = false
+    ui.select_view(scene.root, "form.name")
+    scene.type_text("Ann")
+    expect(scene.root.form.name.text == "Ann")
+    scene.capture?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(not scene.root.form.hidden and not scene.root.form.name.is_selected)
+    scene.capture?
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(scene.root.form.hidden)
+    scene.capture?
+}
+
+test modal_outside {
+    scene = ui.new_test<ModalInput>("modal_outside", 600, 600, 1)?
+    scene.root.page.set_text("the page behind the modal")
+    scene.root.page.set_color(ui.color(1, 1, 1))
+    scene.root.page.place.all_sides(0)
+    scene.root.form.open_form("a press outside closes it", 320, 200, true)
+    scene.inject_touches("300 380 m\n300 380 b\n300 380 e")?
+    expect(not scene.root.form.hidden)
+    scene.capture?
+    outside = "110 210 m\n110 210 b\n110 210 e"
+    scene.inject_touches(outside)?
+    expect(scene.root.form.hidden)
+    scene.capture?
+    scene.root.form.open_form("this one stays", 320, 200, false)
+    scene.inject_touches(outside)?
+    expect(not scene.root.form.hidden)
+    scene.capture?
+    scene.root.form.hidden = true
+    scene.root.form.open_form("", 320, 200, true)
+    scene.root.form.list.hidden = false
+    data: [ui.TableRow] = []
+    for i = 0..3 {
+        data.append(ui.TableRow { height: 50 title: "row {i}" })
+    }
+    scene.root.form.list.reload(data)
+    scene.inject_touches("300 285 m\n300 285 b\n300 285 e")?
+    expect(scene.root.form.picked == 1 and not scene.root.form.hidden)
+    scene.capture?
+    scene.inject_touches(outside)?
+    expect(scene.root.form.hidden)
+}
+
+KeyBindingUnderModal: ui.View {
+    screen: ui.Container
+    title: ui.Label
+    counts: ui.Label
+    alert: ui.ScrimView
+    left: I64 = 0
+    global: I64 = 0
+}
+
+KeyBindingUnderModal {
+    setup {
+        screen.set_color(ui.color(0.85, 0.92, 1))
+        screen.place.all_sides(0)
+        title.set_text("a screen, Escape leaves it")
+        title.size = 26
+        title.place.frame(20, 20, 560, 60)
+        counts.size = 26
+        counts.set_text_color(ui.rgb(255, 255, 255))
+        counts.set_color(ui.color(0.1, 0.2, 0.4))
+        counts.place.frame(20, 520, 560, 60)
+        show_counts()
+        keys.add("Escape", ui.Shortcut.Plain, "leave")
+        keys.add("g", ui.Shortcut.Plain, "global")
+    }
+
+    show_counts { counts.set_text("screen left: {left}, g key: {global}") }
+
+    key_action(action: Text) -> Bool {
+        if action == "leave" {
+            left++
+        } else if action == "global" {
+            global++
+        }
+        show_counts()
+        true
+    }
+}
+
+test key_binding_under_modal {
+    scene = ui.new_test<KeyBindingUnderModal>("key_binding_under_modal", 600, 600, 1)?
+    scene.root.alert.present("An alert over the screen", false)?
+    scene.capture?
+    scene.inject_key("g")
+    expect(scene.root.left == 0 and scene.root.global == 1)
+    scene.inject_key("Escape")
+    expect(scene.root.left == 0 and scene.root.global == 1)
+    expect(scene.root.alert.hidden)
+    scene.capture?
+    scene.inject_key("Escape")
+    expect(scene.root.left == 1 and scene.root.global == 1)
+    scene.capture?
+}

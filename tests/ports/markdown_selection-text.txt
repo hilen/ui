@@ -1,0 +1,17 @@
+# A heading
+
+Plain text with **bold words** and a [link to a page](https://example.com/page) in it.
+
+- First bullet
+- Second bullet
+
+1. Step one
+2. Step two
+
+```rust
+let answer = 42;
+```
+
+| Name | Value |
+|------|-------|
+| Rows | 2     |

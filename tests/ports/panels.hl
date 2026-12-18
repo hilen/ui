@@ -1,0 +1,64 @@
+HighlightExample: ui.View {
+    highlight: ui.HighlightView
+}
+
+test high_light_test_view {
+    scene = ui.new_test<HighlightExample>("high_light_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.highlight.highlight(ui.Point { x: 200 y: 200 }, ui.color(0, 1, 0), ui.hex("#0000e7")?)
+    scene.check_pixels(embed_text("probes/high_light_test_view-01.txt"))?
+}
+
+PositionExample: ui.View {
+    pos: ui.PositionView
+}
+
+test position_view_test {
+    scene = ui.new_test<PositionExample>("position_view_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.pos.label.size = 32
+    scene.inject_touches("174 35 b\n402 369 m\n402 369 e")?
+    expect(scene.root.pos.position.x == 228 and scene.root.pos.position.y == 334)
+    scene.inject_touches("350 374 b\n460 162 m\n460 162 e")?
+    expect(scene.root.pos.position.x == 338 and scene.root.pos.position.y == 122)
+    scene.inject_touches("512 146 b\n144 540 m\n144 540 e")?
+    expect(scene.root.pos.position.x == -30 and scene.root.pos.position.y == 516)
+}
+
+MovableExample: ui.View {
+    panel: ui.MovableView
+}
+
+MovableExample {
+    setup {
+        panel.title.size = 32
+        panel.title.set_text("Movable view")
+        panel.place.frame(10, 10, 400, 400)
+        panel.content.set_color(ui.color(0, 1, 0))
+    }
+}
+
+test movable_view_test_view {
+    scene = ui.new_test<MovableExample>("movable_view_test_view", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.inject_touches(embed_text("touches/movable_view_test_view-01.txt"))?
+    scene.check_pixels(embed_text("probes/movable_view_test_view-01.txt"))?
+    scene.inject_touches(embed_text("touches/movable_view_test_view-02.txt"))?
+    scene.check_pixels(embed_text("probes/movable_view_test_view-02.txt"))?
+    scene.inject_touches(embed_text("touches/movable_view_test_view-03.txt"))?
+    scene.check_pixels(embed_text("probes/movable_view_test_view-03.txt"))?
+}
+
+test movable_view_themed {
+    scene = ui.new_test<MovableExample>("movable_view_themed", 600, 600, 1)?
+    scene.root.panel.place.height = 300
+    scene.root.set_theme_fill(ui.ThemeColor { light: ui.hex("#e9e9ee")? dark: ui.hex("#1c1c1e")? })
+    scene.root.panel.content.set_theme_fill(ui.ThemeColor { light: ui.hex("#cfe3ff")? dark: ui.hex("#22344f")? })
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/movable_view_themed-01.txt"))?
+    scene.root.panel.title.set_color(ui.hex("#3b2f63")?)
+    scene.root.panel.title.set_text_color(ui.rgb(255, 209, 102))
+    scene.root.panel.corner_color = ui.ThemeColor { light: ui.hex("#e85d04")? dark: ui.hex("#ff8c42")? }
+    scene.check_pixels(embed_text("probes/movable_view_themed-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

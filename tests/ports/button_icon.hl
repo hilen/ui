@@ -62,6 +62,7 @@ test button_icon {
     style_icon(scene.root.only, ui.image(embed_bytes("tool_tag.svg"))?, "", fill, ink)
     style_icon(scene.root.disabled, download, "Export", fill, ink)
     scene.root.disabled.set_enabled(false)
+    scene.root.status.style.alignment = ui.TextAlignment.Center
     scene.root.status.set_theme_ink(ink)
     scene.check_pixels(embed_text("probes/button_icon-01.txt"))?
     scene.inject_touches(icon_tap(scene.root.wide.bounds))?

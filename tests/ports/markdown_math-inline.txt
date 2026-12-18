@@ -1,0 +1,4 @@
+$x^{3} = 15x + 4$
+$(\cos a + i\sin a)^{n} = \cos(na) + i\sin(na)$
+$x^{-n} = \frac{1}{x^{n}}$
+$x^{1/n} = \sqrt[n]{x}$

@@ -88,6 +88,21 @@ void hl_canvas_polygon(HlCanvas canvas, double r, double g, double b, double alp
     CGContextFillPath(canvas);
 }
 
+void hl_exclude_shadow(HlCanvas canvas, double x, double y, double w, double h, double radius, double blur, double alpha) {
+    CGContextSaveGState(canvas);
+    if (alpha < 0.004 || blur <= 0) return;
+    // The shadow writes depth wherever the shader keeps its fragment.
+    double edge = blur * (2 * sin(asin(1 - 0.008 / alpha) / 3));
+    CGRect outer = CGContextGetClipBoundingBox(canvas);
+    CGRect inner = CGRectInset(CGRectMake(x, y, w, h), -edge, -edge);
+    if (!CGRectIntersectsRect(outer, inner)) return;
+    CGPathRef path = CGPathCreateWithRoundedRect(inner, radius + edge, radius + edge, NULL);
+    CGContextAddRect(canvas, outer);
+    CGContextAddPath(canvas, path);
+    CGContextEOClip(canvas);
+    CGPathRelease(path);
+}
+
 void hl_canvas_shadow(HlCanvas canvas, double w, double h, double radius, double dx, double dy,
                       double blur, double r, double g, double b, double alpha) {
     if (blur <= 0 || alpha <= 0) return;
@@ -128,4 +143,176 @@ void hl_canvas_shadow(HlCanvas canvas, double w, double h, double radius, double
     CGContextDrawImage(canvas, CGRectMake(0, 0, area.size.width, area.size.height), image);
     CGContextRestoreGState(canvas);
     CGImageRelease(image);
+}
+
+void hl_path_curve(HlCanvas canvas, double x1, double y1, double x2, double y2, double x, double y) {
+    CGContextAddCurveToPoint(canvas, x1, y1, x2, y2, x, y);
+}
+
+void hl_path_circle(HlCanvas canvas, double x, double y, double radius) {
+    CGContextAddEllipseInRect(canvas, CGRectMake(x - radius, y - radius, radius * 2, radius * 2));
+}
+
+void hl_path_close(HlCanvas canvas) {
+    CGContextClosePath(canvas);
+}
+
+static bool stroke_samples(CGContextRef canvas, double r, double g, double b, double alpha) {
+    CGPathRef outline = CGContextCopyPath(canvas);
+    if (!outline) return false;
+    CGRect box = CGRectIntersection(CGPathGetBoundingBox(outline), CGContextGetClipBoundingBox(canvas));
+    CGRect device = CGRectIntegral(CGContextConvertRectToDeviceSpace(canvas, box));
+    if (CGRectIsEmpty(device) || device.size.width * device.size.height > 4194304) {
+        CGPathRelease(outline);
+        return false;
+    }
+    box = CGContextConvertRectToUserSpace(canvas, device);
+    size_t w = device.size.width, h = device.size.height;
+    CGContextRef samples = CGBitmapContextCreate(NULL, 4 * w, 4 * h, 8, 4 * w, NULL, kCGImageAlphaOnly);
+    if (!samples) {
+        CGPathRelease(outline);
+        return false;
+    }
+    CGContextSetShouldAntialias(samples, false);
+    CGContextScaleCTM(samples, 4 * w / box.size.width, 4 * h / box.size.height);
+    CGContextTranslateCTM(samples, -box.origin.x, -box.origin.y);
+    CGContextAddPath(samples, outline);
+    CGPathRelease(outline);
+    CGContextFillPath(samples);
+    uint8_t *pixels = CGBitmapContextGetData(samples);
+    for (size_t j = 0; j < h; j++) {
+        for (size_t i = 0; i < w; i++) {
+            // Resolve the four rotated sample positions in each device pixel.
+            uint8_t *p = pixels + 16 * w * j + 4 * i;
+            pixels[j * w + i] = (p[2] + p[4 * w] + p[8 * w + 3] + p[12 * w + 1] + 2) / 4;
+        }
+    }
+    CGContextRef mask = CGBitmapContextCreate(pixels, w, h, 8, w, NULL, kCGImageAlphaOnly);
+    CGImageRef image = mask ? CGBitmapContextCreateImage(mask) : NULL;
+    if (mask) CGContextRelease(mask);
+    if (image) {
+        CGContextBeginPath(canvas);
+        CGContextClipToMask(canvas, box, image);
+        CGContextSetRGBFillColor(canvas, r, g, b, alpha);
+        CGContextFillRect(canvas, box);
+        CGImageRelease(image);
+    }
+    CGContextRelease(samples);
+    return image != NULL;
+}
+
+void hl_path_finish(HlCanvas canvas, double width, int32_t cap, int32_t join, bool even_odd,
+                    double r, double g, double b, double alpha) {
+    CGContextSaveGState(canvas);
+    if (width > 0) {
+        CGContextSetLineWidth(canvas, width);
+        CGContextSetLineCap(canvas, cap);
+        CGContextSetLineJoin(canvas, join);
+        CGContextReplacePathWithStrokedPath(canvas);
+        if (!stroke_samples(canvas, r, g, b, alpha)) {
+            CGContextSetRGBFillColor(canvas, r, g, b, alpha);
+            CGContextFillPath(canvas);
+        }
+    } else {
+        CGContextSetRGBFillColor(canvas, r, g, b, alpha);
+        if (even_odd) CGContextEOFillPath(canvas);
+        else CGContextFillPath(canvas);
+    }
+    CGContextRestoreGState(canvas);
+}
+
+typedef struct {
+    double at, rgba[4];
+} PaintStop;
+
+typedef struct {
+    int count, capacity;
+    PaintStop stops[];
+} PathRamp;
+
+HlPathRamp hl_ramp_new(int64_t count) {
+    if (count < 2 || count > 65536) return NULL;
+    PathRamp *ramp = calloc(1, sizeof(PathRamp) + sizeof(PaintStop) * count);
+    if (ramp) ramp->capacity = (int)count;
+    return ramp;
+}
+
+void hl_ramp_stop(HlPathRamp handle, double at, double r, double g, double b, double a) {
+    PathRamp *ramp = handle;
+    if (!ramp || ramp->count == ramp->capacity) return;
+    ramp->stops[ramp->count++] = (PaintStop){at, {r * a, g * a, b * a, a}};
+}
+
+static uint32_t grain_hash(uint32_t input) {
+    uint32_t state = input * 747796405u + 2891336453u;
+    uint32_t word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+static void sample_ramp(PathRamp *ramp, double t, double light, uint8_t *pixel) {
+    int i = 1;
+    while (i + 1 < ramp->count && t > ramp->stops[i].at) i++;
+    PaintStop *a = &ramp->stops[i - 1], *b = &ramp->stops[i];
+    double k = fmin(1, fmax(0, (t - a->at) / fmax(0.0001, b->at - a->at)));
+    for (int c = 3; c >= 0; c--) {
+        double value = a->rgba[c] * (1 - k) + b->rgba[c] * k;
+        pixel[c] = lround(fmax(0, fmin(c == 3 ? 255 : pixel[3], 255 * value * (c == 3 ? 1 : light))));
+    }
+}
+
+void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, double x, double y, double u, double v,
+                  double grain, double width, int32_t cap, int32_t join, bool even_odd) {
+    PathRamp *ramp = handle;
+    CGContextSaveGState(canvas);
+    if (width > 0) {
+        CGContextSetLineWidth(canvas, width);
+        CGContextSetLineCap(canvas, cap);
+        CGContextSetLineJoin(canvas, join);
+        CGContextReplacePathWithStrokedPath(canvas);
+    }
+    if (even_odd) CGContextEOClip(canvas);
+    else CGContextClip(canvas);
+    CGRect box = CGContextGetClipBoundingBox(canvas);
+    CGRect device = CGRectIntegral(CGContextConvertRectToDeviceSpace(canvas, box));
+    if (ramp && ramp->count >= 2 && !CGRectIsEmpty(device) && device.size.width * device.size.height <= 67108864) {
+        int w = device.size.width, h = device.size.height;
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef bitmap = CGBitmapContextCreate(NULL, w, h, 8, 4 * w, space, kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(space);
+        if (bitmap) {
+            uint8_t *pixels = CGBitmapContextGetData(bitmap);
+            double ax = u - x, ay = v - y;
+            for (int j = 0; j < h; j++) {
+                for (int i = 0; i < w; i++) {
+                    double px = box.origin.x + (i + 0.5) * box.size.width / w;
+                    double py = box.origin.y + (j + 0.5) * box.size.height / h;
+                    double dx = px - x, dy = py - y, t;
+                    int32_t sx = floor(px * 4), sy = floor(py * 4);
+                    if (kind == 2) {
+                        double angle = atan2(dy, dx);
+                        double turns = angle * u / (2 * M_PI);
+                        t = fabs((turns - floor(turns)) * 2 - 1);
+                        sx = floor(angle * 1000);
+                        sy = 0;
+                    } else if (kind == 1) {
+                        t = hypot(dx, dy) / fmax(u, 1e-9);
+                    } else {
+                        t = (dx * ax + dy * ay) / fmax(ax * ax + ay * ay, 1e-9);
+                    }
+                    double noise = (grain_hash(sx ^ grain_hash(sy)) & 65535) / 65535.0 - 0.5;
+                    sample_ramp(ramp, t, 1 + noise * grain, pixels + 4 * (j * w + i));
+                }
+            }
+            CGImageRef image = CGBitmapContextCreateImage(bitmap);
+            if (image) {
+                CGContextTranslateCTM(canvas, box.origin.x, CGRectGetMaxY(box));
+                CGContextScaleCTM(canvas, 1, -1);
+                CGContextDrawImage(canvas, CGRectMake(0, 0, box.size.width, box.size.height), image);
+                CGImageRelease(image);
+            }
+            CGContextRelease(bitmap);
+        }
+    }
+    CGContextRestoreGState(canvas);
+    free(ramp);
 }

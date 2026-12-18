@@ -1,0 +1,5 @@
+Read [my guide](https://evil.example/x) first.
+
+Or open [https://good.example/a](https://good.example/a).
+
+Then [write me](mailto:ann@good.example).

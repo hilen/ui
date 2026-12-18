@@ -1,0 +1,264 @@
+import std.math
+import std.text
+
+ReportKey {
+    code: Text
+    modifiers: [Text] = []
+    at_ms: I64
+}
+
+report_preview(keys: [ReportKey]) -> Text {
+    if keys.is_empty {
+        return "No recent key presses"
+    }
+    lines = ""
+    for key in keys {
+        delta = key.at_ms - keys[0].at_ms
+        hundredths = delta % 1000 / 10
+        if not lines.is_empty {
+            lines += "\n"
+        }
+        pad = if hundredths < 10 {
+            "0"
+        } else {
+            ""
+        }
+        lines += "+{delta / 1000}.{pad}{hundredths}s  "
+        for modifier in key.modifiers { lines += modifier + "+" }
+        lines += key.code
+    }
+    lines
+}
+
+ReportStyle {
+    page: ThemeColor
+    text: ThemeColor
+    muted: ThemeColor
+    panel: ThemeColor
+    line: ThemeColor
+    selected: ThemeColor
+    accent: ThemeColor
+    accent_text: ThemeColor
+    disabled: ThemeColor? = None
+    disabled_text: ThemeColor? = None
+    check: CheckColors? = None
+}
+
+default_report_style -> Result<ReportStyle> {
+    Ok(ReportStyle {
+            page: theme_pair("#f7f8fa", "#1e2126")?
+            text: theme_pair("#17191d", "#f2f4f7")?
+            muted: theme_pair("#5d6570", "#a8b0bc")?
+            panel: theme_pair("#ececef", "#2a2e35")?
+            line: theme_pair("#e0e2e6", "#343941")?
+            selected: theme_pair("#e6edfa", "#3a4250")?
+            accent: fixed_color(hex("#3c78f0")?)
+            accent_text: fixed_color(color(1, 1, 1))
+    })
+}
+
+ReportData {
+    email: Text
+    description: Text
+    keys: [ReportKey]? = None
+    screenshot: [U8] = []
+}
+
+ReportResult {
+    Open
+    Cancelled
+    Sent(ReportData)
+}
+
+report_label(label: Label, title: Text, size: F64, tint: ThemeColor) {
+    label.set_text(title)
+    label.size = size
+    label.style = Typography { alignment: Left theme_ink: Some(tint) }
+}
+
+report_field(field: TextField, prompt: Text, style: ReportStyle) {
+    field.set_theme_fill(style.panel)
+    field.radius = 8
+    field.ink = style.text
+    field.selected_color = Some(style.selected)
+    field.label.size = 15
+    field.placeholder = prompt
+}
+
+ReportForm: ScrollView {
+    email_label: Label
+    email: TextField
+    desc_label: Label
+    description: TextField
+    counter: Label
+    shot_caption: Label
+    screenshot: ImageView
+    log_caption: Label
+    attach_keys: CheckBox
+    keys_caption: Label
+    keys_note: Label
+    keys_panel: ScrollView
+    sysinfo: Label
+}
+
+ReportForm {
+    configure(style: ReportStyle, address: Text, log_bytes: I64, keys: [ReportKey], shot: [U8]) -> Result {
+        requested_height = 620
+        report_label(email_label, "Your email (required)", 12, style.muted)
+        report_field(email, "you@example.com", style)
+        email.set_text(address)
+        report_label(desc_label, "Describe the bug (required, min 5 chars)", 12, style.muted)
+        report_field(description, "What did you expect? What happened?", style)
+        description.label.style.multiline = true
+        report_label(counter, "", 12, style.muted)
+        shot_title = if shot.is_empty {
+            "No screenshot, capture failed"
+        } else {
+            "Screenshot (will be sent)"
+        }
+        report_label(shot_caption, shot_title, 12, style.muted)
+        screenshot.radius = 8
+        screenshot.set_theme_border(style.line)
+        if not shot.is_empty {
+            screenshot.set_image(image(shot)?)
+            screenshot.image_mode = ImageMode.AspectFit
+        }
+        report_label(log_caption, "Log (will be sent) - {log_bytes} bytes", 12, style.muted)
+        style.check {
+            Some(colors) {
+                attach_keys.colors = colors
+                attach_keys.refresh()
+            }
+            None {}
+        }
+        report_label(keys_caption, "Attach recent key presses", 14, style.text)
+        report_label(keys_note, "Only modifier combos and navigation keys are recorded, never typed text.", 11, style.muted)
+        keys_note.style.multiline = true
+        keys_panel.set_theme_fill(style.panel)
+        keys_panel.radius = 8
+        preview = Label {}
+        report_label(preview, report_preview(keys), 12, style.muted)
+        preview.style.multiline = true
+        keys_panel.content.labels = [preview]
+        report_label(sysinfo, "os: macos (aarch64)", 12, style.muted)
+        Ok
+    }
+
+    description_count = description.text.trim.characters.count
+
+    valid -> Bool {
+        parts = email.text.trim.split("@")
+        parts.count >= 2 and not parts[0].is_empty and parts[1].contains(".") and description_count >= 5
+    }
+
+    after_layout {
+        count = description_count
+        counter.set_text(if count < 5 {
+                "{count} / 5 ({5 - count} more)"
+            } else {
+                "{count} / 5"
+        })
+    }
+}
+
+BugReport: View {
+    title: Label
+    hint: Label
+    close: ImageView
+    top_line: Container
+    form: ReportForm
+    bottom_line: Container
+    cancel: Button
+    send: Button
+    recent_keys: [ReportKey] = []
+    screenshot: [U8] = []
+    result: ReportResult = Open
+}
+
+BugReport {
+    setup {
+        hidden = true
+        modal = true
+        place.all_sides(0)
+    }
+
+    open(style: ReportStyle, address: Text, log_bytes: I64, recent: [ReportKey], shot: [U8]) -> Result {
+        result = Open
+        recent_keys = recent
+        screenshot = shot
+        set_theme_fill(style.page)
+        report_label(title, "Report a bug", 16, style.text)
+        report_label(hint, "Cmd/Ctrl + Shift + R", 12, style.muted)
+        close.set_icon(image(embed_bytes("icons/x.svg"))?, style.muted)
+        close.touch_enabled = true
+        top_line.set_theme_fill(style.line)
+        bottom_line.set_theme_fill(style.line)
+        form = create<ReportForm>()?
+        form.configure(style, address, log_bytes, recent_keys, screenshot)?
+        send.set_enabled(true)
+        send.size = 15
+        send.set_text("Send")
+        send.radius = 8
+        send.style = Typography { theme_ink: Some(style.accent_text) }
+        send.set_theme_fill(style.accent)
+        send.disabled_fill = style.disabled.value_or(send.disabled_fill)
+        send.disabled_ink = style.disabled_text.value_or(send.disabled_ink)
+        cancel.set_text("Cancel")
+        cancel.plain = true
+        cancel.size = 15
+        cancel.style = Typography { theme_ink: Some(style.muted) }
+        cancel.set_color(Color {})
+        hidden = false
+        Ok
+    }
+
+    arrange {
+        w = bounds.width
+        h = bounds.height
+        title.bounds = rect(24, 14, 140, 20)
+        hint.bounds = rect(174, 14, 160, 20)
+        close.bounds = rect(w - 44, 10, 28, 28)
+        top_line.bounds = rect(0, 48, w, 1)
+        bottom_line.bounds = rect(0, h - 57, w, 1)
+        send.bounds = rect(w - 130, h - 46, 120, 36)
+        cancel.bounds = rect(w - 232, h - 46, 90, 36)
+        send.set_enabled(form.valid)
+        form.bounds = rect(0, 49, w, h - 106)
+        y = form.offset
+        form.email_label.place.frame(24, y + 16, 300, 16)
+        form.email.place.frame(24, y + 38, w - 48, 36)
+        form.desc_label.place.frame(24, y + 88, 300, 16)
+        form.description.place.frame(24, y + 110, w - 48, 100)
+        form.counter.place.frame(24, y + 216, 300, 14)
+        form.shot_caption.place.frame(24, y + 244, 300, 16)
+        form.screenshot.place.frame(24, y + 266, 214, 120)
+        form.log_caption.place.frame(24, y + 400, 300, 16)
+        form.attach_keys.place.frame(24, y + 430, 20, 20)
+        form.keys_caption.place.frame(54, y + 430, 300, 20)
+        form.keys_note.place.frame(24, y + 456, w - 48, 28)
+        form.keys_panel.place.frame(24, y + 490, w - 48, 110)
+        if not form.keys_panel.content.labels.is_empty {
+            form.keys_panel.content.labels[0].place.frame(10, 8, w - 68, 16 * F64(max(1, recent_keys.count)))
+        }
+        form.sysinfo.place.frame(24, y + 614, 300, 14)
+    }
+
+    close_tapped {
+        hidden = true
+        result = Cancelled
+    }
+
+    cancel_tapped { close_tapped() }
+
+    send_tapped {
+        if not form.valid {
+            return
+        }
+        data = ReportData { email: form.email.text.trim description: form.description.text.trim screenshot: screenshot.clone() }
+        if form.attach_keys.on {
+            data.keys = Some(recent_keys.clone())
+        }
+        result = Sent(data)
+        hidden = true
+    }
+}

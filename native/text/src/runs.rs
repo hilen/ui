@@ -32,18 +32,37 @@ unsafe extern "C" fn hl_font_fallback(bytes: *const u8, count: usize) -> bool {
     true
 }
 
+pub struct Room {
+    pub start: usize,
+    end: usize,
+    width: f32,
+    pub above: f32,
+    pub below: f32,
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn hl_runs_room(
+    runs: *mut Runs, start: usize, end: usize, width: f64, above: f64, below: f64,
+) {
+    let runs = unsafe { &mut *runs };
+    runs.rooms.push(Room { start, end, width: width as f32, above: above as f32, below: below as f32 });
+}
+
 pub struct Runs {
+    pub rooms: Vec<Room>,
     fallbacks: Vec<Arc<[u8]>>,
     pub darkening: f32,
     entries: Vec<Run>,
     pub grid: bool,
+    pub boxes: bool,
+    pub glyph: Option<u16>,
     emoji: bool,
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn hl_runs_new(grid: bool, darkening: f64, emoji: bool) -> *mut Runs {
+extern "C" fn hl_runs_new(grid: bool, boxes: bool, darkening: f64, emoji: bool) -> *mut Runs {
     let fallbacks = FALLBACKS.read().expect("font registry").clone();
-    Box::into_raw(Box::new(Runs { entries: Vec::new(), grid, fallbacks, emoji, darkening: darkening as f32 }))
+    Box::into_raw(Box::new(Runs { rooms: Vec::new(), boxes, glyph: None, entries: Vec::new(), grid, fallbacks, emoji, darkening: darkening as f32 }))
 }
 
 #[unsafe(no_mangle)]
@@ -85,6 +104,9 @@ impl<'a> Source<'a> {
 
 impl Runs {
     pub fn sources<'a>(&'a self, data: &'a [u8], style: &Style, text: &str) -> Option<Vec<Source<'a>>> {
+        if self.glyph.is_some() {
+            return Some(vec![Source::new(crate::math::MATH_FONT_DATA, 0.0, style.size)?]);
+        }
         let base = if self.emoji {
             let font = system::emoji()?;
             Source::at_index(font.data, font.index, style.weight, style.size)?
@@ -116,6 +138,12 @@ impl Runs {
     }
 
     pub fn shape(&self, sources: &[Source], text: &str, offset: usize, style: &Style, cell: f32) -> Vec<Letter> {
+        if let Some(id) = self.glyph {
+            let face = &sources[0].face;
+            let unit = style.size / face.units_per_em() as f32;
+            let advance = face.glyph_hor_advance(rustybuzz::ttf_parser::GlyphId(id)).map_or(style.size * 0.6, |n| f32::from(n) * unit);
+            return vec![Letter { source: 0, id: ab_glyph::GlyphId(id), start: 0, advance, dx: 0.0, dy: 0.0 }];
+        }
         let mut result = Vec::new();
         let mut cursor = 0;
         let mut active = 0;
@@ -164,6 +192,26 @@ impl Runs {
                 result[first].advance = cell * width as f32;
                 first = next;
             }
+        }
+        if !self.rooms.is_empty() {
+            let space = sources[0].face.glyph_index(' ').map_or(0, |id| id.0);
+            let mut placed = vec![false; self.rooms.len()];
+            result.retain_mut(|letter| {
+                let byte = offset + letter.start;
+                let Some(index) = self.rooms.iter().position(|room| (room.start..room.end).contains(&byte)) else {
+                    return true;
+                };
+                if placed[index] {
+                    return false;
+                }
+                placed[index] = true;
+                let room = &self.rooms[index];
+                letter.start = room.start.saturating_sub(offset);
+                letter.advance = room.width;
+                letter.source = 0;
+                letter.id = ab_glyph::GlyphId(space);
+                true
+            });
         }
         result
     }

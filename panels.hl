@@ -1,0 +1,110 @@
+HighlightView: View {
+    top: Container
+    bottom: Container
+    left: Container
+    right: Container
+}
+
+HighlightView {
+    setup {
+        border = color(0, 0, 0)
+        border_width = 1
+        top.place.frame(0, 0, 150, 40)
+        bottom.place.frame(0, 110, 150, 40)
+        left.place.frame(0, 0, 40, 150)
+        right.place.frame(110, 0, 40, 150)
+    }
+
+    highlight(point: Point, expected: Color, actual: Color) {
+        place.frame(point.x - 75, point.y - 75, 150, 150)
+        top.set_color(expected)
+        bottom.set_color(expected)
+        left.set_color(expected)
+        right.set_color(actual)
+    }
+}
+
+PositionView: View {
+    dot: Container
+    label: Label
+    origin: Point = Point {}
+    position: Point = Point {}
+}
+
+PositionView {
+    setup {
+        clips = false
+        place.frame(0, 0, 250, 50)
+        dot.set_color(color(0, 0, 0))
+        dot.place.frame(-5, -5, 10, 10)
+        label.style = Typography {}
+        label.set_text("Move me")
+        label.place.all_sides(0)
+        label.touch_enabled = true
+    }
+
+    label_pressed { origin = pointer_position.clone() }
+
+    label_moved {
+        x = bounds.left + pointer_position.x - origin.x
+        y = bounds.top + pointer_position.y - origin.y
+        position = Point { x: x y: y }
+        place.left = x
+        place.top = y
+        label.set_text("{I64(x)} - {I64(y)}")
+    }
+}
+
+MovableView: View {
+    title: Label
+    content: Container
+    corner: DrawingView
+    corner_color: ThemeColor = ThemeColor {
+        light: Color { r: 0.26667 g: 0.26667 b: 0.26667 alpha: 1 }
+        dark: Color { r: 0.60392 g: 0.60392 b: 0.62745 alpha: 1 }
+    }
+    origin: Point = Point {}
+}
+
+MovableView {
+    setup {
+        title.style = Typography {}
+        title.set_theme_fill(ThemeColor { light: color(1, 1, 1) dark: color(42.0 / 255, 45.0 / 255, 51.0 / 255) })
+        title.set_theme_ink(ThemeColor { light: color(0, 0, 0) dark: color(242.0 / 255, 242.0 / 255, 244.0 / 255) })
+        title.touch_enabled = true
+        corner.touch_enabled = true
+        corner.add_path([Point { x: 28 } Point { x: 28 y: 28 } Point { y: 28 }], corner_color.light)
+    }
+
+    arrange {
+        title.bounds = rect(0, 0, bounds.width, 40)
+        content.bounds = rect(0, 40, bounds.width, bounds.height - 40)
+        corner.bounds = rect(bounds.width - 28, bounds.height - 28, 28, 28)
+        corner.paths[0].tint = corner_color.resolve(dark_theme)
+    }
+
+    start_drag {
+        place = Placement {}
+        place.frame(bounds.left, bounds.top, bounds.width, bounds.height)
+        origin = pointer_position.clone()
+    }
+
+    title_pressed { start_drag() }
+    corner_pressed { start_drag() }
+
+    title_moved {
+        place.left = bounds.left + pointer_position.x - origin.x
+        place.top = bounds.top + pointer_position.y - origin.y
+    }
+
+    corner_moved {
+        place.width = bounds.width + pointer_position.x - origin.x
+        place.height = bounds.height + pointer_position.y - origin.y
+        if place.width < 100 {
+            place.width = 100
+        }
+        if place.height < 100 {
+            place.height = 100
+        }
+    }
+}

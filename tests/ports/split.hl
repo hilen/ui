@@ -1,0 +1,320 @@
+import std.math
+import std.thread
+
+SplitExample: ui.View {
+    split: ui.SplitView
+    resizes: Atomic<I64> = Atomic.new(0)
+    taps: Atomic<I64> = Atomic.new(0)
+}
+
+SplitExample {
+    setup {
+        split.place.all_sides(0)
+        split.left_min = 100
+        split.center_min = 200
+        split.right_min = 100
+        split.left_width = 150
+        split.right_width = 150
+        gray = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+        split.leading.idle = gray
+        split.trailing.idle = gray
+        count = resizes.clone()
+        split.resized.append(count.add(1) >= 0)
+        split.left.set_color(ui.color(1, 0, 0))
+        split.center.set_color(ui.color(0, 1, 0))
+        split.right.set_color(ui.color(0, 0, 231.0 / 255))
+        button = ui.Button {}
+        button.set_color(ui.color(1, 1, 1))
+        button.place.frame(0, 100, 60, 40)
+        button.place.right = 0
+        pressed = taps.clone()
+        button.on_tap(pressed.add(1) >= 0)
+        split.left.buttons.append(button)
+    }
+
+    state(left: F64, right: F64, hits: I64, changes: I64) {
+        expect(split.left_width == left and split.right_width == right)
+        expect(taps.load == hits and resizes.load == changes)
+    }
+}
+
+test split_view_test {
+    scene = ui.new_test<SplitExample>("split_view_test", 600, 600, 1)?
+    scene.root.state(150, 150, 0, 0)
+    scene.check_pixels(embed_text("probes/split_view_test-01.txt"))?
+    scene.inject_touches("150 300 b\n200 300 m")?
+    scene.root.state(200, 150, 0, 0)
+    scene.inject_touches("500 300 m")?
+    scene.root.state(250, 150, 0, 0)
+    scene.inject_touches("220 300 m\n220 300 e")?
+    scene.root.state(220, 150, 0, 1)
+    scene.inject_touches("220 300 b\n100 300 m\n60 120 e")?
+    scene.root.state(100, 150, 0, 2)
+    scene.inject_touches("400 300 m")?
+    scene.root.state(100, 150, 0, 2)
+    scene.inject_touches("98 120 b\n98 120 e")?
+    scene.root.state(100, 150, 0, 3)
+    scene.inject_touches("70 120 b\n70 120 e")?
+    scene.root.state(100, 150, 1, 3)
+    scene.inject_touches("450 300 b\n350 300 m\n350 300 e")?
+    scene.root.state(100, 250, 1, 4)
+    scene.check_pixels(embed_text("probes/split_view_test-02.txt"))?
+    scene.root.split.left.hidden = true
+    scene.next_frame?
+    expect(scene.root.split.center.bounds.left == 0 and scene.root.split.center.bounds.width == 350)
+    scene.root.split.left.hidden = false
+    scene.next_frame?
+    expect(scene.root.split.center.bounds.left == 100 and scene.root.split.center.bounds.width == 250)
+    scene.check_pixels(embed_text("probes/split_view_test-02.txt"))?
+}
+
+test split_hover_lock {
+    scene = ui.new_test<SplitExample>("split_hover_lock", 600, 600, 1)?
+    scene.clear_hover_state()
+    scene.inject_touches("300 300 m")?
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.inject_touches("150 300 m")?
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.inject_touches("150 300 b\n500 300 m")?
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.clear_hover_state()
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.inject_touches("500 300 e")?
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.inject_touches("250 300 m")?
+    expect(scene.cursor == ui.Cursor.Column)
+}
+
+VerticalExample: ui.View {
+    split: ui.VSplitView
+    resizes: Atomic<I64> = Atomic.new(0)
+    taps: Atomic<I64> = Atomic.new(0)
+    pointer_mark: ui.Container
+}
+
+VerticalExample {
+    setup {
+        split.place.all_sides(0)
+        split.top_min = 200
+        split.bottom_min = 100
+        split.bottom_height = 150
+        split.handle.idle = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+        count = resizes.clone()
+        split.resized.append(count.add(1) >= 0)
+        black = ui.rgb(0, 0, 0)
+        split.top.labels.append(stack_label("top panel", 20, black, 10, 10, 300, 30))
+        split.top.labels.append(stack_label("", 20, black, 10, 50, 500, 30))
+        bottom = stack_label("bottom panel", 20, black, 10, 0, 300, 30)
+        bottom.place.bottom = 10
+        split.bottom.labels.append(bottom)
+        button = ui.Button {}
+        button.set_text("button")
+        button.size = 20
+        button.set_color(ui.color(1, 1, 1))
+        button.place.frame(0, 0, 120, 40)
+        button.place.right = 60
+        pressed = taps.clone()
+        button.on_tap(pressed.add(1) >= 0)
+        split.bottom.buttons.append(button)
+        pointer_mark.hidden = true
+        pointer_mark.set_color(ui.color(0, 0, 0))
+        pointer_mark.border_width = 3
+        pointer_mark.border = ui.color(1, 1, 1)
+    }
+
+    state(height: F64, top: F64, hits: I64, changes: I64) {
+        expect(split.bottom_height == height and split.top.bounds.height == top)
+        expect(taps.load == hits and resizes.load == changes)
+        if not split.bottom.hidden {
+            split.top.labels[1].set_text("bottom {I64(split.bottom.bounds.height)}, drags {resizes.load}, taps {taps.load}")
+        }
+    }
+}
+
+test v_split_view_test {
+    scene = ui.new_test<VerticalExample>("v_split_view_test", 600, 600, 1)?
+    scene.root.split.top.set_color(ui.hex("#dce6fb")?)
+    scene.root.split.bottom.set_color(ui.hex("#fbe9d0")?)
+    scene.next_frame?
+    scene.root.state(150, 450, 0, 0)
+    scene.check_pixels(embed_text("probes/v_split_view_test-01.txt"))?
+    scene.inject_touches("300 450 b\n300 400 m")?
+    scene.next_frame?
+    scene.root.state(200, 400, 0, 0)
+    scene.inject_touches("300 50 m")?
+    scene.next_frame?
+    scene.root.state(400, 200, 0, 0)
+    scene.inject_touches("300 420 m\n300 420 e")?
+    scene.root.state(180, 420, 0, 1)
+    scene.inject_touches("300 120 m")?
+    scene.check_pixels(embed_text("probes/v_split_view_test-02.txt"))?
+    scene.inject_touches("300 420 b\n300 590 m\n480 520 e")?
+    scene.root.state(100, 500, 0, 2)
+    scene.inject_touches("300 300 m")?
+    scene.root.state(100, 500, 0, 2)
+    scene.inject_touches("480 502 b\n480 502 e")?
+    scene.root.state(100, 500, 0, 3)
+    scene.inject_touches("480 525 b\n480 525 e")?
+    scene.root.state(100, 500, 1, 3)
+    scene.inject_touches("300 120 m")?
+    scene.check_pixels(embed_text("probes/v_split_view_test-03.txt"))?
+    scene.root.split.bottom.hidden = true
+    scene.next_frame?
+    expect(scene.root.split.top.bounds.height == 600)
+    scene.root.state(100, 600, 1, 3)
+    scene.check_pixels(embed_text("probes/v_split_view_test-04.txt"))?
+    scene.root.split.bottom.hidden = false
+    scene.next_frame?
+    scene.root.state(100, 500, 1, 3)
+    scene.root.split.bottom_height = 1000
+    scene.next_frame?
+    scene.root.state(1000, 200, 1, 3)
+    scene.inject_touches("300 200 b\n300 250 m\n300 250 e")?
+    scene.root.state(350, 250, 1, 4)
+    scene.inject_touches("300 120 m")?
+    scene.check_pixels(embed_text("probes/v_split_view_test-05.txt"))?
+}
+
+test v_split_hover_lock {
+    scene = ui.new_test<VerticalExample>("v_split_hover_lock", 600, 600, 1)?
+    scene.root.split.top.set_color(ui.hex("#dce6fb")?)
+    scene.root.split.bottom.set_color(ui.hex("#fbe9d0")?)
+    scene.root.pointer_mark.hidden = false
+    scene.root.pointer_mark.place.frame(290, 290, 20, 20)
+    scene.clear_hover_state()
+    scene.inject_touches("300 300 m")?
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.capture?
+    scene.root.pointer_mark.place.top = 440
+    scene.inject_touches("300 450 m")?
+    expect(scene.cursor == ui.Cursor.Row)
+    scene.capture?
+    scene.root.pointer_mark.place.top = 90
+    scene.inject_touches("300 450 b\n300 100 m")?
+    expect(scene.cursor == ui.Cursor.Row)
+    scene.capture?
+    scene.clear_hover_state()
+    expect(scene.cursor == ui.Cursor.Row)
+    scene.capture?
+    scene.inject_touches("300 100 e")?
+    expect(scene.cursor == ui.Cursor.Arrow)
+    scene.capture?
+    scene.root.pointer_mark.place.top = 190
+    scene.inject_touches("300 200 m")?
+    expect(scene.cursor == ui.Cursor.Row)
+    scene.capture?
+}
+
+SplitColumns: ui.View {
+    status: ui.Label
+    left: ui.Label
+    right: ui.Label
+    handle: ui.SplitHandle
+    line: F64 = 200
+    start: F64 = 0
+    drags: I64 = 0
+}
+
+SplitColumns {
+    setup {
+        status.place.frame(0, 0, 600, 40)
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        status.size = 16
+        status.set_text("line at 200, not dragged")
+        left.set_text("column 1")
+        left.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        left.size = 16
+        right.set_text("column 2")
+        right.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        right.size = 16
+        handle.idle = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+        handle.active = ui.color(0, 0, 231.0 / 255)
+    }
+
+    arrange {
+        left.bounds = ui.rect(0, 40, line, bounds.height - 40)
+        right.bounds = ui.rect(line, 40, bounds.width - line, bounds.height - 40)
+        handle.bounds = ui.rect(line - 5, 40, 10, bounds.height - 40)
+    }
+
+    handle_drag_began { start = line }
+
+    handle_changed(dx: F64) {
+        line = max(100.0, start + dx)
+        status.set_text("line at {I64(line)}, dragging")
+    }
+
+    handle_drag_ended {
+        drags++
+        status.set_text("line at {I64(line)}, released")
+    }
+
+    check_line(x: F64, count: I64, text: Text) {
+        expect(line == x and drags == count and status.title == text)
+    }
+}
+
+test split_handle_test {
+    scene = ui.new_test<SplitColumns>("split_handle_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.left.set_color(ui.hex("#f2c4c4")?)
+    scene.root.right.set_color(ui.hex("#c4d7f2")?)
+    scene.root.check_line(200, 0, "line at 200, not dragged")
+    scene.check_pixels(embed_text("probes/split_handle_test-01.txt"))?
+    scene.inject_touches("200 300 b\n260 300 m")?
+    scene.root.check_line(260, 0, "line at 260, dragging")
+    scene.check_pixels(embed_text("probes/split_handle_test-02.txt"))?
+    scene.inject_touches("20 300 m\n20 300 e")?
+    scene.root.check_line(100, 1, "line at 100, released")
+    scene.check_pixels(embed_text("probes/split_handle_test-03.txt"))?
+    scene.inject_touches("400 300 b\n300 300 m\n300 300 e")?
+    scene.root.check_line(100, 1, "line at 100, released")
+}
+
+GripPanel: ui.View {
+    grip: ui.ResizeGrip
+}
+
+GripExample: ui.View {
+    window: GripPanel
+    name: ui.Label
+    status: ui.Label
+    presses: I64 = 0
+}
+
+GripExample {
+    setup {
+        window.place.frame(20, 20, 360, 240)
+        window.touch_enabled = true
+        name.style = ui.Typography { ink: ui.rgb(28, 28, 30) }
+        name.size = 16
+        name.set_text("window")
+        name.place.frame(20, 40, 360, 30)
+        status.style = ui.Typography { ink: ui.rgb(28, 28, 30) }
+        status.size = 16
+        status.set_text("presses on the window: 0")
+        status.place.frame(20, 280, 560, 30)
+    }
+
+    window_pressed {
+        presses++
+        status.set_text("presses on the window: {presses}")
+    }
+}
+
+test resize_grip_test {
+    scene = ui.new_test<GripExample>("resize_grip_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.window.set_color(ui.hex("#fefbec")?)
+    scene.next_frame?
+    frame = scene.root.window.grip.bounds
+    expect(frame.width > 0 and not scene.root.window.grip.triangle.hidden)
+    scene.check_pixels(embed_text("probes/resize_grip_test-01.txt"))?
+    scene.root.window.grip.fill = ui.fixed_color(ui.hex("#2a6fdb")?)
+    scene.check_pixels(embed_text("probes/resize_grip_test-02.txt"))?
+    x = 20 + frame.left + frame.width * 0.75
+    y = 20 + frame.top + frame.height * 0.75
+    scene.inject_touches("{x} {y} b\n{x} {y} e")?
+    expect(scene.root.presses == 1)
+    scene.capture?
+}

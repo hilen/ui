@@ -1,0 +1,60 @@
+LayoutShortcuts: ui.View {
+    field: ui.TextField
+    bold: I64 = 0
+    fit: I64 = 0
+    first: I64 = 0
+    cyrillic: I64 = 0
+}
+
+LayoutShortcuts {
+    setup {
+        field.set_text("selected by a Cyrillic key")
+        field.place.frame(20, 40, 560, 40)
+        keys.add("b", ui.Shortcut.Command, "bold")
+        keys.add("Z", ui.Shortcut.Plain, "fit")
+        keys.add("1", ui.Shortcut.Command, "first")
+        keys.add("ж", ui.Shortcut.Plain, "cyrillic")
+    }
+
+    key_action(action: Text) -> Bool {
+        if action == "bold" {
+            bold++
+        } else if action == "fit" {
+            fit++
+        } else if action == "first" {
+            first++
+        } else if action == "cyrillic" {
+            cyrillic++
+        }
+        true
+    }
+}
+
+layout_key(scene: T, typed: Text, physical: Text) {
+    held = scene.root.modifiers
+    expect(ui.dispatch_key(scene.root, typed, physical, held))
+}
+
+test layout_shortcuts {
+    scene = ui.new_test<LayoutShortcuts>("layout_shortcuts", 600, 600, 1)?
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    for typed in ["и" "β" "נ" "b"] {
+        layout_key(scene, typed, "b")
+    }
+    expect(scene.root.bold == 4)
+    layout_key(scene, "&", "1")
+    layout_key(scene, "ą", "1")
+    expect(scene.root.first == 2)
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    layout_key(scene, "Я", "Z")
+    expect(scene.root.fit == 1)
+    scene.inject_modifiers(ui.Modifiers {})
+    layout_key(scene, "ж", ";")
+    expect(scene.root.cyrillic == 1)
+    ui.select_view(scene.root, "field")
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    layout_key(scene, "ф", "a")
+    scene.inject_modifiers(ui.Modifiers {})
+    expect(scene.root.field.selected_text == scene.root.field.text)
+    scene.capture?
+}

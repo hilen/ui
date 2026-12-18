@@ -1,0 +1,303 @@
+import std.math
+
+FileBrowser {
+    configure_browser -> Result {
+        palette = [
+            theme_pair("#FFFFFF", "#1E1E20")?
+            theme_pair("#F4F4F6", "#27272A")?
+            theme_pair("#FFFFFF", "#18181A")?
+            theme_pair("#D9D9DE", "#3B3B40")?
+            theme_pair("#1C1C1E", "#F2F2F4")?
+            theme_pair("#6E6E76", "#9A9AA2")?
+            theme_pair("#B4B4BC", "#5C5C64")?
+            theme_pair("#0A6CFF", "#2F81F7")?
+            theme_pair("#FFFFFF", "#FFFFFF")?
+            theme_pair("#ECECF0", "#323236")?
+            theme_pair("#DCDCE3", "#3D3D43")?
+            theme_pair("#2F8BF5", "#5AA5FF")?
+            theme_pair("#D92D20", "#FF6B5E")?
+        ]
+        icons = [
+            image(embed_bytes("icons/fb_folder.svg"))?
+            image(embed_bytes("icons/fb_file.svg"))?
+            image(embed_bytes("icons/fb_file_text.svg"))?
+            image(embed_bytes("icons/fb_image.svg"))?
+            image(embed_bytes("icons/fb_film.svg"))?
+            image(embed_bytes("icons/fb_music.svg"))?
+            image(embed_bytes("icons/fb_file_archive.svg"))?
+            image(embed_bytes("icons/fb_file_code.svg"))?
+            image(embed_bytes("icons/fb_chevron_left.svg"))?
+            image(embed_bytes("icons/fb_chevron_right.svg"))?
+            image(embed_bytes("icons/fb_arrow_up.svg"))?
+            image(embed_bytes("icons/fb_search.svg"))?
+            image(embed_bytes("icons/fb_eye.svg"))?
+            image(embed_bytes("icons/fb_list.svg"))?
+            image(embed_bytes("icons/fb_layout_grid.svg"))?
+            image(embed_bytes("icons/fb_house.svg"))?
+            image(embed_bytes("icons/fb_hard_drive.svg"))?
+            image(embed_bytes("icons/chevron_up.svg"))?
+            image(embed_bytes("icons/chevron_down.svg"))?
+        ]
+        set_theme_fill(palette[0])
+        query.set_theme_fill(palette[2])
+        path_field.set_theme_fill(palette[2])
+        query.placeholder = "Search"
+        query.label.size = 13
+        query.label.style.inset = 12
+        query.ink = palette[4]
+        query.hint = palette[6]
+        path_field.hidden = true
+        path_field.label.size = 13
+        path_field.ink = palette[4]
+        queue = submitted.clone()
+        path_field.on_submit(queue.send(a.clone()))
+        touch_enabled = true
+        Ok
+    }
+
+    place_titles -> [Text] {
+        titles: [Text] = []
+        for item in source.places { titles.append(item.title.clone()) }
+        titles
+    }
+
+    panel(box: Frame, fill: I64, rounded: Bool) {
+        item = Container { bounds: box }
+        item.set_theme_fill(palette[fill])
+        if rounded {
+            item.radius = 6
+            item.border_width = 1
+            item.set_theme_border(palette[3])
+        }
+        item.set_dark(dark_theme)
+        panels.append(item)
+    }
+
+    caption(text: Text, box: Frame, size: F64, ink: I64, align: TextAlignment) {
+        item = Label { bounds: box size: size style: Typography { alignment: align } }
+        item.set_text(text)
+        item.set_theme_ink(palette[ink])
+        item.set_dark(dark_theme)
+        captions.append(item)
+    }
+
+    picture_at(index: I64, box: Frame, tint: I64) {
+        item = ImageView { bounds: box }
+        item.set_icon(icons[index].clone(), palette[tint])
+        item.set_dark(dark_theme)
+        pictures.append(item)
+    }
+
+    arrange {
+        w = bounds.width
+        if w <= 0 { return }
+        top = if w >= 560 { 44.0 } else { 80.0 }
+        side = if sidebar_hidden or w < 480 { 0.0 } else { 164.0 }
+        panels = []
+        captions = []
+        pictures = []
+        viewport.tiles = []
+        panel(rect(0, 0, w, top), 1, false)
+        panel(rect(0, top - 1, w, 1), 3, false)
+        controls = [rect(8, 8, 28, 28) rect(38, 8, 28, 28) rect(68, 8, 28, 28) rect(w - 66, top - 36, 28, 28) rect(w - 36, top - 36, 28, 28)]
+        enabled_buttons = [can_back can_forward can_up]
+        for i = 0..3 {
+            picture_at(8 + i, rect(14 + F64(i) * 30, 14, 16, 16), if enabled_buttons[i] { 5 } else { 6 })
+        }
+        path_box = rect(104, 8, w - 112 - (if w >= 560 { 224.0 } else { 0.0 }), 28)
+        panel(path_box, 2, true)
+        arrange_path()
+        sy = top - 36
+        sx = if w >= 560 { w - 224 } else { 8.0 }
+        panel(rect(sx, sy, w - 74 - sx, 28), 2, true)
+        picture_at(11, rect(sx + 7, sy + 7, 14, 14), 5)
+        picture_at(12, rect(w - 60, sy + 6, 16, 16), if hidden_files { 7 } else { 5 })
+        picture_at(if grid { 13 } else { 14 }, rect(w - 30, sy + 6, 16, 16), 5)
+        query.bounds = rect(sx + 23, sy + 1, w - 100 - sx, 26)
+        if query.text != search {
+            search = query.text.clone()
+            filter_entries()
+        }
+        place_boxes = []
+        if side > 0 {
+            panel(rect(0, top, side, bounds.height - top), 1, false)
+            panel(rect(side - 1, top, 1, bounds.height - top), 3, false)
+            caption("Places", rect(14, top, side - 22, 28), 12, 6, TextAlignment.Left)
+            for i = 0..source.places.count {
+                p = source.places[i].clone()
+                y = top + 28 * F64(i + 1)
+                place_boxes.append(rect(6, y, side - 12, 28))
+                if p.path == folder {
+                    panel(rect(6, y, side - 12, 28), 10, false)
+                    panels[panels.count - 1].radius = 5
+                }
+                picture_at(p.icon, rect(14, y + 6, 16, 16), 5)
+                caption(p.title, rect(32, y, side - 46, 28), 13, 4, TextAlignment.Left)
+            }
+        }
+        bottom = bounds.height
+        if mode != FileMode.Browse {
+            bottom = bottom - 48
+            panel(rect(0, bottom, w, 48), 1, false)
+            panel(rect(0, bottom, w, 1), 3, false)
+            caption(choice_text, rect(14, bottom, w - 220, 48), 13, 5, TextAlignment.Left)
+            choose_box = rect(w - 98, bottom + 9, 88, 30)
+            cancel_box = rect(w - 196, bottom + 9, 88, 30)
+            controls.append(choose_box)
+            controls.append(cancel_box)
+            active = not choice_text.is_empty
+            panel(choose_box, if active { 7 } else { 9 }, false)
+            panels[panels.count - 1].radius = 6
+            caption(choose_title.clone(), choose_box, 13, if active { 8 } else { 6 }, TextAlignment.Center)
+            panel(cancel_box, 9, false)
+            panels[panels.count - 1].radius = 6
+            caption("Cancel", cancel_box, 13, 4, TextAlignment.Center)
+        } else {
+            controls.append(Frame {})
+            controls.append(Frame {})
+        }
+        arrange_files(side, top, bottom)
+    }
+
+    arrange_files(side: F64, top: F64, bottom: F64) {
+        width = bounds.width - side - 16
+        left = side + 6
+        right = width - 8
+        sizes = [0.0 72.0 104.0 128.0]
+        limits = [0.0 260.0 380.0 500.0]
+        headers = [Frame {} Frame {} Frame {} Frame {}]
+        for j = 0..3 {
+            i = 3 - j
+            if width >= limits[i] {
+                right = right - sizes[i]
+                headers[i] = rect(right, 0, sizes[i], 30)
+                right = right - 12
+            }
+        }
+        headers[0] = rect(26, 0, max(0.0, right - 26), 30)
+        titles = ["Name" "Size" "Kind" "Date Modified"]
+        sort_keys = [FileSort.Name FileSort.Size FileSort.Kind FileSort.Modified]
+        if not grid { panel(rect(side, top + 25, bounds.width - side, 1), 3, false) }
+        for i = 0..4 {
+            if grid { break }
+            box = headers[i]
+            if box.width <= 0 { continue }
+            align = if i == 1 { TextAlignment.Right } else { TextAlignment.Left }
+            x = left + box.left + (if i == 1 { 14.0 } else { 0.0 })
+            caption(titles[i].clone(), rect(x, top, box.width - 14, 26), 12, if sort_keys[i] == sort_key { 4 } else { 5 }, align)
+            if sort_keys[i] == sort_key {
+                arrow_x = if i == 1 { box.left } else { box.right - 12 }
+                arrow = ImageView { bounds: rect(left + arrow_x, top + 7, 12, 12) }
+                arrow.set_image(icons[if ascending { 17 } else { 18 }].clone())
+                pictures.append(arrow)
+            }
+        }
+        start = if grid { top } else { top + 26 }
+        rows_box = rect(left, start, width, bottom - start)
+        viewport.bounds = rows_box
+        viewport.clips = true
+        columns = if grid { max(1, I64((width + 4) / 108)) } else { 1 }
+        if not status.is_empty {
+            failed = not listing.error.is_empty
+            caption(status.clone(), rect(side + 16, rows_box.top + 28, width - 16, 40), 13, if failed { 12 } else { 5 }, TextAlignment.Center)
+            if failed {
+                retry = rect(rows_box.center_x - 46, rows_box.top + 76, 96, 30)
+                controls.append(retry)
+                panel(retry, 9, false)
+                panels[panels.count - 1].radius = 6
+                caption("Try again", retry, 13, 4, TextAlignment.Center)
+            }
+        }
+        for i = 0..entries.count {
+            y = rows_box.top + F64(i / columns) * pitch + offset
+            if y + pitch <= rows_box.top or y >= bottom { continue }
+            entry = entries[i].clone()
+            tile = FileTile {
+                number: i
+                icon: ImageView {}
+                title: Label {}
+                size_label: Label {}
+                kind_label: Label {}
+                date_label: Label {}
+            }
+            tile.set_dark(dark_theme)
+            picked = has_file_name(selected, entry.name)
+            if picked {
+                tile.radius = 5
+                tile.set_theme_fill(palette[7])
+            }
+            faint = mode == FileMode.PickFolder and not entry.folder
+            tint = if picked { 8 } else if faint { 6 } else if entry.folder { 11 } else { 5 }
+            tile.icon.set_icon(icons[entry.icon].clone(), palette[tint])
+            main_ink = if picked { 8 } else if faint { 6 } else { 4 }
+            if grid {
+                step = (width + 4) / F64(columns)
+                tile.place.frame(F64(i % columns) * step, y - start, step - 4, 92)
+                tile.radius = 8
+                tile.icon.place.frame((step - 44) / 2, 10, 40, 40)
+                tile.title = diff_label(entry.name.clone(), 12, TextAlignment.Center, palette[main_ink], rect(4, 62, step - 12, 22))
+                viewport.tiles.append(tile)
+                continue
+            }
+            tile.place.frame(0, y - start, width, 30)
+            tile.icon.place.frame(8, 7, 16, 16)
+            ink = if picked { 8 } else if faint { 6 } else { 5 }
+            tile.title = diff_label(entry.name.clone(), 13, TextAlignment.Left, palette[main_ink], headers[0])
+            tile.size_label = diff_label(file_size(entry.bytes), 13, TextAlignment.Right, palette[ink], headers[1])
+            tile.kind_label = diff_label(entry.kind, 13, TextAlignment.Left, palette[ink], headers[2])
+            tile.date_label = diff_label(entry.date.clone(), 13, TextAlignment.Left, palette[ink], headers[3])
+            viewport.tiles.append(tile)
+        }
+    }
+}
+
+FileBrowser {
+    arrange_path {
+        submitted.try_receive {
+            Some(value) { open(value) }
+            None {}
+        }
+        editing_path = editing_path and path_field.is_selected
+        path_field.hidden = not editing_path
+        crumb_boxes = []
+        crumb_paths = []
+        crumbs = []
+        if editing_path {
+            path_field.bounds = rect(path_box.left + 1, path_box.top + 1, path_box.width - 2, path_box.height - 2)
+            return
+        }
+        parts = folder.split("/")
+        if parts.is_empty { return }
+        widths: [F64] = []
+        font = Typography {}
+        for word in parts { widths.append(ceil(font.measure(word, bounds.width, 13).width) + 12) }
+        first = parts.count - 1
+        used = widths[first]
+        while first > 0 {
+            extra = if first > 1 { 40.0 } else { 0.0 }
+            wider = used + 12 + widths[first - 1]
+            if wider + extra > path_box.width - 8 { break }
+            used = wider
+            first = first - 1
+        }
+        x = path_box.left + 4
+        path = ""
+        for k = 0..parts.count {
+            if k > 0 { path += "/" }
+            path += parts[k]
+            if k + 1 < first { continue }
+            word = if k < first { "..." } else { parts[k].clone() }
+            if not crumbs.is_empty {
+                picture_at(9, rect(x, 16, 12, 12), 6)
+                x += 12
+            }
+            width = min(max(0.0, path_box.right - 4 - x), if k < first { 28.0 } else { widths[k] })
+            crumbs.append(word.clone())
+            crumb_paths.append(path.clone())
+            box = rect(x, 12, width, 20)
+            crumb_boxes.append(box)
+            caption(word, box, 13, if k + 1 == parts.count { 4 } else { 5 }, TextAlignment.Center)
+            x += width
+        }
+    }
+}

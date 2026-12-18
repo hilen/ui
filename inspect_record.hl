@@ -1,0 +1,132 @@
+import std.json
+import std.thread
+import std.system
+import std.math
+
+RecordedLayout {
+    index: I64
+    ms: F64
+    encoded: Text
+}
+
+RecordedFrame {
+    index: I64
+    ms: F64
+    picture: PackedPicture
+}
+
+FrameInspector {
+    running: Bool = false
+    layouts_only: Bool = false
+    qoi: Bool = true
+    start_frame: I64 = 0
+    started: F64 = 0
+    drawn: I64 = 0
+    frames: [RecordedFrame] = []
+    layouts: [RecordedLayout] = []
+    damage_on: Bool = true
+    backend: Text = "Core Graphics"
+    last_whole: Text = ""
+}
+
+FrameInspector {
+    start(only_layouts: Bool, use_qoi: Bool) -> Result {
+        if running { return Err("a record already runs") }
+        frames = []
+        layouts = []
+        drawn = 0
+        start_frame = render_frame
+        started = monotonic
+        running = true
+        layouts_only = only_layouts
+        qoi = use_qoi
+        Ok
+    }
+
+    stop -> Result {
+        if not running { return Err("No record runs") }
+        running = false
+        drawn = render_frame - start_frame
+        Ok
+    }
+
+    pictures(first: I64, count: I64) -> Result<[RecordedFrame]> {
+        if count <= 0 or first < 0 { return Err("invalid frame range") }
+        batch: [RecordedFrame] = []
+        for frame in frames {
+            if frame.index >= first and batch.count < count { batch.append(frame.clone()) }
+        }
+        Ok(batch)
+    }
+
+    keep(tree: InspectTree, canvas: Canvas) -> Result {
+        index = render_frame - start_frame - 1
+        ms = (monotonic - started) * 1000
+        encoded = json(tree)
+        if layouts.is_empty or layouts[layouts.count - 1].encoded != encoded {
+            layouts.append(RecordedLayout { index: index ms: ms encoded: encoded })
+        }
+        if not layouts_only {
+            frames.append(RecordedFrame { index: index ms: ms picture: canvas.pack(qoi)? })
+        }
+        Ok
+    }
+
+    draw(scene: T) -> Result {
+        if not running { return Err("No record runs") }
+        if scene.root.paused { return Err("paused") }
+        due = started + F64(render_frame - start_frame) / 60
+        delay = due - monotonic
+        if delay > 0 { sleep(delay).join }
+        advance_frame(scene.root, scene.clock)
+        canvas = scene.render?
+        tree = inspect_tree(scene.root)
+        keep(tree, canvas)
+    }
+
+    record(scene: T, count: I64, event: InspectInput?, wait_ms: I64) -> Result {
+        if count <= 0 { return Err("invalid frame count") }
+        event {
+            Some(input) {
+                inspect_input(scene.root, scene.pointer, input)?
+            }
+            None {
+                if wait_ms > 0 {
+                    sleep(F64(wait_ms) / 1000).join
+                    return Err("No input came")
+                }
+            }
+        }
+        start(false, false)?
+        for i = 0..count { draw(scene)? }
+        stop
+    }
+
+    pause(scene: T) -> I64 {
+        scene.root.paused = true
+        scene.clock.enter_stepped()
+        scene.clock.frames
+    }
+
+    step(scene: T, count: I64) -> Result<I64> {
+        if count <= 0 { return Err("step needs a positive frame count") }
+        if not scene.root.paused { return Err("step needs a paused app") }
+        scene.root.paused = false
+        result = scene.step_frames(count)
+        scene.root.paused = true
+        result?
+        Ok(scene.clock.frames)
+    }
+
+    resume(scene: T) {
+        scene.clock.exit_stepped()
+        scene.root.paused = false
+    }
+
+    set_damage(view: T, surface: RetainedFrame, on: Bool) {
+        damage_on = on
+        before = surface.whole
+        surface.draw(view, not on)
+        if not on and surface.whole > before { last_whole = "the inspector turned partial frames off" }
+    }
+}

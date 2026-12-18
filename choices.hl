@@ -1,0 +1,291 @@
+RadioOption: View {
+    ring: Container
+    dot: Container
+    label: Label
+}
+
+RadioOption {
+    setup {
+        ring.place.frame(0, 0, 20, 20)
+        ring.place.center_y = true
+        ring.radius = 10
+        ring.border_width = 2
+        ring.theme_border = Some(ThemeColor {
+            light: color(0.557, 0.557, 0.576)
+            dark: color(0.443, 0.443, 0.467)
+        })
+        dot.place.frame(5, 0, 10, 10)
+        dot.place.center_y = true
+        dot.radius = 5
+        dot.set_theme_fill(ThemeColor {
+            light: color(0, 0.478, 1)
+            dark: color(0.039, 0.518, 1)
+        })
+        label.style = Typography { alignment: TextAlignment.Left }
+        label.place.all_sides(0)
+        label.place.left = 24
+    }
+}
+
+RadioGroup: View {
+    options: [RadioOption] = []
+    picked: I64 = 0
+    size: F64 = 20
+}
+
+RadioGroup {
+    setup { touch_enabled = true }
+
+    set_values(values: [Text]) -> Result {
+        options = []
+        picked = 0
+        for title in values {
+            option = create<RadioOption>()?
+            option.label.set_text(title.clone())
+            options.append(option)
+        }
+        Ok
+    }
+
+    set_value(value: Text) -> Bool {
+        for i = 0..options.count {
+            if options[i].label.title == value {
+                picked = i
+                return true
+            }
+        }
+        false
+    }
+
+    value -> Text = if options.is_empty { "" } else { options[picked].label.title.clone() }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..options.count {
+            if i != picked and options[i].bounds.contains(point.x, point.y) {
+                picked = i
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        if options.is_empty {
+            return
+        }
+        height = bounds.height / F64(options.count)
+        for i = 0..options.count {
+            options[i].bounds = rect(0, F64(i) * height, bounds.width, height)
+            options[i].label.size = size
+            options[i].dot.hidden = i != picked
+        }
+    }
+}
+
+SegmentedStyle {
+    track: ThemeColor = ThemeColor {
+        light: color(238.0 / 255, 238.0 / 255, 238.0 / 255).with_alpha(219.0 / 255)
+        dark: color(56.0 / 255, 59.0 / 255, 63.0 / 255).with_alpha(79.0 / 255)
+    }
+    picked: ThemeColor = ThemeColor {
+        light: color(1, 1, 1)
+        dark: color(221.0 / 255, 234.0 / 255, 248.0 / 255).with_alpha(20.0 / 255)
+    }
+    ink: ThemeColor = ThemeColor {
+        light: color(32.0 / 255, 32.0 / 255, 32.0 / 255)
+        dark: color(237.0 / 255, 238.0 / 255, 240.0 / 255)
+    }
+    picked_ink: ThemeColor? = None
+    line: ThemeColor = ThemeColor {
+        light: color(0, 0, 0).with_alpha(23.0 / 255)
+        dark: color(211.0 / 255, 237.0 / 255, 248.0 / 255).with_alpha(29.0 / 255)
+    }
+    hover: ThemeColor = ThemeColor {
+        light: color(0, 0, 0).with_alpha(6.0 / 255)
+        dark: color(216.0 / 255, 244.0 / 255, 246.0 / 255).with_alpha(9.0 / 255)
+    }
+    height: F64 = 32
+    radius: F64 = 4
+    ring_width: F64 = 1
+    line_width: F64 = 1
+    line_inset: F64 = 3
+    text_size: F64 = 14
+    picked_weight: F64 = 500
+}
+
+SegmentedControl: View {
+    style: SegmentedStyle = SegmentedStyle {}
+    items: [ToolButton] = []
+    lines: [Container] = []
+    picked: I64 = 0
+}
+
+SegmentedControl {
+    setup { touch_enabled = true }
+
+    set_texts(titles: [Text]) -> Result {
+        items = []
+        lines = []
+        picked = 0
+        for title in titles {
+            item = create<ToolButton>()?
+            item.touch_enabled = false
+            item.centered = true
+            item.fills_width = true
+            item.label.set_text(title.clone())
+            items.append(item)
+            lines.append(Container {})
+        }
+        Ok
+    }
+
+    picked_text -> Text = if items.is_empty { "" } else { items[picked].label.title.clone() }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..items.count {
+            if i != picked and items[i].bounds.contains(point.x, point.y) {
+                picked = i
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        if items.is_empty {
+            return
+        }
+        bounds.height = style.height
+        radius = style.radius
+        set_color(style.track.resolve(dark_theme))
+        width = bounds.width / F64(items.count)
+        for i = 0..items.count {
+            on = i == picked
+            x = F64(i) * width
+            items[i].bounds = rect(x, 0, width, bounds.height)
+            items[i].label.size = style.text_size
+            if on and items[i].label.style.weight != style.picked_weight {
+                items[i].label.style.font = embed_bytes("native/text/Roboto.ttf")
+                items[i].label.style.weight = style.picked_weight
+            } else if not on and items[i].label.style.weight != 0 {
+                items[i].label.style.font = []
+                items[i].label.style.weight = 0
+            }
+            items[i].tint = style.ink
+            items[i].on_tint = style.picked_ink.value_or(style.ink)
+            items[i].on_color = Some(style.picked)
+            items[i].on_hover_color = Some(style.picked)
+            items[i].hover_color = style.hover
+            items[i].border = style.line.resolve(dark_theme)
+            items[i].border_width = if on { style.ring_width } else { 0.0 }
+            items[i].radius = if on { style.radius } else { 0.0 }
+            items[i].on = on
+            lines[i].hidden = i == 0 or i == picked or i == picked + 1
+            lines[i].set_color(style.line.resolve(dark_theme))
+            lines[i].bounds = rect(x, style.line_inset, style.line_width, bounds.height - 2 * style.line_inset)
+        }
+    }
+}
+
+Chips: View {
+    items: [ToolButton] = []
+    multiple: Bool = false
+    picked: I64 = -1
+    gap: F64 = 8
+}
+
+Chips {
+    setup { touch_enabled = true }
+
+    set_texts(titles: [Text]) -> Result {
+        items = []
+        picked = -1
+        for title in titles {
+            chip = create<ToolButton>()?
+            chip.touch_enabled = false
+            chip.radius = 16
+            chip.border_width = 1
+            chip.label.set_text(title.clone())
+            items.append(chip)
+        }
+        if not multiple and not items.is_empty {
+            set_on_indexes([0])
+        }
+        Ok
+    }
+
+    set_on_indexes(indices: [I64]) {
+        for i = 0..items.count {
+            items[i].on = false
+        }
+        picked = -1
+        for i in indices {
+            if i >= 0 and i < items.count {
+                picked = i
+                items[i].on = true
+                if not multiple {
+                    break
+                }
+            }
+        }
+    }
+
+    on_texts -> [Text] {
+        result: [Text] = []
+        for item in items {
+            if item.on {
+                result.append(item.label.title.clone())
+            }
+        }
+        result
+    }
+
+    on_indexes -> [I64] {
+        result: [I64] = []
+        for i = 0..items.count {
+            if items[i].on {
+                result.append(i)
+            }
+        }
+        result
+    }
+
+    pick_at(point: Point) -> Bool {
+        for i = 0..items.count {
+            if items[i].bounds.contains(point.x, point.y) {
+                if multiple {
+                    picked = i
+                    items[i].on = not items[i].on
+                } else if items[i].on {
+                    return false
+                } else {
+                    set_on_indexes([i])
+                }
+                return true
+            }
+        }
+        false
+    }
+
+    arrange {
+        x = 0.0
+        y = 0.0
+        for i = 0..items.count {
+            width = items[i].fit_width
+            if x > 0 and x + width > bounds.width {
+                x = 0.0
+                y += 32 + gap
+            }
+            items[i].bounds = rect(x, y, width, 32)
+            x += width + gap
+            if items[i].on {
+                items[i].border = items[i].on_tint.resolve(dark_theme)
+            } else if dark_theme {
+                items[i].border = color(72.0 / 255, 72.0 / 255, 78.0 / 255)
+            } else {
+                items[i].border = color(209.0 / 255, 209.0 / 255, 214.0 / 255)
+            }
+        }
+        bounds.height = if items.is_empty { 0.0 } else { y + 32 }
+    }
+}

@@ -1,0 +1,136 @@
+Selectable: ui.View {}
+
+Selectable {
+    setup {
+        touch_enabled = true
+        set_color(ui.color(0, 0, 0))
+    }
+
+    selection_changed(active: Bool) {
+        if active {
+            set_color(ui.color(1, 1, 1))
+        } else {
+            set_color(ui.color(0, 0, 0))
+        }
+    }
+}
+
+Selection: ui.View {
+    center: Selectable
+    left: Selectable
+    right: Selectable
+}
+
+Selection {
+    setup {
+        center.place.center(100, 100, 0)
+        left.place.frame(110, 250, 100, 100)
+        right.place.frame(390, 250, 100, 100)
+    }
+}
+
+test selection {
+    scene = ui.new_test<Selection>("selection", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.check_pixels(embed_text("probes/selection-01.txt"))?
+    scene.inject_touches("128 274 b\n128 274 e")?
+    scene.check_pixels(embed_text("probes/selection-02.txt"))?
+    scene.inject_touches("260 260 b\n260 260 e")?
+    scene.check_pixels(embed_text("probes/selection-03.txt"))?
+    scene.inject_touches("420 260 b\n420 260 e")?
+    scene.check_pixels(embed_text("probes/selection-04.txt"))?
+    scene.inject_touches("5 5 b")?
+    scene.check_pixels(embed_text("probes/selection-05.txt"))?
+}
+
+ViewSelect: ui.View {
+    first_title: ui.Label
+    first: ui.Container
+    second_title: ui.Label
+    second: ui.Container
+    state: ui.Label
+}
+
+ViewSelect {
+    setup {
+        field_title(first_title, "first box, green while it is selected", 20)
+        field_title(second_title, "second box, green while it is selected", 200)
+        field_title(state, "no box is selected", 380)
+        first.place.frame(20, 50, 560, 120)
+        second.place.frame(20, 230, 560, 120)
+        paint_selection()
+    }
+
+    paint_selection {
+        gray = ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255)
+        green = ui.color(0, 1, 0)
+        first.set_color(if first.is_selected { green } else { gray })
+        second.set_color(if second.is_selected { green } else { gray })
+        if first.is_selected {
+            state.set_text("the first box is selected")
+        } else if second.is_selected {
+            state.set_text("the second box is selected")
+        } else {
+            state.set_text("no box is selected")
+        }
+    }
+}
+
+test view_select {
+    scene = ui.new_test<ViewSelect>("view_select", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(not scene.root.first.is_selected and not scene.root.second.is_selected)
+    scene.capture?
+    ui.select_view(scene.root, "first")
+    expect(scene.root.first.is_selected and not scene.root.second.is_selected)
+    scene.root.paint_selection()
+    scene.capture?
+    ui.select_view(scene.root, "second")
+    expect(not scene.root.first.is_selected and scene.root.second.is_selected)
+    scene.root.paint_selection()
+    scene.capture?
+    ui.select_view(scene.root, "")
+    expect(not scene.root.first.is_selected and not scene.root.second.is_selected)
+    scene.root.paint_selection()
+    scene.capture?
+}
+
+AlignmentExample: ui.View {
+    plain: ui.Label
+    field: ui.TextField
+    button: ui.Button
+    centered: ui.Label
+}
+
+AlignmentExample {
+    setup {
+        plain.set_color(ui.color(0, 1, 0))
+        plain.set_text_color(ui.rgb(0, 0, 0))
+        plain.size = 32
+        plain.set_text("label")
+        plain.place.frame(40, 40, 520, 60)
+        field.set_color(ui.color(1, 1, 0))
+        field.set_text("field")
+        field.label.size = 32
+        field.place.frame(40, 160, 520, 60)
+        button.set_color(ui.color(0, 1, 0))
+        button.set_text("button")
+        button.size = 32
+        button.place.frame(40, 280, 520, 60)
+        centered.set_color(ui.color(1, 1, 0))
+        centered.set_text_color(ui.rgb(0, 0, 0))
+        centered.style.alignment = ui.TextAlignment.Center
+        centered.set_text("centered")
+        centered.size = 32
+        centered.place.frame(40, 400, 520, 60)
+    }
+}
+
+test label_default_alignment {
+    scene = ui.new_test<AlignmentExample>("label_default_alignment", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    expect(scene.root.plain.style.alignment == ui.TextAlignment.Left)
+    expect(scene.root.plain.style.inset > 0)
+    expect(scene.root.centered.style.alignment == ui.TextAlignment.Center)
+    scene.check_pixels(embed_text("probes/label_default_alignment-01.txt"))?
+}

@@ -1,0 +1,38 @@
+import std.math
+
+test surface_mesh_plane {
+    mesh = ui.surface_mesh(ui.SurfaceValue { height: a.x * 0 }, 1, 4)
+    expect(mesh.vertices.count == 50 and mesh.indices.count == 192)
+    for i = 0..25 {
+        expect(mesh.vertices[i].normal.y > 0.99)
+        expect(mesh.vertices[i + 25].normal.y < -0.99)
+    }
+}
+
+test surface_mesh_axes {
+    mesh = ui.surface_mesh(ui.SurfaceValue { height: a.x + 2 * a.y }, 2, 2)
+    point = mesh.vertices[8].position
+    expect(abs(point.x - 5) < 1e-5 and abs(point.z + 5) < 1e-5 and abs(point.y - 10) < 1e-5)
+}
+
+surface_gap(point: ui.Point) -> ui.SurfaceValue {
+    ui.SurfaceValue { height: if point.x > 0.5 { sqrt(-1.0) } else { 0.0 } }
+}
+
+test surface_mesh_holes {
+    mesh = ui.surface_mesh(surface_gap(a), 1, 2)
+    expect(mesh.indices.count == 24)
+}
+
+surface_green(point: ui.Point) -> ui.SurfaceValue {
+    if point.x < 0 { return ui.SurfaceValue { height: point.x tint: Some(ui.color(0, 1, 0)) } }
+    ui.SurfaceValue { height: point.x }
+}
+
+test surface_mesh_color {
+    mesh = ui.surface_mesh(surface_green(a), 1, 2)
+    first = mesh.vertices[0].tint
+    last = mesh.vertices[8].tint
+    expect(first.r == 0 and first.g == 1 and first.b == 0)
+    expect(last.r != 0 or last.g != 1 or last.b != 0)
+}

@@ -1,0 +1,212 @@
+DamageClip: ui.View {
+    text: ui.Label
+    dot: ui.Container
+}
+
+DamageCard: ui.View {
+    text: ui.Label
+}
+
+PartialPage: ui.View {
+    title: ui.Label
+    card: DamageCard
+    ramp: ui.Container
+    glass: ui.Container
+    clip: DamageClip
+    marks: [ui.Container] = []
+    status: ui.Label
+    rows: [ui.Label] = []
+    additions: [ui.Container] = []
+}
+
+damage_label(label: ui.Label, text: Text, size: F64, x: F64, y: F64, width: F64, height: F64) {
+    label.style = ui.Typography {}
+    label.set_text(text)
+    label.size = size
+    label.place.frame(x, y, width, height)
+}
+
+damage_mark(x: F64, y: F64, side: F64) -> ui.Container {
+    mark = ui.Container { radius: 4 }
+    mark.set_color(ui.color(1, 0, 0))
+    mark.place.frame(x, y, side, side)
+    mark
+}
+
+PartialPage {
+    setup {
+        set_color(ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+        damage_label(title, "partial frames", 22, 20, 10, 560, 34)
+        for i = 0..5 {
+            label = ui.Label {}
+            damage_label(label, "row {i + 1}: the quick brown fox", 18, 20, 60 + F64(i) * 40, 360, 30)
+            label.style.alignment = ui.TextAlignment.Left
+            rows.append(label)
+        }
+        card.set_color(ui.color(1, 1, 1))
+        card.radius = 12
+        card.shadow = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        card.place.frame(410, 70, 160, 110)
+        damage_label(card.text, "card, a shadow", 14, 0, 40, 160, 30)
+        blue = ui.color(0, 0, 231.0 / 255)
+        ramp.set_gradient(ui.Gradient { start: blue end: ui.color(0, 1, 0) })
+        ramp.radius = 8
+        ramp.place.frame(410, 230, 160, 50)
+        glass.set_color(blue.with_alpha(0.3))
+        glass.place.frame(120, 130, 200, 90)
+        clip.set_color(ui.color(1, 1, 1))
+        clip.radius = 24
+        clip.border = ui.color(0, 0, 0)
+        clip.border_width = 2
+        clip.place.frame(20, 300, 260, 120)
+        damage_label(clip.text, "a clip, a dot in it", 14, 60, 45, 190, 30)
+        clip.dot.set_color(ui.color(1, 203.0 / 255, 0))
+        clip.dot.radius = 15
+        clip.dot.place.frame(16, 16, 30, 30)
+        marks.append(damage_mark(60, 65, 20))
+        damage_label(status, "nothing changed yet", 18, 20, 540, 560, 40)
+    }
+}
+
+compare_redraw(scene: T, kept: ui.RetainedFrame, limit: I64) -> Result {
+    before = kept.whole
+    partial = kept.partial
+    pixels = kept.pixels
+    kept.draw(scene.root, false)
+    if limit > 0 { expect(kept.whole == before and kept.partial > partial) }
+    if limit > 0 { expect(kept.pixels - pixels < limit) }
+    reference = ui.retained_frame(scene.width, scene.height, scene.scale)?
+    reference.draw(scene.root, true)
+    expect(reference.whole > 0)
+    expect(kept.matches(reference.canvas))
+    Ok
+}
+
+damage_step(scene: T, kept: ui.RetainedFrame, text: Text) -> Result {
+    scene.root.status.set_text(text)
+    limit = I64(scene.width) * I64(scene.height) / 10
+    compare_redraw(scene, kept, limit)
+}
+
+test partial_frames {
+    scene = ui.new_test<PartialPage>("partial_frames", 600, 600, 1)?
+    kept = ui.retained_frame(600, 600, 1)?
+    kept.draw(scene.root, false)
+    kept.draw(scene.root, false)
+    scene.root.marks[0].set_color(ui.color(0, 1, 0))
+    damage_step(scene, kept, "the mark is green")?
+    scene.root.marks[0].place.frame(200, 150, 20, 20)
+    damage_step(scene, kept, "the mark is on the glass")?
+    scene.root.marks[0].place.frame(400, 172, 20, 20)
+    damage_step(scene, kept, "the mark is on the shadow of the card")?
+    scene.check_pixels(embed_text("probes/partial-mark_on_the_shadow.txt"))?
+    scene.root.rows[1].set_text("row 2: a new text")
+    damage_step(scene, kept, "row 2 has a new text")?
+    scene.root.clip.dot.place.frame(236, 96, 30, 30)
+    damage_step(scene, kept, "the clip cuts the dot")?
+    scene.root.marks[0].hidden = true
+    damage_step(scene, kept, "the mark is hidden")?
+    scene.root.marks[0].hidden = false
+    scene.root.marks[0].place.frame(60, 100, 40, 40)
+    damage_step(scene, kept, "the mark is back and bigger")?
+    scene.check_pixels(embed_text("probes/partial-mark_back_and_bigger.txt"))?
+    scene.root.marks.remove(0)
+    damage_step(scene, kept, "the mark is gone")?
+    scene.root.glass.set_color(ui.color(0, 0, 231.0 / 255).with_alpha(0.6))
+    damage_step(scene, kept, "the glass is more solid")?
+    scene.root.card.shadow = ui.Shadow {}
+    damage_step(scene, kept, "the card has no shadow")?
+    scene.check_pixels(embed_text("probes/partial-no_shadow.txt"))?
+    added = ui.Container {}
+    added.set_color(ui.color(1, 0, 0))
+    added.place.frame(300, 460, 40, 40)
+    scene.root.additions.append(added)
+    scene.root.status.set_text("a new view, drawn in a whole frame")
+    before = kept.whole
+    kept.draw(scene.root, false)
+    expect(kept.whole > before)
+}
+
+RemovalPage: ui.View {
+    marks: [ui.Container] = []
+    bars: [ui.Container] = []
+}
+
+test removal_repaints_little {
+    scene = ui.new_test<RemovalPage>("removal_repaints_little", 600, 600, 1)?
+    scene.root.set_color(ui.hex("#e7e7e7")?)
+    scene.root.marks.append(damage_mark(20, 20, 40))
+    colors = [ui.hex("#0000e7")? ui.hex("#00ff00")? ui.hex("#ffcb00")?]
+    for i = 0..6 {
+        bar = ui.Container {}
+        bar.set_color(colors[i % 3])
+        bar.place.frame(20, 100 + 70 * F64(i), 560, 60)
+        scene.root.bars.append(bar)
+    }
+    expect(scene.root.bars.count == 6)
+    kept = ui.retained_frame(600, 600, 1)?
+    kept.draw(scene.root, false)
+    kept.draw(scene.root, false)
+    scene.root.marks.remove(0)
+    scale = I64(scene.scale)
+    compare_redraw(scene, kept, 560 * 60 * scale * scale)?
+}
+
+FlowPage: ui.View {
+    list: ui.ScrollView
+    detail: DamageCard
+    mark: ui.Container
+}
+
+flow_changes(scene: T, kept: ui.RetainedFrame) -> Result {
+    for frame = 1..4 {
+        scene.root.mark.set_color(if frame % 2 == 0 { ui.color(1, 0, 0) } else { ui.color(0, 1, 0) })
+        compare_redraw(scene, kept, 0)?
+    }
+    Ok
+}
+
+test frames_over_a_flow {
+    scene = ui.new_test<FlowPage>("frames_over_a_flow", 600, 600, 1)?
+    scene.clock.enter_stepped()
+    gray = ui.hex("#e7e7e7")?
+    scene.root.set_color(gray)
+    scene.root.list.place.all_sides(0)
+    scene.root.list.set_content_size(600, 2000)
+    for i = 0..40 {
+        row = ui.Label { size: 20 style: ui.Typography { alignment: ui.TextAlignment.Left } }
+        row.set_text("row {i + 1}")
+        row.set_color(if i % 2 == 0 { ui.color(1, 1, 1) } else { gray })
+        row.place.frame(0, 50 * F64(i), 600, 50)
+        scene.root.list.content.labels.append(row)
+    }
+    scene.root.detail.place.all_sides(0)
+    scene.root.detail.set_color(ui.color(1, 1, 1))
+    scene.root.detail.hidden = true
+    damage_label(scene.root.detail.text, "an opened screen", 28, 20, 40, 400, 60)
+    scene.root.detail.text.style.alignment = ui.TextAlignment.Left
+    scene.root.detail.text.set_color(ui.color(0, 0, 231.0 / 255).with_alpha(0.2))
+    scene.root.mark = damage_mark(540, 20, 30)
+    kept = ui.retained_frame(600, 600, 1)?
+    kept.draw(scene.root, false)
+    kept.draw(scene.root, false)
+    start = kept.partial
+    flow_changes(scene, kept)?
+    scene.root.list.hidden = true
+    scene.root.detail.hidden = false
+    kept.draw(scene.root, false)
+    flow_changes(scene, kept)?
+    scene.root.detail.hidden = true
+    scene.root.list.hidden = false
+    kept.draw(scene.root, false)
+    flow_changes(scene, kept)?
+    scene.inject_touches("300 500 b\n300 460 m\n300 420 m\n300 420 e")?
+    for i = 0..2000 {
+        if not scene.root.list.wants_frames { break }
+        scene.next_frame?
+        kept.draw(scene.root, false)
+    }
+    expect(not scene.root.list.wants_frames)
+    flow_changes(scene, kept)?
+    expect(kept.partial > start)
+}

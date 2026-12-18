@@ -1,0 +1,102 @@
+import std.thread
+
+LoadingCellsTest: ui.View {
+    table: ui.TableView
+    events: Channel<I64> = Channel.new
+    spinning: [I64] = []
+    spinners: [ui.Spinner] = []
+    changes: Text = ""
+    taps: Text = ""
+}
+
+loading_row(index: I64) -> ui.TableRow {
+    ui.TableRow {
+        height: 80 title: "{index}" size: 20 radius: 20
+        inset_left: 60 inset_right: 4 inset_y: 4
+        background: ui.color(0, 1, 1) border: ui.color(0, 0, 0) border_width: 10
+    }
+}
+
+LoadingCellsTest {
+    setup {
+        table.place.frame(0, 0, 500, 400)
+        table.columns = 4
+        table.prefetch_lines = 2
+        added = events.clone()
+        removed = events.clone()
+        table.cell_added.append(added.send(a))
+        table.cell_removed.append(removed.send(-1 - a))
+        table.set_source(10000, 80, loading_row(a))
+    }
+
+    table_tapped {
+        taps += "|{table.index_at(pointer_position)}|"
+    }
+
+    after_layout {
+        while true {
+            events.try_receive {
+                Some(event) {
+                    if event >= 0 {
+                        changes += "|ADD_{event}|"
+                        spinning.append(event)
+                        spinner = ui.Spinner {}
+                        spinner.setup()
+                        spinners.append(spinner)
+                    } else {
+                        index = -1 - event
+                        changes += "|REM_{index}|"
+                        for i = 0..spinning.count {
+                            if spinning[i] == index {
+                                spinning.remove(i)
+                                spinners.remove(i)
+                                break
+                            }
+                        }
+                    }
+                }
+                None { break }
+            }
+        }
+        for i = 0..spinners.count {
+            index = spinning[i]
+            x = F64(index % 4) * table.cell_width + 5
+            y = table.line_top(index / 4) + table.offset + 15
+            spinners[i].bounds = ui.rect(x, y, 50, 50)
+            spinners[i].hidden = y >= table.bounds.height or y + 50 <= 0
+            ui.arrange_children(spinners[i])
+        }
+    }
+
+    check_changes(expected: Text) {
+        expect(changes == expected)
+        expect(spinners.count == table.indices.count)
+        changes = ""
+    }
+}
+
+test loading_cells_test {
+    scene = ui.new_test<LoadingCellsTest>("loading_cells_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.inject_touches("166 70 b\n166 70 e")?
+    scene.root.check_changes("|ADD_0||ADD_1||ADD_2||ADD_3||ADD_4||ADD_5||ADD_6||ADD_7||ADD_8||ADD_9||ADD_10||ADD_11||ADD_12||ADD_13||ADD_14||ADD_15||ADD_16||ADD_17||ADD_18||ADD_19||ADD_20||ADD_21||ADD_22||ADD_23||ADD_24||ADD_25||ADD_26||ADD_27|")
+    scene.capture?
+    scene.inject_wheel(0, -5)
+    scene.next_frame?
+    scene.root.check_changes("|ADD_28||ADD_29||ADD_30||ADD_31|")
+    for i = 0..14 {
+        scene.inject_wheel(0, -5)
+        scene.next_frame?
+        scene.root.check_changes("")
+    }
+    scene.inject_wheel(0, -20)
+    scene.next_frame?
+    scene.root.check_changes("|REM_0||REM_1||REM_2||REM_3||ADD_32||ADD_33||ADD_34||ADD_35|")
+    scene.inject_wheel(0, -100)
+    scene.next_frame?
+    scene.root.check_changes("|REM_4||REM_5||REM_6||REM_7||ADD_36||ADD_37||ADD_38||ADD_39|")
+    scene.inject_wheel(0, -100)
+    scene.next_frame?
+    scene.root.check_changes("|REM_8||REM_9||REM_10||REM_11||ADD_40||ADD_41||ADD_42||ADD_43|")
+    scene.capture?
+}

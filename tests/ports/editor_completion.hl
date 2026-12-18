@@ -1,0 +1,235 @@
+import std.math
+import std.thread
+import std.text
+
+completion_items -> [ui.Completion] = [
+    ui.Completion { label: "plate" detail: "module" }
+    ui.Completion { label: "plate_with_holes" detail: "module" }
+    ui.Completion { label: "place" detail: "function" }
+]
+
+editor_box(title: Text, fill: ui.Color, edge: ui.Color) -> ui.Label {
+    label = ui.Label { size: 14 style: ui.Typography {} }
+    label.set_text(title)
+    label.set_color(fill)
+    label.radius = 6
+    label.border = edge
+    label.border_width = 1
+    label
+}
+
+yellow_box(title: Text) -> Result<ui.Label> {
+    Ok(editor_box(title, ui.hex("#fff8c5")?, ui.hex("#d4a72c")?))
+}
+
+test code_editor_completions {
+    scene = ui.new_test<EditorPage>("code_editor_completions", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(380)
+    events: Channel<I64> = Channel.new
+    send = events.clone()
+    scene.root.editor.picked.append(send.send(a))
+    scene.next_frame?
+    editor_click(scene, 11, 2)?
+    scene.root.editor.show_completions(ui.code_pos(11, 0), completion_items)
+    scene.next_frame?
+    scene.root.status.set_text("a list of 3 names opened under plate in line 12, each with its kind at the right, the first row is marked")
+    expect(not scene.root.editor.floating.list.hidden and scene.root.editor.floating.list.selected == 0)
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_completions-list.txt"))?
+    scene.inject_key("ArrowDown")
+    scene.inject_key("a")
+    scene.root.status.set_text("Down marked the second row, then the letter a went into the code after pl, the list stays")
+    expect(scene.root.editor.floating.list.selected == 1)
+    expect(scene.root.editor.line(11) == "plaate();" and scene.root.at(11, 3))
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_completions-second.txt"))?
+    scene.inject_key("Enter")
+    picked = events.try_receive.value_or(-1)
+    expect(picked == 1 and scene.root.editor.floating.list.hidden and scene.root.editor.line_count == 13)
+    expect(scene.root.editor.floating.frame.width == 0)
+    scene.root.editor.show_completions(ui.code_pos(11, 0), completion_items)
+    scene.next_frame?
+    scene.inject_key("ArrowUp")
+    scene.inject_key("Escape")
+    expect(events.try_receive.value_or(picked) == 1 and scene.root.editor.floating.list.hidden and scene.root.editor.is_selected)
+    scene.root.editor.show_panel(ui.code_pos(3, 7), yellow_box("module plate()")?, 200, 36)
+    scene.root.status.set_text("Enter picked the second row and Escape closed a second list, both with no change of the code. Now a yellow note of the app floats under plate in line 4")
+    scene.next_frame?
+    frame = scene.root.editor.floating.frame
+    expect(frame.width == 200 and frame.height == 36)
+    scene.check_pixels(embed_text("probes/code_editor_completions-panel.txt"))?
+    scene.root.editor.hide_panel()
+    expect(scene.root.editor.floating.frame.width == 0)
+}
+
+open_ten(scene: T) -> Result {
+    rows: [ui.Completion] = []
+    for i = 0..10 { rows.append(ui.Completion { label: "plate_{i}" detail: "module" }) }
+    scene.root.editor.show_completions(ui.code_pos(11, 0), rows)
+    scene.next_frame
+}
+
+mark_state(scene: T, queue: Channel<I64>, marks: [Text], step: Text) -> Result {
+    while true {
+        queue.try_receive {
+            Some(index) { marks.append("{index}") }
+            None { break }
+        }
+    }
+    text = marks.join(", ")
+    scene.root.status.set_text("{step}\nmarks told: {text}")
+    scene.next_frame?
+    scene.capture
+}
+
+test code_editor_completion_marked {
+    scene = ui.new_test<EditorPage>("code_editor_completion_marked", 600, 600, 1)?
+    scene.root.search_code()
+    scene.root.status.place.frame(10, 520, 580, 70)
+    events: Channel<I64> = Channel.new
+    send = events.clone()
+    scene.root.editor.marked.append(send.send(a))
+    marks: [Text] = []
+    scene.next_frame?
+    editor_click(scene, 11, 5)?
+    open_ten(scene)?
+    mark_state(scene, events, marks, "the list shows with its first row marked")?
+    expect(marks.join(",") == "0")
+    scene.inject_key("ArrowDown")
+    scene.inject_key("ArrowDown")
+    scene.next_frame?
+    scene.inject_key("ArrowUp")
+    scene.next_frame?
+    mark_state(scene, events, marks, "Down 2 times, then Up: rows 1, 2, then 1")?
+    expect(marks.join(",") == "0,1,2,1")
+    scene.inject_key("ArrowUp")
+    scene.inject_key("ArrowUp")
+    scene.next_frame?
+    mark_state(scene, events, marks, "Up 2 times: row 0, the second Up tells nothing")?
+    expect(marks.join(",") == "0,1,2,1,0")
+    for i = 0..10 { scene.inject_key("ArrowDown"); }
+    scene.next_frame?
+    mark_state(scene, events, marks, "Down 10 times: rows 1 to 9 past the 8 in view, the last Down tells nothing")?
+    expect(marks.join(",") == "0,1,2,1,0,1,2,3,4,5,6,7,8,9")
+    expect(scene.root.editor.floating.list.selected == 9)
+    open_ten(scene)?
+    mark_state(scene, events, marks, "a new list marks its first row again")?
+    expect(marks.count == 15 and marks[14] == "0")
+}
+
+test code_editor_completion_notes {
+    scene = ui.new_test<EditorPage>("code_editor_completion_notes", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(380)
+    scene.next_frame?
+    editor_click(scene, 11, 2)?
+    scene.root.editor.show_completions(ui.code_pos(11, 0), [
+        ui.Completion { label: "Add" note: "(use std::ops::Add)" detail: "trait" }
+        ui.Completion { label: "AddAssign" note: "(use std::ops::AddAssign)" detail: "trait" }
+        ui.Completion { label: "abs" detail: "const fn(self) -> i32" }
+    ])
+    scene.root.status.set_text("3 names: Add and AddAssign with their notes in dim text right after the name, abs with no note. The details stand at the right")
+    scene.next_frame?
+    expect(scene.root.editor.floating.frame.width > 420)
+    scene.check_pixels(embed_text("probes/code_editor_completion_notes-notes.txt"))?
+}
+
+test code_editor_completion_kinds {
+    scene = ui.new_test<EditorPage>("code_editor_completion_kinds", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(380)
+    scene.next_frame?
+    editor_click(scene, 11, 2)?
+    function = ui.image(embed_bytes("kind_function.svg"))?
+    field = ui.image(embed_bytes("kind_field.svg"))?
+    scene.root.editor.show_completions(ui.code_pos(11, 0), [
+        ui.Completion { label: "abs" detail: "const fn(self) -> i32" icon: Some(function.clone()) }
+        ui.Completion { label: "abs_diff" detail: "const fn(self, i32) -> u32" icon: Some(function.clone()) }
+        ui.Completion { label: "saturating_sub_unsigned" detail: "const fn(self, u32) -> i32" icon: Some(function) }
+        ui.Completion { label: "len" detail: "usize" icon: Some(field) }
+        ui.Completion { label: "plain" detail: "no icon" }
+    ])
+    scene.next_frame?
+    width = scene.root.editor.floating.frame.width
+    expect(width > 420 and width < 600)
+    scene.root.status.set_text("a list of 5 names: 3 functions and 1 field with the icon of their kind, plain with no icon and its name in line. The list is wider than 420, every signature at the right shows whole")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_completion_kinds-kinds.txt"))?
+    scene.inject_key("ArrowDown")
+    scene.inject_key("ArrowDown")
+    expect(scene.root.editor.floating.list.selected == 2)
+    scene.root.status.set_text("Down twice marked the third row, the longest one, its icon and its whole signature still show")
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/code_editor_completion_kinds-marked.txt"))?
+    scene.inject_key("Escape")
+    scene.root.editor.show_completions(ui.code_pos(11, 0), [
+        ui.Completion { label: "plate" detail: "module" }
+        ui.Completion { label: "place" detail: "function" }
+    ])
+    scene.next_frame?
+    expect(abs(scene.root.editor.floating.frame.width - 420) < 0.00000012)
+}
+
+test code_editor_note {
+    scene = ui.new_test<EditorPage>("code_editor_note", 600, 600, 1)?
+    scene.probe_count = 64
+    scene.root.scad(400)
+    scene.root.editor.place.frame(10, 190, 580, 400)
+    scene.root.status.place.frame(10, 10, 580, 170)
+    scene.next_frame?
+    half = scene.root.editor.pitch / 2
+    module = scene.root.editor.point_of(ui.code_pos(3, 0)).y
+    scene.root.editor.show_note(ui.code_pos(3, 7), yellow_box("note: module plate()")?, 220, 30)
+    scene.root.status.set_text("a yellow note stands over plate in line 4, its left edge at the p")
+    scene.next_frame?
+    note = scene.root.editor.floating.note.bounds
+    expect(note.height == 30 and note.bottom <= module - half)
+    scene.check_pixels(embed_text("probes/code_editor_note-note_only.txt"))?
+    rows = completion_items
+    rows[2].detail = "module"
+    scene.root.editor.show_completions(ui.code_pos(3, 7), rows)
+    scene.root.status.set_text("the list of completions opened under the same word: the note stays over line 4, the list is under it, both show")
+    scene.next_frame?
+    note = scene.root.editor.floating.note.bounds
+    panel = scene.root.editor.floating.frame
+    expect(not scene.root.editor.floating.note.hidden and note.height == 30 and note.bottom <= module - half)
+    expect(panel.height > 0 and panel.top >= module + half)
+    scene.check_pixels(embed_text("probes/code_editor_note-note_and_list.txt"))?
+    top = scene.root.editor.point_of(ui.code_pos(11, 0)).y - half
+    scene.root.editor.hide_completions()
+    scene.root.editor.show_note(ui.code_pos(11, 0), yellow_box("note: plate()")?, 220, 30)
+    label = editor_box("a panel over line 12", ui.hex("#ddf4ff")?, ui.hex("#54aeff")?)
+    scene.root.editor.show_panel(ui.code_pos(11, 0), label, 220, 170)
+    scene.root.status.set_text("line 12 is near the bottom: the blue panel has no room under it and lies over it, where the note of that line would be, so the note does not show")
+    scene.next_frame?
+    panel = scene.root.editor.floating.frame
+    expect(panel.height == 170 and panel.bottom <= top)
+    expect(scene.root.editor.floating.note.hidden)
+    scene.check_pixels(embed_text("probes/code_editor_note-panel_over.txt"))?
+    scene.root.editor.hide_panel()
+    scene.root.status.set_text("the panel hid, the note of line 12 is back over its line")
+    scene.next_frame?
+    note = scene.root.editor.floating.note.bounds
+    expect(scene.root.editor.floating.frame.height == 0)
+    expect(not scene.root.editor.floating.note.hidden and note.height == 30 and note.bottom <= top)
+    scene.capture?
+    bottom = scene.root.editor.point_of(ui.code_pos(0, 0)).y + half
+    scene.root.editor.show_note(ui.code_pos(0, 3), yellow_box("a note 200 high")?, 220, 200)
+    scene.root.status.set_text("a note 200 high has no room over line 1, it lies under that line")
+    scene.next_frame?
+    note = scene.root.editor.floating.note.bounds
+    expect(note.height == 200 and note.top >= bottom)
+    scene.capture?
+    scene.root.editor.hide_note()
+    expect(not scene.root.editor.floating.has_note)
+    editor_click(scene, 11, 5)?
+    scene.root.editor.show_note(ui.code_pos(11, 0), yellow_box("note: plate()")?, 220, 30)
+    scene.inject_key("Escape")
+    expect(not scene.root.editor.floating.has_note and scene.root.editor.is_selected)
+    scene.root.editor.show_note(ui.code_pos(11, 0), yellow_box("note: plate()")?, 220, 30)
+    scene.inject_key("Escape")
+    scene.inject_key("Escape")
+    expect(not scene.root.editor.floating.has_note and not scene.root.editor.is_selected)
+    editor_status(scene, "a press gave the editor the keys: Escape closed a note and left the keys, a second Escape on a new note closed it, a third one ended the editing")?
+}

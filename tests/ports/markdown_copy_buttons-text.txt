@@ -1,0 +1,5 @@
+Open `https://192.168.0.100:47990` or https://example.com/page. Run `make fly` now.
+
+```sh
+echo copied
+```

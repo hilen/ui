@@ -1,0 +1,149 @@
+QrPage: ui.View {
+    title: ui.Label
+    big: ui.QrCodeView
+    small: ui.QrCodeView
+    link: ui.Label
+}
+
+test qr_code_view_test {
+    scene = ui.new_test<QrPage>("qr_code_view_test", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    link = "https://app.example.com/auth/code?code=ABC234"
+    scene.root.title.size = 20
+    scene.root.title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.title.set_text("a QR code of the link below")
+    scene.root.title.place.frame(10, 10, 580, 40)
+    scene.root.big.place.frame(40, 70, 360, 360)
+    scene.root.big.radius = 12
+    scene.root.big.set_text(link.clone())?
+    scene.root.small.place.frame(430, 70, 130, 130)
+    scene.root.small.set_text(link.clone())?
+    scene.root.link.size = 18
+    scene.root.link.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.link.set_text(link.clone())
+    scene.root.link.place.frame(10, 550, 580, 40)
+    expect(scene.root.big.text == link)
+    canvas = scene.checkpoint(-1, -1)?
+    expect(canvas.reads_code(40, 70, 360, link))
+    expect(canvas.reads_code(430, 70, 130, link))
+}
+
+InspectHost: ui.View {
+    button: ui.Button
+    title: ui.Label
+    taps: I64 = 0
+    shortcuts: I64 = 0
+}
+
+InspectHost {
+    setup {
+        button.set_text("main")
+        button.size = 24
+        button.set_color(ui.color(1, 1, 1))
+        button.place.frame(50, 60, 200, 100)
+        keys.add("k", ui.Shortcut.Plain, "count")
+    }
+
+    secondary {
+        set_color(ui.color(1, 1, 1))
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left }
+        title.size = 24
+        title.set_text("second window")
+        title.place.frame(20, 0, 360, 40)
+        button.set_text("second")
+        button.set_color(ui.color(0.9, 0.5, 0.1))
+    }
+
+    button_tapped { taps++ }
+
+    key_action(action: Text) -> Bool {
+        if action == "count" { shortcuts++ }
+        false
+    }
+}
+
+host_tree(hosts: T, number: I64?) -> Result<ui.InspectTree> {
+    reply = hosts.request(number, ui.WindowRequest.Tree)?
+    reply {
+        Tree(tree) Ok(tree)
+        _ Err("expected window tree")
+    }
+}
+
+host_button(tree: ui.InspectTree, name: Text) -> Result<Text> {
+    for node in tree.nodes {
+        if node.text == name and node.kind == "Button" { return Ok(node.path.clone()) }
+    }
+    Err("missing {name} button")
+}
+
+tree_contains(tree: ui.InspectTree, id: Text) -> Bool {
+    for node in tree.nodes { if node.path == id { return true } }
+    false
+}
+
+test inspect_window {
+    hosts = ui.headless_windows<InspectHost>("inspect_window", 600, 600)?
+    hosts.windows[0].clear_color = ui.hex("#597c95")?
+    opened = hosts.open("Inspect window", 400, 300)?
+    i = hosts.slot(opened)?
+    hosts.windows[i].root.secondary()
+    hosts.next_frame?
+    expect(hosts.ready(opened))
+    hosts.windows[0].capture?
+    reply = hosts.request(None, ui.WindowRequest.List)?
+    number: I64 = -1
+    reply {
+        List(entries) {
+            expect(entries[0].number == 0)
+            for entry in entries {
+                if entry.title == "Inspect window" {
+                    expect(entry.width == 400 and entry.height == 300)
+                    number = entry.number
+                }
+            }
+        }
+        _ { expect(false) }
+    }
+    expect(number == opened)
+    main = host_tree(hosts, None)?
+    second = host_tree(hosts, Some(number))?
+    first_id = host_button(main, "main")?
+    second_id = host_button(second, "second")?
+    expect(tree_contains(second, second_id) and not tree_contains(second, first_id))
+    expect(tree_contains(main, first_id) and not tree_contains(main, second_id))
+    held = ui.Modifiers {}
+    hosts.request(Some(number), ui.WindowRequest.Input(ui.InspectInput.Tap(second_id held false false)))?
+    expect(hosts.windows[0].root.taps == 0 and hosts.windows[0].root.shortcuts == 0)
+    expect(hosts.windows[i].root.taps == 1 and hosts.windows[i].root.shortcuts == 0)
+    hosts.request(Some(number), ui.WindowRequest.Input(ui.InspectInput.Tap(first_id held false false))) {
+        Err(_) {}
+        Ok(_) { expect(false) }
+    }
+    hosts.request(Some(number), ui.WindowRequest.Input(ui.InspectInput.Keys(["k"] held)))?
+    expect(hosts.windows[0].root.taps == 0 and hosts.windows[0].root.shortcuts == 0)
+    expect(hosts.windows[i].root.taps == 1 and hosts.windows[i].root.shortcuts == 1)
+    shot = hosts.request(Some(number), ui.WindowRequest.Screenshot)?
+    shot {
+        Screenshot(picture) {
+            canvas = picture.unpack?
+            expect(canvas.pixel_width == picture.width and canvas.pixel_height == picture.height)
+            scale = hosts.windows[i].scale
+            back = ui.hl_canvas_rgb(canvas.handle, 350 * scale, 250 * scale)
+            corner = ui.hl_canvas_rgb(canvas.handle, 55 * scale, 65 * scale)
+            expect(back == ui.rgb(255, 255, 255).packed and corner != back)
+        }
+        _ { expect(false) }
+    }
+    hosts.windows[i].capture?
+    hosts.request(Some(number), ui.WindowRequest.Resize(500 400)) {
+        Err(_) {}
+        Ok(_) { expect(false) }
+    }
+    hosts.close(number)?
+    hosts.next_frame?
+    hosts.request(Some(number), ui.WindowRequest.Tree) {
+        Err(message) { expect(message.contains("No window")) }
+        Ok(_) { expect(false) }
+    }
+}

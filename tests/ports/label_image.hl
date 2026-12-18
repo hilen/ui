@@ -1,0 +1,59 @@
+LabelImage: ui.View {
+    label: ui.Label
+    table: ui.TableView
+    panel: ui.Container
+    children: [ui.Label] = []
+}
+
+LabelImage {
+    setup {
+        label.style = ui.Typography {}
+        label.size = 110
+        label.set_text("ßšėčыў")
+        label.place.frame(50, 50, 400, 200)
+        table.place.frame(50, 290, 50, 200)
+        table.set_color(ui.color(0, 218.0 / 255, 1))
+        panel.place.frame(280, 280, 200, 200)
+        panel.set_color(ui.color(0, 218.0 / 255, 1))
+    }
+
+    reload_images(resizing: Bool) -> Result {
+        data: [ui.TableRow] = []
+        for i = 0..4 {
+            row = ui.TableRow { height: 50 size: 50 ink: ui.rgb(255, 255, 255) title: "{i}" }
+            if resizing {
+                row.segments = Some(button_segments?)
+            } else {
+                row.image = Some(ui.image(embed_bytes("cat.png"))?)
+            }
+            data.append(row)
+        }
+        table.reload(data)
+        Ok
+    }
+}
+
+test label_image {
+    scene = ui.new_test<LabelImage>("label_image", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    picture = ui.image(embed_bytes("cat.png"))?
+    scene.root.label.set_image(picture.clone())
+    scene.root.reload_images(false)?
+    for i = 0..2 {
+        label = ui.Label {}
+        label.style = ui.Typography {}
+        label.set_text_color(ui.rgb(255, 255, 255))
+        label.size = 50
+        label.set_text("test {i + 1}")
+        label.set_image(picture.clone())
+        label.place.frame(280, 280 + F64(i) * 100, 200, 100)
+        expect(ui.add_subview(scene.root, label) == i)
+    }
+    scene.check_pixels(embed_text("probes/label_image-01.txt"))?
+    scene.root.label.set_resizing_image(button_segments?)
+    scene.root.label.set_text_color(ui.rgb(255, 255, 255))
+    scene.check_pixels(embed_text("probes/label_image-02.txt"))?
+    scene.check_pixels(embed_text("probes/label_image-03.txt"))?
+    scene.root.reload_images(true)?
+    scene.check_pixels(embed_text("probes/label_image-04.txt"))?
+}

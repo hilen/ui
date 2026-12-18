@@ -8,6 +8,7 @@ test alert_dark {
     scene.root.set_theme_fill(ui.ThemeColor { light: ui.hex("#f2f2f7")? dark: ui.hex("#0a0a0a")? })
     scene.root.caption.set_text("app page")
     scene.root.caption.size = 20
+    scene.root.caption.style.alignment = ui.TextAlignment.Center
     scene.root.caption.set_theme_ink(ui.ThemeColor { light: ui.hex("#6c6c70")? dark: ui.hex("#9a9a9a")? })
     scene.root.caption.place.frame(20, 20, 0, 30)
     scene.root.caption.place.right = 20

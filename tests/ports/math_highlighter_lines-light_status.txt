@@ -1,0 +1,2 @@
+light theme. `let` and `if` are keywords, `area`, `main` and `print` functions, `R` and `Point`
+types, `TAU` a constant. The comment and the numbers have their colors, a parameter has none.

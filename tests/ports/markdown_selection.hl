@@ -1,0 +1,209 @@
+import std.math
+import std.text
+import std.thread
+
+markdown_point(view: ui.MarkdownView, name: Text, part: Text, after: Bool) -> ui.Point {
+    for label in view.labels {
+        if label.title.contains(name) {
+            local = selection_point(label, part, after)
+            return ui.Point { x: view.bounds.left + local.x y: view.bounds.top + local.y }
+        }
+    }
+    expect(false)
+    ui.Point {}
+}
+
+MarkerRow {
+    x: F64
+    end: F64
+    start: F64
+    height: F64
+}
+
+marker_rows(view: ui.MarkdownView, inline: Bool) -> [MarkerRow] {
+    marks = ["8." "9." "10." "11." "•"]
+    words = ["Eight" "Nine" "Ten is" "Eleven" "Inside eleven"]
+    rows: [MarkerRow] = []
+    bottom: F64 = 0
+    for i = 0..5 {
+        row = MarkerRow { x: -1 end: -1 start: -1 height: 0 }
+        for label in view.labels {
+            bottom = max(bottom, label.bounds.bottom)
+            if label.title == marks[i] and row.x < 0 {
+                ink = label.size_for_width(10000).width - label.style.inset
+                row.x = if inline { label.bounds.left + label.style.inset } else { label.bounds.right - label.style.inset - ink }
+                row.end = row.x + ink
+            }
+            if label.title.starts_with(words[i]) {
+                row.start = label.bounds.left + label.style.inset
+                row.height = label.bounds.height
+            }
+        }
+        expect(row.start >= 0 and row.x >= 0)
+        rows.append(row)
+    }
+    expect(abs(bottom - view.height) < 0.01)
+    rows
+}
+
+test markdown_inline_markers {
+    scene = ui.new_test<MarkdownPair>("markdown_inline_markers", 640, 360, 1)?
+    scene.root.first.style.pitch = 20
+    scene.root.second.style.pitch = 20
+    scene.root.second.style.inline_markers = true
+    scene.root.second.set_selectable(true)
+    scene.root.show(embed_text("markdown_inline_markers-text.txt"), "markers in 1 column, the default\nevery text starts at 1 place", "inline markers, the look of a terminal\na text starts 1 space after its marker", false)
+    markdown_caption(scene.root.step, "both lists\nselected: nothing", 16, 312, 296)
+    scene.probe_count = 160
+    scene.next_frame?
+    scene.next_frame?
+    scene.check_pixels(embed_text("probes/markdown_inline_markers-01.txt"))?
+    column = marker_rows(scene.root.first, false)
+    inline = marker_rows(scene.root.second, true)
+    gap = inline[0].start - inline[0].end
+    expect(gap > 2 and gap < 6)
+    for i = 0..4 {
+        expect(abs(column[i].end - column[0].end) < 0.01)
+        expect(abs(column[i].start - column[0].start) < 0.01)
+        expect(abs(inline[i].x - inline[0].x) < 0.01)
+    }
+    for row in inline { expect(abs(row.start - row.end - gap) < 0.01) }
+    expect(column[0].x > column[2].x)
+    expect(inline[2].start > inline[1].start + 4)
+    expect(abs(inline[2].height - inline[1].height * 2) < 0.01)
+    expect(abs(inline[4].x - inline[3].start) < 0.01)
+    a = markdown_point(scene.root.second, "Nine", "Nine", false)
+    b = markdown_point(scene.root.second, "Ten is", "Ten", true)
+    selection_drag(scene, a, b)?
+    value = scene.root.second.selected_text
+    shown = value.replace("\n", "\\n")
+    scene.root.step.set_text("drag in the right list from Nine to the end of Ten\nselected: {shown}")
+    expect(value == "Nine\n10. Ten")
+    scene.check_pixels(embed_text("probes/markdown_inline_markers-02.txt"))?
+}
+
+SelectableMarkdown: ui.View {
+    role: ui.Label
+    body: ui.MarkdownView
+    step: ui.Label
+    selected: ui.Label
+    menu: ui.ContextMenu
+}
+
+SelectableMarkdown {
+    setup {
+        set_color(ui.color(1, 1, 1))
+        selection_label(role, "selectable markdown view", 8, 20, 14)
+        body.set_text(embed_text("markdown_selection-text.txt"))
+        body.set_selectable(true)
+        body.place.frame(12, 32, 576, 380)
+        selection_label(step, "nothing done yet", 420, 24, 16)
+        selection_label(selected, "selected: nothing", 446, 150, 14)
+        selected.style.multiline = true
+        selected.style.top = true
+    }
+
+    body_secondary {
+        body.selection_menu(menu, pointer_position)
+    }
+
+    show(message: Text) -> Text {
+        step.set_text(message)
+        text = body.selected_text
+        shown = if text.is_empty { "nothing" } else { text.replace("\n", "\\n").replace("\t", "\\t") }
+        selected.set_text("selected: {shown}")
+        text
+    }
+
+    point(name: Text, part: Text, after: Bool) -> ui.Point = markdown_point(body, name, part, after)
+}
+
+test markdown_selection {
+    scene = ui.new_test<SelectableMarkdown>("markdown_selection", 600, 600, 1)?
+    scene.probe_count = 96
+    scene.next_frame?
+    scene.next_frame?
+    heading = scene.root.point("A heading", "heading", false)
+    bullet = scene.root.point("First bullet", "First", true)
+    sleep(0.3).join
+    selection_drag(scene, heading, bullet)?
+    expect(scene.root.show("drag from the heading into the first bullet") == "heading\n\nPlain text with bold words and a link to a page in it.\n\n• First")
+    scene.check_pixels(embed_text("probes/markdown_selection-01.txt"))?
+    answer = scene.root.point("let answer", "nswer", false)
+    sleep(0.3).join
+    selection_click(scene, answer)?
+    selection_click(scene, answer)?
+    expect(scene.root.show("double click on answer in the code") == "answer")
+    scene.check_pixels(embed_text("probes/markdown_selection-02.txt"))?
+    name = scene.root.point("Name", "Name", false)
+    value = scene.root.point("Value", "Value", true)
+    sleep(0.3).join
+    selection_drag(scene, name, value)?
+    expect(scene.root.show("drag over the 2 head cells of the table") == "Name\tValue")
+    scene.check_pixels(embed_text("probes/markdown_selection-03.txt"))?
+    drawn = "A heading\n\nPlain text with bold words and a link to a page in it.\n\n• First bullet\n• Second bullet\n\n1. Step one\n2. Step two\n\nlet answer = 42;\n\nName\tValue\nRows\t2"
+    field_command(scene, "a")
+    expect(scene.root.show("Cmd or Ctrl with A") == drawn)
+    scene.check_pixels(embed_text("probes/markdown_selection-04.txt"))?
+    scene.root.copy_text("not copied yet")
+    sleep(0.3).join
+    expect(scene.send_click(heading.x, heading.y, ui.MouseButton.Right)?)
+    expect(not scene.root.menu.hidden)
+    expect(scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].enabled)
+    expect(scene.root.menu.rows[1].label.title == "Select All")
+    expect(scene.root.show("right click, the menu has Copy and Select All") == drawn)
+    scene.check_pixels(embed_text("probes/markdown_selection-05.txt"))?
+    row = scene.root.menu.rows[0].bounds
+    sleep(0.3).join
+    selection_click(scene, ui.Point { x: row.center_x y: row.center_y })?
+    scene.root.body.handle_menu(scene.root.menu, scene.root.identity.clipboard)
+    expect(scene.root.menu.hidden and scene.root.body.selected_text == drawn)
+    expect(scene.root.clipboard_text == drawn)
+    link = scene.root.point("link to a page", "nk to a page", false)
+    end = scene.root.point("link to a page", "link to a", true)
+    sleep(0.3).join
+    selection_click(scene, link)?
+    expect(scene.root.body.link_tapped.try_receive.value_or("") == "https://example.com/page")
+    expect(scene.root.show("click on the link, it is tapped").is_empty)
+    inside = scene.root.point("link to a page", "k to a page", false)
+    sleep(0.3).join
+    selection_drag(scene, inside, end)?
+    expect(scene.root.body.link_tapped.try_receive.value_or("").is_empty)
+    expect(scene.root.show("drag over the link, it is not tapped") == "k to a")
+    scene.check_pixels(embed_text("probes/markdown_selection-06.txt"))?
+}
+
+test markdown_copy_buttons {
+    scene = ui.new_test<MarkdownSingle>("markdown_copy_buttons", 640, 240, 1)?
+    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.body.set_text_color(ui.color(0, 0, 0))
+    scene.root.body.copy_buttons = true
+    scene.root.body.set_selectable(true)
+    scene.root.body.set_text(embed_text("markdown_copy_buttons-text.txt"))
+    h = scene.root.body.height_for_width(600)
+    scene.root.body.place.frame(20, 60, 600, h)
+    scene.check_pixels(embed_text("probes/markdown_copy_buttons-01.txt"))?
+    scene.inject_touches(embed_text("touches/markdown_copy_buttons-01.txt"))?
+    expect(scene.root.tapped == "https://192.168.0.100:47990")
+    expect(scene.root.body.toast.hidden)
+    expect(scene.root.body.copied.try_receive.value_or("").is_empty)
+    scene.inject_touches(embed_text("touches/markdown_copy_buttons-02.txt"))?
+    expect(scene.root.body.copied.try_receive.value_or("") == "https://192.168.0.100:47990")
+    expect(scene.root.tapped.is_empty and not scene.root.body.toast.hidden)
+    scene.check_pixels(embed_text("probes/markdown_copy_buttons-02.txt"))?
+    scene.inject_touches(embed_text("touches/markdown_copy_buttons-03.txt"))?
+    expect(scene.root.body.copied.try_receive.value_or("") == "make fly")
+    scene.check_pixels(embed_text("probes/markdown_copy_buttons-03.txt"))?
+    scene.inject_touches(embed_text("touches/markdown_copy_buttons-04.txt"))?
+    expect(scene.root.body.copied.try_receive.value_or("") == "echo copied")
+    scene.check_pixels(embed_text("probes/markdown_copy_buttons-04.txt"))?
+    scene.inject_touches(embed_text("touches/markdown_copy_buttons-05.txt"))?
+    expect(scene.root.body.copied.try_receive.value_or("").is_empty)
+    expect(scene.root.tapped.is_empty)
+    scene.root.body.select_all()
+    selected = scene.root.body.selected_text
+    expect(selected.contains("https://example.com/page. Run make fly now."))
+    expect(not selected.contains(" "))
+    scene.root.body.selection_changed(false)
+    scene.root.body.toast.hidden = true
+}

@@ -1,0 +1,162 @@
+import std.text
+
+SyntaxLinesExample: ui.View {
+    status: ui.Label
+    captions: [ui.Label] = []
+    marks: [ui.Label] = []
+    rows: [ui.Label] = []
+    markdown: ui.MarkdownView
+}
+
+SyntaxLinesExample {
+    prepare(text: Text, h: F64) -> Result {
+        set_theme_fill(ui.theme_pair("#ffffff", "#14171c")?)
+        status.set_text(text)
+        status.set_theme_ink(markdown.ink)
+        status.size = 13
+        status.style.multiline = true
+        status.style.top = true
+        status.place.frame(16, 10, 608, h)
+        Ok
+    }
+
+    caption(text: Text, y: F64) {
+        label = ui.Label { size: 13 }
+        label.set_text(text)
+        label.set_theme_ink(markdown.dim)
+        label.place.frame(16, y, 608, 18)
+        captions.append(label)
+    }
+
+    small(text: Text, x: F64, y: F64, w: F64, fill: ui.ThemeColor) -> ui.Label {
+        label = ui.Label { size: 13 }
+        label.set_text(text)
+        label.set_theme_ink(markdown.ink)
+        label.set_theme_fill(fill)
+        label.style.font = embed_bytes("RobotoMono.ttf")
+        label.place.frame(x, y, w, 18)
+        label
+    }
+
+    code(text: Text, runs: [ui.TextColor], x: F64, y: F64, fill: ui.ThemeColor) {
+        label = small(text, x, y, 624 - x, fill)
+        label.set_colors(runs)
+        rows.append(label)
+    }
+
+    block(language: Text, source: Text, y: F64) {
+        markdown.set_text("```{language}\n{source}\n```\n")
+        h = markdown.height_for_width(608)
+        markdown.place.frame(16, y, 608, h)
+    }
+
+    counts -> [I64] {
+        values: [I64] = []
+        for label in rows { values.append(label.style.runs.count) }
+        values
+    }
+
+    diff_rows(top: F64, carry: Bool) -> Result {
+        old = ui.code_highlighter("src/sum.rs", true)?
+        new = ui.code_highlighter("src/sum.rs", true)?
+        removed = ui.theme_pair("#fde8e8", "#3a1b1b")?
+        added = ui.theme_pair("#e3f5e8", "#16301f")?
+        y = top
+        lines: [Text] = []
+        for entry in embed_text("code_highlighter_lines.txt").lines {
+            mark = entry.part(0, 0).clone()
+            text = entry.part(1, entry.size - 1).clone()
+            fill = markdown.code_fill
+            if mark == "-" {
+                fill = removed
+            } else {
+                lines.append(text.clone())
+                if mark == "+" { fill = added }
+            }
+            marker = small(mark.clone(), 16, y, 20, fill)
+            marks.append(marker)
+            runs: [ui.TextColor] = []
+            if carry {
+                if mark != "+" { runs = old.runs(text) }
+                if mark != "-" { runs = new.runs(text) }
+            } else {
+                fresh = ui.code_highlighter("src/sum.rs", true)?
+                runs = fresh.runs(text)
+            }
+            code(text, runs, 36, y, fill)
+            y += 18
+        }
+        if carry { block("rust", lines.join("\n"), 464) }
+        Ok
+    }
+
+    file_row(name: Text, text: Text, y: F64) -> Result {
+        label = small(name.clone(), 16, y, 130, ui.theme_pair("#ffffff", "#14171c")?)
+        label.set_theme_ink(markdown.dim)
+        marks.append(label)
+        parser = ui.code_highlighter(name, true)?
+        runs = parser.runs(text)
+        code(text, runs, 146, y, markdown.code_fill)
+        Ok
+    }
+}
+
+test math_highlighter_lines {
+    scene = ui.new_test<SyntaxLinesExample>("math_highlighter_lines", 640, 360, 1)?
+    scene.root.prepare(embed_text("math_highlighter_lines-light_status.txt"), 44)?
+    scene.root.caption("a file of Math, 1 label per line, the language comes from the file name", 62)
+    scene.root.caption("the same code as a block of MarkdownView named math, the same colors", 190)
+    parser = ui.code_highlighter("examples/area.math", true)?
+    y: F64 = 84
+    for line in embed_text("math_highlighter_lines.txt").lines {
+        runs = parser.runs(line)
+        scene.root.code(line.clone(), runs, 16, y, scene.root.markdown.code_fill)
+        y += 18
+    }
+    scene.root.block("math", embed_text("math_highlighter_lines.txt"), 212)
+    scene.probe_count = 120
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    light = scene.root.counts
+    expected: [I64] = [1 4 6 3 8]
+    expect(light.count == 5)
+    for i = 0..5 { expect(light[i] == expected[i]) }
+    scene.check_pixels(embed_text("probes/math_highlighter_lines-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.status.set_text(embed_text("math_highlighter_lines-dark_status.txt"))
+    dark = scene.root.counts
+    expect(dark.count == light.count)
+    for i = 0..5 { expect(dark[i] == light[i]) }
+    scene.check_pixels(embed_text("probes/math_highlighter_lines-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+test code_highlighter_lines {
+    scene = ui.new_test<SyntaxLinesExample>("code_highlighter_lines", 640, 760, 1)?
+    scene.root.prepare(embed_text("code_highlighter_lines-light_status.txt"), 36)?
+    scene.root.caption("a diff, 1 label per line, the state goes from line to line", 54)
+    scene.root.caption("the same diff, every line colored alone", 248)
+    scene.root.caption("the new side as a code block of MarkdownView, the same colors", 442)
+    scene.root.caption("the language comes from the file name", 638)
+    scene.root.diff_rows(76, true)?
+    scene.root.diff_rows(270, false)?
+    scene.root.file_row("Makefile", "build: main.o # links the app", 660)?
+    scene.root.file_row("web/x.tsx", "const row = <Row count=" + letter(123) + "3" + letter(125) + " />; // a view", 682)?
+    scene.root.file_row("conf.toml", "name = \"banda\" # the app", 704)?
+    scene.root.file_row("notes.unknown", "let plain = 1; // no language, no color", 726)?
+    scene.probe_count = 240
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    light = scene.root.counts
+    expect(light.count == 22)
+    expect(light[1] == 1 and light[10] > 1)
+    for i = 3..9 { expect(light[i] == light[i + 9]) }
+    for i = 18..21 { expect(light[i] > 1) }
+    expect(light[21] == 0)
+    scene.check_pixels(embed_text("probes/code_highlighter_lines-01.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.root.status.set_text(embed_text("code_highlighter_lines-dark_status.txt"))
+    dark = scene.root.counts
+    expect(dark.count == light.count)
+    for i = 0..9 { expect(dark[i] == light[i]) }
+    scene.check_pixels(embed_text("probes/code_highlighter_lines-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

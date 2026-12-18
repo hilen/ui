@@ -1,0 +1,635 @@
+import std.math
+import std.thread
+
+TableItem {
+    measure: I64 -> F64
+    build: (I64, F64) -> TableRow
+}
+
+TableRow {
+    markdown: Bool = false
+    annotation: Text = ""
+    annotation_ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    annotation_width: F64 = 0
+    annotation_height: F64 = 0
+    annotation_top: F64 = 0
+    height: F64
+    inset_left: F64 = 0
+    inset_right: F64 = 0
+    inset_y: F64 = 0
+    pinned: Bool = false
+    regions: [TableRegion] = []
+    title: Text = ""
+    size: F64 = 20
+    background: Color = Color {}
+    border: Color = Color {}
+    border_width: F64 = 0
+    radius: F64 = 0
+    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    image: Image? = None
+    segments: NineSegment? = None
+}
+
+TableBand: View {
+    label: Label
+    button: Button
+}
+
+TableView: View {
+    rows: [TableRow] = []
+    items: [TableItem] = []
+    loaded: [Bool] = []
+    sources: [(I64, I64) -> TableRow] = []
+    total: I64 = 0
+    row_height: F64 = 0
+    prefetch_lines: I64 = 0
+    cell_added: [I64 -> Bool] = []
+    cell_removed: [I64 -> Bool] = []
+    grid_width: F64 = 0
+    grid_color: Color = Color {}
+    grid: [Container] = []
+    columns: I64 = 1
+    spacing: F64 = 0
+    left_margin: F64 = 0
+    right_margin: F64 = 0
+    header_height: F64 = 0
+    sticky_top: F64 = 0
+    sticky_height: F64 = 0
+    footer_height: F64 = 0
+    keeps_end: Bool = false
+    at_end: Bool = true
+    drag_enabled: Bool = false
+    row_moves: Bool = false
+    move: RowDrag = RowDrag {}
+    moved: Channel<RowMove> = Channel.new
+    dragging: Bool = false
+    held: Bool = false
+    velocity: F64 = 0
+    bottom_reached: [F64 -> Bool] = []
+    previous_y: F64 = 0
+    previous_x: F64 = 0
+    sideways: Bool = false
+    offset_x: F64 = 0
+    content_width: F64 = 0
+    offset: F64 = 0
+    extent: F64 = 0
+    starts: [F64] = []
+    header: Label
+    visible: [Label] = []
+    selection: TableSelection = TableSelection {}
+    annotations: [Label] = []
+    prose: [MarkdownView] = []
+    readers: [MarkdownView] = []
+    indices: [I64] = []
+    sections: [I64] = []
+    pinned: [Label] = []
+    pinned_indices: [I64] = []
+    buttons: [Button] = []
+    button_rows: [I64] = []
+    footer: TableBand
+    sticky: TableBand
+    regions: [TableRegionView] = []
+    lifted: [Label] = []
+    horizontal: Container
+    bar: Container
+}
+
+TableView {
+    setup {
+        touch_enabled = true
+        style_scroll_bar(bar)
+        style_scroll_bar(horizontal)
+    }
+
+    cell_width = (bounds.width - left_margin - right_margin - F64(columns - 1) * spacing) / F64(columns)
+
+    row_count = if sources.is_empty { rows.count } else { total }
+    line_count = if sources.is_empty { starts.count } else { (total + columns - 1) / columns }
+
+    reload_items(data: [TableItem]) {
+        rows = []
+        loaded = []
+        sources = []
+        items = data
+        reload_data()
+    }
+
+    reload_data {
+        if items.is_empty {
+            measure_rows()
+            return
+        }
+        sources = []
+        rows = []
+        loaded = []
+        measure_items(0)
+    }
+
+    append_items(data: [TableItem]) {
+        if not sources.is_empty or items.count != rows.count or data.is_empty {
+            return
+        }
+        first = items.count
+        for item in data {
+            items.append(item.clone())
+        }
+        measure_items(first)
+    }
+
+    measure_items(first: I64) {
+        for i = first..items.count {
+            measure = items[i].measure.clone()
+            rows.append(TableRow { height: measure(i) })
+            loaded.append(false)
+        }
+        measure_from(first)
+    }
+
+    reload_item(index: I64, item: TableItem) {
+        if index < 0 or index >= items.count {
+            return
+        }
+        measure = item.measure.clone()
+        items[index] = item
+        loaded[index] = false
+        reload_cell(index, TableRow { height: measure(index) })
+    }
+
+    drop_first_cells(count: I64) {
+        if count <= 0 or rows.is_empty or columns != 1 {
+            return
+        }
+        remove = min(count, rows.count)
+        if remove < rows.count {
+            offset += starts[remove] - header_height
+        }
+        remaining: [TableRow] = []
+        kept: [TableItem] = []
+        ready: [Bool] = []
+        for i = remove..rows.count {
+            remaining.append(rows[i].clone())
+            if not items.is_empty {
+                kept.append(items[i].clone())
+                ready.append(loaded[i])
+            }
+        }
+        rows = remaining
+        items = kept
+        loaded = ready
+        for i = 0..indices.count {
+            indices[i] = indices[i] - remove
+        }
+        measure_rows()
+    }
+
+    set_source(count: I64, height: F64, make: (I64, I64) -> TableRow) {
+        rows = []
+        items = []
+        loaded = []
+        sources = [make]
+        total = max(0, count)
+        row_height = max(1.0, height)
+        measure_rows()
+    }
+
+    set_columns(count: I64) {
+        columns = max(1, count)
+        measure_rows()
+    }
+
+    reload(data: [TableRow]) {
+        sources = []
+        items = []
+        loaded = []
+        rows = data
+        measure_rows()
+    }
+
+    append_rows(data: [TableRow]) {
+        if not sources.is_empty or not items.is_empty or data.is_empty {
+            return
+        }
+        first = rows.count
+        for row in data {
+            rows.append(row.clone())
+        }
+        measure_from(first)
+    }
+
+    reload_cell(index: I64, row: TableRow) {
+        if index < 0 or index >= rows.count {
+            return
+        }
+        changed = rows[index].pinned != row.pinned
+        delta = row.height - rows[index].height
+        rows[index] = row
+        if changed {
+            measure_rows()
+            return
+        }
+        if index % columns == 0 and delta != 0 {
+            for i = index / columns + 1..starts.count {
+                starts[i] += delta
+            }
+            extent += delta
+        }
+        keep_position()
+    }
+
+    set_footer_height(height: F64) {
+        footer_height = height
+        measure_rows()
+    }
+
+    measure_rows { measure_from(0) }
+
+    measure_from(first: I64) {
+        if move.from >= 0 {
+            finish_move(false)
+        }
+        if first == 0 {
+            starts = []
+            sections = []
+            extent = header_height
+        } else {
+            extent = extent - footer_height
+        }
+        columns = max(1, columns)
+        for i = first..rows.count {
+            if rows[i].pinned {
+                sections.append(i)
+            }
+            if i % columns == 0 {
+                if i > 0 {
+                    extent += spacing
+                }
+                starts.append(extent)
+                extent += rows[i].height
+            }
+        }
+        if not sources.is_empty and total > 0 {
+            extent += F64(line_count) * row_height + F64(line_count - 1) * spacing
+        }
+        extent += footer_height
+        keep_position()
+    }
+
+    keep_position {
+        if keeps_end and at_end {
+            scroll_to_bottom()
+        } else {
+            apply_offset(offset)
+        }
+    }
+
+    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+        if selection.enabled and select_gesture(action, point) { return true }
+        if row_moves and move_gesture(action, point) {
+            return true
+        }
+        if not drag_enabled {
+            return false
+        }
+        if action == PointerAction.Began {
+            velocity = 0
+            held = true
+            previous_y = point.y
+            previous_x = point.x
+            sideways = false
+            dragging = false
+        } else if action == PointerAction.Moved {
+            dx = point.x - previous_x
+            dy = point.y - previous_y
+            if not dragging {
+                sideways = content_width > bounds.width and abs(dx) >= 10 and abs(dx) > abs(dy)
+                dragging = sideways or abs(dy) >= 10
+            }
+            if dragging {
+                delta = if sideways { dx } else { dy }
+                if delta != 0 {
+                    velocity = delta
+                    move_content(delta)
+                }
+                previous_y = point.y
+                previous_x = point.x
+            }
+        }
+        if action == PointerAction.Ended {
+            held = false
+        }
+        dragging and action != PointerAction.Began
+    }
+
+    add_button(index: I64, button: Button) {
+        button_rows.append(index)
+        button.identify("Button")
+        buttons.append(button)
+    }
+
+    set_content_offset(y: F64) {
+        velocity = 0
+        apply_offset(y)
+    }
+
+    apply_offset(y: F64) {
+        offset = y
+        if offset < bounds.height - extent {
+            offset = bounds.height - extent
+        }
+        if offset > 0 {
+            offset = 0
+        }
+        at_end = extent + offset <= bounds.height + 0.5
+        position_sections()
+    }
+
+    position_sections {
+        low: I64 = 0
+        high = sections.count
+        while low < high {
+            mid = (low + high) / 2
+            if line_top(sections[mid] / columns) + offset <= 0 {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        slot: I64 = 0
+        for i = max(0, low - 1)..sections.count {
+            index = sections[i]
+            top = max(0.0, line_top(index / columns) + offset)
+            if top >= bounds.height {
+                break
+            }
+            height = rows[index].height
+            if i + 1 < sections.count {
+                top = min(top, line_top(sections[i + 1] / columns) + offset - height)
+            }
+            if slot == pinned.count {
+                pinned.append(Label { style: Typography {} })
+                pinned_indices.append(index)
+            }
+            pinned_indices[slot] = index
+            pinned[slot].bounds = rect(left_margin, top, bounds.width - left_margin - right_margin, height)
+            show_table_row(pinned[slot], rows[index])
+            slot++
+        }
+        while pinned.count > slot {
+            pinned.remove(pinned.count - 1)
+            pinned_indices.remove(pinned_indices.count - 1)
+        }
+    }
+
+    can_scroll = extent > bounds.height or content_width > bounds.width
+
+    set_content_offset_x(value: F64) {
+        offset_x = scroll_offset(value, content_width, bounds.width)
+    }
+
+    wants_frames = (not held and velocity != 0) or (selection.tracking and selection.moved)
+
+    move_content(delta: F64) {
+        if sideways {
+            set_content_offset_x(offset_x + delta)
+            if offset_x == 0 or offset_x + content_width <= bounds.width {
+                velocity = 0
+            }
+        } else {
+            scroll(delta)
+            if offset == 0 or at_end {
+                velocity = 0
+            }
+        }
+    }
+
+    wheel_by(dx: F64, dy: F64) {
+        velocity = 0
+        set_content_offset_x(offset_x + dx)
+        scroll(dy)
+    }
+
+    scroll(distance: F64) {
+        apply_offset(offset + distance)
+        if distance < 0 and extent > bounds.height and at_end {
+            for reached in bottom_reached {
+                reached(offset);
+            }
+        }
+    }
+    scroll_to_bottom { set_content_offset(bounds.height - extent) }
+
+    scroll_to_row(index: I64) {
+        if index >= 0 and index < row_count {
+            set_content_offset(-line_top(index / columns))
+        }
+    }
+
+    line_top(line: I64) -> F64 {
+        if sources.is_empty {
+            return starts[line]
+        }
+        header_height + F64(line) * (row_height + spacing)
+    }
+
+    line_at(y: F64) -> I64 {
+        if not sources.is_empty {
+            return max(0, min(line_count - 1, I64(floor((y - header_height) / (row_height + spacing)))))
+        }
+        low: I64 = 0
+        high = starts.count
+        while low < high {
+            mid = (low + high) / 2
+            if starts[mid] <= y {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        if low > 0 { low - 1 } else { 0 }
+    }
+
+    index_at(point: Point) -> I64 {
+        y = point.y - offset
+        if row_count == 0 or y < header_height or y > extent - footer_height + spacing / 2 or cell_width <= 0 {
+            return -1
+        }
+        if sticky_height > 0 and sticky.bounds.contains(point.x, point.y) {
+            return -1
+        }
+        for i = 0..pinned.count {
+            if pinned[i].bounds.contains(point.x, point.y) {
+                return pinned_indices[i]
+            }
+        }
+        column = I64(round((point.x - left_margin - cell_width / 2) / (cell_width + spacing)))
+        if column < 0 {
+            column = 0
+        }
+        if column >= columns {
+            column = columns - 1
+        }
+        index = line_at(y + spacing / 2) * columns + column
+        if index >= row_count { -1 } else { index }
+    }
+
+    arrange {
+        keep_position()
+        set_content_offset_x(offset_x)
+        position_scroll_bar(bar, bounds, extent, offset, false, content_width > bounds.width)
+        position_scroll_bar(horizontal, bounds, content_width, offset_x, true, extent > bounds.height)
+        plain = if sticky_height > 0 { sticky_top } else { header_height }
+        header.bounds = rect(0, offset, bounds.width, plain)
+        sticky.hidden = sticky_height <= 0
+        sticky.bounds = rect(0, sticky_top + offset, bounds.width, sticky_height)
+        if sticky.bounds.top < 0 {
+            sticky.bounds.top = 0
+        }
+        footer.hidden = footer_height <= 0
+        footer.bounds = rect(0, offset + extent - footer_height, bounds.width, footer_height)
+        for i = 0..buttons.count {
+            index = button_rows[i]
+            buttons[i].hidden = index < 0 or index >= row_count
+            if not buttons[i].hidden {
+                height = if sources.is_empty { rows[index].height } else { row_height }
+                box = buttons[i].view_frame(cell_width, height)
+                box.left += left_margin + F64(index % columns) * (cell_width + spacing)
+                box.top += line_top(index / columns) + offset
+                buttons[i].bounds = box
+            }
+        }
+        header.hidden = header_height <= 0
+        if not items.is_empty {
+            for index in indices {
+                if index >= 0 and index < rows.count {
+                    y = line_top(index / columns) + offset
+                    if y + rows[index].height <= 0 or y >= bounds.height {
+                        rows[index] = TableRow { height: rows[index].height }
+                        loaded[index] = false
+                    }
+                }
+            }
+        }
+        previous: [I64] = []
+        if not cell_added.is_empty or not cell_removed.is_empty {
+            previous = indices.clone()
+        }
+        line = line_at(-offset)
+        end = line_count
+        if prefetch_lines > 0 and end > 0 {
+            last = line_at(bounds.height - offset)
+            end = min(end, last + prefetch_lines + if line_top(last) + offset < bounds.height { 1 } else { 0 })
+        }
+        count: I64 = 0
+        used: I64 = 0
+        while line < end and (prefetch_lines > 0 or line_top(line) + offset < bounds.height) {
+            top = line_top(line) + offset
+            for column = 0..columns {
+                index = line * columns + column
+                if index >= row_count {
+                    break
+                }
+                height = if sources.is_empty { rows[index].height } else { row_height }
+                if top + height <= 0 or (sources.is_empty and rows[index].pinned) {
+                    continue
+                }
+                if count == visible.count {
+                    visible.append(Label { style: Typography {} })
+                    indices.append(index)
+                }
+                indices[count] = index
+                visible[count].hidden = false
+                x = left_margin + F64(column) * (cell_width + spacing)
+                visible[count].bounds = rect(x, top, cell_width, height)
+                if sources.is_empty {
+                    if not items.is_empty and not loaded[index] {
+                        build = items[index].build.clone()
+                        rows[index] = build(index, height)
+                        rows[index].height = height
+                        loaded[index] = true
+                    }
+                    show_table_row(visible[count], rows[index])
+                    if selection.enabled { show_text(count, rows[index]) }
+                } else {
+                    make = sources[0].clone()
+                    row = make(index, columns)
+                    show_table_row(visible[count], row)
+                    if selection.enabled { show_text(count, row) }
+                }
+                if sources.is_empty and not rows[index].regions.is_empty {
+                    used = position_regions(index, visible[count].bounds, used)
+                }
+                if grid_width > 0 {
+                    if grid.count <= 2 * count {
+                        grid.append(Container {})
+                        grid.append(Container {})
+                    }
+                    grid[2 * count].set_color(grid_color)
+                    grid[2 * count + 1].set_color(grid_color)
+                    grid[2 * count].bounds = rect(x, top, grid_width, height)
+                    grid[2 * count + 1].bounds = rect(x, top, cell_width, grid_width)
+                }
+                count++
+            }
+            line++
+        }
+        for i = 0..pinned.count {
+            used = position_regions(pinned_indices[i], pinned[i].bounds, used)
+        }
+        while regions.count > used {
+            regions.remove(regions.count - 1)
+        }
+        if move.active {
+            position_move()
+        }
+        grid_count = if grid_width > 0 { 2 * count } else { 0 }
+        while grid.count > grid_count {
+            grid.remove(grid.count - 1)
+        }
+        while visible.count > count {
+            visible.remove(visible.count - 1)
+            indices.remove(indices.count - 1)
+        }
+        while prose.count > count or (not selection.enabled and not prose.is_empty) {
+            prose.remove(prose.count - 1)
+            annotations.remove(annotations.count - 1)
+        }
+        if selection.enabled {
+            if selection.tracking and selection.moved { follow_text() }
+            paint_text_selection()
+        }
+        if not cell_added.is_empty or not cell_removed.is_empty {
+            notify_cells(previous, indices, cell_removed)
+            notify_cells(indices, previous, cell_added)
+        }
+    }
+}
+
+notify_cells(current: [I64], other: [I64], listeners: [I64 -> Bool]) {
+    j: I64 = 0
+    for index in current {
+        while j < other.count and other[j] < index {
+            j++
+        }
+        if j >= other.count or other[j] != index {
+            for notify in listeners {
+                notify(index);
+            }
+        }
+    }
+}
+
+show_table_row(label: Label, row: TableRow) {
+    label.bounds.left += row.inset_left
+    label.bounds.top += row.inset_y
+    label.bounds.width = label.bounds.width - row.inset_left - row.inset_right
+    label.bounds.height = label.bounds.height - 2 * row.inset_y
+    label.set_text(row.title.clone())
+    label.size = row.size
+    label.set_color(row.background)
+    label.set_text_color(row.ink)
+    label.picture = row.image.clone()
+    label.segments = row.segments.clone()
+    label.border_width = row.border_width
+    label.border = row.border
+    label.radius = row.radius
+}

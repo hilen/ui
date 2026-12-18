@@ -1,0 +1,451 @@
+import std.math
+
+toolbar_status(label: ui.Label, text: Text, width: F64, top: F64) -> Result {
+    label.style = ui.Typography {}
+    label.size = 16
+    label.set_theme_ink(ui.theme_pair("#1c1c1e", "#f2f2f4")?)
+    label.set_text(text)
+    label.place.frame(12, top, width - 24, 30)
+    Ok
+}
+
+tool(button: ui.ToolButton, image: ui.Image, title: Text, left: F64, top: F64) {
+    button.symbol = Some(image)
+    button.label.set_text(title)
+    button.place.frame(left, top, 0, 32)
+}
+
+Toolbar: ui.View {
+    labels: ui.ToolButton
+    save: ui.ToolButton
+    export_mesh: ui.ToolButton
+    export_stl: ui.ToolButton
+    status: ui.Label
+    saves: I64 = 0
+}
+
+Toolbar {
+    arrange {
+        save.bounds.left = labels.bounds.left + labels.fit_width + 8
+        export_mesh.bounds.left = save.bounds.left + save.fit_width + 8
+        export_stl.bounds.left = export_mesh.bounds.left + export_mesh.fit_width + 8
+    }
+
+    show_status {
+        label_state = if labels.on { "on" } else { "off" }
+        status.set_text("toolbar: labels {label_state}, saves {saves}")
+    }
+
+    labels_tapped {
+        labels.on = not labels.on
+        show_status()
+    }
+
+    save_tapped {
+        saves++
+        show_status()
+    }
+
+    export_stl_tapped {
+        saves += 100
+        show_status()
+    }
+}
+
+tool_event(box: ui.Frame, phase: Text) -> Text = "{box.right - 4} {box.top + 6} {phase}"
+
+test tool_button_test {
+    scene = ui.new_test<Toolbar>("tool_button_test", 600, 120, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.set_theme_fill(ui.theme_pair("#f4f4f6", "#27272a")?)
+    tool(scene.root.labels, ui.image(embed_bytes("tool_tag.svg"))?, "Labels", 12, 12)
+    tool(scene.root.save, ui.image(embed_bytes("tool_save.svg"))?, "Save", 0, 12)
+    download = ui.image(embed_bytes("tool_download.svg"))?
+    tool(scene.root.export_mesh, download.clone(), "Export 3MF", 0, 12)
+    tool(scene.root.export_stl, download, "Export STL", 0, 12)
+    toolbar_status(scene.root.status, "", 600, 72)?
+    scene.root.show_status()
+    scene.next_frame?
+    expect(scene.root.save.bounds.left >= scene.root.labels.bounds.right + 7.9)
+    expect(scene.root.export_mesh.bounds.left >= scene.root.save.bounds.right + 7.9)
+    expect(scene.root.export_mesh.bounds.width > scene.root.save.bounds.width)
+    expect(scene.root.export_stl.bounds.right < 600)
+    scene.check_pixels(embed_text("probes/tool_button_test-01.txt"))?
+    labels = scene.root.labels.bounds
+    scene.inject_touches(tool_event(labels, "b") + "\n" + tool_event(labels, "e"))?
+    expect(scene.root.labels.on)
+    scene.check_pixels(embed_text("probes/tool_button_test-02.txt"))?
+    save = scene.root.save.bounds
+    scene.inject_touches(tool_event(save, "b"))?
+    scene.check_pixels(embed_text("probes/tool_button_test-03.txt"))?
+    scene.inject_touches(tool_event(save, "e"))?
+    expect(scene.root.saves == 1)
+    scene.root.export_stl.enabled = false
+    stl = scene.root.export_stl.bounds
+    scene.inject_touches(tool_event(stl, "b") + "\n" + tool_event(stl, "e"))?
+    expect(scene.root.saves == 1)
+    scene.check_pixels(embed_text("probes/tool_button_test-04.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    scene.check_pixels(embed_text("probes/tool_button_test-05.txt"))?
+    scene.inject_touches(tool_event(save, "b"))?
+    scene.check_pixels(embed_text("probes/tool_button_test-06.txt"))?
+    scene.inject_touches(tool_event(save, "e"))?
+    expect(scene.root.saves == 2)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+ToolPair: ui.View {
+    first: ui.ToolButton
+    second: ui.ToolButton
+    status: ui.Label
+}
+
+ToolPair {
+    second_tapped {
+        first.on = false
+        second.on = true
+    }
+}
+
+test tool_button_picture_test {
+    scene = ui.new_test<ToolPair>("tool_button_picture_test", 400, 120, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#f4f4f6", "#27272a")?)
+    tool(scene.root.first, ui.image(embed_bytes("tool_tag.svg"))?, "account button", 12, 12)
+    pixels: [U8] = []
+    for y = 0..32 {
+        for x = 0..32 {
+            if x < 16 {
+                pixels.append(229)
+                pixels.append(57)
+                pixels.append(53)
+            } else {
+                pixels.append(30)
+                pixels.append(136)
+                pixels.append(229)
+            }
+            pixels.append(255)
+        }
+    }
+    scene.root.first.avatar = Some(ui.raw_image(pixels, 32, 32)?)
+    toolbar_status(scene.root.status, "round red and blue picture, not tinted", 400, 72)?
+    scene.check_pixels(embed_text("probes/tool_button_picture_test-01.txt"))?
+    scene.root.first.on = true
+    scene.root.status.set_text("button on, the picture keeps its colors")
+    scene.check_pixels(embed_text("probes/tool_button_picture_test-02.txt"))?
+    scene.root.first.on = false
+    scene.root.first.avatar = None
+    scene.root.status.set_text("picture gone, the tag icon is back")
+    scene.check_pixels(embed_text("probes/tool_button_picture_test-03.txt"))?
+}
+
+green_pixels(canvas: ui.Canvas, top: I64) -> I64 {
+    count: I64 = 0
+    for y = 0..16 {
+        for x = 0..16 {
+            pixel = ui.unpack_color(ui.hl_canvas_rgb(canvas.handle, I32(22 + x), I32(top + 8 + y)))
+            if I64(pixel.green) > I64(pixel.red) + 40 and I64(pixel.green) > I64(pixel.blue) + 40 {
+                count++
+            }
+        }
+    }
+    count
+}
+
+check_icon_tint(scene: T, green: Bool) -> Result {
+    canvas = scene.render?
+    first = green_pixels(canvas, 12)
+    if green {
+        expect(first >= 20)
+    } else {
+        expect(first == 0)
+    }
+    expect(green_pixels(canvas, 52) == 0)
+    Ok
+}
+
+test tool_button_icon_tint_test {
+    scene = ui.new_test<ToolPair>("tool_button_icon_tint_test", 400, 150, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#f4f4f6", "#27272a")?)
+    tag = ui.image(embed_bytes("tool_tag.svg"))?
+    tool(scene.root.first, tag.clone(), "icon with a green tint", 12, 12)
+    scene.root.first.icon_tint = Some(ui.theme_pair("#2f9e44", "#51cf66")?)
+    tool(scene.root.second, tag, "icon with no tint", 12, 52)
+    toolbar_status(scene.root.status, "at rest: green icon, dark icon", 400, 100)?
+    scene.check_pixels(embed_text("probes/tool_button_icon_tint_test-01.txt"))?
+    check_icon_tint(scene, true)?
+    scene.root.first.on = true
+    scene.root.second.on = true
+    scene.root.status.set_text("both on: green icon, blue icon")
+    scene.check_pixels(embed_text("probes/tool_button_icon_tint_test-02.txt"))?
+    check_icon_tint(scene, true)?
+    scene.root.first.on = false
+    scene.root.second.on = false
+    scene.root.first.enabled = false
+    scene.root.second.enabled = false
+    scene.root.status.set_text("both disabled: both icons faint")
+    scene.check_pixels(embed_text("probes/tool_button_icon_tint_test-03.txt"))?
+    check_icon_tint(scene, false)?
+    scene.root.first.enabled = true
+    scene.root.second.enabled = true
+    scene.root.first.icon_tint = None
+    scene.root.status.set_text("tint taken away: both icons dark")
+    scene.check_pixels(embed_text("probes/tool_button_icon_tint_test-04.txt"))?
+    check_icon_tint(scene, false)?
+}
+
+tool_tab(button: ui.ToolButton, text: Text, x: F64) -> Result {
+    tool(button, ui.image(embed_bytes("tool_button_bytes.svg"))?, text, x, 56)
+    button.label.size = 16
+    button.label.style.font = embed_bytes("Roboto.ttf")
+    button.label.style.weight = 500
+    button.tint = ui.theme_pair("#20232a", "#e8eaee")?
+    button.on_tint = ui.theme_pair("#c2410c", "#fb923c")?
+    button.on_color = Some(ui.theme_pair("#ffffff", "#2a2d33")?)
+    button.hover_color = ui.theme_pair("#e6e8ec", "#30333a")?
+    button.pressed_color = ui.theme_pair("#d9dce2", "#3a3e46")?
+    button.place.height = 40
+    Ok
+}
+
+test tool_button_look {
+    scene = ui.new_test<ToolPair>("tool_button_look", 400, 120, 1)?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.set_theme_fill(ui.theme_pair("#f4f5f7", "#1b1d21")?)
+    scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    scene.root.status.size = 16
+    scene.root.status.set_text("2 tabs in the colors and the font of an app")
+    scene.root.status.set_theme_ink(ui.theme_pair("#20232a", "#e8eaee")?)
+    scene.root.status.place.frame(16, 16, 368, 24)
+    tool_tab(scene.root.first, "Bugs", 16)?
+    left = 24 + scene.root.first.fit_width
+    tool_tab(scene.root.second, "Ideas", left)?
+    scene.root.first.on = true
+    scene.inject_touches("390 110 m")?
+    scene.next_frame?
+    expect(scene.root.first.on and not scene.root.second.on)
+    expect(scene.root.first.background.bytes.packed == ui.rgb(255, 255, 255).packed)
+    expect(abs(scene.root.first.bounds.width - scene.root.first.fit_width) < 0.01)
+    scene.check_pixels(embed_text("probes/tool_button_look-01.txt"))?
+    x = scene.root.second.bounds.center_x
+    y = scene.root.second.bounds.center_y
+    scene.inject_touches("{x} {y} m")?
+    scene.next_frame?
+    expect(scene.root.second.hover.inside)
+    expect(scene.root.second.background.bytes.packed == ui.rgb(230, 232, 236).packed)
+    scene.check_pixels(embed_text("probes/tool_button_look-02.txt"))?
+    scene.inject_touches("{x} {y} b")?
+    scene.next_frame?
+    expect(scene.root.second.background.bytes.packed == ui.rgb(217, 220, 226).packed)
+    scene.inject_touches("{x} {y} e\n390 110 m")?
+    scene.next_frame?
+    expect(scene.root.second.on and not scene.root.first.on)
+    scene.check_pixels(embed_text("probes/tool_button_look-03.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+ToolColumn: ui.View {
+    short: ui.ToolButton
+    long: ui.ToolButton
+}
+
+ToolColumn {
+    check_rows(cut: Bool) {
+        expect(abs(short.label.bounds.width - short.label.content_size.width) < 0.5)
+        expect(abs(short.label.bounds.left - long.label.bounds.left) < 0.01)
+        shown = long.label.display_text(long.label.bounds.width)
+        if cut {
+            expect(shown.ends_with("…") and shown.size < long.label.title.size)
+            expect(abs(long.label.bounds.right - (long.bounds.width - 10)) < 0.5)
+        } else {
+            expect(shown == "A project with a very long name")
+        }
+    }
+}
+
+ToolEllipsis: ui.View {
+    column: ToolColumn
+    status: ui.Label
+}
+
+test tool_button_ellipsis_test {
+    scene = ui.new_test<ToolEllipsis>("tool_button_ellipsis_test", 400, 160, 1)?
+    scene.probe_count = 64
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.set_theme_fill(ui.theme_pair("#ffffff", "#1c1c1e")?)
+    scene.root.column.set_theme_fill(ui.theme_pair("#e4e7ec", "#2c2c2e")?)
+    scene.root.column.place.frame(12, 12, 200, 96)
+    tag = ui.image(embed_bytes("tool_tag.svg"))?
+    tool(scene.root.column.short, tag.clone(), "Board", 8, 8)
+    tool(scene.root.column.long, tag, "A project with a very long name", 8, 48)
+    scene.root.column.short.fills_width = true
+    scene.root.column.long.fills_width = true
+    scene.root.column.short.place.right = 8
+    scene.root.column.long.place.right = 8
+    scene.root.column.short.place.height = 36
+    scene.root.column.long.place.height = 36
+    toolbar_status(scene.root.status, "narrow column: the long name ends with ...", 400, 120)?
+    scene.next_frame?
+    scene.root.column.check_rows(true)
+    scene.check_pixels(embed_text("probes/tool_button_ellipsis_test-01.txt"))?
+    scene.root.column.place.width = 340
+    scene.root.status.set_text("wide column: the whole name shows")
+    scene.next_frame?
+    scene.next_frame?
+    scene.root.column.check_rows(false)
+    scene.check_pixels(embed_text("probes/tool_button_ellipsis_test-02.txt"))?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}
+
+ToolRows: ui.View {
+    title: ui.Label
+    column: ui.Container
+    home: ui.ToolButton
+    open: ui.ToolButton
+    forum: ui.ToolButton
+    plain: ui.ToolButton
+    note: ui.Label
+    marker: ui.Container
+}
+
+tool_row(button: ui.ToolButton, text: Text, top: F64) -> Result {
+    tool(button, ui.image(embed_bytes("tool_tag.svg"))?, text, 20, top)
+    button.fills_width = true
+    button.place.width = 300
+    button.place.height = 40
+    Ok
+}
+
+test tool_button_fill {
+    scene = ui.new_test<ToolRows>("tool_button_fill", 600, 600, 1)?
+    scene.clear_color = ui.hex("#597c95")?
+    scene.root.title.set_text("rows fill the gray column")
+    scene.root.title.place.frame(10, 10, 580, 40)
+    scene.root.column.set_color(ui.hex("#d0d4da")?)
+    scene.root.column.place.frame(20, 70, 300, 148)
+    tool_row(scene.root.home, "Home", 78)?
+    tool_row(scene.root.open, "Open row", 122)?
+    scene.root.open.on = true
+    tool_row(scene.root.forum, "Forum", 166)?
+    tool(scene.root.plain, ui.image(embed_bytes("tool_tag.svg"))?, "plain", 360, 78)
+    scene.root.plain.place.frame(360, 78, 200, 40)
+    scene.root.note.set_text("plain stays as wide as its text")
+    scene.root.note.size = 16
+    scene.root.note.place.frame(360, 130, 260, 30)
+    scene.root.marker.place.frame(292, 174, 16, 16)
+    scene.root.marker.set_color(ui.color(0, 0, 0))
+    scene.root.marker.border = ui.color(1, 1, 1)
+    scene.root.marker.border_width = 3
+    scene.clear_hover_state()
+    scene.next_frame?
+    expect(scene.root.home.bounds.width == 300 and scene.root.open.bounds.width == 300 and scene.root.forum.bounds.width == 300)
+    expect(abs(scene.root.plain.bounds.width - scene.root.plain.fit_width) < 0.5)
+    scene.capture?
+    scene.inject_touches("300 182 m")?
+    expect(scene.root.forum.hover.inside)
+    scene.capture?
+}
+
+HoverTools: ui.View {
+    status: ui.Label
+    engine_title: ui.Label
+    app_title: ui.Label
+    picked: ui.ToolButton
+    other: ui.ToolButton
+    track: ui.Container
+    own_hover: ui.ToolButton
+    own_fill: ui.ToolButton
+    marker: ui.Container
+}
+
+tool_caption(label: ui.Label, text: Text, y: F64, ink: ui.ThemeColor) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left }
+    label.set_text(text)
+    label.set_theme_ink(ink)
+    label.size = 14
+    label.place.frame(16, y, 368, 22)
+}
+
+hover_tool(scene: T, box: ui.Frame, message: Text) -> Result {
+    x = box.center_x
+    y = box.center_y
+    scene.root.marker.place.frame(x - 4, y - 4, 8, 8)
+    scene.root.marker.hidden = false
+    scene.root.status.set_text(message)
+    scene.inject_touches("{x} {y} m")?
+    scene.next_frame
+}
+
+hover_toolbar(scene: T, mode: ui.ThemeMode, blocks: [Text]) -> Result {
+    ui.set_theme_mode(scene.root, mode)
+    scene.root.marker.hidden = true
+    scene.root.status.set_text("pointer away")
+    scene.inject_touches("390 230 m")?
+    scene.next_frame?
+    resting = scene.root.picked.background.bytes.packed
+    scene.check_pixels(blocks[0])?
+    box = scene.root.other.bounds
+    hover_tool(scene, box, "pointer on Other, off, the plain hover fill")?
+    off = scene.root.other.background.bytes.packed
+    scene.check_pixels(blocks[1])?
+    picked = scene.root.picked.bounds
+    hover_tool(scene, picked, "pointer on Picked, it keeps an on fill a step darker")?
+    expect(scene.root.picked.hover.inside)
+    fill = scene.root.picked.background
+    expect(fill.bytes.packed != off and fill.bytes.packed != resting and fill.alpha > 0)
+    scene.check_pixels(blocks[2])?
+    own = scene.root.own_hover.bounds
+    hover_tool(scene, own, "pointer on Own hover, the on hover fill of the app")?
+    pair = ui.theme_pair("#f0f1f4", "#555d71")?
+    expect(scene.root.own_hover.background.bytes.packed == pair.resolve(scene.root.dark_theme).bytes.packed)
+    last = scene.root.own_fill.bounds
+    hover_tool(scene, last, "pointer on Own fill, the on fill of the app stays")?
+    expected = ui.theme_pair("#ffffff", "#4a5163")?
+    expect(scene.root.own_fill.hover.inside)
+    expect(scene.root.own_fill.background.bytes.packed == expected.resolve(scene.root.dark_theme).bytes.packed)
+    scene.check_pixels(blocks[3])?
+    Ok
+}
+
+test tool_button_on_hover {
+    scene = ui.new_test<HoverTools>("tool_button_on_hover", 400, 240, 1)?
+    scene.root.set_theme_fill(ui.theme_pair("#f4f5f7", "#1b1d21")?)
+    ink = ui.theme_pair("#20232a", "#e8eaee")?
+    tool_caption(scene.root.status, "pointer away", 8, ink)
+    tool_caption(scene.root.engine_title, "engine colors: on, off", 40, ink)
+    tool_caption(scene.root.app_title, "app colors: own on hover, own on fill only", 124, ink)
+    scene.root.picked.label.set_text("Picked")
+    scene.root.picked.on = true
+    scene.root.picked.place.frame(16, 68, 0, 32)
+    scene.root.other.label.set_text("Other")
+    scene.root.other.place.frame(24 + scene.root.picked.fit_width, 68, 0, 32)
+    scene.root.track.set_theme_fill(ui.theme_pair("#e6e7ea", "#262a34")?)
+    scene.root.track.place.frame(16, 150, 260, 40)
+    scene.root.track.radius = 8
+    on = ui.theme_pair("#ffffff", "#4a5163")?
+    scene.root.own_hover.label.set_text("Own hover")
+    scene.root.own_hover.on = true
+    scene.root.own_hover.on_color = Some(on)
+    scene.root.own_hover.on_hover_color = Some(ui.theme_pair("#f0f1f4", "#555d71")?)
+    scene.root.own_hover.on_tint = ink
+    scene.root.own_hover.place.frame(20, 154, 0, 32)
+    scene.root.own_fill.label.set_text("Own fill")
+    scene.root.own_fill.on = true
+    scene.root.own_fill.on_color = Some(on)
+    scene.root.own_fill.on_tint = ink
+    scene.root.own_fill.place.frame(28 + scene.root.own_hover.fit_width, 154, 0, 32)
+    scene.root.marker.set_theme_fill(ui.theme_pair("#e11d48", "#fb7185")?)
+    scene.root.marker.radius = 4
+    hover_toolbar(scene, ui.ThemeMode.Light, [
+        embed_text("probes/tool_button_on_hover-01.txt")
+        embed_text("probes/tool_button_on_hover-02.txt")
+        embed_text("probes/tool_button_on_hover-03.txt")
+        embed_text("probes/tool_button_on_hover-04.txt")
+    ])?
+    hover_toolbar(scene, ui.ThemeMode.Dark, [
+        embed_text("probes/tool_button_on_hover-05.txt")
+        embed_text("probes/tool_button_on_hover-06.txt")
+        embed_text("probes/tool_button_on_hover-07.txt")
+        embed_text("probes/tool_button_on_hover-08.txt")
+    ])?
+    ui.set_theme_mode(scene.root, ui.ThemeMode.System)
+}

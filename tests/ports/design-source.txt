@@ -1,0 +1,14 @@
+self.set_color(Color::hex("#FFFFFF"));
+let title = self.add_view::<Label>();
+title.set_text("Desk lamp").set_text_size(30).set_text_color(Color::hex("#1C1C1E"));
+title.place().t(20).lr(16).h(40);
+let card = self.add_view::<Container>();
+card.set_color(Color::hex("#E8890C")).set_corner_radius(12);
+card.place().anchor(Top, title, 16).lr(16).h(80);
+let off = self.add_view::<Button>();
+off.set_text("Turn off");
+off.place().anchor(Top, card, 16).lr(16).h(48);
+off.on_tap(move || title.set_text("Off"));
+let switch = self.add_view::<Switch>();
+switch.place().anchor(Top, off, 16).l(16).size(50, 30);
+switch.selected.val(move |on| card.set_hidden(on));

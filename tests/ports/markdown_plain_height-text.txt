@@ -1,0 +1,8 @@
+
+
+line 1, after 2 empty lines
+line 2 is long, it wraps and takes more than 1 line of the box
+
+line 4, after 1 empty line
+      | All done!
+last line 🚀 58s62ms

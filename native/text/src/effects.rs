@@ -86,6 +86,8 @@ pub fn darken(pixels: &mut [u8], width: usize, amount: f32) {
         if i + width < mask.len() {
             strongest = strongest.max(mask[i + width]);
         }
-        dst[0] = (f32::from(mask[i]) + f32::from(strongest - mask[i]) * amount.min(1.0)).round() as u8;
+        // Outside a glyph box only the samples inside the expanded quad receive ink.
+        let coverage = if dst[3] == 0 { (amount * 4.0).round().min(4.0) / 4.0 } else { 1.0 };
+        dst[0] = (f32::from(mask[i]) + f32::from(strongest - mask[i]) * amount.min(1.0) * coverage).round() as u8;
     }
 }
