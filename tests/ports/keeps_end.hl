@@ -14,10 +14,22 @@ TableKeepsEnd: ui.View {
 
 end_row(index: I64, grown: Bool) -> ui.TableRow {
     ui.TableRow {
-        height: if grown { 100.0 } else { 40.0 }
-        title: if grown { "row {index}, grown" } else { "row {index}" }
+        height: if grown {
+            100.0
+        } else {
+            40.0
+        }
+        title: if grown {
+            "row {index}, grown"
+        } else {
+            "row {index}"
+        }
         size: 18
-        background: if index % 2 == 0 { ui.color(0.87, 0.91, 0.94) } else { ui.color(0.76, 0.82, 0.88) }
+        background: if index % 2 == 0 {
+            ui.color(0.87, 0.91, 0.94)
+        } else {
+            ui.color(0.76, 0.82, 0.88)
+        }
     }
 }
 

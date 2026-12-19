@@ -164,16 +164,16 @@ test save_screenshot {
 test recorded_colors {
     scene = ui.new_test<Screen>("recorded_colors", 320, 240, 2)?
     scene.check_colors([
-        ui.probe(2, 2, 245, 245, 252)
-        ui.probe(160, 2, 245, 245, 252)
-        ui.probe(59, 37, 23, 20, 46)
-        ui.probe(121, 100, 79, 64, 209)
-        ui.probe(160, 100, 79, 64, 209)
-        ui.probe(2, 120, 245, 245, 252)
-        ui.probe(112, 120, 79, 64, 209)
-        ui.probe(167, 120, 79, 64, 209)
-        ui.probe(212, 120, 245, 245, 252)
-    ], 45)?
+            ui.probe(2, 2, 245, 245, 252)
+            ui.probe(160, 2, 245, 245, 252)
+            ui.probe(59, 37, 23, 20, 46)
+            ui.probe(121, 100, 79, 64, 209)
+            ui.probe(160, 100, 79, 64, 209)
+            ui.probe(2, 120, 245, 245, 252)
+            ui.probe(112, 120, 79, 64, 209)
+            ui.probe(167, 120, 79, 64, 209)
+            ui.probe(212, 120, 245, 245, 252)
+        ], 45)?
 }
 
 RoundedContent: ui.View {

@@ -181,7 +181,9 @@ MarkdownView {
             label.style.inset = 16
             label.style.line_height = 0
             label.style.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
-            if not style.mono.is_empty { label.style.font = style.mono.clone() }
+            if not style.mono.is_empty {
+                label.style.font = style.mono.clone()
+            }
             label.style.boxes = true
             label.style.break_words = true
             if not block.language.is_empty {
@@ -190,15 +192,17 @@ MarkdownView {
             }
         }
         for span in block.spans {
-            if span.flags < 0 { continue }
+            if span.flags < 0 {
+                continue
+            }
             if span.flags % 4 == 2 {
                 source = block.text.part(span.start + 1, span.end - 2)
                 size = label.size * hl_math_ratio(style.font) * style.math_scale
                 formula = MathView { darkening: style.math_darkening }
                 if formula.set_latex(source, size, false, ink) {
                     label.style.rooms.append(TextRoom {
-                        start: span.start end: span.end width: formula.width
-                        above: formula.ascent + size * 0.1 below: formula.depth + size * 0.1
+                            start: span.start end: span.end width: formula.width
+                            above: formula.ascent + size * 0.1 below: formula.depth + size * 0.1
                     })
                     formulas.append(formula)
                 }
@@ -209,15 +213,25 @@ MarkdownView {
                 run.font = embed_bytes("../../../../native/text/Roboto.ttf")
                 run.weight = 700
             }
-            if span.flags % 16 >= 8 { run.font = embed_bytes("../../../../native/text/Roboto-Italic.ttf") }
-            if span.flags % 4 == 1 { run.font = embed_bytes("../../../../native/text/RobotoMono.ttf") }
+            if span.flags % 16 >= 8 {
+                run.font = embed_bytes("../../../../native/text/Roboto-Italic.ttf")
+            }
+            if span.flags % 4 == 1 {
+                run.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
+            }
             run.struck = span.flags % 32 >= 16
             run.underline = span.flags >= 32
             label.style.fonts.append(run.clone())
             if run.underline or span.flags % 4 == 1 or span.flags % 4 == 3 {
-                pair = if run.underline { link } else if span.flags % 4 == 1 { inline_code } else { dim }
+                pair = if run.underline {
+                    link
+                } else if span.flags % 4 == 1 {
+                    inline_code
+                } else {
+                    dim
+                }
                 label.style.runs.append(TextColor {
-                    start: span.start end: span.end light: pair.light.bytes dark: pair.dark.bytes
+                        start: span.start end: span.end light: pair.light.bytes dark: pair.dark.bytes
                 })
             }
         }
@@ -230,7 +244,11 @@ MarkdownView {
         while i < limit {
             if i > first {
                 y += gap
-                lead = if first > 0 and blocks[first - 1].kind == 6 { "\n" } else { "\n\n" }
+                lead = if first > 0 and blocks[first - 1].kind == 6 {
+                    "\n"
+                } else {
+                    "\n\n"
+                }
             }
             block = blocks[i].clone()
             if block.kind == 3 {
@@ -272,7 +290,9 @@ MarkdownView {
                     }
                     marker = make_label(blocks[j])
                     marker.style.multiline = false
-                    if not style.inline_markers { marker.style.alignment = TextAlignment.Right }
+                    if not style.inline_markers {
+                        marker.style.alignment = TextAlignment.Right
+                    }
                     marker.set_theme_ink(dim)
                     widest = max(widest, ceil(marker.size_for_width(100000).width) + style.inset)
                     labels.append(marker)
@@ -296,18 +316,28 @@ MarkdownView {
                     indent = widest - style.inset * 2 + 6
                     if style.inline_markers {
                         marker_size = 14 + style.inset
-                        if blocks[j].level == 0 { marker_size = labels[index].size_for_width(100000).width }
+                        if blocks[j].level == 0 {
+                            marker_size = labels[index].size_for_width(100000).width
+                        }
                         marker_width = ceil(marker_size) + style.inset
                         indent = marker_size - style.inset + space
                     }
-                    line = if style.pitch > 0 { style.pitch } else { ceil(style.size * 1.3) }
+                    line = if style.pitch > 0 {
+                        style.pitch
+                    } else {
+                        ceil(style.size * 1.3)
+                    }
                     if blocks[j].level == 0 {
                         labels[index].place.frame(left, y, marker_width, line)
                         note(index)
                         lead = " "
                         index++
                     } else {
-                        offset = if style.pitch > 0 { round((style.pitch - 14) / 2) } else { 1.0 }
+                        offset = if style.pitch > 0 {
+                            round((style.pitch - 14) / 2)
+                        } else {
+                            1.0
+                        }
                         task_box(left + style.inset, y + offset, blocks[j].level == 2)
                     }
                     stop = blocks[j].next
@@ -343,7 +373,9 @@ MarkdownView {
                     w = max(40.0, width)
                     h = label.size_for_width(w).height
                     label.place.frame(left, y, w, h)
-                    if copy_buttons { place_copies(label, block, left, y, w) }
+                    if copy_buttons {
+                        place_copies(label, block, left, y, w)
+                    }
                     for k = 0..label.style.rooms.count {
                         byte = label.style.rooms[k].start
                         x = left + label.style.inset + label.style.metric(label.title, w, label.size, 13, byte)
@@ -383,13 +415,17 @@ MarkdownView {
             fragments = []
             height = layout_blocks(0, blocks.count, 0, width, 0, style.gap)
             interaction.touch_enabled = selectable or not links.is_empty or not copy_targets.is_empty
-            if selectable { paint_range() }
+            if selectable {
+                paint_range()
+            }
         }
         height
     }
 
     press_at(action: PointerAction, point: Point) {
-        if selectable { select_at(action, point) }
+        if selectable {
+            select_at(action, point)
+        }
         if action != PointerAction.Tap or (selectable and anchor != caret) {
             return
         }
@@ -403,16 +439,24 @@ MarkdownView {
             row = labels[item.row]
             x = point.x - row.bounds.left
             y = point.y - row.bounds.top
-            if y < 0 or y >= row.bounds.height { continue }
+            if y < 0 or y >= row.bounds.height {
+                continue
+            }
             pitch = row.style.pitch(row.title, row.bounds.width, row.size)
             line = I64(floor(y / pitch))
             start = I64(row.style.metric(row.title, row.bounds.width, row.size, 7, line))
             end = I64(row.style.metric(row.title, row.bounds.width, row.size, 8, line))
-            if item.end <= start or item.start >= end { continue }
+            if item.end <= start or item.start >= end {
+                continue
+            }
             left = row.row_left(line)
             right = left + row.style.metric(row.title, row.bounds.width, row.size, 6, line)
-            if item.start > start { left = row.byte_point(item.start).x }
-            if item.end < end { right = row.byte_point(item.end).x }
+            if item.start > start {
+                left = row.byte_point(item.start).x
+            }
+            if item.end < end {
+                right = row.byte_point(item.end).x
+            }
             if x >= left and x < right {
                 link_tapped.send(item.url.clone())
                 return
@@ -421,6 +465,8 @@ MarkdownView {
     }
 
     after_layout {
-        if not hidden { height = height_for_width(bounds.width) }
+        if not hidden {
+            height = height_for_width(bounds.width)
+        }
     }
 }

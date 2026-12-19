@@ -99,7 +99,11 @@ DropDown {
         label.set_theme_ink(ink)
         label.size = size
         label.set_text(value)
-        x = if icon.hidden { 12.0 } else { 36.0 }
+        x = if icon.hidden {
+            12.0
+        } else {
+            36.0
+        }
         label.bounds = rect(x, 0, bounds.width - x - 34, bounds.height)
         cell_style {
             Some(style) {
@@ -113,7 +117,11 @@ DropDown {
             }
             None {}
         }
-        arrow.appearance.picture = if dark_theme { arrow_dark.clone() } else { arrow_light.clone() }
+        arrow.appearance.picture = if dark_theme {
+            arrow_dark.clone()
+        } else {
+            arrow_light.clone()
+        }
         arrow.bounds = rect(bounds.width - 26, (bounds.height - 16) / 2, 16, 16)
     }
 }
@@ -153,7 +161,11 @@ DropRow {
             set_color(Color {})
         }
         icon.bounds = rect(8, (bounds.height - 16) / 2, 16, 16)
-        x = if icon.hidden { 8.0 } else { 32.0 }
+        x = if icon.hidden {
+            8.0
+        } else {
+            32.0
+        }
         label.bounds = rect(x, 0, bounds.width - x - 26, bounds.height)
         mark.bounds = rect(bounds.width - 22, (bounds.height - 14) / 2, 14, 14)
     }
@@ -215,7 +227,11 @@ DropPanel {
             item.label.style = Typography { alignment: TextAlignment.Left inset: 0 ellipsis: Tail }
             item.label.set_text(control.titles[i].clone())
             item.label.size = control.size
-            text_color = if item.active { control.accent } else { control.ink }
+            text_color = if item.active {
+                control.accent
+            } else {
+                control.ink
+            }
             item.label.set_theme_ink(text_color)
             item.icon.hidden = i >= control.icons.count
             if not item.icon.hidden {
@@ -223,10 +239,10 @@ DropPanel {
             }
             if item.active {
                 item.mark.add_path([
-                    Point { x: 0.7 y: 8.3 } Point { x: 2.3 y: 6.7 }
-                    Point { x: 5.4 y: 9.9 } Point { x: 11.7 y: 2.3 }
-                    Point { x: 13.3 y: 3.7 } Point { x: 5.6 y: 13.1 }
-                ], item.accent)
+                        Point { x: 0.7 y: 8.3 } Point { x: 2.3 y: 6.7 }
+                        Point { x: 5.4 y: 9.9 } Point { x: 11.7 y: 2.3 }
+                        Point { x: 13.3 y: 3.7 } Point { x: 5.6 y: 13.1 }
+                    ], item.accent)
             }
             item.cell_style = control.cell_style
             control.cell_style {
@@ -248,9 +264,17 @@ DropPanel {
         below = screen_height - anchor.bottom - 14
         above = anchor.top - 14
         down = wanted <= below or below >= above
-        room = if down { below } else { above }
+        room = if down {
+            below
+        } else {
+            above
+        }
         height = min(wanted, max(44.0, room))
-        y = if down { anchor.bottom + 6 } else { anchor.top - height - 6 }
+        y = if down {
+            anchor.bottom + 6
+        } else {
+            anchor.top - height - 6
+        }
         place.frame(anchor.left, y, anchor.width, height)
     }
 

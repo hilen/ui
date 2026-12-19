@@ -62,5 +62,4 @@ test label_text_inset {
         }
     }
     scene.set_scale(1)?
-
 }

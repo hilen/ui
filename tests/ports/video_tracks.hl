@@ -30,7 +30,11 @@ TrackPage {
     after_layout {
         while true {
             video.tracks.lines.try_receive {
-                Some(text) { line.set_text(if text.is_empty { "subtitle: none" } else { "subtitle: {text}" }) }
+                Some(text) { line.set_text(if text.is_empty {
+                            "subtitle: none"
+                        } else {
+                            "subtitle: {text}"
+                }) }
                 None { break }
             }
         }
@@ -41,8 +45,12 @@ wait_for_subtitle(scene: T, wanted: Text) -> Result {
     end = ui.monotonic + 10
     while true {
         scene.next_frame?
-        if scene.root.video.tracks.line == wanted { break }
-        if ui.monotonic > end { return Err("subtitle timeout for {wanted}") }
+        if scene.root.video.tracks.line == wanted {
+            break
+        }
+        if ui.monotonic > end {
+            return Err("subtitle timeout for {wanted}")
+        }
         sleep(0.01).join
     }
     Ok

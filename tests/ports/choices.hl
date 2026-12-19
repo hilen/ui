@@ -164,6 +164,7 @@ ChipsSegmented {
     }
 
     one_changed(index: I64) { events.append("one [{index}]") }
+
     picker_changed(index: I64) { events.append("segment {index}") }
 }
 

@@ -32,9 +32,21 @@ WindowControl {
     }
 
     arrange {
-        appearance.background = if interaction.hover.inside { highlight.resolve(dark_theme) } else { Color {} }
-        icon.appearance.picture = if restored { alternate.clone() } else { normal.clone() }
-        icon.set_icon_tint(if interaction.hover.inside { highlighted_icon } else { tint })
+        appearance.background = if interaction.hover.inside {
+            highlight.resolve(dark_theme)
+        } else {
+            Color {}
+        }
+        icon.appearance.picture = if restored {
+            alternate.clone()
+        } else {
+            normal.clone()
+        }
+        icon.set_icon_tint(if interaction.hover.inside {
+                highlighted_icon
+            } else {
+                tint
+        })
     }
 }
 
@@ -71,6 +83,8 @@ WindowButtons {
     }
 
     minimize_tapped { for action in actions { action(WindowAction.Minimize) } }
+
     maximize_tapped { for action in actions { action(WindowAction.ToggleMaximize) } }
+
     close_tapped { for action in actions { action(WindowAction.Close) } }
 }

@@ -14,7 +14,9 @@ check_awake(expected: Bool) -> Result {
     bytes: [U8] = []
     while true {
         chunk = child.stdout.join?
-        if chunk.is_empty { break }
+        if chunk.is_empty {
+            break
+        }
         for byte in chunk { bytes.append(byte) }
     }
     expect(child.wait.join? == 0)
@@ -73,7 +75,9 @@ AwakeLifecycle {
     }
 
     activity_changed(active: Bool) {
-        if not active { stop() }
+        if not active {
+            stop()
+        }
     }
 
     restore {

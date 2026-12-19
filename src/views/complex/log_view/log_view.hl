@@ -85,7 +85,9 @@ LogView {
     } else {
         padding
     }
+
     text_width = max(1.0, bounds.width - text_left - padding - 8)
+
     can_scroll = extent > bounds.height
 
     get_line(index: I64) -> LogLine {

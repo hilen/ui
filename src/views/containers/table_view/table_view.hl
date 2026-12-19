@@ -103,8 +103,17 @@ TableView {
 
     cell_width = (bounds.width - left_margin - right_margin - F64(columns - 1) * spacing) / F64(columns)
 
-    row_count = if sources.is_empty { rows.count } else { total }
-    line_count = if sources.is_empty { starts.count } else { (total + columns - 1) / columns }
+    row_count = if sources.is_empty {
+        rows.count
+    } else {
+        total
+    }
+
+    line_count = if sources.is_empty {
+        starts.count
+    } else {
+        (total + columns - 1) / columns
+    }
 
     reload_items(data: [TableItem]) {
         rows = []
@@ -283,7 +292,9 @@ TableView {
     }
 
     scroll_gesture(action: PointerAction, point: Point) -> Bool {
-        if selection.enabled and select_gesture(action, point) { return true }
+        if selection.enabled and select_gesture(action, point) {
+            return true
+        }
         if row_moves and move_gesture(action, point) {
             return true
         }
@@ -305,7 +316,11 @@ TableView {
                 dragging = sideways or abs(dy) >= 10
             }
             if dragging {
-                delta = if sideways { dx } else { dy }
+                delta = if sideways {
+                    dx
+                } else {
+                    dy
+                }
                 if delta != 0 {
                     velocity = delta
                     move_content(delta)
@@ -416,6 +431,7 @@ TableView {
             }
         }
     }
+
     scroll_to_bottom { set_content_offset(bounds.height - extent) }
 
     scroll_to_row(index: I64) {
@@ -445,7 +461,11 @@ TableView {
                 high = mid
             }
         }
-        if low > 0 { low - 1 } else { 0 }
+        if low > 0 {
+            low - 1
+        } else {
+            0
+        }
     }
 
     index_at(point: Point) -> I64 {
@@ -469,7 +489,11 @@ TableView {
             column = columns - 1
         }
         index = line_at(y + spacing / 2) * columns + column
-        if index >= row_count { -1 } else { index }
+        if index >= row_count {
+            -1
+        } else {
+            index
+        }
     }
 
     arrange {
@@ -477,7 +501,11 @@ TableView {
         set_content_offset_x(offset_x)
         position_scroll_bar(bar, bounds, extent, offset, false, content_width > bounds.width)
         position_scroll_bar(horizontal, bounds, content_width, offset_x, true, extent > bounds.height)
-        plain = if sticky_height > 0 { sticky_top } else { header_height }
+        plain = if sticky_height > 0 {
+            sticky_top
+        } else {
+            header_height
+        }
         header.bounds = rect(0, offset, bounds.width, plain)
         sticky.hidden = sticky_height <= 0
         sticky.bounds = rect(0, sticky_top + offset, bounds.width, sticky_height)
@@ -490,7 +518,11 @@ TableView {
             index = button_rows[i]
             buttons[i].hidden = index < 0 or index >= row_count
             if not buttons[i].hidden {
-                height = if sources.is_empty { rows[index].height } else { row_height }
+                height = if sources.is_empty {
+                    rows[index].height
+                } else {
+                    row_height
+                }
                 box = buttons[i].view_frame(cell_width, height)
                 box.left += left_margin + F64(index % columns) * (cell_width + spacing)
                 box.top += line_top(index / columns) + offset
@@ -517,7 +549,11 @@ TableView {
         end = line_count
         if prefetch_lines > 0 and end > 0 {
             last = line_at(bounds.height - offset)
-            end = min(end, last + prefetch_lines + if line_top(last) + offset < bounds.height { 1 } else { 0 })
+            end = min(end, last + prefetch_lines + if line_top(last) + offset < bounds.height {
+                    1
+                } else {
+                    0
+            })
         }
         count: I64 = 0
         used: I64 = 0
@@ -528,7 +564,11 @@ TableView {
                 if index >= row_count {
                     break
                 }
-                height = if sources.is_empty { rows[index].height } else { row_height }
+                height = if sources.is_empty {
+                    rows[index].height
+                } else {
+                    row_height
+                }
                 if top + height <= 0 or (sources.is_empty and rows[index].pinned) {
                     continue
                 }
@@ -548,12 +588,16 @@ TableView {
                         loaded[index] = true
                     }
                     show_table_row(visible[count], rows[index])
-                    if selection.enabled { show_text(count, rows[index]) }
+                    if selection.enabled {
+                        show_text(count, rows[index])
+                    }
                 } else {
                     make = sources[0].clone()
                     row = make(index, columns)
                     show_table_row(visible[count], row)
-                    if selection.enabled { show_text(count, row) }
+                    if selection.enabled {
+                        show_text(count, row)
+                    }
                 }
                 if sources.is_empty and not rows[index].regions.is_empty {
                     used = position_regions(index, visible[count].bounds, used)
@@ -581,7 +625,11 @@ TableView {
         if move.active {
             position_move()
         }
-        grid_count = if grid_width > 0 { 2 * count } else { 0 }
+        grid_count = if grid_width > 0 {
+            2 * count
+        } else {
+            0
+        }
         while grid.count > grid_count {
             grid.remove(grid.count - 1)
         }
@@ -594,7 +642,9 @@ TableView {
             annotations.remove(annotations.count - 1)
         }
         if selection.enabled {
-            if selection.tracking and selection.moved { follow_text() }
+            if selection.tracking and selection.moved {
+                follow_text()
+            }
             paint_text_selection()
         }
         if not cell_added.is_empty or not cell_removed.is_empty {

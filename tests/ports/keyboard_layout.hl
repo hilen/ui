@@ -196,8 +196,16 @@ test screen_keyboard_keeps_end {
     scene.root.table.set_color(ui.color(70.0 / 255, 78.0 / 255, 88.0 / 255))
     data: [ui.TableRow] = []
     for i = 0..40 {
-        title = if i == 39 { "message 39, the last" } else { "message {i}" }
-        tint = if i % 2 == 0 { ui.color(0.87, 0.91, 0.94) } else { ui.color(0.76, 0.82, 0.88) }
+        title = if i == 39 {
+            "message 39, the last"
+        } else {
+            "message {i}"
+        }
+        tint = if i % 2 == 0 {
+            ui.color(0.87, 0.91, 0.94)
+        } else {
+            ui.color(0.76, 0.82, 0.88)
+        }
         data.append(ui.TableRow { height: 50 title: title size: 18 background: tint })
     }
     scene.root.table.reload(data)
@@ -302,7 +310,9 @@ KeyboardButtons {
     }
 
     keeps_tapped { keeps_taps++ }
+
     keep_view_tapped { view_taps++ }
+
     ends_tapped { ends_taps++ }
 
     update { keyboard.advance(frame_seconds) }
@@ -416,7 +426,11 @@ KeyPad {
         }
         if value == "Backspace" {
             end = ui.text_boundary(typed, typed.size - 1)
-            typed = if end > 0 { typed.part(0, end - 1).clone() } else { "" }
+            typed = if end > 0 {
+                typed.part(0, end - 1).clone()
+            } else {
+                ""
+            }
             erases++
         } else if value == "Enter" {
             returns++

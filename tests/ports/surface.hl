@@ -5,7 +5,11 @@ saddle_value(p: ui.Point) -> ui.SurfaceValue {
 }
 
 roof_value(p: ui.Point) -> ui.SurfaceValue {
-    tint = if p.x < 0 { ui.color(45.0 / 255, 138.0 / 255, 62.0 / 255) } else { ui.color(181.0 / 255, 23.0 / 255, 158.0 / 255) }
+    tint = if p.x < 0 {
+        ui.color(45.0 / 255, 138.0 / 255, 62.0 / 255)
+    } else {
+        ui.color(181.0 / 255, 23.0 / 255, 158.0 / 255)
+    }
     ui.SurfaceValue { height: 4 - abs(p.x) tint: Some(tint) }
 }
 

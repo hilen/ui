@@ -22,7 +22,11 @@ LoopPictures: ui.View {
 LoopPictures {
     loop_pose(phase: F64) {
         poses.append(phase)
-        set_color(if phase < 0.5 { ui.color(220.0 / 255, 38.0 / 255, 38.0 / 255) } else { ui.color(22.0 / 255, 163.0 / 255, 74.0 / 255) })
+        set_color(if phase < 0.5 {
+                ui.color(220.0 / 255, 38.0 / 255, 38.0 / 255)
+            } else {
+                ui.color(22.0 / 255, 163.0 / 255, 74.0 / 255)
+        })
     }
 }
 

@@ -31,7 +31,11 @@ band_rows(count: I64, height: F64, alternate: ui.Color) -> Result<[ui.TableRow]>
     rows: [ui.TableRow] = []
     even = ui.hex("#f1faee")?
     for i = 0..count {
-        tint = if i % 2 == 0 { even } else { alternate }
+        tint = if i % 2 == 0 {
+            even
+        } else {
+            alternate
+        }
         rows.append(ui.TableRow { height: height title: "cell {i}" ink: ui.rgb(32, 38, 44) background: tint })
     }
     Ok(rows)
@@ -102,7 +106,11 @@ test table_footer_view {
     tap_footer(scene, 560, 3, taps.clone())?
     scene.check_pixels(embed_text("probes/table_footer_view-03.txt"))?
     for i = 20..24 {
-        tint = if i % 2 == 0 { ui.hex("#f1faee")? } else { odd }
+        tint = if i % 2 == 0 {
+            ui.hex("#f1faee")?
+        } else {
+            odd
+        }
         scene.root.table.rows.append(ui.TableRow { height: 100 background: tint title: "cell {i}" })
     }
     scene.root.table.measure_rows()
@@ -254,7 +262,11 @@ test table_drag_scrolling {
     data = empty_rows(100)
     for i = 0..100 {
         data[i].title = "Row {i}"
-        data[i].background = if i % 2 == 0 { ui.hex("#dfe8f0")? } else { ui.hex("#c3d2e0")? }
+        data[i].background = if i % 2 == 0 {
+            ui.hex("#dfe8f0")?
+        } else {
+            ui.hex("#c3d2e0")?
+        }
     }
     scene.root.table.reload(data)
     scene.root.table.drag_enabled = false

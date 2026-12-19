@@ -32,7 +32,11 @@ Toolbar {
     }
 
     show_status {
-        label_state = if labels.on { "on" } else { "off" }
+        label_state = if labels.on {
+            "on"
+        } else {
+            "off"
+        }
         status.set_text("toolbar: labels {label_state}, saves {saves}")
     }
 
@@ -436,16 +440,16 @@ test tool_button_on_hover {
     scene.root.marker.set_theme_fill(ui.theme_pair("#e11d48", "#fb7185")?)
     scene.root.marker.appearance.radius = 4
     hover_toolbar(scene, ui.ThemeMode.Light, [
-        embed_text("probes/tool_button_on_hover-01.txt")
-        embed_text("probes/tool_button_on_hover-02.txt")
-        embed_text("probes/tool_button_on_hover-03.txt")
-        embed_text("probes/tool_button_on_hover-04.txt")
+            embed_text("probes/tool_button_on_hover-01.txt")
+            embed_text("probes/tool_button_on_hover-02.txt")
+            embed_text("probes/tool_button_on_hover-03.txt")
+            embed_text("probes/tool_button_on_hover-04.txt")
     ])?
     hover_toolbar(scene, ui.ThemeMode.Dark, [
-        embed_text("probes/tool_button_on_hover-05.txt")
-        embed_text("probes/tool_button_on_hover-06.txt")
-        embed_text("probes/tool_button_on_hover-07.txt")
-        embed_text("probes/tool_button_on_hover-08.txt")
+            embed_text("probes/tool_button_on_hover-05.txt")
+            embed_text("probes/tool_button_on_hover-06.txt")
+            embed_text("probes/tool_button_on_hover-07.txt")
+            embed_text("probes/tool_button_on_hover-08.txt")
     ])?
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
 }

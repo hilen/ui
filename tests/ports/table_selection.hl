@@ -21,7 +21,11 @@ hold_row(index: I64) -> ui.TableRow {
     }
 }
 
-selection_height(index: I64) -> F64 = if index % 3 == 2 { 72 } else { 36 }
+selection_height(index: I64) -> F64 = if index % 3 == 2 {
+    72
+} else {
+    36
+}
 
 selection_row(index: I64, height: F64) -> ui.TableRow {
     row = hold_row(index)
@@ -82,6 +86,7 @@ SelectableRows {
     }
 
     table_released { table.show_selection_menu(menu) }
+
     table_tapped { taps.append(table.index_at(interaction.pointer_position)) }
 
     point(row: I64, word: Text, after: Bool) -> ui.Point {
@@ -98,8 +103,14 @@ SelectableRows {
     show(message: Text) -> Text {
         step.set_text(message)
         text = table.selected_text
-        shown = if text.is_empty { "nothing" } else { text.replace("\n", "\\n").replace("\t", "\\t") }
-        if shown.size > 300 { shown = shown.part(0, 299).clone() + " ..." }
+        shown = if text.is_empty {
+            "nothing"
+        } else {
+            text.replace("\n", "\\n").replace("\t", "\\t")
+        }
+        if shown.size > 300 {
+            shown = shown.part(0, 299).clone() + " ..."
+        }
         selected.set_text("selected: {shown}")
         text
     }
@@ -132,7 +143,9 @@ test text_selection_hold {
     end = scene.root.point(3, "line", false)
     scene.inject_touches("{start.x} {start.y} b")?
     for i = 0..120 {
-        if not scene.root.table.selected_text.is_empty { break }
+        if not scene.root.table.selected_text.is_empty {
+            break
+        }
         scene.next_frame?
     }
     expect(not scene.root.table.selected_text.is_empty)
@@ -147,7 +160,9 @@ test text_selection_hold {
     box = scene.root.table.bounds
     selection_drag(scene, ui.Point { x: box.center_x y: box.bottom - 60 }, ui.Point { x: box.center_x y: box.top + 60 })?
     for i = 0..300 {
-        if scene.root.table.offset <= box.height - scene.root.table.extent + 0.5 { break }
+        if scene.root.table.offset <= box.height - scene.root.table.extent + 0.5 {
+            break
+        }
         scene.next_frame?
     }
     expect(scene.root.table.offset <= box.height - scene.root.table.extent + 0.5)
@@ -182,7 +197,9 @@ test table_text_selection {
     edge = scene.root.table.bounds.bottom + 30
     scene.inject_touches("{single.x} {single.y} b\n{single.x} {edge} m")?
     for i = 0..180 {
-        if scene.root.table.offset < -400 { break }
+        if scene.root.table.offset < -400 {
+            break
+        }
         scene.next_frame?
     }
     expect(scene.root.table.offset < -400)
@@ -201,7 +218,9 @@ test table_text_selection {
     scene.inject_modifiers(ui.Modifiers {})
     expect(scene.root.clipboard_text == rows_copy(0, 60))
     row = scene.root.table.indices[0] + 1
-    if row % 3 == 2 { row++ }
+    if row % 3 == 2 {
+        row++
+    }
     text = scene.root.point(row, "single", false)
     scene.root.taps = []
     selection_click(scene, text)?

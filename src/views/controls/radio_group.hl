@@ -11,15 +11,15 @@ RadioOption {
         ring.appearance.radius = 10
         ring.appearance.border_width = 2
         ring.set_theme_border(ThemeColor {
-            light: color(0.557, 0.557, 0.576)
-            dark: color(0.443, 0.443, 0.467)
+                light: color(0.557, 0.557, 0.576)
+                dark: color(0.443, 0.443, 0.467)
         })
         dot.place.frame(5, 0, 10, 10)
         dot.place.center_y = true
         dot.appearance.radius = 5
         dot.set_theme_fill(ThemeColor {
-            light: color(0, 0.478, 1)
-            dark: color(0.039, 0.518, 1)
+                light: color(0, 0.478, 1)
+                dark: color(0.039, 0.518, 1)
         })
         label.style = Typography { alignment: TextAlignment.Left }
         label.place.all_sides(0)
@@ -57,7 +57,11 @@ RadioGroup {
         false
     }
 
-    value -> Text = if options.is_empty { "" } else { options[picked].label.title.clone() }
+    value -> Text = if options.is_empty {
+        ""
+    } else {
+        options[picked].label.title.clone()
+    }
 
     pick_at(point: Point) -> Bool {
         for i = 0..options.count {

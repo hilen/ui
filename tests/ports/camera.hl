@@ -7,7 +7,9 @@ FakeCamera {
     install { devices = ["fake"] }
 
     open(name: Text) -> Result<ui.Camera> {
-        if not devices.contains(name) { return Err("unknown camera") }
+        if not devices.contains(name) {
+            return Err("unknown camera")
+        }
         Ok(ui.Camera { latest: feed.weak })
     }
 

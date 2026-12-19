@@ -94,7 +94,9 @@ ColorPicker {
     }
 
     red_changed(value: F64) { slid() }
+
     green_changed(value: F64) { slid() }
+
     blue_changed(value: F64) { slid() }
 
     pick_at(point: Point) -> Bool {

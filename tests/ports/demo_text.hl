@@ -1,10 +1,15 @@
 import std.text
 
 demo_ink -> ui.Rgb = ui.rgb(26, 31, 43)
+
 demo_muted -> ui.Rgb = ui.rgb(107, 117, 133)
+
 demo_border -> ui.Color = ui.color(0.86, 0.89, 0.93)
+
 demo_alt -> ui.Color = ui.color(0.92, 0.94, 0.97)
+
 demo_accent -> ui.Color = ui.color(0.13, 0.55, 0.98)
+
 demo_ramp -> ui.Gradient = ui.Gradient { start: ui.color(0.13, 0.80, 0.98) end: ui.color(0.55, 0.36, 0.96) }
 
 demo_label(text: Text, size: F64, ink: ui.Rgb, box: ui.Frame) -> ui.Label {
@@ -45,26 +50,50 @@ MessageRow: ui.View {
 
 message_row(index: I64, text: Text, recycled: Bool) -> MessageRow {
     row = MessageRow { accent: ui.Container {} title: ui.Label {} detail: ui.Label {} number: ui.Label {} appearance: ui.ViewAppearance { radius: 12 border: demo_border border_width: 1 } }
-    row.set_color(if recycled and index % 2 == 1 { demo_alt } else { ui.color(1, 1, 1) })
+    row.set_color(if recycled and index % 2 == 1 {
+            demo_alt
+        } else {
+            ui.color(1, 1, 1)
+    })
     row.accent.hidden = not recycled
     row.accent.set_gradient(demo_ramp)
     row.accent.place.frame(0, 0, 4.8, 56)
     fields = text.split("|")
-    left = if recycled { 16.0 } else { 68.0 }
-    right = if recycled { 116.0 } else { 12.0 }
+    left = if recycled {
+        16.0
+    } else {
+        68.0
+    }
+    right = if recycled {
+        116.0
+    } else {
+        12.0
+    }
     row.title = demo_label(fields[0].clone(), 14, demo_ink, ui.rect(left, 6, 0, 22))
     row.title.place.right = right
     row.detail = demo_label(fields[1].clone(), 11, demo_muted, ui.rect(left, 32, 0, 18))
     row.detail.place.right = right
     value = "{index + 1}"
-    digits: I64 = if recycled { 7 } else { 3 }
+    digits: I64 = if recycled {
+        7
+    } else {
+        3
+    }
     while value.size < digits { value = "0" + value }
-    if recycled { value = "#" + value }
-    row.number = demo_label(value, 11, ui.rgb(255, 255, 255), ui.rect(12, 13, if recycled { 92 } else { 44 }, 30))
+    if recycled {
+        value = "#" + value
+    }
+    row.number = demo_label(value, 11, ui.rgb(255, 255, 255), ui.rect(12, 13, if recycled {
+                92
+            } else {
+                44
+            }, 30))
     row.number.style.alignment = ui.TextAlignment.Center
     row.number.appearance.radius = 9
     row.number.set_color(demo_accent)
-    if recycled { row.number.place.right = 12 }
+    if recycled {
+        row.number.place.right = 12
+    }
     row
 }
 

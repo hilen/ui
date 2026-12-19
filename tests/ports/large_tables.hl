@@ -17,7 +17,11 @@ LargeTable {
 }
 
 numbered_row(index: I64, columns: I64) -> ui.TableRow {
-    text = if columns == 1 { "Cell number: {index + 1}" } else { "Cell: {index + 1}" }
+    text = if columns == 1 {
+        "Cell number: {index + 1}"
+    } else {
+        "Cell: {index + 1}"
+    }
     ui.TableRow { title: text height: 40 size: 32 }
 }
 

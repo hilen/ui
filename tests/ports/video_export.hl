@@ -66,7 +66,9 @@ test video_export_to_file {
         scene.next_frame?
         shot = scene.render?
         middle = shot.pixel(180, 210)?
-        if I64(middle.blue) > I64(middle.red) + 60 { break }
+        if I64(middle.blue) > I64(middle.red) + 60 {
+            break
+        }
         expect(ui.monotonic - start < 10)
         sleep(0.01).join
     }

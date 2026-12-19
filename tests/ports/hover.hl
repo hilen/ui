@@ -32,7 +32,9 @@ HoverTest {
     }
 
     second_hovered(entered: Bool) { log.append("second {entered}") }
+
     top_hovered(entered: Bool) { log.append("top {entered}") }
+
     ghost_hovered(entered: Bool) { log.append("ghost {entered}") }
 }
 
@@ -65,8 +67,6 @@ test hover_test {
     scene.clear_hover_state()
     expect(scene.root.log.last.value_or("") == "first false")
     expect(not scene.root.first.interaction.hover.inside)
-
-
 }
 
 HoverCursor: ui.View {
@@ -101,8 +101,6 @@ test hover_cursor {
     expect(scene.cursor == ui.Cursor.Column)
     scene.clear_hover_state()
     expect(scene.cursor == ui.Cursor.Arrow)
-
-
 }
 
 HoverHost: ui.View {
@@ -158,6 +156,4 @@ test hover_removal {
     expect(scene.root.host.log.join(", ") == "first true, second true")
     scene.inject_touches(embed_text("touches/hover_removal-02.txt"))?
     expect(scene.root.host.log.join(", ") == "first true, second true, third true")
-
-
 }

@@ -39,9 +39,9 @@ ScriptWrap {
         b = a + japanese.title.size
         c = b + thai.title.size
         mixed.set_font_runs([
-            ui.FontRun { start: a end: b font: jp }
-            ui.FontRun { start: b end: c font: th }
-            ui.FontRun { start: c + 1 end: mixed.title.size font: kr }
+                ui.FontRun { start: a end: b font: jp }
+                ui.FontRun { start: b end: c font: th }
+                ui.FontRun { start: c + 1 end: mixed.title.size font: kr }
         ])
         resize_labels(120)
         Ok

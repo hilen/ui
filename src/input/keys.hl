@@ -131,7 +131,9 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
 
 dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
     view.ensure_window()
-    if key == "Escape" and finish_drag(view, false) { return true }
+    if key == "Escape" and finish_drag(view, false) {
+        return true
+    }
     view.identity.window.modifiers = held
     if key == "Escape" and view.identity.window.mouse.captured {
         capture_mouse(view, false)

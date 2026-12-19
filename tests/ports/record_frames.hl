@@ -7,11 +7,21 @@ rainbow(way: F64) -> ui.Color {
     sixth = (way - floor(way)) * 6
     rise = sixth - floor(sixth)
     fall = 1 - rise
-    if sixth < 1 { return ui.color(1, rise, 0) }
-    if sixth < 2 { return ui.color(fall, 1, 0) }
-    if sixth < 3 { return ui.color(0, 1, rise) }
-    if sixth < 4 { return ui.color(0, fall, 1) }
-    if sixth < 5 { return ui.color(rise, 0, 1) }
+    if sixth < 1 {
+        return ui.color(1, rise, 0)
+    }
+    if sixth < 2 {
+        return ui.color(fall, 1, 0)
+    }
+    if sixth < 3 {
+        return ui.color(0, 1, rise)
+    }
+    if sixth < 4 {
+        return ui.color(0, fall, 1)
+    }
+    if sixth < 5 {
+        return ui.color(rise, 0, 1)
+    }
     ui.color(1, 0, fall)
 }
 
@@ -56,14 +66,27 @@ SlidePage {
     slide {
         arrived = false
         card.place.left = 20
-        card.animate(ui.Property.X, 20, if short { 320 } else { 420 }, if short { 0.5 } else { 2.0 })
+        card.animate(ui.Property.X, 20, if short {
+                320
+            } else {
+                420
+            }, if short {
+                0.5
+            } else {
+                2.0
+        })
     }
 
     button_tapped { slide() }
+
     card_finished { arrived = true }
 
     arrange {
-        way = (card.bounds.left - 20) / if short { 300.0 } else { 400.0 }
+        way = (card.bounds.left - 20) / if short {
+            300.0
+        } else {
+            400.0
+        }
         if short {
             top = rainbow(way)
             card.set_gradient(ui.Gradient { start: top end: rainbow(way + 0.15) })
@@ -179,7 +202,9 @@ record_slide(scene: T, recorder: ui.FrameInspector) -> Result {
     scene.root.slide()
     start = ui.monotonic
     while not scene.root.arrived {
-        if ui.monotonic - start > 10 { return Err("card did not arrive") }
+        if ui.monotonic - start > 10 {
+            return Err("card did not arrive")
+        }
         recorder.draw(scene)?
     }
     recorder.stop
@@ -188,7 +213,9 @@ record_slide(scene: T, recorder: ui.FrameInspector) -> Result {
 card_left(layout: ui.RecordedLayout) -> Result<F64> {
     tree: ui.InspectTree = from_json(layout.encoded)?
     for node in tree.nodes {
-        if node.path == "card" { return Ok(node.frame.left) }
+        if node.path == "card" {
+            return Ok(node.frame.left)
+        }
     }
     Err("card is missing from layout")
 }
@@ -200,7 +227,9 @@ verify_layouts(recorder: ui.FrameInspector) -> Result {
     last = layouts[layouts.count - 1].index
     moving: I64 = 0
     for frame in recorder.frames {
-        if frame.index >= moved and frame.index <= last { moving++ }
+        if frame.index >= moved and frame.index <= last {
+            moving++
+        }
     }
     expect((layouts.count - 1) * 10 >= moving * 9)
     for i = 0..layouts.count {

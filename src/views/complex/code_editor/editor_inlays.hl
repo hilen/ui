@@ -10,17 +10,23 @@ CodeInlay {
 
 CodeEditor {
     set_inlays(index: I64, items: [CodeInlay]) {
-        if index < 0 or index >= line_count { return }
+        if index < 0 or index >= line_count {
+            return
+        }
         kept: [CodeInlay] = []
         for item in inlays {
-            if item.line != index { kept.append(item.clone()) }
+            if item.line != index {
+                kept.append(item.clone())
+            }
         }
         code = line(index)
         for item in items {
-            if item.value.is_empty { continue }
+            if item.value.is_empty {
+                continue
+            }
             kept.append(CodeInlay {
-                line: index byte: text_boundary(code, item.byte)
-                value: item.value.clone() leads: item.leads
+                    line: index byte: text_boundary(code, item.byte)
+                    value: item.value.clone() leads: item.leads
             })
         }
         inlays = kept.sorted_by(a.line < b.line or (a.line == b.line and (a.byte < b.byte or (a.byte == b.byte and a.leads and not b.leads))))
@@ -52,7 +58,9 @@ CodeEditor {
                 } else if delta != 0 {
                     continue
                 } else if entry.byte > prefix or (entry.byte == prefix and not entry.leads and old_end == prefix) {
-                    if entry.byte < old_end { continue }
+                    if entry.byte < old_end {
+                        continue
+                    }
                     entry.byte += new_end - old_end
                 }
             }
@@ -66,13 +74,19 @@ CodeEditor {
         out = ""
         done: I64 = 0
         for item in inlays {
-            if item.line != index { continue }
+            if item.line != index {
+                continue
+            }
             at = text_boundary(code, item.byte)
-            if at > done { out += code.part(done, at - 1) }
+            if at > done {
+                out += code.part(done, at - 1)
+            }
             out += item.value
             done = at
         }
-        if done < code.size { out += code.part(done, code.size - 1) }
+        if done < code.size {
+            out += code.part(done, code.size - 1)
+        }
         out
     }
 
@@ -89,10 +103,16 @@ CodeEditor {
     original_byte(index: I64, shown: I64, hit: Bool) -> I64 {
         added: I64 = 0
         for item in inlays {
-            if item.line != index { continue }
-            if shown <= item.byte + added { break }
+            if item.line != index {
+                continue
+            }
+            if shown <= item.byte + added {
+                break
+            }
             if shown < item.byte + added + item.value.size {
-                if hit { return -1 }
+                if hit {
+                    return -1
+                }
                 return item.byte
             }
             added += item.value.size
@@ -101,17 +121,25 @@ CodeEditor {
     }
 
     shown_colors(index: I64, spans: [TextColor], ground: Bool) -> [TextColor] {
-        if inlays.is_empty { return spans }
+        if inlays.is_empty {
+            return spans
+        }
         out: [TextColor] = []
         for span in spans {
             first_byte = shown_byte(index, span.start, 1)
             last_byte = shown_byte(index, span.end, -1)
             out.append(TextColor { start: first_byte end: max(first_byte, last_byte) light: span.light dark: span.dark })
         }
-        tint = if ground { palette[12] } else { palette[11] }
+        tint = if ground {
+            palette[12]
+        } else {
+            palette[11]
+        }
         added: I64 = 0
         for item in inlays {
-            if item.line != index { continue }
+            if item.line != index {
+                continue
+            }
             from = item.byte + added
             added += item.value.size
             out.append(TextColor { start: from end: item.byte + added light: tint.light.bytes dark: tint.dark.bytes })

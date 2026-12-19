@@ -131,7 +131,6 @@ test keymap_alt {
     expect(scene.root.declined == 1)
     expect(scene.root.heard == "d")
     scene.capture?
-
 }
 
 CommandHeld: ui.View {
@@ -169,7 +168,6 @@ test command_held {
     scene.inject_modifiers(ui.Modifiers {})
     scene.inject_touches(embed_text("touches/command_held-04.txt"))?
     expect(scene.root.plain == 2 and scene.root.command == 2)
-
 }
 
 KeyReachesLayer: ui.View {
@@ -220,5 +218,4 @@ test key_reaches_layer {
     check_layer(scene, false)?
     scene.pointer.pop_layer?
     check_layer(scene, true)?
-
 }

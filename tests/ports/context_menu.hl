@@ -254,7 +254,11 @@ AnchoredMenus {
             menu.style = ui.MenuStyle { arrow: 8 }
             menu.attached(items.clone(), edge.bounds, ui.MenuAlign.Center, false)
         } else {
-            alignment = if above { ui.MenuAlign.Left } else { ui.MenuAlign.Right }
+            alignment = if above {
+                ui.MenuAlign.Left
+            } else {
+                ui.MenuAlign.Right
+            }
             menu.attached(items.clone(), edge.bounds, alignment, above)
         }
     }

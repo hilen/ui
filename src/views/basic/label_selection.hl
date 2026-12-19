@@ -12,8 +12,17 @@ LabelRange {
 }
 
 LabelRange {
-    first = if anchor < caret { anchor } else { caret }
-    last_byte = if anchor > caret { anchor } else { caret }
+    first = if anchor < caret {
+        anchor
+    } else {
+        caret
+    }
+
+    last_byte = if anchor > caret {
+        anchor
+    } else {
+        caret
+    }
 }
 
 Label {
@@ -96,7 +105,11 @@ Label {
             text_range.caret = byte_at(point)
         } else if action == PointerAction.Began {
             byte = byte_at(point)
-            time = if stepped_time { frame_seconds } else { monotonic }
+            time = if stepped_time {
+                frame_seconds
+            } else {
+                monotonic
+            }
             if time - text_range.last > 0.25 or point.distance_squared(text_range.point) > 36 {
                 text_range.clicks = 0
             }

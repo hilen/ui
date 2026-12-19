@@ -18,7 +18,11 @@ SliderExample {
 
     control_changed(number: F64) {
         cents = I64(abs(number) * 100 + 0.5)
-        sign = if number < 0 { "-" } else { "" }
+        sign = if number < 0 {
+            "-"
+        } else {
+            ""
+        }
         label.set_text("{sign}{cents / 100}.{cents / 10 % 10}{cents % 10}")
     }
 

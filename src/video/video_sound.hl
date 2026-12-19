@@ -17,6 +17,7 @@ SoundOutput {
 
 SoundOutput {
     drop { hl_playback_drop(handle) }
+
     position = start + hl_playback_time(handle)
 }
 
@@ -34,14 +35,18 @@ video_sound(pieces: [VideoPiece], position: F64, volume: F64) -> Result<SoundOut
         }
         cursor += part.end - part.start
     }
-    if not hl_playback_start(sound.handle) { return Err("cannot start sound") }
+    if not hl_playback_start(sound.handle) {
+        return Err("cannot start sound")
+    }
     Ok(sound)
 }
 
 VideoView {
     start_audio {
         output = None
-        if not sound_enabled or speed != 1 or stepped_time { return }
+        if not sound_enabled or speed != 1 or stepped_time {
+            return
+        }
         video_sound(pieces, position, volume) {
             Ok(sound) { output = Some(sound) }
             Err(reason) { error = reason }

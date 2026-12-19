@@ -29,7 +29,6 @@ test placer_clear_test {
     scene.capture?
     expect(scene.root.target.bounds.left == 20)
     expect(scene.root.target.bounds.top == 20)
-
 }
 
 SizedHolder: ui.View {
@@ -75,5 +74,4 @@ test size_changed_subviews {
     expect(scene.root.holder.seen[1] == 380)
     scene.root.status.set_text("blue width in size_changed: {scene.root.holder.seen[1]}")
     scene.capture?
-
 }

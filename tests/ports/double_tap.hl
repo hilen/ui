@@ -51,8 +51,11 @@ DoubleTap {
     }
 
     pad_tapped { taps++ show() }
+
     pad_single { singles++ show() }
+
     pad_double { doubles++ show() }
+
     plain_tapped { plain_taps++ show() }
 }
 

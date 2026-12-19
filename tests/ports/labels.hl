@@ -22,7 +22,6 @@ test label_line_height {
     expect(custom > 119.99 and custom < 120.01)
     expect(custom > natural)
     scene.check_pixels(embed_text("probes/label_line_height-01.txt"))?
-
 }
 
 test label_vertical_alignment {
@@ -36,7 +35,6 @@ test label_vertical_alignment {
     scene.check_pixels(embed_text("probes/label_vertical_alignment-02.txt"))?
     scene.root.label.style.top = false
     scene.check_pixels(embed_text("probes/label_vertical_alignment-03.txt"))?
-
 }
 
 test label_measure {
@@ -69,7 +67,6 @@ test label_measure {
     scene.root.label.set_text("")
     empty = scene.root.label.content_size
     expect(empty.width == 0 and empty.height == 0)
-
 }
 
 LetterSpacing: ui.View {
@@ -107,7 +104,6 @@ test letter_spacing {
     scene.root.spaced.style.spacing = 0
     restored = scene.checkpoint(-1, -1)?
     expect(ui.regions_match(original, b, restored, b, 0))
-
 }
 
 LabelFitText: ui.View {
@@ -161,5 +157,4 @@ test label_fit_text {
     expect(scene.root.centered.bounds.width > centered.width)
     middle = scene.root.centered.bounds.center_x
     expect(middle > 299 and middle < 301)
-
 }

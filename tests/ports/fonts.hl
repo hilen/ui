@@ -23,7 +23,6 @@ test label_font {
     scene.check_pixels(embed_text("probes/label_font-04.txt"))?
     restored = scene.render?
     expect(ui.regions_match(restored, first, original, first, 0))
-
 }
 
 LabelFittedEllipsize: ui.View {
@@ -114,5 +113,4 @@ test label_fitted_ellipsize {
     }
     scene.check_pixels(embed_text("probes/label_fitted_ellipsize-01.txt"))?
     scene.capture?
-
 }

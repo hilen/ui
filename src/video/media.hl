@@ -46,7 +46,9 @@ MediaSession {
     }
 
     set_playback(playing: Bool, position: F64) {
-        if active { hl_media_playback(playing, position) }
+        if active {
+            hl_media_playback(playing, position)
+        }
     }
 
     deliver(command: MediaCommand) {
@@ -65,20 +67,36 @@ MediaSession {
     poll {
         while active {
             kind = hl_media_next
-            if kind == 0 { break }
+            if kind == 0 {
+                break
+            }
             position = hl_media_take
             command: MediaCommand = Play
-            if kind == 2 { command = Pause }
-            if kind == 3 { command = Toggle }
-            if kind == 4 { command = Stop }
-            if kind == 5 { command = Next }
-            if kind == 6 { command = Previous }
-            if kind == 7 { command = SeekTo(position) }
+            if kind == 2 {
+                command = Pause
+            }
+            if kind == 3 {
+                command = Toggle
+            }
+            if kind == 4 {
+                command = Stop
+            }
+            if kind == 5 {
+                command = Next
+            }
+            if kind == 6 {
+                command = Previous
+            }
+            if kind == 7 {
+                command = SeekTo(position)
+            }
             for callback in on_command { callback(command.clone()) }
         }
     }
 
     drop {
-        if active { hl_media_clear() }
+        if active {
+            hl_media_clear()
+        }
     }
 }

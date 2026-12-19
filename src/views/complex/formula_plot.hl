@@ -24,23 +24,47 @@ CurveExpression {
                 Negative { values[top] = -values[top] }
                 Function(name) {
                     v = values[top]
-                    if name == "sin" { values[top] = sin(v) }
-                    if name == "cos" { values[top] = cos(v) }
-                    if name == "tan" { values[top] = tan(v) }
-                    if name == "ln" { values[top] = log(v) }
-                    if name == "exp" { values[top] = exp(v) }
-                    if name == "sqrt" { values[top] = sqrt(v) }
-                    if name == "abs" { values[top] = abs(v) }
+                    if name == "sin" {
+                        values[top] = sin(v)
+                    }
+                    if name == "cos" {
+                        values[top] = cos(v)
+                    }
+                    if name == "tan" {
+                        values[top] = tan(v)
+                    }
+                    if name == "ln" {
+                        values[top] = log(v)
+                    }
+                    if name == "exp" {
+                        values[top] = exp(v)
+                    }
+                    if name == "sqrt" {
+                        values[top] = sqrt(v)
+                    }
+                    if name == "abs" {
+                        values[top] = abs(v)
+                    }
                 }
                 Binary(symbol) {
                     l = values[top - 1]
                     r = values[top]
                     values.remove(top)
-                    if symbol == '+' { values[top - 1] = l + r }
-                    if symbol == '-' { values[top - 1] = l - r }
-                    if symbol == '*' { values[top - 1] = l * r }
-                    if symbol == '/' { values[top - 1] = l / r }
-                    if symbol == '^' { values[top - 1] = l ^ r }
+                    if symbol == '+' {
+                        values[top - 1] = l + r
+                    }
+                    if symbol == '-' {
+                        values[top - 1] = l - r
+                    }
+                    if symbol == '*' {
+                        values[top - 1] = l * r
+                    }
+                    if symbol == '/' {
+                        values[top - 1] = l / r
+                    }
+                    if symbol == '^' {
+                        values[top - 1] = l^r
+                    }
                 }
             }
         }
@@ -55,17 +79,27 @@ CurveReader {
 }
 
 CurveReader {
-    current -> U8 = if at < body.size { body.byte(at) } else { 0 }
+    current -> U8 = if at < body.size {
+        body.byte(at)
+    } else {
+        0
+    }
+
     digit = current >= '0' and current <= '9'
+
     letter_here = current >= 'a' and current <= 'z'
 
     read(minimum: I64, depth: I64) -> Result {
-        if depth > 128 { return Err("formula nested too deeply") }
+        if depth > 128 {
+            return Err("formula nested too deeply")
+        }
         if current == '-' or current == '+' {
             negative = current == '-'
             at++
             read(3, depth + 1)?
-            if negative { expression.code.append(Negative) }
+            if negative {
+                expression.code.append(Negative)
+            }
         } else if current == 'x' {
             expression.code.append(X)
             at++
@@ -79,11 +113,19 @@ CurveReader {
         } else {
             start = at
             while letter_here { at++ }
-            name = if at > start { body.part(start, at - 1).clone() } else { "" }
-            if current != '(' { return Err("expected a value in {body}") }
+            name = if at > start {
+                body.part(start, at - 1).clone()
+            } else {
+                ""
+            }
+            if current != '(' {
+                return Err("expected a value in {body}")
+            }
             at++
             read(0, depth + 1)?
-            if current != ')' { return Err("expected closing bracket in {body}") }
+            if current != ')' {
+                return Err("expected closing bracket in {body}")
+            }
             at++
             if not name.is_empty {
                 if not ["sin" "cos" "tan" "exp" "ln" "sqrt" "abs"].contains(name) {
@@ -95,15 +137,33 @@ CurveReader {
         while at < body.size and current != ')' {
             symbol = current
             implicit = letter_here or symbol == '('
-            if implicit { symbol = '*' }
+            if implicit {
+                symbol = '*'
+            }
             priority: I64 = 0
-            if symbol == '+' or symbol == '-' { priority = 1 }
-            if symbol == '*' or symbol == '/' { priority = 2 }
-            if symbol == '^' { priority = 3 }
-            if priority == 0 { return Err("invalid operator in {body}") }
-            if priority < minimum { break }
-            if not implicit { at++ }
-            read(if priority == 3 { priority } else { priority + 1 }, depth + 1)?
+            if symbol == '+' or symbol == '-' {
+                priority = 1
+            }
+            if symbol == '*' or symbol == '/' {
+                priority = 2
+            }
+            if symbol == '^' {
+                priority = 3
+            }
+            if priority == 0 {
+                return Err("invalid operator in {body}")
+            }
+            if priority < minimum {
+                break
+            }
+            if not implicit {
+                at++
+            }
+            read(if priority == 3 {
+                    priority
+                } else {
+                    priority + 1
+                }, depth + 1)?
             expression.code.append(Binary(symbol))
         }
         Ok
@@ -121,11 +181,15 @@ curve_graphs(block: Text) -> Result<[CurveGraph]> {
     graph = CurveGraph {}
     for raw in block.lines {
         line = raw.trim
-        if line.is_empty { continue }
+        if line.is_empty {
+            continue
+        }
         parts = line.split("=")
         if parts.count == 2 and parts[0].trim == "x" {
             limits = parts[1].split("..")
-            if limits.count != 2 { return Err("invalid range {line}") }
+            if limits.count != 2 {
+                return Err("invalid range {line}")
+            }
             graph.low = limits[0].trim.number {
                 Some(n) n
                 None { return Err("invalid lower limit in {line}") }
@@ -134,7 +198,9 @@ curve_graphs(block: Text) -> Result<[CurveGraph]> {
                 Some(n) n
                 None { return Err("invalid upper limit in {line}") }
             }
-            if graph.low >= graph.high { return Err("invalid range {line}") }
+            if graph.low >= graph.high {
+                return Err("invalid range {line}")
+            }
             continue
         }
         if parts.count > 2 or (parts.count == 2 and parts[0].trim != "y" and parts[0].trim != "f(x)") {
@@ -142,11 +208,15 @@ curve_graphs(block: Text) -> Result<[CurveGraph]> {
         }
         reader = CurveReader { body: parts[parts.count - 1].replace(" ", "") }
         reader.read(0, 0)?
-        if reader.at != reader.body.size { return Err("unexpected text in {line}") }
+        if reader.at != reader.body.size {
+            return Err("unexpected text in {line}")
+        }
         graph.texts.append(line)
         graph.expressions.append(reader.expression)
     }
-    if graph.texts.is_empty { return Ok([]) }
+    if graph.texts.is_empty {
+        return Ok([])
+    }
     Ok([graph])
 }
 

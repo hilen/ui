@@ -102,7 +102,11 @@ test code_editor_find_next {
     scene = ui.new_test<EditorPage>("code_editor_find_next", 600, 600, 1)?
     lines: [Text] = []
     for i = 0..120 {
-        lines.append(if i % 30 == 7 { "let target_{i} = {i};" } else { "line {i}" })
+        lines.append(if i % 30 == 7 {
+                "let target_{i} = {i};"
+            } else {
+                "line {i}"
+        })
     }
     scene.root.prepare(lines.join("\n"), 50, 380)
     scene.next_frame?

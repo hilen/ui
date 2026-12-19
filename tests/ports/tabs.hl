@@ -68,6 +68,7 @@ TabsExample {
 }
 
 open_tab(title: Text) -> ui.RowTab = ui.RowTab { title: title }
+
 closed_tab(title: Text) -> ui.RowTab = ui.RowTab { title: title closed: true }
 
 tab_press(scene: T, x: F64, middle: Bool, expected: Text) -> Result {

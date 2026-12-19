@@ -104,12 +104,17 @@ AccountButtons: ui.View {
 
 AccountButtons {
     sign_in_tapped { sign_in.start() }
+
     link_tapped { link.start() }
 
     update {
         errors.try_receive {
             Some(message) {
-                button = if failures.is_empty { "sign in" } else { "link" }
+                button = if failures.is_empty {
+                    "sign in"
+                } else {
+                    "link"
+                }
                 status.set_text("the {button} button failed, as it must with no server")
                 failures.append(message)
             }
@@ -135,13 +140,17 @@ test google_account_buttons_look {
     scene.check_pixels(embed_text("probes/button-idle.txt"))?
     scene.inject_touches("300 220 b\n300 220 e")?
     for i = 0..120 {
-        if scene.root.failures.count == 1 { break }
+        if scene.root.failures.count == 1 {
+            break
+        }
         scene.next_frame?
     }
     expect(scene.root.failures.count == 1)
     scene.inject_touches("300 340 b\n300 340 e")?
     for i = 0..120 {
-        if scene.root.failures.count == 2 { break }
+        if scene.root.failures.count == 2 {
+            break
+        }
         scene.next_frame?
     }
     expect(scene.root.failures.count == 2)

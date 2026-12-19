@@ -15,7 +15,11 @@ VSplitView {
     setup { handle.lay_flat() }
 
     arrange {
-        h = if bottom.hidden { 0.0 } else { min(bottom_height, max(0.0, bounds.height - top_min)) }
+        h = if bottom.hidden {
+            0.0
+        } else {
+            min(bottom_height, max(0.0, bounds.height - top_min))
+        }
         top.bounds = rect(0, 0, bounds.width, bounds.height - h)
         bottom.bounds = rect(0, bounds.height - h, bounds.width, h)
         handle.hidden = bottom.hidden

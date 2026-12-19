@@ -76,5 +76,4 @@ test button_title_size {
     scene.root.check_row?
     expect(scene.root.short.bounds.width > before)
     scene.check_pixels(embed_text("probes/button_title_size-02.txt"))?
-
 }

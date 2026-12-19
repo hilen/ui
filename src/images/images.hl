@@ -20,9 +20,13 @@ Image {
 
 Image {
     cached(w: I32, h: I32) -> Bool = hl_image_cached(handle, w, h)
+
     width = hl_image_dimension(handle, false)
+
     height = hl_image_dimension(handle, true)
+
     clone { hl_image_retain(handle) }
+
     drop { hl_image_drop(handle) }
 }
 

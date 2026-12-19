@@ -29,18 +29,24 @@ start_transfer(url: Text, headers: [Text]) -> Result<VideoTransfer> {
     file = temp_path(false)?
     args = ["-q" "--silent" "--fail" "--max-time" "30" "--proto" "=http,https" "--globoff" "--no-buffer" "--header" "@-" "--output" file.clone() "--" url.clone()]
     child = start_process("/usr/bin/curl", args)?
-    if not fields.is_empty { child.write(fields.bytes).join? }
+    if not fields.is_empty {
+        child.write(fields.bytes).join?
+    }
     child.close_input()
     Ok(VideoTransfer { url: url headers: headers path: file process: child })
 }
 
 VideoTransfer {
     poll(track: I32) -> Result<VideoClip?> {
-        if complete { return Ok(None) }
+        if complete {
+            return Ok(None)
+        }
         status = process.poll?
         status {
             Some(code) {
-                if code != 0 { return Err("video download exited with {code}") }
+                if code != 0 {
+                    return Err("video download exited with {code}")
+                }
             }
             None {}
         }
@@ -50,7 +56,9 @@ VideoTransfer {
             size = length
         }
         if not decoding.is_empty {
-            if not decoding[0].finished { return Ok(None) }
+            if not decoding[0].finished {
+                return Ok(None)
+            }
             decoded_clip = decoding[0].join
             decoding = []
             decoded_clip {
@@ -60,7 +68,9 @@ VideoTransfer {
                     return Ok(Some(clip))
                 }
                 Err(message) {
-                    if last { return Err(message) }
+                    if last {
+                        return Err(message)
+                    }
                 }
             }
         }
@@ -78,7 +88,9 @@ VideoTransfer {
             process.terminate?
             code = process.wait.join?
         }
-        if file_exists(path) { remove_file(path)? }
+        if file_exists(path) {
+            remove_file(path)?
+        }
         Ok
     }
 }
@@ -100,20 +112,28 @@ VideoView {
     }
 
     pump_stream -> Result {
-        if transfers.is_empty or transfers[0].complete { return Ok }
+        if transfers.is_empty or transfers[0].complete {
+            return Ok
+        }
         next = transfers[0].poll(tracks.selected)?
         next {
             Some(clip) {
                 duration = clip.duration
-                if pieces.is_empty and clip.audio_frames > 0 { tracks.read(clip.path)? }
+                if pieces.is_empty and clip.audio_frames > 0 {
+                    tracks.read(clip.path)?
+                }
                 pieces = [VideoPiece { clip: clip start: 0 end: duration }]
                 displayed_piece = -1
-                if state == VideoState.Loading { transition(VideoState.Paused) }
+                if state == VideoState.Loading {
+                    transition(VideoState.Paused)
+                }
                 if state == VideoState.Buffering and position < transfers[0].available {
                     previous_time = frame_seconds
                     transition(VideoState.Playing)
                 }
-                if state == VideoState.Playing { start_audio() }
+                if state == VideoState.Playing {
+                    start_audio()
+                }
             }
             None {}
         }

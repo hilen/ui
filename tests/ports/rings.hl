@@ -53,8 +53,12 @@ RingChartPage {
 }
 
 ring_name(value: Text) -> Text {
-    if value.is_empty { return "nothing" }
-    if value == "center" { return "center" }
+    if value.is_empty {
+        return "nothing"
+    }
+    if value == "center" {
+        return "center"
+    }
     "piece [{value}]"
 }
 

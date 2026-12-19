@@ -20,11 +20,11 @@ GutterPage {
         highlight = two
         icon = ui.image(embed_bytes("play.svg"))?
         editor.icons.append(ui.EditorIcon {
-            line: 3 image: icon.clone() tint: ui.theme_pair("#208a3c", "#57965c")? title: "Run plate"
+                line: 3 image: icon.clone() tint: ui.theme_pair("#208a3c", "#57965c")? title: "Run plate"
         })
         if two {
             editor.icons.append(ui.EditorIcon {
-                line: 11 image: icon tint: ui.theme_pair("#0969da", "#58a6ff")? title: "Run the call"
+                    line: 11 image: icon tint: ui.theme_pair("#0969da", "#58a6ff")? title: "Run the call"
             })
         }
         queue = events.clone()
@@ -56,7 +56,9 @@ GutterPage {
         events.try_receive {
             Some(line) {
                 pressed.append(line)
-                if highlight { editor.set_highlight(line, line + 1) }
+                if highlight {
+                    editor.set_highlight(line, line + 1)
+                }
             }
             None {}
         }
@@ -70,12 +72,20 @@ gutter_ink(scene: T, point: ui.Point, green: Bool, visible: Bool) -> Result {
     for y = 0..16 {
         for x = 0..16 {
             pixel = shot.pixel(I32(point.x - 8) + I32(x), I32(point.y - 8) + I32(y))?
-            if I64(pixel.green) > max(I64(pixel.red), I64(pixel.blue)) + 40 { g++ }
-            if I64(pixel.blue) > max(I64(pixel.red), I64(pixel.green)) + 40 { b++ }
+            if I64(pixel.green) > max(I64(pixel.red), I64(pixel.blue)) + 40 {
+                g++
+            }
+            if I64(pixel.blue) > max(I64(pixel.red), I64(pixel.green)) + 40 {
+                b++
+            }
         }
     }
     if visible {
-        if green { expect(g >= 20 and b == 0) } else { expect(b >= 20 and g == 0) }
+        if green {
+            expect(g >= 20 and b == 0)
+        } else {
+            expect(b >= 20 and g == 0)
+        }
     } else {
         expect(g == 0 and b == 0)
     }

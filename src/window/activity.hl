@@ -12,7 +12,9 @@ DisplayRequest {
 }
 
 keep_awake -> Result<Heap<DisplayRequest>> {
-    if not hl_screen_acquire { return Err("cannot prevent display sleep") }
+    if not hl_screen_acquire {
+        return Err("cannot prevent display sleep")
+    }
     Ok(Heap.new(DisplayRequest {}))
 }
 
@@ -40,6 +42,7 @@ AppActivity {
 
 AppActivity {
     active = focused and visible and resumed
+
     covered = privacy_cover and phone and not active
 
     apply(change: ActivityChange) {
@@ -56,7 +59,9 @@ update_activity(view: T, change: ActivityChange) {
     before = view.identity.window.activity.active
     view.identity.window.activity.apply(change)
     active = view.identity.window.activity.active
-    if before == active { return }
+    if before == active {
+        return
+    }
     hl_screen_active(active)
     T.type {
         Struct(info) {

@@ -17,7 +17,9 @@ HiddenTouch {
     }
 
     a_tapped { a_up++ }
+
     a_moved { a_moves++ }
+
     b_tapped { b_up++ }
 }
 
@@ -34,7 +36,6 @@ test hidden_touch {
     expect(scene.root.a_moves == 0)
     scene.inject_touches(embed_text("touches/hidden_touch-05.txt"))?
     expect(scene.root.a_up == 0 and scene.root.b_up == 2)
-
 }
 
 TouchParent: ui.View {
@@ -68,7 +69,6 @@ test hidden_parent_touch {
     scene.root.parent.hidden = false
     scene.inject_touches(embed_text("touches/hidden_parent_touch-01.txt"))?
     expect(scene.root.parent.taps == 2)
-
 }
 
 OverlayTouchLayer: ui.View {
@@ -89,6 +89,7 @@ OverlayTouchLayer {
     }
 
     under_tapped { under_taps++ }
+
     late_tapped { late_taps++ }
 }
 
@@ -112,7 +113,6 @@ test overlay_touch_layer {
     expect(scene.root.under_taps == 1 and scene.root.overlay.taps == 2 and scene.root.late_taps == 1)
     scene.pointer.pop_layer?
     scene.root.overlay.hidden = true
-
 }
 
 HeldDrag: ui.View {
@@ -158,7 +158,6 @@ test held_drag {
     scene.inject_touches(embed_text("touches/held_drag-02.txt"))?
     expect(scene.root.moves == 2 and scene.root.ends == 1)
     scene.capture?
-
 }
 
 SecondaryClick: ui.View {
@@ -178,6 +177,7 @@ SecondaryClick {
     }
 
     target_tapped { taps++ }
+
     target_secondary { secondary.append(interaction.pointer_position) }
 }
 
@@ -206,7 +206,6 @@ test secondary_click {
     scene.next_frame?
     scene.inject_touches(embed_text("touches/secondary_click-03.txt"))?
     expect(scene.root.secondary.count == 2 and scene.root.taps == 2)
-
 }
 
 SideMouseButtons: ui.View {
@@ -263,5 +262,4 @@ test side_mouse_buttons {
     scene.inject_touches(embed_text("touches/side_mouse_buttons-01.txt"))?
     expect(scene.root.taps == 1 and scene.root.heard.count == 4)
     scene.capture?
-
 }

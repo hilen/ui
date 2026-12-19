@@ -16,8 +16,8 @@ SortHeader {
         place.height = 32
         appearance.border_width = 1
         set_theme_border(ThemeColor {
-            light: color(0.898, 0.898, 0.918)
-            dark: color(0.227, 0.227, 0.235)
+                light: color(0.898, 0.898, 0.918)
+                dark: color(0.227, 0.227, 0.235)
         })
     }
 
@@ -36,7 +36,11 @@ SortHeader {
             if buttons[i].bounds.contains(point.x, point.y) {
                 descending = i == picked and not descending
                 picked = i
-                order = if descending { "Down" } else { "Up" }
+                order = if descending {
+                    "Down"
+                } else {
+                    "Up"
+                }
                 changes.send("{i} {order}")
                 return true
             }
@@ -54,7 +58,13 @@ SortHeader {
             width = bounds.width * weights[i] / total
             buttons[i].bounds = rect(x, 0, width, 32)
             buttons[i].on = i == picked
-            suffix = if i != picked { "" } else if descending { " ▼" } else { " ▲" }
+            suffix = if i != picked {
+                ""
+            } else if descending {
+                " ▼"
+            } else {
+                " ▲"
+            }
             buttons[i].label.set_text(titles[i] + suffix)
             x += width
         }

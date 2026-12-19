@@ -16,15 +16,15 @@ DateStyle {
 
 default_date_style -> Result<DateStyle> {
     Ok(DateStyle {
-        fill: theme_pair("#ffffff", "#1c1c1e")?
-        edge: theme_pair("#d1d1d6", "#48484e")?
-        invalid: theme_pair("#ff3b30", "#ff453a")?
-        ink: theme_pair("#1c1c1e", "#f2f2f4")?
-        faint: theme_pair("#8e8e93", "#8e8e93")?
-        button: theme_pair("#1c1c1e", "#f2f2f4")?
-        hover: theme_pair("#ececf0", "#323236")?
-        picked: theme_pair("#e1ecff", "#1f3352")?
-        picked_ink: theme_pair("#0a6cff", "#5aa5ff")?
+            fill: theme_pair("#ffffff", "#1c1c1e")?
+            edge: theme_pair("#d1d1d6", "#48484e")?
+            invalid: theme_pair("#ff3b30", "#ff453a")?
+            ink: theme_pair("#1c1c1e", "#f2f2f4")?
+            faint: theme_pair("#8e8e93", "#8e8e93")?
+            button: theme_pair("#1c1c1e", "#f2f2f4")?
+            hover: theme_pair("#ececf0", "#323236")?
+            picked: theme_pair("#e1ecff", "#1f3352")?
+            picked_ink: theme_pair("#0a6cff", "#5aa5ff")?
     })
 }
 
@@ -114,13 +114,21 @@ CalendarPanel {
     previous_tapped {
         year = shown.year
         m = shown.month
-        shown = if m == 1 { time(year - 1, 12, 1, 12, 0, 0) } else { time(year, m - 1, 1, 12, 0, 0) }
+        shown = if m == 1 {
+            time(year - 1, 12, 1, 12, 0, 0)
+        } else {
+            time(year, m - 1, 1, 12, 0, 0)
+        }
     }
 
     next_tapped {
         year = shown.year
         m = shown.month
-        shown = if m == 12 { time(year + 1, 1, 1, 12, 0, 0) } else { time(year, m + 1, 1, 12, 0, 0) }
+        shown = if m == 12 {
+            time(year + 1, 1, 1, 12, 0, 0)
+        } else {
+            time(year, m + 1, 1, 12, 0, 0)
+        }
     }
 
     arrange {
@@ -223,6 +231,7 @@ DateField {
     }
 
     set_open(open: Bool) { calendar.hidden = not open }
+
     button_tapped { set_open(calendar.hidden) }
 
     update {
@@ -265,7 +274,11 @@ DateField {
         field.bounds = rect(0, 0, bounds.width - w - 4, 36)
         below = parent_height - bounds.bottom - 4
         above = bounds.top - 4
-        y = if below >= 280 or below >= above { bounds.height + 4 } else { -284.0 }
+        y = if below >= 280 or below >= above {
+            bounds.height + 4
+        } else {
+            -284.0
+        }
         calendar.bounds = rect(0, y, max(bounds.width, 300.0), 280)
     }
 }

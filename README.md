@@ -34,7 +34,8 @@ To build from source, keep [window](https://github.com/hilen/window) beside this
 The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
 Run commands from the root of this repo so the script wrapping test can read its fonts.
 
-- `make check` runs the library tests, preview controls, screenshot tests and ports.
+- `make fmt` runs `hl fmt` to format the project's `.hl` files in place.
+- `make check` runs `make fmt` before the library tests, preview controls, screenshot tests and ports.
 - `hl test tests/ports --list` lists the ported tests without running them.
 - `UI_PORT_NETWORK=1 hl test tests/ports --test-name rest_request` sends the
   network request during a headless run.

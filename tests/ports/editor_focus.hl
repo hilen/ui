@@ -62,7 +62,9 @@ EditorFocusPage {
             closed++
             dialog.cancelled = false
         }
-        if not count.hidden { count.set_text("editing ended: {ended.load}") }
+        if not count.hidden {
+            count.set_text("editing ended: {ended.load}")
+        }
     }
 }
 

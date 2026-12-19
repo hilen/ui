@@ -17,8 +17,8 @@ LabelStrikethrough {
         font_line(wrapped, "This offer ended last week and the price below is no longer the right one.", 230, 120)
         wrapped.style.multiline = true
         wrapped.set_font_runs([
-            ui.FontRun { start: 5 end: 40 struck: true }
-            ui.FontRun { start: 40 end: 52 font: embed_bytes("DroidSansMono.ttf") struck: true }
+                ui.FontRun { start: 5 end: 40 struck: true }
+                ui.FontRun { start: 40 end: 52 font: embed_bytes("DroidSansMono.ttf") struck: true }
         ])
         font_line(both, "kept gone kept", 370, 50)
         both.set_font_runs([ui.FontRun { start: 5 end: 9 struck: true underline: true }])

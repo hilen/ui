@@ -64,8 +64,16 @@ ViewSelect {
     paint_selection {
         gray = ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255)
         green = ui.color(0, 1, 0)
-        first.set_color(if first.interaction.is_selected { green } else { gray })
-        second.set_color(if second.interaction.is_selected { green } else { gray })
+        first.set_color(if first.interaction.is_selected {
+                green
+            } else {
+                gray
+        })
+        second.set_color(if second.interaction.is_selected {
+                green
+            } else {
+                gray
+        })
         if first.interaction.is_selected {
             state.set_text("the first box is selected")
         } else if second.interaction.is_selected {

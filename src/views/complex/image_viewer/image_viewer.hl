@@ -46,7 +46,9 @@ ImageViewer {
     modal_closed = hidden
 
     show(images: [Image], at: I64) -> Result {
-        if at < 0 or at >= images.count { return Err("invalid image index") }
+        if at < 0 or at >= images.count {
+            return Err("invalid image index")
+        }
         viewer_button(previous, image(embed_bytes("../../../../icons/fb_chevron_left.svg"))?)
         viewer_button(next, image(embed_bytes("../../../../icons/fb_chevron_right.svg"))?)
         viewer_button(close, image(embed_bytes("../../../../icons/x.svg"))?)
@@ -57,7 +59,9 @@ ImageViewer {
     }
 
     open_page(at: I64) {
-        if at < 0 or at >= pages.count { return }
+        if at < 0 or at >= pages.count {
+            return
+        }
         index = at
         previous.hidden = index == 0
         next.hidden = index + 1 == pages.count
@@ -70,7 +74,9 @@ ImageViewer {
     }
 
     arrange {
-        if pages.is_empty { return }
+        if pages.is_empty {
+            return
+        }
         w = bounds.width
         h = bounds.height
         iw = F64(pages[index].width)
@@ -88,7 +94,9 @@ ImageViewer {
     }
 
     dismiss {
-        if hidden { return }
+        if hidden {
+            return
+        }
         hidden = true
         pages = []
         page.photo.appearance.picture = None
@@ -96,32 +104,45 @@ ImageViewer {
     }
 
     previous_tapped { open_page(index - 1) }
+
     next_tapped { open_page(index + 1) }
+
     close_tapped { dismiss() }
 
     page_pressed { down = interaction.pointer_position.clone() }
+
     on_photo -> Bool {
         point = page.content_point(interaction.pointer_position)
         page.photo.bounds.contains(point.x, point.y)
     }
 
     page_tapped {
-        if down.distance_squared(interaction.pointer_position) <= 100 and not on_photo { dismiss() }
+        if down.distance_squared(interaction.pointer_position) <= 100 and not on_photo {
+            dismiss()
+        }
     }
 
     page_double {
-        if hidden or not on_photo { return }
+        if hidden or not on_photo {
+            return
+        }
         if page.zoom > 1.01 {
             page.zoom = 1
             page.offset = Point {}
         } else {
             real = F64(pages[index].width) / page.photo.bounds.width
-            page.zoom_at(interaction.pointer_position, if real >= 1.5 { real } else { 2.5 })
+            page.zoom_at(interaction.pointer_position, if real >= 1.5 {
+                    real
+                } else {
+                    2.5
+            })
         }
     }
 }
 
 viewer_offset(offset: F64, zoom: F64, start: F64, length: F64, room: F64) -> F64 {
-    if length * zoom <= room { return (room - length * zoom) / 2 - start * zoom }
+    if length * zoom <= room {
+        return (room - length * zoom) / 2 - start * zoom
+    }
     max(room - (start + length) * zoom, min(-start * zoom, offset))
 }

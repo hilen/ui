@@ -26,7 +26,9 @@ PickerPage {
             Some(path) { status.set_text("picked: {path}") }
             None {}
         }
-        if picker.take_cancel { status.set_text("picked nothing") }
+        if picker.take_cancel {
+            status.set_text("picked nothing")
+        }
     }
 
     root_layer {

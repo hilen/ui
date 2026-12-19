@@ -18,7 +18,9 @@ QrCodeView {
     }
 
     set_text(value: Text) -> Result {
-        if text == value { return Ok }
+        if text == value {
+            return Ok
+        }
         hl_qr_image(value) {
             Some(data) {
                 set_image(Image { handle: data nearest: true })
@@ -59,7 +61,9 @@ PackedPicture {
         hl_picture_unpack(base64, qoi) {
             Some(data) {
                 picture = Image { handle: data }
-                if picture.width != width or picture.height != height { return Err("wrong frame dimensions") }
+                if picture.width != width or picture.height != height {
+                    return Err("wrong frame dimensions")
+                }
                 canvas = new_canvas(width, height, F64(width), F64(height))?
                 draw_image(canvas, picture, F64(width), F64(height), ImageMode.Fill, false, false)
                 Ok(canvas)
@@ -101,13 +105,17 @@ HeadlessWindows {
                 return Ok(Screenshot(canvas.pack(false)?))
             }
             Resize(w h) {
-                if target != 0 { return Err("only the main window can be resized") }
+                if target != 0 {
+                    return Err("only the main window can be resized")
+                }
                 windows[i].resize(w, h)?
             }
             Input(event) {
                 event {
                     Tap(path held secondary force) {
-                        if not path.starts_with(prefix) or path.size <= prefix.size { return Err("no view named {path}") }
+                        if not path.starts_with(prefix) or path.size <= prefix.size {
+                            return Err("no view named {path}")
+                        }
                         local = path.part(prefix.size, path.size - 1).clone()
                         inspect_input(windows[i].root, windows[i].pointer, Tap(local held secondary force))?
                     }

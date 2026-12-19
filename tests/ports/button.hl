@@ -57,5 +57,4 @@ test button_press {
     scene.root.taps = 0
     scene.inject_touches(embed_text("touches/button_press-13.txt"))?
     expect(scene.root.taps == 5)
-
 }

@@ -31,7 +31,9 @@ FrameInspector {
 
 FrameInspector {
     start(only_layouts: Bool, use_qoi: Bool) -> Result {
-        if running { return Err("a record already runs") }
+        if running {
+            return Err("a record already runs")
+        }
         frames = []
         layouts = []
         drawn = 0
@@ -44,17 +46,23 @@ FrameInspector {
     }
 
     stop -> Result {
-        if not running { return Err("No record runs") }
+        if not running {
+            return Err("No record runs")
+        }
         running = false
         drawn = render_frame - start_frame
         Ok
     }
 
     pictures(first: I64, count: I64) -> Result<[RecordedFrame]> {
-        if count <= 0 or first < 0 { return Err("invalid frame range") }
+        if count <= 0 or first < 0 {
+            return Err("invalid frame range")
+        }
         batch: [RecordedFrame] = []
         for frame in frames {
-            if frame.index >= first and batch.count < count { batch.append(frame.clone()) }
+            if frame.index >= first and batch.count < count {
+                batch.append(frame.clone())
+            }
         }
         Ok(batch)
     }
@@ -73,11 +81,17 @@ FrameInspector {
     }
 
     draw(scene: T) -> Result {
-        if not running { return Err("No record runs") }
-        if scene.host.paused { return Err("paused") }
+        if not running {
+            return Err("No record runs")
+        }
+        if scene.host.paused {
+            return Err("paused")
+        }
         due = started + F64(render_frame - start_frame) / 60
         delay = due - monotonic
-        if delay > 0 { sleep(delay).join }
+        if delay > 0 {
+            sleep(delay).join
+        }
         advance_frame(scene.root)
         canvas = scene.render?
         tree = inspect_tree(scene.root)
@@ -85,7 +99,9 @@ FrameInspector {
     }
 
     record(scene: T, count: I64, event: InspectInput?, wait_ms: I64) -> Result {
-        if count <= 0 { return Err("invalid frame count") }
+        if count <= 0 {
+            return Err("invalid frame count")
+        }
         event {
             Some(input) {
                 inspect_input(scene.root, scene.pointer, input)?
@@ -109,8 +125,12 @@ FrameInspector {
     }
 
     step(scene: T, count: I64) -> Result<I64> {
-        if count <= 0 { return Err("step needs a positive frame count") }
-        if not scene.host.paused { return Err("step needs a paused app") }
+        if count <= 0 {
+            return Err("step needs a positive frame count")
+        }
+        if not scene.host.paused {
+            return Err("step needs a paused app")
+        }
         scene.host.paused = false
         result = scene.step_frames(count)
         scene.host.paused = true
@@ -127,6 +147,8 @@ FrameInspector {
         damage_on = on
         before = surface.whole
         surface.draw(view, not on)
-        if not on and surface.whole > before { last_whole = "the inspector turned partial frames off" }
+        if not on and surface.whole > before {
+            last_whole = "the inspector turned partial frames off"
+        }
     }
 }

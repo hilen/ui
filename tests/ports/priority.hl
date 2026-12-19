@@ -39,7 +39,11 @@ TouchHighPriority {
             name = "row {i + 1}"
             row.set_text(name.clone())
             row.size = 20
-            shade = if i % 2 == 0 { 231.0 / 255 } else { 188.0 / 255 }
+            shade = if i % 2 == 0 {
+                231.0 / 255
+            } else {
+                188.0 / 255
+            }
             row.set_color(ui.color(shade, shade, shade))
             row.place.frame(0, F64(i) * 60, 520, 60)
             channel = names.clone()

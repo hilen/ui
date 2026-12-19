@@ -87,7 +87,7 @@ test bug_report_styled {
         disabled: Some(report_color("#3a2a20")?)
         disabled_text: Some(report_color("#7a6454")?)
         check: Some(ui.CheckColors {
-            fill: report_color("#241b15")? edge: report_color("#4a3426")? mark: report_color("#ff8a3d")?
+                fill: report_color("#241b15")? edge: report_color("#4a3426")? mark: report_color("#ff8a3d")?
         })
     }
     scene.root.dialog.open(style, "player@example.com", 120, [], [])?

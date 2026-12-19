@@ -297,14 +297,18 @@ LoopAnimation {
 
     advance_loop(delta: F64) -> F64? {
         elapsed += delta
-        if changes.is_empty { return Some(phase) }
+        if changes.is_empty {
+            return Some(phase)
+        }
         pose = 0.0
         for change in changes {
             if change >= 0 and change < 1 and change <= phase + 1e-5 {
                 pose = max(pose, change)
             }
         }
-        if previous == pose { return None }
+        if previous == pose {
+            return None
+        }
         previous = pose
         Some(pose)
     }
@@ -389,7 +393,9 @@ View {
 HeadlessWindows {
     continuous_render -> Bool {
         for i = 0..windows.count {
-            if continuous(windows[i].root) { return true }
+            if continuous(windows[i].root) {
+                return true
+            }
         }
         false
     }

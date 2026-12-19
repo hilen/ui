@@ -60,13 +60,25 @@ FindBar {
 
     flags -> I64 {
         bits: I64 = 0
-        if sensitive { bits += 1 }
-        if whole { bits += 2 }
-        if regex { bits += 4 }
+        if sensitive {
+            bits += 1
+        }
+        if whole {
+            bits += 2
+        }
+        if regex {
+            bits += 4
+        }
         bits
     }
 
-    height -> F64 = if hidden { 0 } else if replacing { 68 } else { 36 }
+    height -> F64 = if hidden {
+        0
+    } else if replacing {
+        68
+    } else {
+        36
+    }
 
     arrange {
         width = bounds.width
@@ -76,7 +88,11 @@ FindBar {
         active = [sensitive whole regex]
         for i = 0..3 {
             toggles[i].bounds = rect(x + F64(i) * 28, 4, 28, 28)
-            toggles[i].set_color(if active[i] { on.resolve(dark_theme) } else { Color {} })
+            toggles[i].set_color(if active[i] {
+                    on.resolve(dark_theme)
+                } else {
+                    Color {}
+            })
             icons[i].bounds = rect(width - 82 + F64(i) * 28, 10, 16, 16)
         }
         replacement.hidden = not replacing
@@ -90,6 +106,7 @@ FindBar {
 
 CodeEditor {
     current_match = buffer.info(28, 0)
+
     match_count = buffer.info(20, 0)
 
     match_at(index: I64) -> CodeMatch {
@@ -99,7 +116,9 @@ CodeEditor {
     find(query: Text, flags: I64) -> Result<[CodeMatch]> {
         buffer.apply("lookup", query, CodePos {}, CodePos {}, flags)
         error = buffer.read(-5)
-        if not error.is_empty { return Err(error) }
+        if not error.is_empty {
+            return Err(error)
+        }
         found: [CodeMatch] = []
         for i = 0..buffer.info(24, 0) {
             found.append(CodeMatch { line: buffer.info(25, i) start: buffer.info(26, i) end: buffer.info(27, i) })
@@ -109,7 +128,9 @@ CodeEditor {
 
     reveal_match {
         search.count.set_text(buffer.read(-4))
-        if current_match < 0 { return }
+        if current_match < 0 {
+            return
+        }
         span = match_at(current_match)
         y = line_y(span.line)
         if y < search.height {
@@ -153,12 +174,18 @@ CodeEditor {
         search.query.interaction.is_selected = false
         search.replacement.interaction.is_selected = false
         buffer.apply("close search", "", CodePos {}, CodePos {}, 0)
-        if current >= 0 { select(code_pos(span.line, span.start), code_pos(span.line, span.end)) }
+        if current >= 0 {
+            select(code_pos(span.line, span.start), code_pos(span.line, span.end))
+        }
         interaction.is_selected = true
     }
 
     step_match(next: Bool) {
-        buffer.apply("step", "", CodePos {}, CodePos {}, if next { 1 } else { -1 })
+        buffer.apply("step", "", CodePos {}, CodePos {}, if next {
+                1
+            } else {
+                -1
+        })
         if interaction.is_selected and current_match >= 0 {
             span = match_at(current_match)
             select(code_pos(span.line, span.start), code_pos(span.line, span.end))
@@ -167,15 +194,25 @@ CodeEditor {
     }
 
     replace_match(all: Bool) {
-        if read_only { return }
-        action = if all { "replace matches" } else { "replace match" }
+        if read_only {
+            return
+        }
+        action = if all {
+            "replace matches"
+        } else {
+            "replace match"
+        }
         apply_edit(action, search.replacement.text.clone(), CodePos {}, CodePos {}, 0)
         reveal_match()
     }
 
     find_key(key: Text, held: Modifiers) -> Bool {
-        if search.hidden { return false }
-        if not interaction.is_selected and not search.query.interaction.is_selected and not search.replacement.interaction.is_selected { return false }
+        if search.hidden {
+            return false
+        }
+        if not interaction.is_selected and not search.query.interaction.is_selected and not search.replacement.interaction.is_selected {
+            return false
+        }
         if key == "Escape" {
             close_find()
             return true
@@ -203,16 +240,30 @@ CodeEditor {
     find_press(p: Point) {
         for i = 0..search.toggles.count {
             if not search.toggles[i].hidden and search.toggles[i].bounds.contains(p.x, p.y) {
-                if i == 0 { search.sensitive = not search.sensitive }
-                if i == 1 { search.whole = not search.whole }
-                if i == 2 { search.regex = not search.regex }
-                if i <= 2 { run_search() } else { replace_match(i == 4) }
+                if i == 0 {
+                    search.sensitive = not search.sensitive
+                }
+                if i == 1 {
+                    search.whole = not search.whole
+                }
+                if i == 2 {
+                    search.regex = not search.regex
+                }
+                if i <= 2 {
+                    run_search()
+                } else {
+                    replace_match(i == 4)
+                }
                 return
             }
         }
         for i = 0..3 {
             if abs(p.x - search.icons[i].bounds.center_x) <= 14 and p.y <= 32 {
-                if i == 2 { close_find() } else { step_match(i == 1) }
+                if i == 2 {
+                    close_find()
+                } else {
+                    step_match(i == 1)
+                }
                 return
             }
         }
@@ -220,12 +271,20 @@ CodeEditor {
 
     find_colors(index: I64) -> [TextColor] {
         matches: [TextColor] = []
-        if search.hidden or buffer.info(29, index) == 0 { return matches }
+        if search.hidden or buffer.info(29, index) == 0 {
+            return matches
+        }
         for i = 0..match_count {
             span = match_at(i)
-            if span.line > index { break }
+            if span.line > index {
+                break
+            }
             if span.line == index {
-                tint = if i == current_match { palette[14] } else { palette[13] }
+                tint = if i == current_match {
+                    palette[14]
+                } else {
+                    palette[13]
+                }
                 matches.append(TextColor { start: span.start end: span.end light: tint.light.bytes dark: tint.dark.bytes })
             }
         }

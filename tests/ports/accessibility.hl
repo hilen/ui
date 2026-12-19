@@ -13,6 +13,7 @@ AccessibilityTree: ui.View {
 
 AccessibilityTree {
     save_tapped { taps.append("save") }
+
     card_tapped { taps.append("card") }
 
     setup {

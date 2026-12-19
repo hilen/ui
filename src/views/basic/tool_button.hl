@@ -74,22 +74,45 @@ ToolButton {
         }
     }
 
-    gap = if icon_width > 0 and not label.title.is_empty { 6.0 } else { 0.0 }
+    gap = if icon_width > 0 and not label.title.is_empty {
+        6.0
+    } else {
+        0.0
+    }
+
     fit_width = 20 + icon_width + gap + label.content_size.width
 
     arrange {
         set_color(fill)
-        ink = if not enabled { disabled_tint } else if on { on_tint } else { tint }
+        ink = if not enabled {
+            disabled_tint
+        } else if on {
+            on_tint
+        } else {
+            tint
+        }
         label.set_theme_ink(ink)
         label.hidden = label.title.is_empty
         label.style.inset = 0
-        label.style.alignment = if fills_width { TextAlignment.Left } else { TextAlignment.Center }
-        label.style.ellipsis = if fills_width { Ellipsis.Tail } else { Ellipsis.Off }
+        label.style.alignment = if fills_width {
+            TextAlignment.Left
+        } else {
+            TextAlignment.Center
+        }
+        label.style.ellipsis = if fills_width {
+            Ellipsis.Tail
+        } else {
+            Ellipsis.Off
+        }
         width = label.content_size.width
         if not fills_width and not centered {
             bounds.width = fit_width
         }
-        left = if centered { (bounds.width - fit_width) / 2 + 10 } else { 10.0 }
+        left = if centered {
+            (bounds.width - fit_width) / 2 + 10
+        } else {
+            10.0
+        }
         x = left + icon_width + gap
         if fills_width and not centered {
             width = max(0.0, min(width, bounds.width - x - 10))
@@ -106,7 +129,11 @@ ToolButton {
                 icon.appearance.radius = 0
                 symbol {
                     Some(image) {
-                        color_pair = if enabled { icon_tint.value_or(ink) } else { ink }
+                        color_pair = if enabled {
+                            icon_tint.value_or(ink)
+                        } else {
+                            ink
+                        }
                         icon.set_icon(image.clone(), color_pair)
                         icon.bounds = rect(left, (bounds.height - icon_size) / 2, icon_size, icon_size)
                     }

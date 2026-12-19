@@ -18,7 +18,11 @@ ScreenKeyboard {
         }
         visible = true
         height = field_bottom + shift + 8 - edge
-        begin(edge, if height > 0 { height } else { 0.0 }, time)
+        begin(edge, if height > 0 {
+                height
+            } else {
+                0.0
+            }, time)
     }
 
     reveal(scroll: ScrollView, field: Frame, screen: F64, edge: F64, time: F64) {

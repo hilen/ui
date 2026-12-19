@@ -18,7 +18,9 @@ CodeEditor {
     }
 
     update_rest {
-        if rest_events.is_empty or pitch <= 0 { return }
+        if rest_events.is_empty or pitch <= 0 {
+            return
+        }
         if not floating.scroll.hidden and floating.scroll.interaction.hover.inside {
             resting.leave_at = -1
             resting.pending = CodePos { line: -1 }
@@ -37,7 +39,9 @@ CodeEditor {
                 resting.leave_at = -1
                 return
             }
-            if resting.leave_at < 0 { resting.leave_at = frame_seconds + 0.3 }
+            if resting.leave_at < 0 {
+                resting.leave_at = frame_seconds + 0.3
+            }
             if floating.frame.width == 0 or frame_seconds >= resting.leave_at {
                 resting.leave_at = -1
                 notify_rest(CodePos { line: -1 })

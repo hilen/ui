@@ -35,7 +35,6 @@ test css_colors {
     scene.check_color(70, 190, ui.rgb(224, 247, 232), 0)?
     scene.check_color(190, 190, ui.rgb(128, 128, 128), 0)?
     scene.check_color(500, 300, ui.rgb(255, 255, 255), 0)?
-
 }
 
 JustView: ui.View {
@@ -55,7 +54,6 @@ JustView {
 test just_view {
     scene = ui.new_test<JustView>("just_view", 600, 600, 1)?
     scene.check_pixels(embed_text("probes/just_view-01.txt"))?
-
 }
 
 TestColorChecker: ui.View {

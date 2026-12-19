@@ -20,8 +20,8 @@ switch_row(label: ui.Label, control: ui.Switch, text: Text, top: F64) {
 
 switch_images(control: ui.Switch) -> Result {
     control.track_images = Some(ui.StateImages {
-        active: ui.image(embed_bytes("switch_track_on.png"))?
-        inactive: ui.image(embed_bytes("switch_track_off.png"))?
+            active: ui.image(embed_bytes("switch_track_on.png"))?
+            inactive: ui.image(embed_bytes("switch_track_off.png"))?
     })
     knob = ui.image(embed_bytes("switch_knob.png"))?
     control.knob_images = Some(ui.StateImages { active: knob.clone() inactive: knob })

@@ -51,10 +51,20 @@ MenuRow: View {
 MenuRow {
     configure(item: MenuItem, style: MenuStyle, checks: Bool, icons: Bool, mark: Image) -> F64 {
         enabled = item.enabled
-        action = if item.action.is_empty { item.title.clone() } else { item.action.clone() }
+        action = if item.action.is_empty {
+            item.title.clone()
+        } else {
+            item.action.clone()
+        }
         interaction.hover.enabled = enabled
         appearance.radius = max(0.0, style.radius - 4)
-        ink = if not enabled { style.disabled } else if item.danger { style.danger } else { style.ink }
+        ink = if not enabled {
+            style.disabled
+        } else if item.danger {
+            style.danger
+        } else {
+            style.ink
+        }
         label.style = Typography { alignment: TextAlignment.Left }
         label.size = style.text_size
         if style.weight > 0 {
@@ -135,7 +145,9 @@ ContextMenu {
     }
 
     modal_closed = hidden
+
     dismiss { hidden = true }
+
     outside_tap { dismiss() }
 
     show(items: [MenuItem], point: Point) {
@@ -166,8 +178,16 @@ ContextMenu {
                 None {}
             }
         }
-        arrow = if attached { style.arrow } else { 0.0 }
-        top = if over { 0.0 } else { arrow }
+        arrow = if attached {
+            style.arrow
+        } else {
+            0.0
+        }
+        top = if over {
+            0.0
+        } else {
+            arrow
+        }
         width = 160.0
         y = top + 4
         for item in items {
@@ -198,7 +218,13 @@ ContextMenu {
             Center anchor.center_x - width / 2
             Right anchor.right - width
         }
-        start = if not attached { anchor.top } else if over { anchor.top - 4 - height } else { anchor.bottom + 4 }
+        start = if not attached {
+            anchor.top
+        } else if over {
+            anchor.top - 4 - height
+        } else {
+            anchor.bottom + 4
+        }
         x = round(max(0.0, min(left, bounds.width - width)))
         start = round(max(0.0, min(start, bounds.height - height)))
         frame = rect(x, start, width, height)
@@ -225,9 +251,17 @@ ContextMenu {
         tail.hidden = arrow <= 0
         if not tail.hidden {
             tail_x = min(width - arrow - style.radius, max(arrow + style.radius, anchor.center_x - x))
-            sy = if over { height - arrow - 1 } else { 0.0 }
+            sy = if over {
+                height - arrow - 1
+            } else {
+                0.0
+            }
             tail.place.frame(x + tail_x - arrow, start + sy, arrow * 2, arrow + 1)
-            base = if over { 0.0 } else { arrow + 1 }
+            base = if over {
+                0.0
+            } else {
+                arrow + 1
+            }
             tip = arrow + 1 - base
             tail.paths = []
             tail.add_path([Point { y: base } Point { x: 2 * arrow y: base } Point { x: arrow y: tip }], style.fill.resolve(dark_theme))
@@ -265,7 +299,11 @@ ContextMenu {
             return false
         }
         pointer_away = false
-        delta: I64 = if key == "ArrowDown" { 1 } else { -1 }
+        delta: I64 = if key == "ArrowDown" {
+            1
+        } else {
+            -1
+        }
         i = marked
         if marked < 0 and delta < 0 {
             i = rows.count

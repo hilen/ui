@@ -20,18 +20,32 @@ WindowPage {
 
     configure(second: Bool) {
         secondary = second
-        if second { set_color(ui.color(1, 1, 1)) }
-        title.set_text(if second { "second window" } else { "main window" })
-        target.set_color(if second { ui.color(1, 0, 0) } else { ui.color(0, 0, 231.0 / 255) })
+        if second {
+            set_color(ui.color(1, 1, 1))
+        }
+        title.set_text(if second {
+                "second window"
+            } else {
+                "main window"
+        })
+        target.set_color(if second {
+                ui.color(1, 0, 0)
+            } else {
+                ui.color(0, 0, 231.0 / 255)
+        })
     }
 
     target_tapped {
         taps++
-        if secondary { target.set_color(ui.color(1, 1, 0)) }
+        if secondary {
+            target.set_color(ui.color(1, 1, 0))
+        }
     }
 
     key_action(action: Text) -> Bool {
-        if action == "count" { shortcuts++ }
+        if action == "count" {
+            shortcuts++
+        }
         false
     }
 }

@@ -29,16 +29,16 @@ TabColors {
 
 default_tab_colors -> Result<TabColors> {
     Ok(TabColors {
-        row: theme_pair("#dedede", "#1e1e1e")?
-        normal: theme_pair("#d2d2d2", "#2a2a2a")?
-        hover: theme_pair("#eaeaea", "#333333")?
-        selected: theme_pair("#f5f5f5", "#3a3a3a")?
-        text: theme_pair("#3c3c3c", "#d0d0d0")?
-        selected_text: theme_pair("#111111", "#f2f2f2")?
-        close_hover: fixed_color(hex("#ec5f5f")?)
-        closed: theme_pair("#d38080", "#903d3d")?
-        closed_hover: fixed_color(hex("#d44a4a")?)
-        closed_text: fixed_color(hex("#f6f6f6")?)
+            row: theme_pair("#dedede", "#1e1e1e")?
+            normal: theme_pair("#d2d2d2", "#2a2a2a")?
+            hover: theme_pair("#eaeaea", "#333333")?
+            selected: theme_pair("#f5f5f5", "#3a3a3a")?
+            text: theme_pair("#3c3c3c", "#d0d0d0")?
+            selected_text: theme_pair("#111111", "#f2f2f2")?
+            close_hover: fixed_color(hex("#ec5f5f")?)
+            closed: theme_pair("#d38080", "#903d3d")?
+            closed_hover: fixed_color(hex("#d44a4a")?)
+            closed_text: fixed_color(hex("#f6f6f6")?)
     })
 }
 
@@ -56,9 +56,9 @@ tab_cell(title: Text, closed: Bool) -> TabCell {
     cell.mark.style = Typography {}
     cell.name.set_text(title)
     cell.mark.set_text(if closed {
-        "↺"
-    } else {
-        "×"
+            "↺"
+        } else {
+            "×"
     })
     cell
 }
@@ -96,9 +96,9 @@ TabCell {
         set_theme_fill(fill)
         name.set_theme_ink(ink)
         mark.set_theme_ink(if not closed and mark.interaction.hover.inside {
-            colors.close_hover
-        } else {
-            ink
+                colors.close_hover
+            } else {
+                ink
         })
     }
 }

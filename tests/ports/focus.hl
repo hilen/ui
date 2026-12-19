@@ -22,7 +22,11 @@ test tab_focus {
         field.label.style.alignment = ui.TextAlignment.Center
         field.label.size = 32
         field.placeholder = "Field {i + 1}"
-        x = if i < 10 { 20.0 } else { 320.0 }
+        x = if i < 10 {
+            20.0
+        } else {
+            320.0
+        }
         field.place.frame(x, 20 + 48 * F64(i % 10), 260, 36)
         if i < 10 {
             scene.root.fields.append(field)
@@ -44,7 +48,11 @@ test tab_focus {
     scene.check_pixels(embed_text("probes/tab_focus-03.txt"))?
     for i = 0..10 {
         expect(scene.root.fields[i].text == letter(97 + i))
-        suffix = if i == 9 { "z" } else { "" }
+        suffix = if i == 9 {
+            "z"
+        } else {
+            ""
+        }
         expect(scene.root.more[i].text == letter(107 + i) + suffix)
     }
     expect(scene.root.invisible.text.is_empty)
@@ -93,7 +101,11 @@ FocusPage {
             Some(name) { tapped = name }
             None {}
         }
-        name = if ring.hidden { "none" } else { buttons[ring.index].title.clone() }
+        name = if ring.hidden {
+            "none"
+        } else {
+            buttons[ring.index].title.clone()
+        }
         state.set_text("ring: {name}, tapped: {tapped}")
     }
 }
@@ -223,7 +235,11 @@ FocusRows {
     build_rows(count: I64) -> Result {
         data: [ui.TableRow] = []
         for i = 0..count {
-            tint = if i % 2 == 0 { ui.hex("#e3e8ef")? } else { ui.hex("#f4f6f9")? }
+            tint = if i % 2 == 0 {
+                ui.hex("#e3e8ef")?
+            } else {
+                ui.hex("#f4f6f9")?
+            }
             data.append(ui.TableRow { title: "row {i + 1}" height: 60 size: 22 background: tint })
         }
         table.reload(data)
@@ -231,8 +247,11 @@ FocusRows {
     }
 
     button_tapped { taps++ }
+
     button_secondary { holds++ }
+
     table_tapped { selected_row = table.index_at(interaction.pointer_position) }
+
     table_secondary { held_row = table.index_at(interaction.pointer_position) }
 
     focus_input(key: Text, reverse: Bool) -> Bool {

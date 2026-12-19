@@ -17,20 +17,26 @@ serve_posters(server: PosterServer) -> Result {
                 request = ""
                 while not request.contains(crlf + crlf) {
                     part = peer.read?
-                    if part.is_empty { return Err("incomplete request") }
+                    if part.is_empty {
+                        return Err("incomplete request")
+                    }
                     request += part
                 }
                 if not request.lowercase.contains(crlf + "x-hilen-token: secret-of-the-test" + crlf) {
                     peer.write("HTTP/1.1 401 Unauthorized{crlf}Content-Length: 0{crlf}Connection: close{crlf}{crlf}")?
                     continue
                 }
-                if request.starts_with("GET /1 ") { server.first.add(1); }
+                if request.starts_with("GET /1 ") {
+                    server.first.add(1);
+                }
                 picture = embed_bytes("cat.png")
                 peer.write("HTTP/1.1 200 OK{crlf}Content-Type: image/png{crlf}Content-Length: {picture.count}{crlf}Connection: close{crlf}{crlf}")?
                 peer.write_bytes(picture)?
             }
             Err(message) {
-                if not server.listener.stopped { return Err(message) }
+                if not server.listener.stopped {
+                    return Err(message)
+                }
             }
         }
     }
@@ -88,7 +94,9 @@ test image_download {
     expect(server.first.load == 1)
     count: I64 = 0
     for name in read_folder(folder)? {
-        if extension(name).is_empty { count++ }
+        if extension(name).is_empty {
+            count++
+        }
     }
     expect(count == 1)
     show_poster(scene, again, "poster 1 again, from the disk cache")?

@@ -28,7 +28,6 @@ test flow_wrap_corner {
     for i = 1..6 { scene.root.group.items[i].hidden = true }
     scene.check_pixels(embed_text("probes/flow_wrap_corner-04.txt"))?
     check_frame(scene.root.group.bounds, 20, 20, 300, 60)?
-
 }
 
 check_corner(group: ui.Group, x: [F64], y: [F64], height: F64) -> Result {
@@ -58,7 +57,6 @@ test tiling_layout {
         scene.root.group.items[index].style = ui.Typography {}
     }
     scene.check_pixels(embed_text("probes/tiling_layout-03.txt"))?
-
 }
 
 TextOccclusion: ui.View {
@@ -80,5 +78,4 @@ test text_occclusion {
     scene.root.above.set_text("A A A A A")
     scene.root.above.style = ui.Typography {}
     scene.check_pixels(embed_text("probes/text_occclusion-01.txt"))?
-
 }

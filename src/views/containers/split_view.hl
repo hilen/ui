@@ -22,8 +22,16 @@ SplitView: View {
 
 SplitView {
     arrange {
-        l = if left.hidden { 0.0 } else { left_width }
-        r = if right.hidden { 0.0 } else { right_width }
+        l = if left.hidden {
+            0.0
+        } else {
+            left_width
+        }
+        r = if right.hidden {
+            0.0
+        } else {
+            right_width
+        }
         w = bounds.width
         h = bounds.height
         left.bounds = rect(0, 0, l, h)
@@ -36,6 +44,7 @@ SplitView {
     }
 
     leading_drag_began { drag_start = left.bounds.width }
+
     trailing_drag_began { drag_start = right.bounds.width }
 
     leading_changed(delta: F64) {

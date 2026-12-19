@@ -38,9 +38,21 @@ markdown_show(view: ui.MarkdownView, box: ui.Container, source: Text, x: F64, wi
 MarkdownPair {
     show(source: Text, a: Text, b: Text, edge: Bool) {
         set_color(ui.color(1, 1, 1))
-        x: F64 = if edge { 20 } else { 16 }
-        right: F64 = if edge { 340 } else { 328 }
-        width: F64 = if edge { 280 } else { 296 }
+        x: F64 = if edge {
+            20
+        } else {
+            16
+        }
+        right: F64 = if edge {
+            340
+        } else {
+            328
+        }
+        width: F64 = if edge {
+            280
+        } else {
+            296
+        }
         markdown_caption(first_caption, a, x, 12, width)
         markdown_caption(second_caption, b, right, 12, width)
         markdown_show(first, first_box, source.clone(), x, width, edge)
@@ -418,11 +430,15 @@ test markdown_box_table {
         lowest = max(lowest, frame.bottom)
         title = rows[i].title
         expect(not title.contains("│"))
-        if title == "The steps:" { continue }
+        if title == "The steps:" {
+            continue
+        }
         names.append(title.clone())
         expect(frame.left >= -0.01 and frame.right <= 300.01)
         for j = 0..i {
-            if rows[j].title == "The steps:" { continue }
+            if rows[j].title == "The steps:" {
+                continue
+            }
             other = rows[j].bounds
             expect(frame.left >= other.right - 0.01 or other.left >= frame.right - 0.01 or frame.top >= other.bottom - 0.01 or other.top >= frame.bottom - 0.01)
         }
@@ -439,7 +455,9 @@ test markdown_box_table {
     for word in words {
         found = false
         for name in names {
-            if name == word { found = true }
+            if name == word {
+                found = true
+            }
         }
         expect(found)
     }

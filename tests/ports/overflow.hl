@@ -46,5 +46,4 @@ test row_hides_overflow {
     scene.capture?
     check_row(scene.root.group, [0 1 2 3])?
     scene.check_pixels(embed_text("probes/row_hides_overflow-01.txt"))?
-
 }

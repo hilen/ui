@@ -32,7 +32,11 @@ RingSpinner {
     }
 
     loop_pose(phase: F64) {
-        turns = start_angle + if speed < 0 { -phase } else { phase }
+        turns = start_angle + if speed < 0 {
+            -phase
+        } else {
+            phase
+        }
         angle = turns - floor(turns)
     }
 
@@ -45,8 +49,16 @@ RingSpinner {
         }
         points: [Point] = []
         for i = 0..194 {
-            step = if i <= 96 { i } else { 193 - i }
-            r = if i <= 96 { outer } else { inner }
+            step = if i <= 96 {
+                i
+            } else {
+                193 - i
+            }
+            r = if i <= 96 {
+                outer
+            } else {
+                inner
+            }
             radians = 6.283185307179586 * (angle - 0.125 + 0.75 * F64(step) / 96)
             x = bounds.width / 2 + r * cos(radians)
             y = bounds.height / 2 + r * sin(radians)

@@ -50,7 +50,9 @@ PageView {
     }
 
     step = bounds.width + spacing
+
     can_scroll = current > 0
+
     wants_frames = gliding or wheeling
 
     arrange {
@@ -123,7 +125,11 @@ PageView {
     shift(value: F64) {
         offset = value
         while step > 0 and offset != 0 {
-            slot: I64 = if offset < 0 { 1 } else { -1 }
+            slot: I64 = if offset < 0 {
+                1
+            } else {
+                -1
+            }
             index = neighbor(slot)
             if index == 0 {
                 index = current + slot
@@ -162,7 +168,11 @@ PageView {
         }
         first = current
         drop_others(false)
-        slot: I64 = if forward { 1 } else { -1 }
+        slot: I64 = if forward {
+            1
+        } else {
+            -1
+        }
         add(index, slot)
         glide(slot)
     }

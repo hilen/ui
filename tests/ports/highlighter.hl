@@ -71,14 +71,20 @@ SyntaxLinesExample {
                 fill = removed
             } else {
                 lines.append(text.clone())
-                if mark == "+" { fill = added }
+                if mark == "+" {
+                    fill = added
+                }
             }
             marker = small(mark.clone(), 16, y, 20, fill)
             marks.append(marker)
             runs: [ui.TextColor] = []
             if carry {
-                if mark != "+" { runs = old.runs(text) }
-                if mark != "-" { runs = new.runs(text) }
+                if mark != "+" {
+                    runs = old.runs(text)
+                }
+                if mark != "-" {
+                    runs = new.runs(text)
+                }
             } else {
                 fresh = ui.code_highlighter("src/sum.rs", true)?
                 runs = fresh.runs(text)
@@ -86,7 +92,9 @@ SyntaxLinesExample {
             code(text, runs, 36, y, fill)
             y += 18
         }
-        if carry { block("rust", lines.join("\n"), 464) }
+        if carry {
+            block("rust", lines.join("\n"), 464)
+        }
         Ok
     }
 

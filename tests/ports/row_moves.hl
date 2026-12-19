@@ -61,10 +61,18 @@ TableRowMoves {
 }
 
 move_rows(scene: T, start: I64, end: I64, begin: Bool, release: Bool) -> Result {
-    sequence = if begin { "200 {start} b\n" } else { "" }
+    sequence = if begin {
+        "200 {start} b\n"
+    } else {
+        ""
+    }
     y = start
     while y != end {
-        y = if end > y { min(end, y + 10) } else { max(end, y - 10) }
+        y = if end > y {
+            min(end, y + 10)
+        } else {
+            max(end, y - 10)
+        }
         sequence += "200 {y} m\n"
     }
     if release {

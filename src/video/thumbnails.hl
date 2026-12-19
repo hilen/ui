@@ -58,10 +58,13 @@ load_thumbnails(path: Text, times: [F64], w: I32, h: I32) -> ThumbnailLoad {
 
 ThumbnailLoad {
     cancel { cancelled = true }
+
     ready = finished or not failure.is_empty
 
     poll(cache: ThumbnailCache) {
-        if cancelled or ready or not worker.finished { return }
+        if cancelled or ready or not worker.finished {
+            return
+        }
         worker.join {
             Ok(source) {
                 clip = Some(source.clone())

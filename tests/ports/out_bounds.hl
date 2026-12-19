@@ -28,6 +28,7 @@ OutBounds {
     }
 
     horizontal_changed(value: F64) { sample.place.left = 200 + value }
+
     vertical_changed(value: F64) { sample.place.top = 200 + value }
 }
 

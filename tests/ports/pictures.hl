@@ -57,7 +57,9 @@ InspectHost {
     button_tapped { taps++ }
 
     key_action(action: Text) -> Bool {
-        if action == "count" { shortcuts++ }
+        if action == "count" {
+            shortcuts++
+        }
         false
     }
 }
@@ -72,13 +74,19 @@ host_tree(hosts: T, number: I64?) -> Result<ui.InspectTree> {
 
 host_button(tree: ui.InspectTree, name: Text) -> Result<Text> {
     for node in tree.nodes {
-        if node.text == name and node.kind == "Button" { return Ok(node.path.clone()) }
+        if node.text == name and node.kind == "Button" {
+            return Ok(node.path.clone())
+        }
     }
     Err("missing {name} button")
 }
 
 tree_contains(tree: ui.InspectTree, id: Text) -> Bool {
-    for node in tree.nodes { if node.path == id { return true } }
+    for node in tree.nodes {
+        if node.path == id {
+            return true
+        }
+    }
     false
 }
 

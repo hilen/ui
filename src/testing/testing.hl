@@ -157,7 +157,6 @@ Test {
         Ok
     }
 
-
     set_zoom(value: F64) -> Result {
         if value <= 0 {
             return Err("zoom must be positive")
@@ -290,7 +289,9 @@ Test {
     render -> Result<Canvas> {
         canvas = new_canvas(width * scale, height * scale, F64(width) / zoom, F64(height) / zoom)?
         canvas.outside = clear_color
-        if transparent { hl_canvas_clear(canvas.handle, F64(width) / zoom, F64(height) / zoom) }
+        if transparent {
+            hl_canvas_clear(canvas.handle, F64(width) / zoom, F64(height) / zoom)
+        }
         if clear_color.alpha > 0 {
             canvas.fill(F64(width) / zoom, F64(height) / zoom, clear_color)
         }
@@ -554,5 +555,6 @@ Test {
 
 Test {
     window_title -> Text = custom_title.value_or(name)
+
     set_title(text: Text) { custom_title = Some(text) }
 }

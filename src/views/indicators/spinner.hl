@@ -18,7 +18,11 @@ Spinner {
     arrange {
         side = min(bounds.width, bounds.height)
         size = side * 0.115
-        phase = if period > 0 { frame_seconds / period } else { 0.0 }
+        phase = if period > 0 {
+            frame_seconds / period
+        } else {
+            0.0
+        }
         for i = 0..6 {
             angle = 6.283185307179586 * (phase + F64(i) / 6 - 0.5)
             x = (bounds.width - size) / 2 + side * 0.285 * cos(angle)

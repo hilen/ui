@@ -29,7 +29,11 @@ LinkClicks {
 
     link_status {
         taps.set_text("taps: page {page_taps}, site {site_taps}")
-        value = if opened.is_empty { "none" } else { opened[opened.count - 1].clone() }
+        value = if opened.is_empty {
+            "none"
+        } else {
+            opened[opened.count - 1].clone()
+        }
         last.set_text("opened {opened.count}, last {value}")
     }
 

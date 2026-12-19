@@ -42,8 +42,11 @@ Canvas {
     }
 
     text(value: Text, size: F64, w: F64, h: F64, button: Bool) { hl_canvas_text(handle, value, size, w, h, button) }
+
     clip(x: F64, y: F64, w: F64, h: F64) { hl_canvas_clip(handle, x, y, w, h) }
+
     translate(x: F64, y: F64) { hl_canvas_translate(handle, x, y) }
+
     shape(w: F64, h: F64, corners: Corners, width: F64, border: Color) {
         hl_canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
     }
@@ -53,6 +56,7 @@ Canvas {
         end = gradient.end
         hl_canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
     }
+
     polygon(path: Polygon) {
         tint = path.tint
         if not path.path.steps.is_empty {
@@ -89,9 +93,13 @@ Canvas {
             hl_canvas_blur(handle, radius)
         }
     }
+
     fade(alpha: F64, group: Bool) { hl_canvas_opacity(handle, alpha, group) }
+
     end_group { hl_canvas_end_group(handle) }
+
     restore { hl_canvas_restore(handle) }
+
     present(surface: gpu.Surface) -> Result<Bool> {
         status = hl_canvas_present(handle, surface.handle)
         if status == 0 {
@@ -114,7 +122,9 @@ paint(view: T, canvas: Canvas, w: F64, h: F64) {
         canvas.fill(w, h, clear)
     }
     canvas.frame = begin_frame
-    if view.identity.window.activity.covered { return }
+    if view.identity.window.activity.covered {
+        return
+    }
     canvas.debug_frames = view.identity.window.debug_frames
     layout(view, w, h)
     canvas.text_cover = Frame {}
@@ -136,7 +146,9 @@ paint(view: T, canvas: Canvas, w: F64, h: F64) {
     T.type {
         Struct(info) {
             for field in info.fields {
-                if field.type == RenderBatch.type { field.get(view).submit(canvas) }
+                if field.type == RenderBatch.type {
+                    field.get(view).submit(canvas)
+                }
             }
         }
         _ {}
@@ -239,7 +251,9 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) -> Void {
                     hl_exclude_shadow(canvas.handle, cover.left + shadow.x, cover.top + shadow.y, cover.width, cover.height, canvas.cover_radius, shadow.radius, shadow.tint.alpha)
                 }
                 view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
-                if cover.width > 0 { canvas.restore() }
+                if cover.width > 0 {
+                    canvas.restore()
+                }
             } else if T.type == Button.type {
                 canvas.restore()
                 view.draw_button(canvas, w, h)

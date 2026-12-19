@@ -48,7 +48,9 @@ LoginButton {
             faint = fixed_color(hex("#e0e3ff")?)
             mark.set_image(image(embed_bytes("../../../icons/discord_logo_white.svg"))?)
         } else {
-            if kind == LoginProvider.GoogleLink { sign_in = "Add a Google account" }
+            if kind == LoginProvider.GoogleLink {
+                sign_in = "Add a Google account"
+            }
             mark.set_image(image(embed_bytes("../../../icons/google_g.svg"))?)
         }
         set_theme_fill(fill)
@@ -76,7 +78,11 @@ LoginButton {
         spinner.place.frame(12, (bounds.height - 18) / 2, 18, 18)
         caption.bounds = rect(40, 0, bounds.width - 52, bounds.height)
         cancel.bounds = rect(bounds.width - 68, 4, 64, bounds.height - 8)
-        caption.set_text(if waiting { waiting_title.clone() } else { sign_in.clone() })
+        caption.set_text(if waiting {
+                waiting_title.clone()
+            } else {
+                sign_in.clone()
+        })
     }
 
     fail(message: Text) {
@@ -85,7 +91,9 @@ LoginButton {
     }
 
     start {
-        if waiting { return }
+        if waiting {
+            return
+        }
         waiting = true
         if starts.is_empty {
             if provider == LoginProvider.GoogleAccount or provider == LoginProvider.GoogleLink {
@@ -100,7 +108,9 @@ LoginButton {
             message = begin(provider)
             break
         }
-        if not message.is_empty { fail(message) }
+        if not message.is_empty {
+            fail(message)
+        }
     }
 
     cancel_tapped {

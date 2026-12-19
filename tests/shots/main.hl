@@ -25,8 +25,8 @@ test shots_keep_failures_and_later_frames {
             }
         }
         run = capture_with("tests/shots/target/shots-tests", ["0"], current_folder?, [
-            "SHOT_TEST_CHILD": "1"
-            "UI_TEST_SHOTS": folder.clone()
+                "SHOT_TEST_CHILD": "1"
+                "UI_TEST_SHOTS": folder.clone()
         ])?
         expect(run.code == 1)
         expect(run.errors.contains("panel check 1"))

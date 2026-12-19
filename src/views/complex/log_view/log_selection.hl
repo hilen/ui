@@ -60,6 +60,7 @@ LogView {
     } else {
         caret
     }
+
     selection_end = if anchor.before(caret) {
         caret
     } else {

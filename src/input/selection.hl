@@ -62,13 +62,19 @@ edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboar
                 }
             }
             if T.type == CodeEditor.type {
-                if view.find_key(key, held) { return true }
+                if view.find_key(key, held) {
+                    return true
+                }
             }
             if T.type == CodeEditor.type and view.interaction.is_selected and held.meta {
-                if view.clipboard_key(key_lower(key), clipboard) { return true }
+                if view.clipboard_key(key_lower(key), clipboard) {
+                    return true
+                }
             }
             if T.type == TableView.type and view.interaction.is_selected and held.command {
-                if view.clipboard_key(key_lower(key), clipboard) { return true }
+                if view.clipboard_key(key_lower(key), clipboard) {
+                    return true
+                }
             }
             if T.type == MarkdownView.type and view.interaction.is_selected and held.command {
                 return view.clipboard_key(key_lower(key), clipboard)
@@ -192,7 +198,11 @@ tab_field(view: T, reverse: Bool) -> Bool {
     if order.paths.is_empty {
         return false
     }
-    step: I64 = if reverse { -1 } else { 1 }
+    step: I64 = if reverse {
+        -1
+    } else {
+        1
+    }
     index = (order.current + order.paths.count + step) % order.paths.count
     select_view(view, order.paths[index])
     true

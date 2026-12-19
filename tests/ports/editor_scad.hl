@@ -14,9 +14,15 @@ scad_runs(text: Text) -> [ui.TextColor] {
     runs: [ui.TextColor] = []
     start: I64 = -1
     for i = 0..text.size + 1 {
-        byte = if i < text.size { text.byte(i) } else { U8(32) }
+        byte = if i < text.size {
+            text.byte(i)
+        } else {
+            U8(32)
+        }
         inside = byte == '_' or (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or (byte >= '0' and byte <= '9')
-        if inside and start < 0 { start = i }
+        if inside and start < 0 {
+            start = i
+        }
         if not inside and start >= 0 {
             word = text.part(start, i - 1)
             if word == "module" {

@@ -15,12 +15,26 @@ test table_sticky_rows {
     for i = 0..200 {
         header = i % 10 == 0
         data.append(ui.TableRow {
-            height: 40
-            size: 32
-            pinned: header
-            title: if header { "Section {i / 10}" } else { "Row {i}" }
-            ink: if header { ui.rgb(255, 255, 255) } else { ui.rgb(32, 38, 44) }
-            background: if header { ui.hex("#3a4a5a")? } else if i % 2 == 0 { ui.hex("#f2f5f8")? } else { ui.hex("#e2e8ee")? }
+                height: 40
+                size: 32
+                pinned: header
+                title: if header {
+                    "Section {i / 10}"
+                } else {
+                    "Row {i}"
+                }
+                ink: if header {
+                    ui.rgb(255, 255, 255)
+                } else {
+                    ui.rgb(32, 38, 44)
+                }
+                background: if header {
+                    ui.hex("#3a4a5a")?
+                } else if i % 2 == 0 {
+                    ui.hex("#f2f5f8")?
+                } else {
+                    ui.hex("#e2e8ee")?
+                }
         })
     }
     scene.root.table.reload(data)

@@ -12,7 +12,9 @@ CodeEditor {
 
     icon_title(index: I64) -> Text {
         for item in icons {
-            if item.line == index { return item.title.clone() }
+            if item.line == index {
+                return item.title.clone()
+            }
         }
         ""
     }
@@ -61,7 +63,9 @@ CodeEditor {
                 }
             }
         }
-        if pressed_icon < 0 { return false }
+        if pressed_icon < 0 {
+            return false
+        }
         if action == PointerAction.Ended {
             index = pressed_icon
             pressed_icon = -1

@@ -21,14 +21,22 @@ FileNamePrompt {
         heading.style = Typography { alignment: TextAlignment.Left }
         heading.size = 14
         heading.set_theme_ink(palette[4])
-        heading.set_text(if original.is_empty { "New Folder" } else { "Rename" })
+        heading.set_text(if original.is_empty {
+                "New Folder"
+            } else {
+                "Rename"
+        })
         field.label.size = 13
         field.ink = palette[4]
         field.set_theme_fill(palette[2])
         field.set_theme_border(palette[3])
         field.appearance.radius = 6
         field.appearance.border_width = 1
-        field.set_text(if original.is_empty { "New Folder" } else { original.clone() })
+        field.set_text(if original.is_empty {
+                "New Folder"
+            } else {
+                original.clone()
+        })
         field.interaction.is_selected = true
         field.selection_changed(true)
         queue = answers.clone()
@@ -43,10 +51,15 @@ FileNamePrompt {
         confirm.appearance.radius = 6
         confirm.set_theme_fill(palette[7])
         confirm.style.theme_ink = Some(palette[8])
-        confirm.set_text(if original.is_empty { "Create" } else { "Rename" })
+        confirm.set_text(if original.is_empty {
+                "Create"
+            } else {
+                "Rename"
+        })
     }
 
     cancel_tapped { dismiss() }
+
     confirm_tapped { answers.send(field.text.clone()); }
 
     arrange {
@@ -71,7 +84,9 @@ FileBrowser {
         if menu_index < 0 or (mode == FileMode.PickFolder and not entries[menu_index].folder) {
             clear_selection()
         } else {
-            if not has_file_name(selected, entries[menu_index].name) { pick(menu_index, false, false) }
+            if not has_file_name(selected, entries[menu_index].name) {
+                pick(menu_index, false, false)
+            }
             items.append(MenuItem { title: "Open" action: "open" })
             if not extra_items.is_empty {
                 items.append(MenuItem {})
@@ -83,7 +98,9 @@ FileBrowser {
                 items.append(MenuItem { title: "New Folder" action: "new" })
             } else {
                 items.append(MenuItem {})
-                if selected.count == 1 { items.append(MenuItem { title: "Rename" action: "rename" }) }
+                if selected.count == 1 {
+                    items.append(MenuItem { title: "Rename" action: "rename" })
+                }
                 items.append(MenuItem { title: "Delete" action: "delete" danger: true })
             }
         }
@@ -95,13 +112,25 @@ FileBrowser {
     process_menu(menu: ContextMenu, prompt: FileNamePrompt, question: ScrimView) -> Result {
         menu.picked.try_receive {
             Some(action) {
-                if action == "open" { activate(menu_index) }
-                else if action == "new" { prompt.ask_name("", palette) }
-                else if action == "rename" { prompt.ask_name(selected[0].clone(), palette) }
+                if action == "open" {
+                    activate(menu_index)
+                }
+                else if action == "new" {
+                    prompt.ask_name("", palette)
+                }
+                else if action == "rename" {
+                    prompt.ask_name(selected[0].clone(), palette)
+                }
                 else if action == "delete" {
-                    what = if selected.count == 1 { "\"{selected[0]}\"" } else { "{selected.count} items" }
+                    what = if selected.count == 1 {
+                        "\"{selected[0]}\""
+                    } else {
+                        "{selected.count} items"
+                    }
                     question.ask("Delete {what}?", "Cancel", "Delete", true)?
-                } else { menu_action.send(action); }
+                } else {
+                    menu_action.send(action);
+                }
             }
             None {}
         }

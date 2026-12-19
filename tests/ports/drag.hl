@@ -16,10 +16,16 @@ DragPicture: ui.View {
 DragPicture {
     drag_source(point: ui.Point) -> ui.DragItem? {
         box = board.bounds
-        if not box.contains(point.x, point.y) { return None }
+        if not box.contains(point.x, point.y) {
+            return None
+        }
         piece: I64 = 0
-        if point.x >= box.center_x { piece++ }
-        if point.y >= box.center_y { piece += 2 }
+        if point.x >= box.center_x {
+            piece++
+        }
+        if point.y >= box.center_y {
+            piece += 2
+        }
         tile = ui.Label { size: 14 style: ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(28, 28, 30) } }
         tile.set_text("piece {piece}")
         tile.set_color(ui.color(1, 1, 1))
@@ -32,7 +38,9 @@ DragPicture {
     drop_zones -> [ui.DropZone] = [ui.DropZone { frame: target.bounds }]
 
     drop_result(data: ui.DragPayload, zone: I64, point: ui.Point) {
-        if zone < 0 { return }
+        if zone < 0 {
+            return
+        }
         data {
             Number(piece) {
                 dropped.append(piece)
@@ -95,7 +103,11 @@ drag_card(card: I64, box: ui.Frame) -> ui.Label {
 
 CardColumn {
     build(lit: Bool, count: Atomic<I64>) {
-        set_color(if lit { ui.color(79.0 / 255, 107.0 / 255, 143.0 / 255) } else { ui.color(58.0 / 255, 63.0 / 255, 75.0 / 255) })
+        set_color(if lit {
+                ui.color(79.0 / 255, 107.0 / 255, 143.0 / 255)
+            } else {
+                ui.color(58.0 / 255, 63.0 / 255, 75.0 / 255)
+        })
         labels = []
         for i = 0..cards.count {
             label = drag_card(cards[i], ui.rect(10, 10 + F64(i) * 70, 230, 60))
@@ -172,13 +184,19 @@ DragCards {
         scroll.column.build(drag.over == 1, taps)
         ends = ""
         for dropped in ended {
-            ends += if dropped { "d" } else { "b" }
+            ends += if dropped {
+                "d"
+            } else {
+                "b"
+            }
         }
         status.set_text("taps {taps.load} ends {ends}")
     }
 
     drag_source(point: ui.Point) -> ui.DragItem? {
-        if scroll.bounds.contains(point.x, point.y) { return scroll.column.source(point, scroll.bounds) }
+        if scroll.bounds.contains(point.x, point.y) {
+            return scroll.column.source(point, scroll.bounds)
+        }
         left.source(point, ui.Frame {})
     }
 
@@ -190,7 +208,9 @@ DragCards {
 
     drop_result(data: ui.DragPayload, zone: I64, point: ui.Point) {
         ended.append(zone >= 0)
-        if zone < 0 { return }
+        if zone < 0 {
+            return
+        }
         data {
             Number(card) {
                 left.remove_card(card)

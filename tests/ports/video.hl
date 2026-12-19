@@ -9,10 +9,18 @@ VideoPage: ui.View {
 
 VideoPage {
     configure(text: Text, center: Bool) {
-        alignment = if center { ui.TextAlignment.Center } else { ui.TextAlignment.Left }
+        alignment = if center {
+            ui.TextAlignment.Center
+        } else {
+            ui.TextAlignment.Left
+        }
         title.place.frame(20, 40, 560, 40)
         title.style = ui.Typography { alignment: alignment }
-        title.size = if center { 32 } else { 24 }
+        title.size = if center {
+            32
+        } else {
+            24
+        }
         title.set_text(text)
         video.place.frame(140, 100, 320, 200)
         video.appearance.image_mode = ui.ImageMode.Fill

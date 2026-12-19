@@ -43,8 +43,8 @@ Popover {
         sheet = bounds.width < 600
         if sheet {
             set_theme_fill(ThemeColor {
-                light: color(0, 0, 0).with_alpha(0.2)
-                dark: color(0, 0, 0).with_alpha(0.4)
+                    light: color(0, 0, 0).with_alpha(0.2)
+                    dark: color(0, 0, 0).with_alpha(0.4)
             })
             panel.appearance.radius = 0
             panel.appearance.radii = Corners { tl: 10 tr: 10 }
@@ -83,7 +83,11 @@ Popover {
     panel_released {
         if sheet {
             closing = shift > frame.height / 3
-            end = if closing { frame.height } else { 0.0 }
+            end = if closing {
+                frame.height
+            } else {
+                0.0
+            }
             panel.animate(Property.Y, shift, end, 0.25)
             shift = 0
         }
@@ -119,15 +123,31 @@ Popover {
                 x = 0
             }
             below = anchor.bottom + 4 + height <= bounds.height
-            y = if below { anchor.bottom + 4 } else { anchor.top - 4 - height }
+            y = if below {
+                anchor.bottom + 4
+            } else {
+                anchor.top - 4 - height
+            }
             if y < 0 {
                 y = 0
             }
             frame = rect(round(x), round(y), width, height)
-            top = if below { frame.top + 8 } else { frame.top }
+            top = if below {
+                frame.top + 8
+            } else {
+                frame.top
+            }
             panel.bounds = rect(frame.left, top, width, requested.height)
-            tip = if below { 0.0 } else { 9.0 }
-            arrow_y = if below { frame.top } else { frame.bottom - 9 }
+            tip = if below {
+                0.0
+            } else {
+                9.0
+            }
+            arrow_y = if below {
+                frame.top
+            } else {
+                frame.bottom - 9
+            }
             arrow.bounds = rect(anchor.center_x - 8, arrow_y, 16, 9)
             arrow.paths = []
             arrow.add_path([Point { y: 9 - tip } Point { x: 16 y: 9 - tip } Point { x: 8 y: tip }], panel.appearance.background)

@@ -55,7 +55,11 @@ test table_set_content_offset {
     for i = 0..100 {
         data[i].title = "Row {i}"
         data[i].size = 32
-        data[i].background = if i % 2 == 0 { ui.hex("#dfe8f0")? } else { ui.hex("#c3d2e0")? }
+        data[i].background = if i % 2 == 0 {
+            ui.hex("#dfe8f0")?
+        } else {
+            ui.hex("#c3d2e0")?
+        }
     }
     scene.root.table.reload(data)
     scene.root.table.set_content_offset(-4500)
@@ -126,7 +130,7 @@ test table_view_resize {
     scene.clear_color = ui.hex("#597c95")?
     scene.root.table.place.frame(20, 20, 200, 200)
     scene.root.table.reload([ui.TableRow {
-        height: 50 title: "alalalalal" size: 32 background: ui.color(0, 1, 0)
+                height: 50 title: "alalalalal" size: 32 background: ui.color(0, 1, 0)
     }])
     scene.check_pixels(embed_text("probes/table_resize-01.txt"))?
     for i = 0..5 {
@@ -171,7 +175,11 @@ test table_emptied {
     scene.check_pixels(embed_text("probes/table_emptied-03.txt"))?
 }
 
-sample_height(index: I64) -> F64 = if index % 3 == 2 { 42.0 } else { 30.0 }
+sample_height(index: I64) -> F64 = if index % 3 == 2 {
+    42.0
+} else {
+    30.0
+}
 
 sample_top(index: I64) -> F64 {
     top = 0.0
@@ -247,14 +255,26 @@ JumpTables {
 jump_to(table: ui.TableView, target: I64, variable: Bool) -> Result {
     table.spacing = 6
     table.header_height = 40
-    table.header.set_text(if variable { "variable" } else { "fixed" })
+    table.header.set_text(if variable {
+            "variable"
+        } else {
+            "fixed"
+    })
     table.header.set_color(ui.hex("#39424e")?)
     table.header.set_text_color(ui.rgb(255, 255, 255))
     table.header.style.alignment = ui.TextAlignment.Left
-    step: I64 = if target == 30 { 3 } else { 7 }
+    step: I64 = if target == 30 {
+        3
+    } else {
+        7
+    }
     rows: [ui.TableRow] = []
     for i = 0..100 {
-        height = if variable { 30 + F64(i % step) * 14 } else { 50.0 }
+        height = if variable {
+            30 + F64(i % step) * 14
+        } else {
+            50.0
+        }
         tint = if i == target {
             ui.hex("#f08a24")?
         } else if i % 2 == 0 {

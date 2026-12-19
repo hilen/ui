@@ -7,7 +7,11 @@ EditorPage {
                 expect(item.byte == byte and item.value == text and item.leads == leads)
             }
         }
-        expect(count == if text.is_empty { 0 } else { 1 })
+        expect(count == if text.is_empty {
+                0
+            } else {
+                1
+        })
     }
 }
 

@@ -19,17 +19,25 @@ markdown_total(values: [F64]) -> F64 {
 markdown_widths(least: [F64], most: [F64], room: F64) -> [F64] {
     low = markdown_total(least)
     high = markdown_total(most)
-    if high <= room { return most }
+    if high <= room {
+        return most
+    }
     widths: [F64] = []
     if low >= room {
         left = room
         count = F64(least.count)
         for width in least.sorted_by(a < b) {
-            if width * count > left { break }
+            if width * count > left {
+                break
+            }
             left = left - width
             count = count - 1
         }
-        cap = if count > 0 { left / count } else { room }
+        cap = if count > 0 {
+            left / count
+        } else {
+            room
+        }
         for width in least { widths.append(min(width, cap)) }
     } else {
         for i = 0..least.count {
@@ -48,7 +56,9 @@ MarkdownView {
     }
 
     layout_table(first: I64, limit: I64, columns: I64, left: F64, top: F64, room: F64) -> F64 {
-        if columns <= 0 { return top }
+        if columns <= 0 {
+            return top
+        }
         widths: [F64] = []
         least: [F64] = []
         most: [F64] = []
@@ -68,7 +78,13 @@ MarkdownView {
             col = (i - first) % columns
             widths[col] = max(widths[col], ceil(label.size_for_width(100000).width) + 20)
             labels.append(label)
-            if i > first { lead = if col == 0 { "\n" } else { "\t" } }
+            if i > first {
+                lead = if col == 0 {
+                    "\n"
+                } else {
+                    "\t"
+                }
+            }
             note(labels.count - 1)
         }
         pad: F64 = 10
@@ -86,9 +102,15 @@ MarkdownView {
         y = top
         base = start
         while base < labels.count {
-            h = if style.pitch > 0 { style.pitch } else { ceil(style.size * 1.3) }
+            h = if style.pitch > 0 {
+                style.pitch
+            } else {
+                ceil(style.size * 1.3)
+            }
             for i = 0..columns {
-                if base + i >= labels.count { break }
+                if base + i >= labels.count {
+                    break
+                }
                 labels[base + i].style.break_words = true
                 h = max(h, labels[base + i].size_for_width(widths[i] - pad * 2).height)
             }
@@ -102,7 +124,9 @@ MarkdownView {
             }
             x = left
             for i = 0..columns {
-                if base + i >= labels.count { break }
+                if base + i >= labels.count {
+                    break
+                }
                 labels[base + i].place.frame(x + pad, y + 6, widths[i] - 2 * pad, h)
                 x += widths[i]
             }
@@ -132,13 +156,13 @@ MarkdownView {
             check = DrawingView {}
             check.place.frame(x, y, 14, 14)
             check.add_path([
-                Point { x: 2.65 y: 8 }
-                Point { x: 3.75 y: 6.8 }
-                Point { x: 5.94 y: 8.86 }
-                Point { x: 10.2 y: 3.88 }
-                Point { x: 11.4 y: 4.92 }
-                Point { x: 6.06 y: 11.14 }
-            ], color(1, 1, 1))
+                    Point { x: 2.65 y: 8 }
+                    Point { x: 3.75 y: 6.8 }
+                    Point { x: 5.94 y: 8.86 }
+                    Point { x: 10.2 y: 3.88 }
+                    Point { x: 11.4 y: 4.92 }
+                    Point { x: 6.06 y: 11.14 }
+                ], color(1, 1, 1))
             checks.append(check)
         } else {
             box.set_theme_border(dim)

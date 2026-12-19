@@ -114,7 +114,9 @@ TableView {
     }
 
     update {
-        if selection.tracking and selection.moved { scroll_selection() }
+        if selection.tracking and selection.moved {
+            scroll_selection()
+        }
         if not held and velocity != 0 {
             move_content(velocity)
             velocity = velocity * 0.97

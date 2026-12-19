@@ -5,6 +5,7 @@ CursorCapture: ui.View {
 
 CursorCapture {
     setup { interaction.add_key("Escape", ui.Shortcut.Plain, "escape") }
+
     capture_changed(value: Bool) { captures.append(value) }
 
     key_action(action: Text) -> Bool {

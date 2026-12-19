@@ -101,5 +101,4 @@ test layout_place {
     scene400 = ui.new_test<LayoutPlace>("layout_place_400", 400, 400, 1)?
     scene400.inject_touches(embed_text("touches/layout_place-02.txt"))?
     expect(scene400.root.events == "|le_s_ct|left|le_ct|center|ri_ct|right|ri_s_ct|bo_s_ct|bottom|bt_ct|center|tp_ct|top|to_s_ct")
-
 }

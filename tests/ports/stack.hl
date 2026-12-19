@@ -70,7 +70,6 @@ test stack_layout {
     narrow = check_stack(scene.root.scroll, 320)?
     expect(narrow > wide)
     scene.capture?
-
 }
 
 check_stack(scroll: ScrollPage, width: F64) -> Result<F64> {
@@ -168,5 +167,4 @@ test flow_wrap_text {
     scene.check_pixels(embed_text("probes/flow_wrap_text-02.txt"))?
     check_flow(scene.root.group)?
     expect(scene.root.group.bounds.height > before)
-
 }

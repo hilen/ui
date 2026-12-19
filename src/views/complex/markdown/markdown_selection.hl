@@ -15,8 +15,12 @@ MarkdownView {
     }
 
     note(row: I64) {
-        if not selectable { return }
-        if not fragments.is_empty { plain += lead }
+        if not selectable {
+            return
+        }
+        if not fragments.is_empty {
+            plain += lead
+        }
         first = plain.size
         plain += labels[row].title
         fragments.append(MarkdownFragment { row: row start: first end: plain.size })
@@ -26,14 +30,18 @@ MarkdownView {
     selected_text -> Text {
         first = min(anchor, caret)
         last = max(anchor, caret)
-        if first >= last or last > plain.size { return "" }
+        if first >= last or last > plain.size {
+            return ""
+        }
         for part in fragments {
             if part.end > first {
                 first = max(first, part.start)
                 break
             }
         }
-        if first >= last { return "" }
+        if first >= last {
+            return ""
+        }
         plain.part(first, last - 1).replace(" ", "")
     }
 
@@ -44,7 +52,9 @@ MarkdownView {
             continues = first <= part.end and (last > part.end or (selection_continues and last == part.end))
             labels[part.row].text_range.continues = continues
             log_range(labels[part.row], max(first, part.start) - part.start, min(last, part.end) - part.start)
-            if continues { labels[part.row].interaction.is_selected = true }
+            if continues {
+                labels[part.row].interaction.is_selected = true
+            }
         }
     }
 
@@ -65,7 +75,9 @@ MarkdownView {
     }
 
     clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
-        if not selectable { return false }
+        if not selectable {
+            return false
+        }
         if key == "a" {
             select_all()
             return true
@@ -81,9 +93,9 @@ MarkdownView {
         menu.panel.interaction.keeps_selection = true
         menu.interaction.keeps_selection = true
         menu.show([
-            MenuItem { title: "Copy" enabled: not selected_text.is_empty }
-            MenuItem { title: "Select All" }
-        ], Point { x: bounds.left + point.x y: bounds.top + point.y })
+                MenuItem { title: "Copy" enabled: not selected_text.is_empty }
+                MenuItem { title: "Select All" }
+            ], Point { x: bounds.left + point.x y: bounds.top + point.y })
     }
 
     text_position(point: Point) -> I64 {

@@ -41,16 +41,24 @@ CanvasView {
     }
 
     zoom_gesture(point: Point, amount: F64, pinch: Bool) {
-        zoom_at(point, if pinch { amount } else { exp(amount * 0.002) })
+        zoom_at(point, if pinch {
+                amount
+            } else {
+                exp(amount * 0.002)
+        })
     }
 
     press_at(action: PointerAction, point: Point) {
-        if action == PointerAction.Began { panning = true }
+        if action == PointerAction.Began {
+            panning = true
+        }
         if action == PointerAction.Moved and panning {
             offset.x += point.x - previous.x
             offset.y += point.y - previous.y
         }
-        if action == PointerAction.Ended { panning = false }
+        if action == PointerAction.Ended {
+            panning = false
+        }
         previous = point
     }
 }
@@ -73,7 +81,9 @@ CanvasView {
 
 move_pair(view: T, path: Text, old: Point, next: Point, fixed: Point) {
     length = sqrt(old.distance_squared(fixed))
-    if length <= 0 { return }
+    if length <= 0 {
+        return
+    }
     factor = sqrt(next.distance_squared(fixed)) / length
     before = Point { x: (old.x + fixed.x) / 2 y: (old.y + fixed.y) / 2 }
     after = Point { x: (next.x + fixed.x) / 2 y: (next.y + fixed.y) / 2 }

@@ -10,9 +10,15 @@ plot_step(raw: F64) -> F64 {
     power = 1.0
     while power * 10 <= raw { power = power * 10 }
     while power > raw { power = power / 10 }
-    if raw < power * 1.5 { return power }
-    if raw < power * 3.5 { return power * 2 }
-    if raw < power * 7.5 { return power * 5 }
+    if raw < power * 1.5 {
+        return power
+    }
+    if raw < power * 3.5 {
+        return power * 2
+    }
+    if raw < power * 7.5 {
+        return power * 5
+    }
     power * 10
 }
 
@@ -20,8 +26,14 @@ plot_number(value: F64, step: F64) -> Text {
     scale = 1.0
     while step * scale < 0.999999 and scale < 1e12 { scale = scale * 10 }
     magnitude = round(abs(value) * scale)
-    if magnitude == 0 { return "0" }
-    sign = if value < 0 { "-" } else { "" }
+    if magnitude == 0 {
+        return "0"
+    }
+    sign = if value < 0 {
+        "-"
+    } else {
+        ""
+    }
     whole = floor(magnitude / scale)
     digits = ""
     if scale > 1 {
@@ -55,10 +67,15 @@ PlotView {
         interaction.touch_enabled = true
         appearance.border_behind_children = true
     }
+
     can_scroll = interaction.touch_enabled
+
     units -> F64 = span / max(1.0, bounds.width)
+
     left_x -> F64 = center_x - span / 2
+
     right_x -> F64 = center_x + span / 2
+
     top_y -> F64 = center_y + bounds.height * units / 2
 
     set_x_range(low: F64, high: F64, y: F64) {
@@ -82,15 +99,23 @@ PlotView {
     zoom_at(point: Point, factor: F64) { move_anchor(point, point, factor) }
 
     zoom_gesture(point: Point, amount: F64, pinch: Bool) {
-        zoom_at(point, if pinch { amount } else { exp(amount * 0.002) })
+        zoom_at(point, if pinch {
+                amount
+            } else {
+                exp(amount * 0.002)
+        })
     }
 
     press_at(action: PointerAction, point: Point) {
-        if action == PointerAction.Began { panning = true }
+        if action == PointerAction.Began {
+            panning = true
+        }
         if action == PointerAction.Moved and panning {
             move_anchor(previous, point, 1)
         }
-        if action == PointerAction.Ended { panning = false }
+        if action == PointerAction.Ended {
+            panning = false
+        }
         previous = point
     }
 
@@ -100,7 +125,9 @@ PlotView {
             step = 2 * units
             for i = 0..I64(bounds.width / 2) + 2 {
                 x = left_x + F64(i) * step
-                if x > right_x + step { break }
+                if x > right_x + step {
+                    break
+                }
                 samples.append(Point { x: x y: evaluate(x) })
             }
         }
@@ -156,10 +183,20 @@ PlotView {
         field_image.bounds = drawing.bounds.clone()
         drawing.paths = []
         labels = []
-        if w <= 0 or h <= 0 { return }
+        if w <= 0 or h <= 0 {
+            return
+        }
         draw_field()
-        grid = if dark_theme { color(42.0 / 255, 48.0 / 255, 60.0 / 255) } else { color(227.0 / 255, 230.0 / 255, 236.0 / 255) }
-        axis = if dark_theme { color(154.0 / 255, 163.0 / 255, 178.0 / 255) } else { color(91.0 / 255, 100.0 / 255, 114.0 / 255) }
+        grid = if dark_theme {
+            color(42.0 / 255, 48.0 / 255, 60.0 / 255)
+        } else {
+            color(227.0 / 255, 230.0 / 255, 236.0 / 255)
+        }
+        axis = if dark_theme {
+            color(154.0 / 255, 163.0 / 255, 178.0 / 255)
+        } else {
+            color(91.0 / 255, 100.0 / 255, 114.0 / 255)
+        }
         step = plot_step(90 * units)
         ox = -left_x / units
         oy = top_y / units
@@ -167,12 +204,22 @@ PlotView {
         axes = VectorPath {}
         for direction = 0..2 {
             vertical = direction == 0
-            low = if vertical { left_x } else { top_y - h * units }
-            high = if vertical { right_x } else { top_y }
+            low = if vertical {
+                left_x
+            } else {
+                top_y - h * units
+            }
+            high = if vertical {
+                right_x
+            } else {
+                top_y
+            }
             first = ceil(low / step)
             for i = 0..I64(ceil((high - low) / step)) + 1 {
                 value = (first + F64(i)) * step
-                if value > high { break }
+                if value > high {
+                    break
+                }
                 if vertical {
                     x = (value - left_x) / units
                     lines.move_to(x, 0)

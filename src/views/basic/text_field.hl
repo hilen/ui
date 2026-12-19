@@ -20,7 +20,11 @@ next_boundary(text: Text, byte: I64) -> I64 {
     while end < text.size and text.byte(end) >= 128 and text.byte(end) < 192 {
         end++
     }
-    if end > text.size { text.size } else { end }
+    if end > text.size {
+        text.size
+    } else {
+        end
+    }
 }
 
 masked_text(text: Text) -> Text {
@@ -106,7 +110,11 @@ TextField {
 
     clear { set_text("") }
 
-    event_text -> Text = if secure { masked_text(text) } else { text.clone() }
+    event_text -> Text = if secure {
+        masked_text(text)
+    } else {
+        text.clone()
+    }
 
     on_ended(action: Text -> Bool) { endings.append(action) }
 
@@ -120,8 +128,16 @@ TextField {
         if end < start {
             end = start
         }
-        left = if start > 0 { text.part(0, start - 1).clone() } else { "" }
-        right = if end < text.size { text.part(end, text.size - 1).clone() } else { "" }
+        left = if start > 0 {
+            text.part(0, start - 1).clone()
+        } else {
+            ""
+        }
+        right = if end < text.size {
+            text.part(end, text.size - 1).clone()
+        } else {
+            ""
+        }
         selection_anchor = -1
         caret = start + replacement.size
         text = left + replacement + right
@@ -136,8 +152,17 @@ TextField {
         }
     }
 
-    selection_start = if selection_anchor < 0 or caret < selection_anchor { caret } else { selection_anchor }
-    selection_end = if caret > selection_anchor { caret } else { selection_anchor }
+    selection_start = if selection_anchor < 0 or caret < selection_anchor {
+        caret
+    } else {
+        selection_anchor
+    }
+
+    selection_end = if caret > selection_anchor {
+        caret
+    } else {
+        selection_anchor
+    }
 
     selected_text -> Text {
         if selection_start == selection_end {
@@ -156,6 +181,7 @@ TextField {
     line_count = I64(label.style.metric(text, bounds.width, label.size, 2, 0))
 
     line_start(line: I64) -> I64 = I64(label.style.metric(text, bounds.width, label.size, 7, line))
+
     line_end(line: I64) -> I64 = I64(label.style.metric(text, bounds.width, label.size, 8, line))
 
     caret_line -> I64 {
@@ -230,7 +256,11 @@ TextField {
                 return true
             }
             if not held.shift and (key == "ArrowLeft" or key == "ArrowRight") {
-                caret = if key == "ArrowLeft" { selection_start } else { selection_end }
+                caret = if key == "ArrowLeft" {
+                    selection_start
+                } else {
+                    selection_end
+                }
                 selection_anchor = -1
                 return true
             }
@@ -259,15 +289,27 @@ TextField {
                 selection_changed(false)
             }
         } else if label.style.multiline and (key == "ArrowUp" or key == "ArrowDown") {
-            move_line(if key == "ArrowUp" { -1 } else { 1 })
+            move_line(if key == "ArrowUp" {
+                    -1
+                } else {
+                    1
+            })
         } else if key == "ArrowLeft" {
             caret = text_boundary(text, caret - 1)
         } else if key == "ArrowRight" {
             caret = next_boundary(text, caret)
         } else if key == "Home" {
-            caret = if label.style.multiline { line_start(caret_line) } else { 0 }
+            caret = if label.style.multiline {
+                line_start(caret_line)
+            } else {
+                0
+            }
         } else if key == "End" {
-            caret = if label.style.multiline { line_end(caret_line) } else { text.size }
+            caret = if label.style.multiline {
+                line_end(caret_line)
+            } else {
+                text.size
+            }
         } else if key == "Backspace" {
             if caret > 0 {
                 replace_range(caret - 1, caret, "")
@@ -333,7 +375,11 @@ TextField {
             caret = nearest_byte(text, label.style, bounds.width, label.size, line, point.x - line_left(width))
             return
         }
-        displayed = if secure { masked_text(text) } else { text.clone() }
+        displayed = if secure {
+            masked_text(text)
+        } else {
+            text.clone()
+        }
         width = label.style.metric(displayed, bounds.width, label.size, 6, 0)
         x = point.x - line_left(width)
         start: I64 = 0
@@ -341,7 +387,11 @@ TextField {
         left = 0.0
         while start < text.size {
             end = next_boundary(text, start)
-            next = if secure { byte + 3 } else { end }
+            next = if secure {
+                byte + 3
+            } else {
+                end
+            }
             right = label.style.metric(displayed, bounds.width, label.size, 5, next)
             if x < (left + right) / 2 {
                 break
@@ -354,6 +404,7 @@ TextField {
     }
 
     scrolled_to_caret = cursor_line.bounds.top >= -0.5 and cursor_line.bounds.bottom <= bounds.height + 0.5
+
     can_scroll = label.style.multiline and label.bounds.height + 8 > bounds.height
 
     wheel_by(dx: F64, dy: F64) {
@@ -377,7 +428,11 @@ TextField {
             first = selection_start
             last = selection_end
             if secure {
-                first = if first == 0 { 0 } else { masked_text(text.part(0, first - 1)).size }
+                first = if first == 0 {
+                    0
+                } else {
+                    masked_text(text.part(0, first - 1)).size
+                }
                 last = masked_text(text.part(0, last - 1)).size
             }
             label.style.backgrounds.append(text_color(first, last, rgb(184, 210, 255)))
@@ -413,7 +468,11 @@ TextField {
                 scroll_y = bounds.height - y - pitch
             }
             if interaction.is_selected and follow_caret and y + scroll_y < 0 {
-                scroll_y = if line == 0 { 0.0 } else { -y }
+                scroll_y = if line == 0 {
+                    0.0
+                } else {
+                    -y
+                }
             }
             scroll_y = scroll_offset(scroll_y, extent, bounds.height)
             position_scroll_bar(bar, bounds, extent, scroll_y, false, false)

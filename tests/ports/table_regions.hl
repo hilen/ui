@@ -34,7 +34,11 @@ RegionTable {
         hits: I64 = 0
         for region in table.regions {
             if region.row == 2 and (region.column == 1 or region.column == 3) {
-                expected = if region.column == 1 { old } else { new }
+                expected = if region.column == 1 {
+                    old
+                } else {
+                    new
+                }
                 expect(region.contains_visible(point) == expected)
                 hits++
             }
@@ -45,8 +49,8 @@ RegionTable {
 
 number_region(index: I64, x: F64, width: F64, size: F64) -> Result<ui.TableRegion> {
     Ok(ui.TableRegion {
-        left: x width: width size: size title: "{index}"
-        ink: ui.rgb(255, 255, 255) background: ui.hex("#39424e")?
+            left: x width: width size: size title: "{index}"
+            ink: ui.rgb(255, 255, 255) background: ui.hex("#39424e")?
     })
 }
 
@@ -65,8 +69,18 @@ test table_pinned_column {
         sticky = i % 16 == 0
         code = ui.TableRegion {
             left: 50 width: 350 content_width: 900 size: 18
-            title: if sticky { "section {i}, a sticky row, 200 300 400 500 600 700 800 end" } else { "line {i}, at 100 200 300 400 500 600 700 800 end" }
-            background: if sticky { ui.hex("#c9d6e3")? } else if i % 2 == 0 { ui.hex("#f2f5f8")? } else { ui.hex("#e2e8ee")? }
+            title: if sticky {
+                "section {i}, a sticky row, 200 300 400 500 600 700 800 end"
+            } else {
+                "line {i}, at 100 200 300 400 500 600 700 800 end"
+            }
+            background: if sticky {
+                ui.hex("#c9d6e3")?
+            } else if i % 2 == 0 {
+                ui.hex("#f2f5f8")?
+            } else {
+                ui.hex("#e2e8ee")?
+            }
         }
         mark = ui.TableRegion {
             left: 344 width: 44 top: 10 bottom: 10 title: "pin"

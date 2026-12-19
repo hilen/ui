@@ -5,10 +5,10 @@ ResizablePage: ui.View {
 
 button_segments -> Result<ui.NineSegment> {
     Ok(ui.NineSegment {
-        corner: ui.image(embed_bytes("button/corner.png"))?
-        vertical: ui.image(embed_bytes("button/side_v.png"))?
-        horizontal: ui.image(embed_bytes("button/side_h.png"))?
-        center: ui.image(embed_bytes("button/center.png"))?
+            corner: ui.image(embed_bytes("button/corner.png"))?
+            vertical: ui.image(embed_bytes("button/side_v.png"))?
+            horizontal: ui.image(embed_bytes("button/side_h.png"))?
+            center: ui.image(embed_bytes("button/center.png"))?
     })
 }
 

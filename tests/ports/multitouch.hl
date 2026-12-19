@@ -11,7 +11,11 @@ fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
         card = ui.Container {}
         card.place.frame(8, top, 304, 84)
         card.appearance.radius = 10
-        card.set_color(if i % 2 == 0 { ui.color(1, 1, 1) } else { ui.color(0.95, 0.95, 0.98) })
+        card.set_color(if i % 2 == 0 {
+                ui.color(1, 1, 1)
+            } else {
+                ui.color(0.95, 0.95, 0.98)
+        })
         scroll.content.items.append(card)
         avatar = ui.Container {}
         avatar.place.frame(22, top + 14, 56, 56)

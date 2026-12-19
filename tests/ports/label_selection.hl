@@ -40,7 +40,11 @@ LabelSelection {
     show_selection(message: Text) -> Text {
         value = single.selected_text + wrapped.selected_text + plain.selected_text
         step.set_text(message)
-        shown = if value.is_empty { "nothing" } else { value.replace("\n", "\\n") }
+        shown = if value.is_empty {
+            "nothing"
+        } else {
+            value.replace("\n", "\\n")
+        }
         selected.set_text("selected: {shown}")
         value
     }
@@ -49,7 +53,11 @@ LabelSelection {
 selection_point(label: ui.Label, part: Text, after: Bool) -> ui.Point {
     pieces = label.title.split(part)
     expect(pieces.count > 1)
-    byte = pieces[0].size + if after { part.size } else { 0 }
+    byte = pieces[0].size + if after {
+        part.size
+    } else {
+        0
+    }
     point = label.byte_point(byte)
     ui.Point { x: label.bounds.left + point.x y: label.bounds.top + point.y }
 }

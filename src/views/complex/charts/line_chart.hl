@@ -20,14 +20,18 @@ ChartMarker {
 chart_ticks(low: F64, high: F64) -> [F64] {
     result: [F64] = []
     raw = (high - low) / 5
-    if raw <= 0 { return result }
+    if raw <= 0 {
+        return result
+    }
     power = 1.0
     while power < raw / 10 { power = power * 10 }
     while power > raw { power = power / 10 }
     step = power
     for m in [1.0 2.0 5.0 10.0] {
         step = power * m
-        if step >= raw { break }
+        if step >= raw {
+            break
+        }
     }
     value = ceil(low / step) * step
     while value <= high + step * 0.000000001 and result.count < 20 {
@@ -82,16 +86,23 @@ LineChart {
             x0 = x0 - 1
             x1 += 1
         }
-        padding = if y1 == y0 { 1.0 } else { (y1 - y0) * 0.06 }
+        padding = if y1 == y0 {
+            1.0
+        } else {
+            (y1 - y0) * 0.06
+        }
         y0 = y0 - padding
         y1 += padding
     }
 
     px(x: F64) -> F64 = (x - x0) / (x1 - x0) * plot.bounds.width
+
     py(y: F64) -> F64 = (y1 - y) / (y1 - y0) * plot.bounds.height
 
     trace_series(line: ChartSeries) {
-        if line.points.count < 2 { return }
+        if line.points.count < 2 {
+            return
+        }
         count = max(1, I64(plot.bounds.width))
         path = VectorPath {}
         if line.points.count <= count * 2 {
@@ -111,11 +122,17 @@ LineChart {
                 sizes[column] += 1
             }
             for i = 0..count {
-                if sizes[i] == 0 { continue }
+                if sizes[i] == 0 {
+                    continue
+                }
                 x = px(sums[i].x / sizes[i])
                 y = py(sums[i].y / sizes[i])
-                if path.steps.is_empty { path.move_to(x, y) }
-                else { path.line_to(x, y) }
+                if path.steps.is_empty {
+                    path.move_to(x, y)
+                }
+                else {
+                    path.line_to(x, y)
+                }
             }
         }
         plot.add_stroke(path, line.tint, StrokeStyle { width: line.thickness })
@@ -124,13 +141,23 @@ LineChart {
     arrange {
         w = bounds.width - 60
         h = bounds.height - 32
-        if w <= 0 or h <= 0 { return }
+        if w <= 0 or h <= 0 {
+            return
+        }
         plot.bounds = rect(48, 8, w, h)
         plot.paths = []
         labels = []
         ranges()
-        ink = if dark_theme { rgb(161, 161, 166) } else { rgb(110, 110, 115) }
-        grid = if dark_theme { color(58.0 / 255, 58.0 / 255, 60.0 / 255) } else { color(229.0 / 255, 229.0 / 255, 234.0 / 255) }
+        ink = if dark_theme {
+            rgb(161, 161, 166)
+        } else {
+            rgb(110, 110, 115)
+        }
+        grid = if dark_theme {
+            color(58.0 / 255, 58.0 / 255, 60.0 / 255)
+        } else {
+            color(229.0 / 255, 229.0 / 255, 234.0 / 255)
+        }
         for band in bands {
             path = VectorPath {}
             path.rectangle(0, py(band.high), w, py(band.low) - py(band.high))
@@ -142,7 +169,11 @@ LineChart {
             line.move_to(0, at)
             line.line_to(w, at)
             plot.add_stroke(line, grid, StrokeStyle { width: 1 })
-            text = if y == round(y) { "{I64(y)}" } else { "{y}" }
+            text = if y == round(y) {
+                "{I64(y)}"
+            } else {
+                "{y}"
+            }
             labels.append(chart_label(text, rect(0, py(y), 42, 16), 12, TextAlignment.Right, ink))
         }
         for x in chart_ticks(x0, x1) {
@@ -155,7 +186,9 @@ LineChart {
         }
         for marker in markers {
             at = round(px(marker.x)) + 0.5
-            if at < 0 or at > w { continue }
+            if at < 0 or at > w {
+                continue
+            }
             path = VectorPath {}
             path.move_to(at, 0)
             path.line_to(at, h)

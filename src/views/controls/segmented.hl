@@ -32,7 +32,11 @@ SegmentedControl {
         Ok
     }
 
-    picked_text -> Text = if items.is_empty { "" } else { items[picked].label.title.clone() }
+    picked_text -> Text = if items.is_empty {
+        ""
+    } else {
+        items[picked].label.title.clone()
+    }
 
     pick_at(point: Point) -> Bool {
         for i = 0..items.count {
@@ -70,8 +74,16 @@ SegmentedControl {
             items[i].on_hover_color = Some(style.picked)
             items[i].hover_color = style.hover
             items[i].appearance.border = style.line.resolve(dark_theme)
-            items[i].appearance.border_width = if on { style.ring_width } else { 0.0 }
-            items[i].appearance.radius = if on { style.radius } else { 0.0 }
+            items[i].appearance.border_width = if on {
+                style.ring_width
+            } else {
+                0.0
+            }
+            items[i].appearance.radius = if on {
+                style.radius
+            } else {
+                0.0
+            }
             items[i].on = on
             lines[i].hidden = i == 0 or i == picked or i == picked + 1
             lines[i].set_color(style.line.resolve(dark_theme))

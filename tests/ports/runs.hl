@@ -42,9 +42,9 @@ test label_color_runs {
     shot = scene.checkpoint(-1, -1)?
     expect(ui.regions_match(shot, ui.rect(20, 20, 560, 50), shot, ui.rect(20, 90, 560, 50), 0))
     scene.root.runs.set_colors([
-        ui.text_color(0, 3, ui.rgb(0, 0, 231))
-        ui.text_color(20, 22, ui.rgb(255, 0, 0))
-        comment_run(24, 30)
+            ui.text_color(0, 3, ui.rgb(0, 0, 231))
+            ui.text_color(20, 22, ui.rgb(255, 0, 0))
+            comment_run(24, 30)
     ])
     scene.check_pixels(embed_text("probes/label_color_runs-01.txt"))?
     scene.root.set_dark(true)
@@ -53,7 +53,6 @@ test label_color_runs {
     scene.root.runs.set_text("plain again")
     expect(scene.root.runs.style.runs.count == 0)
     scene.check_pixels(embed_text("probes/label_color_runs-03.txt"))?
-
 }
 
 test multiline_label {
@@ -66,5 +65,4 @@ test multiline_label {
     scene.check_pixels(embed_text("probes/multiline_label-01.txt"))?
     scene.root.label.style.multiline = true
     scene.check_pixels(embed_text("probes/multiline_label-02.txt"))?
-
 }

@@ -27,7 +27,9 @@ FilePicker {
             }
             None {}
         }
-        if browser.cancelled.try_receive.value_or(false) { dismiss() }
+        if browser.cancelled.try_receive.value_or(false) {
+            dismiss()
+        }
     }
 
     take_cancel -> Bool {

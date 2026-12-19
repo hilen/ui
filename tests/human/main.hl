@@ -14,6 +14,7 @@ Panel: ui.View {
 
 Panel {
     setup { button.place.center(100, 44, 0) }
+
     button_tapped { taps++ }
 }
 
@@ -71,9 +72,13 @@ InputPanel {
     }
 
     button_pressed { log += " down" }
+
     button_moved { log += " move" }
+
     button_released { log += " up" }
+
     button_tapped { log += " tap" }
+
     button_secondary { log += " right" }
 }
 

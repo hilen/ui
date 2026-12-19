@@ -92,7 +92,11 @@ NumberView {
     }
 
     arrange {
-        width = if shown.hidden { bounds.width } else { 28.0 }
+        width = if shown.hidden {
+            bounds.width
+        } else {
+            28.0
+        }
         x = bounds.width - width
         half = bounds.height / 2
         up.bounds = rect(x, 0, width, half)

@@ -73,8 +73,12 @@ compare_redraw(scene: T, kept: ui.RetainedFrame, limit: I64) -> Result {
     partial = kept.partial
     pixels = kept.pixels
     kept.draw(scene.root, false)
-    if limit > 0 { expect(kept.whole == before and kept.partial > partial) }
-    if limit > 0 { expect(kept.pixels - pixels < limit) }
+    if limit > 0 {
+        expect(kept.whole == before and kept.partial > partial)
+    }
+    if limit > 0 {
+        expect(kept.pixels - pixels < limit)
+    }
     reference = ui.retained_frame(scene.width, scene.height, scene.scale)?
     reference.draw(scene.root, true)
     expect(reference.whole > 0)
@@ -160,7 +164,11 @@ FlowPage: ui.View {
 
 flow_changes(scene: T, kept: ui.RetainedFrame) -> Result {
     for frame = 1..4 {
-        scene.root.mark.set_color(if frame % 2 == 0 { ui.color(1, 0, 0) } else { ui.color(0, 1, 0) })
+        scene.root.mark.set_color(if frame % 2 == 0 {
+                ui.color(1, 0, 0)
+            } else {
+                ui.color(0, 1, 0)
+        })
         compare_redraw(scene, kept, 0)?
     }
     Ok
@@ -176,7 +184,11 @@ test frames_over_a_flow {
     for i = 0..40 {
         row = ui.Label { size: 20 style: ui.Typography { alignment: ui.TextAlignment.Left } }
         row.set_text("row {i + 1}")
-        row.set_color(if i % 2 == 0 { ui.color(1, 1, 1) } else { gray })
+        row.set_color(if i % 2 == 0 {
+                ui.color(1, 1, 1)
+            } else {
+                gray
+        })
         row.place.frame(0, 50 * F64(i), 600, 50)
         scene.root.list.content.labels.append(row)
     }
@@ -202,7 +214,9 @@ test frames_over_a_flow {
     flow_changes(scene, kept)?
     scene.inject_touches("300 500 b\n300 460 m\n300 420 m\n300 420 e")?
     for i = 0..2000 {
-        if not scene.root.list.wants_frames { break }
+        if not scene.root.list.wants_frames {
+            break
+        }
         scene.next_frame?
         kept.draw(scene.root, false)
     }

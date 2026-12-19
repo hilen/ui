@@ -115,7 +115,9 @@ test code_editor_long_file {
     tree = ui.inspect_tree(scene.root.editor)
     labels: I64 = 0
     for node in tree.nodes {
-        if node.kind == "Label" { labels++ }
+        if node.kind == "Label" {
+            labels++
+        }
     }
     expect(labels < 300)
     scene.root.editor.set_cursor(ui.code_pos(4999, 0))
@@ -124,7 +126,9 @@ test code_editor_long_file {
     tree = ui.inspect_tree(scene.root.editor)
     numbers: I64 = 0
     for node in tree.nodes {
-        if node.kind == "Label" and not node.hidden and node.text == "5000" { numbers++ }
+        if node.kind == "Label" and not node.hidden and node.text == "5000" {
+            numbers++
+        }
     }
     expect(numbers == 1)
     scene.check_pixels(embed_text("probes/code_editor_long_file-01.txt"))?

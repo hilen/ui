@@ -24,7 +24,11 @@ build_item(queue: Channel<I64>, name: I64, height: F64, note: Text) -> ui.TableR
         height: height
         size: 14
         title: "row {name}, {I64(height)} high{note}"
-        background: if name % 2 == 0 { even } else { odd }
+        background: if name % 2 == 0 {
+            even
+        } else {
+            odd
+        }
     }
 }
 
@@ -88,9 +92,17 @@ MeasuredTable {
     load(count: I64, varied: Bool) {
         data: [ui.TableItem] = []
         for i = 0..count {
-            height = if varied and i % 3 == 0 { 70.0 } else { 40.0 }
+            height = if varied and i % 3 == 0 {
+                70.0
+            } else {
+                40.0
+            }
             heights.append(height)
-            data.append(item(i, height, if varied { "" } else { ", as loaded" }))
+            data.append(item(i, height, if varied {
+                        ""
+                    } else {
+                        ", as loaded"
+            }))
         }
         step.set_text("{count} rows as loaded")
         table.reload_items(data)

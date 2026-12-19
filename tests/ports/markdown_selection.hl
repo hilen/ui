@@ -31,7 +31,11 @@ marker_rows(view: ui.MarkdownView, inline: Bool) -> [MarkerRow] {
             bottom = max(bottom, label.bounds.bottom)
             if label.title == marks[i] and row.x < 0 {
                 ink = label.size_for_width(10000).width - label.style.inset
-                row.x = if inline { label.bounds.left + label.style.inset } else { label.bounds.right - label.style.inset - ink }
+                row.x = if inline {
+                    label.bounds.left + label.style.inset
+                } else {
+                    label.bounds.right - label.style.inset - ink
+                }
                 row.end = row.x + ink
             }
             if label.title.starts_with(words[i]) {
@@ -110,7 +114,11 @@ SelectableMarkdown {
     show(message: Text) -> Text {
         step.set_text(message)
         text = body.selected_text
-        shown = if text.is_empty { "nothing" } else { text.replace("\n", "\\n").replace("\t", "\\t") }
+        shown = if text.is_empty {
+            "nothing"
+        } else {
+            text.replace("\n", "\\n").replace("\t", "\\t")
+        }
         selected.set_text("selected: {shown}")
         text
     }

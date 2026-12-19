@@ -22,7 +22,6 @@ test anchor_layout_test {
     scene = ui.new_test<AnchorLayoutTest>("anchor_layout_test", 600, 600, 1)?
     scene.root.set_color(ui.hex("#597c95")?)
     scene.check_pixels(embed_text("probes/anchor_layout_test-01.txt"))?
-
 }
 
 FieldHolder: ui.View {
@@ -59,7 +58,6 @@ test center_field {
     scene.root.container.field.place.center_y = true
     scene.root.container.field.place.top = -50
     scene.check_pixels(embed_text("probes/center_field-06.txt"))?
-
 }
 
 test min_width {
@@ -74,7 +72,6 @@ test min_width {
     scene.root.container.field.place.min_height = 250
     scene.root.container.field.place.center_y = true
     scene.check_pixels(embed_text("probes/min_width-03.txt"))?
-
 }
 
 test relative_layout {
@@ -87,7 +84,6 @@ test relative_layout {
     scene.check_pixels(embed_text("probes/relative_layout-01.txt"))?
     scene.root.container.place.frame(50, 50, 280, 400)
     scene.check_pixels(embed_text("probes/relative_layout-02.txt"))?
-
 }
 
 NearLayout: ui.View {
@@ -127,5 +123,4 @@ test near_layout {
     scene.root.next.place.clear()
     scene.root.next.place.height = 10
     scene.check_pixels(embed_text("probes/near_layout-05.txt"))?
-
 }

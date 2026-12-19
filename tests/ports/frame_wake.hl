@@ -76,7 +76,9 @@ test idle_draws_no_frame {
     before = scene.root.counter.updates
     start = ui.monotonic
     while ui.monotonic - start < 1 {
-        if ui.continuous(scene.root) { scene.next_frame? }
+        if ui.continuous(scene.root) {
+            scene.next_frame?
+        }
         sleep(1.0 / 60).join
     }
     expect(scene.root.counter.updates - before <= 2)

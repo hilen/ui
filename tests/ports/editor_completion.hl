@@ -125,9 +125,9 @@ test code_editor_completion_notes {
     scene.next_frame?
     editor_click(scene, 11, 2)?
     scene.root.editor.show_completions(ui.code_pos(11, 0), [
-        ui.Completion { label: "Add" note: "(use std::ops::Add)" detail: "trait" }
-        ui.Completion { label: "AddAssign" note: "(use std::ops::AddAssign)" detail: "trait" }
-        ui.Completion { label: "abs" detail: "const fn(self) -> i32" }
+            ui.Completion { label: "Add" note: "(use std::ops::Add)" detail: "trait" }
+            ui.Completion { label: "AddAssign" note: "(use std::ops::AddAssign)" detail: "trait" }
+            ui.Completion { label: "abs" detail: "const fn(self) -> i32" }
     ])
     scene.root.status.set_text("3 names: Add and AddAssign with their notes in dim text right after the name, abs with no note. The details stand at the right")
     scene.next_frame?
@@ -144,11 +144,11 @@ test code_editor_completion_kinds {
     function = ui.image(embed_bytes("kind_function.svg"))?
     field = ui.image(embed_bytes("kind_field.svg"))?
     scene.root.editor.show_completions(ui.code_pos(11, 0), [
-        ui.Completion { label: "abs" detail: "const fn(self) -> i32" icon: Some(function.clone()) }
-        ui.Completion { label: "abs_diff" detail: "const fn(self, i32) -> u32" icon: Some(function.clone()) }
-        ui.Completion { label: "saturating_sub_unsigned" detail: "const fn(self, u32) -> i32" icon: Some(function) }
-        ui.Completion { label: "len" detail: "usize" icon: Some(field) }
-        ui.Completion { label: "plain" detail: "no icon" }
+            ui.Completion { label: "abs" detail: "const fn(self) -> i32" icon: Some(function.clone()) }
+            ui.Completion { label: "abs_diff" detail: "const fn(self, i32) -> u32" icon: Some(function.clone()) }
+            ui.Completion { label: "saturating_sub_unsigned" detail: "const fn(self, u32) -> i32" icon: Some(function) }
+            ui.Completion { label: "len" detail: "usize" icon: Some(field) }
+            ui.Completion { label: "plain" detail: "no icon" }
     ])
     scene.next_frame?
     width = scene.root.editor.floating.frame.width
@@ -164,8 +164,8 @@ test code_editor_completion_kinds {
     scene.check_pixels(embed_text("probes/code_editor_completion_kinds-marked.txt"))?
     scene.inject_key("Escape")
     scene.root.editor.show_completions(ui.code_pos(11, 0), [
-        ui.Completion { label: "plate" detail: "module" }
-        ui.Completion { label: "place" detail: "function" }
+            ui.Completion { label: "plate" detail: "module" }
+            ui.Completion { label: "place" detail: "function" }
     ])
     scene.next_frame?
     expect(abs(scene.root.editor.floating.frame.width - 420) < 0.00000012)

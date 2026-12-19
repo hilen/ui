@@ -52,5 +52,4 @@ test cell_layout {
     scene.root.container.title.place.top = 10
     scene.root.container.table.place.all_sides(10)
     scene.check_pixels(embed_text("probes/cell_layout-01.txt"))?
-
 }

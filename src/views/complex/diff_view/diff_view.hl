@@ -332,10 +332,10 @@ DiffPanel {
             number_at(line.new, x + 40, y)
         } else {
             number_at(if right {
-                line.new
-            } else {
-                line.old
-            }, x, y)
+                    line.new
+                } else {
+                    line.old
+                }, x, y)
         }
         room = if discardable and line.kind != " " {
             68.0

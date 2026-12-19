@@ -24,14 +24,18 @@ Camera {
 
 Camera {
     publish(bytes: [U8], width: I32, height: I32) -> Result {
-        if not latest.alive { return Err("camera disconnected") }
+        if not latest.alive {
+            return Err("camera disconnected")
+        }
         latest.image = Some(raw_image(bytes, width, height)?)
         latest.number++
         Ok
     }
 
     take_photo(format: PhotoFormat) -> Result<Photo> {
-        if not latest.alive { return Err("camera disconnected") }
+        if not latest.alive {
+            return Err("camera disconnected")
+        }
         latest.image {
             Some(frame) {
                 w = frame.width

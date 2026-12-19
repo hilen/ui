@@ -14,7 +14,9 @@ held_name(path: Text) -> Text {
 
 FileHover {
     note(event: Text) {
-        if not events.is_empty { events += " " }
+        if not events.is_empty {
+            events += " "
+        }
         events += event
         order.set_text("events: {events}")
     }

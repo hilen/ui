@@ -16,7 +16,9 @@ ImageCropPrompt: ModalLayer {
 
 ImageCropPrompt {
     open_crop(bytes: [U8], side: I32) -> Result {
-        if side <= 0 { return Err("invalid image size") }
+        if side <= 0 {
+            return Err("invalid image size")
+        }
         crop.set_photo(bytes)?
         output_side = side
         saving = false
@@ -66,13 +68,19 @@ ImageCropPrompt {
     }
 
     slider_changed(value: F64) { crop.set_zoom(value) }
+
     smaller_tapped { crop.set_zoom(crop.zoom / 1.25) }
+
     larger_tapped { crop.set_zoom(crop.zoom * 1.25) }
+
     cancel_tapped { dismiss() }
+
     save_tapped { saving = true }
 
     take_image -> Result<[U8]?> {
-        if not saving { return Ok(None) }
+        if not saving {
+            return Ok(None)
+        }
         saving = false
         data = crop.cut_png(output_side)?
         hidden = true

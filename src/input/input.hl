@@ -755,7 +755,9 @@ end_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F64
 dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F64, h: F64, time: F64) -> Bool {
     layout(view, w, h)
     changed = process_pending(view, pointer, time)
-    if drag_touch(view, pointer, event, time) { return true }
+    if drag_touch(view, pointer, event, time) {
+        return true
+    }
     layer = active_layer(view, pointer)
     if side_swipe(view, pointer, event, layer) {
         return true
@@ -882,7 +884,9 @@ dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F64, h
             layer = active_layer(view, Pointer {})
             path = target_at(view, layer, x, y, w, h)
             surface = hit_path(view, layer, x, y, w, h, true)
-            if path != surface and not path.starts_with(surface + ".") { surface = "" }
+            if path != surface and not path.starts_with(surface + ".") {
+                surface = ""
+            }
             for i = 0..contacts.count {
                 if not surface.is_empty and contacts[i].surface == surface and not contacts[i].pinching {
                     first = contacts[i].pointer.position
@@ -894,7 +898,9 @@ dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F64, h
                         return
                     }
                 }
-                if contacts[i].pointer.target == path { return }
+                if contacts[i].pointer.target == path {
+                    return
+                }
             }
             if slot == contacts.count {
                 contacts.append(Contact { id: id surface: surface })

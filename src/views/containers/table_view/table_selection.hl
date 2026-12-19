@@ -14,8 +14,17 @@ TableSelection {
 }
 
 TableSelection {
-    start -> LogPosition = if from.before(to) { from } else { to }
-    end -> LogPosition = if from.before(to) { to } else { from }
+    start -> LogPosition = if from.before(to) {
+        from
+    } else {
+        to
+    }
+
+    end -> LogPosition = if from.before(to) {
+        to
+    } else {
+        from
+    }
 }
 
 TableView {
@@ -45,7 +54,9 @@ TableView {
 
     row_text(index: I64) -> Text {
         row = text_row(index)
-        if not row.markdown { return row.title.clone() }
+        if not row.markdown {
+            return row.title.clone()
+        }
         readers[0].set_text(row.title)
         h = readers[0].height_for_width(max(40.0, cell_width))
         readers[0].plain.clone()
@@ -54,12 +65,22 @@ TableView {
     selected_text -> Text {
         start = selection.start
         end = selection.end
-        if start.index < 0 or end.index >= row_count or not start.before(end) { return "" }
+        if start.index < 0 or end.index >= row_count or not start.before(end) {
+            return ""
+        }
         parts: [Text] = []
         for i = start.index..end.index + 1 {
             line = row_text(i)
-            first = if i == start.index { start.byte } else { 0 }
-            last = if i == end.index { min(end.byte, line.size) } else { line.size }
+            first = if i == start.index {
+                start.byte
+            } else {
+                0
+            }
+            last = if i == end.index {
+                min(end.byte, line.size)
+            } else {
+                line.size
+            }
             if last > first {
                 parts.append(line.part(first, last - 1).clone())
             } else {
@@ -70,7 +91,9 @@ TableView {
     }
 
     clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
-        if not selection.enabled or row_count == 0 { return false }
+        if not selection.enabled or row_count == 0 {
+            return false
+        }
         if key == "a" {
             selection.from = LogPosition { index: 0 }
             selection.to = LogPosition { index: row_count - 1 byte: row_text(row_count - 1).size }
@@ -87,10 +110,16 @@ TableView {
         local = Point { x: point.x y: max(1.0, min(point.y, bounds.height - 1)) }
         index = index_at(local)
         for i = 0..indices.count {
-            if indices[i] != index { continue }
+            if indices[i] != index {
+                continue
+            }
             box = visible[i].bounds
             at = Point { x: local.x - box.left y: local.y - box.top }
-            byte = if visible[i].hidden { prose[i].text_position(at) } else { visible[i].byte_at(at) }
+            byte = if visible[i].hidden {
+                prose[i].text_position(at)
+            } else {
+                visible[i].byte_at(at)
+            }
             return LogPosition { index: index byte: byte }
         }
         LogPosition {}
@@ -98,16 +127,24 @@ TableView {
 
     follow_text {
         hit = text_hit(selection.finger)
-        if hit.index < 0 { return }
+        if hit.index < 0 {
+            return
+        }
         if selection.by_word {
             range = selection_around(row_text(hit.index), hit.byte, false)
-            hit.byte = if hit.before(selection.from) { range.first } else { range.last_byte }
+            hit.byte = if hit.before(selection.from) {
+                range.first
+            } else {
+                range.last_byte
+            }
         }
         selection.to = hit
     }
 
     select_gesture(action: PointerAction, point: Point) -> Bool {
-        if action == PointerAction.Tap and (selection.by_word or selection.moved) { return true }
+        if action == PointerAction.Tap and (selection.by_word or selection.moved) {
+            return true
+        }
         if action == PointerAction.Began {
             selection = TableSelection { enabled: true finger: point last: frame_seconds }
             if not drag_enabled {
@@ -134,7 +171,9 @@ TableView {
             selection.tracking = false
             selection.menu = selection.by_word
             selection.finger = point
-            if selection.moved { follow_text() }
+            if selection.moved {
+                follow_text()
+            }
         }
         false
     }
@@ -146,7 +185,11 @@ TableView {
         bottom = selection.finger.y - bounds.height + 24
         if top > 0 or bottom > 0 {
             speed = min(2400.0, max(60.0, max(top, bottom) * 14))
-            scroll(if top > 0 { speed * passed } else { -speed * passed })
+            scroll(if top > 0 {
+                    speed * passed
+                } else {
+                    -speed * passed
+            })
         }
     }
 
@@ -171,7 +214,9 @@ TableView {
         prose[slot].hidden = not row.markdown
         if row.markdown {
             prose[slot].bounds = box
-            if prose[slot].original_text != row.title { prose[slot].set_text(row.title.clone()) }
+            if prose[slot].original_text != row.title {
+                prose[slot].set_text(row.title.clone())
+            }
             h = prose[slot].height_for_width(box.width)
         }
         annotations[slot].hidden = row.annotation.is_empty
@@ -189,10 +234,24 @@ TableView {
         last = selection.end
         for i = 0..indices.count {
             index = indices[i]
-            length = if visible[i].hidden { prose[i].plain.size } else { visible[i].title.size }
-            a = if first.index == index { first.byte } else { 0 }
-            b = if last.index == index { last.byte } else { length }
-            if index < first.index or index > last.index { b = a }
+            length = if visible[i].hidden {
+                prose[i].plain.size
+            } else {
+                visible[i].title.size
+            }
+            a = if first.index == index {
+                first.byte
+            } else {
+                0
+            }
+            b = if last.index == index {
+                last.byte
+            } else {
+                length
+            }
+            if index < first.index or index > last.index {
+                b = a
+            }
             if visible[i].hidden {
                 prose[i].anchor = a
                 prose[i].caret = b
@@ -213,15 +272,19 @@ TableView {
             menu.interaction.keeps_selection = true
             menu.panel.interaction.keeps_selection = true
             menu.show([
-                MenuItem { title: "Copy" enabled: not selected_text.is_empty }
-                MenuItem { title: "Select All" }
-            ], Point { x: bounds.left + selection.finger.x y: bounds.top + selection.finger.y })
+                    MenuItem { title: "Copy" enabled: not selected_text.is_empty }
+                    MenuItem { title: "Select All" }
+                ], Point { x: bounds.left + selection.finger.x y: bounds.top + selection.finger.y })
         }
     }
 
     handle_selection_menu(menu: ContextMenu, clipboard: TextClipboard) {
         action = menu.picked.try_receive.value_or("")
-        if action == "Copy" { clipboard_key("c", clipboard); }
-        if action == "Select All" { clipboard_key("a", clipboard); }
+        if action == "Copy" {
+            clipboard_key("c", clipboard);
+        }
+        if action == "Select All" {
+            clipboard_key("a", clipboard);
+        }
     }
 }

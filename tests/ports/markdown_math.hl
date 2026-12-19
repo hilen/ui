@@ -27,14 +27,18 @@ test markdown_math {
     lowest: F64 = 0
     centered: I64 = 0
     for label in scene.root.body.labels {
-        if label.title.contains("$\\frac" + letter(123) + "a" + letter(125) + "$") { broken = true }
+        if label.title.contains("$\\frac" + letter(123) + "a" + letter(125) + "$") {
+            broken = true
+        }
         lowest = max(lowest, label.bounds.bottom)
     }
     expect(broken)
     for source in embed_text("markdown_math-inline.txt").lines {
         matched = false
         for label in scene.root.body.labels {
-            if not label.title.contains(source) { continue }
+            if not label.title.contains(source) {
+                continue
+            }
             byte = label.title.split(source)[0].size
             w = label.bounds.width
             x = label.bounds.left + label.style.inset + label.line_metric(w, 13, byte)
@@ -49,7 +53,9 @@ test markdown_math {
     }
     for formula in scene.root.body.formulas {
         lowest = max(lowest, formula.bounds.bottom)
-        if abs((formula.bounds.left + formula.bounds.right) / 2 - 304) < 1 { centered++ }
+        if abs((formula.bounds.left + formula.bounds.right) / 2 - 304) < 1 {
+            centered++
+        }
     }
     expect(centered >= 2)
     expect(lowest <= scene.root.body.height + 0.01)
@@ -88,7 +94,9 @@ test markdown_tall_formula {
         for other in frames { expect(not markdown_overlap(other, frame)) }
         frames.append(frame)
         w = frame.width
-        if label.title.contains("rate") { items.append(frame.top + label.line_metric(w, 9, 0)) }
+        if label.title.contains("rate") {
+            items.append(frame.top + label.line_metric(w, 9, 0))
+        }
         for i = 0..label.style.line_count(label.title, w, label.size) {
             top = frame.top + label.line_metric(w, 11, i)
             height = label.line_metric(w, 12, i)

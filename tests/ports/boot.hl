@@ -64,7 +64,9 @@ test loading_view {
     scene.root.loading.append(panel)
     paths: [Text] = []
     for name in embed_text("boot-files.txt").lines {
-        if not name.is_empty { paths.append(name.clone()) }
+        if not name.is_empty {
+            paths.append(name.clone())
+        }
     }
     batch = ui.AssetBatch { paths: paths }
     worker = Thread.spawn(batch.clone(), ui.load_batch(a))
@@ -94,7 +96,6 @@ test loading_view {
             replacement.home.append(home)
             scene.replace_root(replacement)
             scene.root.ready = true
-
         }
     }
     expect(not old.alive and scene.root.assets.count == 83 and scene.root.home.count == 1)
@@ -109,7 +110,9 @@ RemoteUser {
 async user_count -> Result<I64> {
     bytes = ui.fetch_bytes("https://jsonplaceholder.typicode.com/users", []).await?
     users: [RemoteUser] = from_json(Text.from_bytes(bytes)?)?
-    if users.count != 10 { return Err("expected 10 users, got {users.count}") }
+    if users.count != 10 {
+        return Err("expected 10 users, got {users.count}")
+    }
     Ok(users.count)
 }
 
@@ -136,13 +139,17 @@ RequestPage {
     }
 
     button_tapped {
-        if not pending.is_empty { return }
+        if not pending.is_empty {
+            return
+        }
         spinner.hidden = false
         pending.append(detach user_count)
     }
 
     update {
-        if pending.is_empty or not pending[0].finished { return }
+        if pending.is_empty or not pending[0].finished {
+            return
+        }
         pending[0].join {
             Ok(count) { label.set_text("{count}") }
             Err(message) { error = message }
@@ -196,7 +203,9 @@ TitleBarPage {
     }
 
     strip_pressed { identity.window.activity.dragging_title = true }
+
     minimize_tapped { identity.window.activity.minimized = true }
+
     maximize_tapped { identity.window.activity.maximized = not identity.window.activity.maximized }
 
     update {
@@ -226,7 +235,11 @@ TitleBarPage {
             }
         }
         state.set_text("buttons of the system: none\nmaximized: {identity.window.activity.maximized}, full screen: {identity.window.activity.fullscreen}")
-        maximize.set_text(if identity.window.activity.maximized { "Restore" } else { "Maximize" })
+        maximize.set_text(if identity.window.activity.maximized {
+                "Restore"
+            } else {
+                "Maximize"
+        })
     }
 }
 

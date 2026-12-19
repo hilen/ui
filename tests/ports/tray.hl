@@ -12,7 +12,11 @@ TrayPage {
     target_tapped { taps++ }
 
     configure(green: Bool) {
-        target.set_color(if green { ui.color(0, 1, 0) } else { ui.color(0, 0, 231.0 / 255) })
+        target.set_color(if green {
+                ui.color(0, 1, 0)
+            } else {
+                ui.color(0, 0, 231.0 / 255)
+        })
         target.place.frame(20, 20, 100, 40)
         target.interaction.touch_enabled = not green
         if green {
@@ -57,7 +61,9 @@ TrayExample {
     }
 
     opened -> Result<I64> {
-        if not hosts.ready(panel.number) { return Err("panel did not open") }
+        if not hosts.ready(panel.number) {
+            return Err("panel did not open")
+        }
         hosts.slot(panel.number)
     }
 }

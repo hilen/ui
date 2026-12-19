@@ -12,7 +12,9 @@ HeatGrid {
     arrange {
         bounds.height = 25 + F64(rows.count) * 35
         labels = []
-        if columns.is_empty { return }
+        if columns.is_empty {
+            return
+        }
         ink = chart_ink(dark_theme)
         low = 0.0
         high = 0.0
@@ -44,16 +46,28 @@ HeatGrid {
                 x = first + 3 + F64(i) * (width + 3)
                 label = chart_label("", rect(x, y, width, 32), 12, TextAlignment.Center, ink)
                 label.appearance.radius = 4
-                label.set_color(if dark_theme { color(44.0 / 255, 44.0 / 255, 48.0 / 255) } else { color(242.0 / 255, 242.0 / 255, 247.0 / 255) })
+                label.set_color(if dark_theme {
+                        color(44.0 / 255, 44.0 / 255, 48.0 / 255)
+                    } else {
+                        color(242.0 / 255, 242.0 / 255, 247.0 / 255)
+                })
                 at = j * columns.count + i
                 if at < values.count {
                     values[at] {
                         Some(value) {
-                            t = if high > low { (value - low) / (high - low) } else { 0.5 }
+                            t = if high > low {
+                                (value - low) / (high - low)
+                            } else {
+                                0.5
+                            }
                             tint = color((232 - 222 * t) / 255, (241 - 162 * t) / 255, (255 - 64 * t) / 255)
                             label.set_color(tint)
                             dark = 0.299 * tint.r + 0.587 * tint.g + 0.114 * tint.b < 0.45
-                            label.set_text_color(if dark { rgb(255, 255, 255) } else { rgb(28, 28, 30) })
+                            label.set_text_color(if dark {
+                                    rgb(255, 255, 255)
+                                } else {
+                                    rgb(28, 28, 30)
+                            })
                             label.set_text(chart_value(value, formats))
                         }
                         None {}

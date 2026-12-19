@@ -23,7 +23,11 @@ sample_files -> ui.MemoryFiles {
     disk.add("Photos", -1, 5055, "3 Oct 2026 12:15")
     disk.add("Projects", -1, 9485, "6 Oct 2026 14:05")
     for n = 1..41 {
-        digits = if n < 10 { "0{n}" } else { "{n}" }
+        digits = if n < 10 {
+            "0{n}"
+        } else {
+            "{n}"
+        }
         disk.add("Many/file-{digits}.txt", 1000 * n, 0, "")
     }
     disk.places = [
@@ -89,7 +93,11 @@ BrowserStatus {
             Kind "Kind"
             Modified "Modified"
         }
-        direction = if browser.ascending { "up" } else { "down" }
+        direction = if browser.ascending {
+            "up"
+        } else {
+            "down"
+        }
         status.set_text("sorted by {key}, {direction}")
     }
 }
@@ -106,7 +114,9 @@ browser_row(scene: T, name: Text) -> Result {
     expect(index >= 0 and scene.root.browser.row_box(index).width > 0)
     box = scene.root.browser.row_box(index)
     browser_tap(scene, box.center_x, box.center_y)?
-    if scene.root.browser.mode == ui.FileMode.Browse { scene.root.update_pick() }
+    if scene.root.browser.mode == ui.FileMode.Browse {
+        scene.root.update_pick()
+    }
     Ok
 }
 
@@ -180,7 +190,9 @@ test file_browser_sort {
 
 BrowserStatus {
     names = browser.entry_names.join(", ")
+
     trail = browser.crumbs.join("/")
+
     show_path {
         while true {
             browser.paths.try_receive {
@@ -191,7 +203,11 @@ BrowserStatus {
     }
 
     show_count {
-        hidden_state = if browser.hidden_files { "shown" } else { "not shown" }
+        hidden_state = if browser.hidden_files {
+            "shown"
+        } else {
+            "not shown"
+        }
         status.set_text("{browser.entries.count} entries, hidden files {hidden_state}")
     }
 }
@@ -413,7 +429,9 @@ test file_browser_keys {
     expect(scene.root.browser.selection.count == 10)
     scene.root.update_pick()
     count = scene.root.browser.selection.count
-    if count > 3 { scene.root.status.set_text("picked: {count} entries") }
+    if count > 3 {
+        scene.root.status.set_text("picked: {count} entries")
+    }
     scene.check_pixels(embed_text("probes/file_browser_keys-04.txt"))?
     scene.inject_key("ArrowLeft")
     scene.inject_key("ArrowDown")

@@ -42,7 +42,11 @@ DrawingLayers {
         ]
         bits = mask
         for line in lines {
-            tint = if bits % 2 == 1 { ui.hex("#3bff77")? } else { ui.hex("#132318")? }
+            tint = if bits % 2 == 1 {
+                ui.hex("#3bff77")?
+            } else {
+                ui.hex("#132318")?
+            }
             drawing.add_stroke(line.clone(), tint, ui.StrokeStyle { width: 6 cap: 1 })
             bits = bits / 2
         }

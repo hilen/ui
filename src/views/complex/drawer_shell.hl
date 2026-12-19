@@ -59,7 +59,9 @@ DrawerShell {
     }
 
     narrow = bounds.width < narrow_below
+
     modal_closed = not narrow or (not open and shown == 0)
+
     wants_frames = if open {
         shown < 1
     } else {
@@ -77,6 +79,7 @@ DrawerShell {
     }
 
     dismiss { set_open(false) }
+
     scrim_tapped { dismiss() }
 
     update {

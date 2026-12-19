@@ -45,8 +45,12 @@ shown_movie_frame(scene: T) -> Result<I64> {
     r = I64(pixel.red)
     g = I64(pixel.green)
     b = I64(pixel.blue)
-    if abs(r - 52) <= 3 and abs(g - 151) <= 3 and abs(b - 219) <= 3 { return Ok(-1) }
-    if abs(r - g) > 3 or abs(g - b) > 3 { return Err("unexpected pixel {r} {g} {b}") }
+    if abs(r - 52) <= 3 and abs(g - 151) <= 3 and abs(b - 219) <= 3 {
+        return Ok(-1)
+    }
+    if abs(r - g) > 3 or abs(g - b) > 3 {
+        return Err("unexpected pixel {r} {g} {b}")
+    }
     luma = (g * 219 + 127) / 255
     Ok((luma + 1) / 3)
 }
@@ -54,7 +58,9 @@ shown_movie_frame(scene: T) -> Result<I64> {
 check_cut(scene: T, title: Text, wanted: I64) -> Result {
     scene.root.status.set_text(title)
     frame = shown_movie_frame(scene)?
-    if frame != wanted { return Err("expected frame {wanted}, got {frame}") }
+    if frame != wanted {
+        return Err("expected frame {wanted}, got {frame}")
+    }
     Ok
 }
 
@@ -141,15 +147,27 @@ test video_pieces {
 wait_piece(scene: T, target: F64, finish: Bool) -> Result {
     start = ui.monotonic
     while true {
-        if ui.monotonic - start > 10 { return Err("timed out waiting for playback") }
-        if not scene.root.video.error.is_empty { return Err(scene.root.video.error.clone()) }
-        if finish and scene.root.video.finishes.try_receive.value_or(false) { break }
-        if not finish and scene.root.video.position > target { break }
+        if ui.monotonic - start > 10 {
+            return Err("timed out waiting for playback")
+        }
+        if not scene.root.video.error.is_empty {
+            return Err(scene.root.video.error.clone())
+        }
+        if finish and scene.root.video.finishes.try_receive.value_or(false) {
+            break
+        }
+        if not finish and scene.root.video.position > target {
+            break
+        }
         sleep(0.01).join
         scene.next_frame?
         state = scene.root.video.state
-        if state == ui.VideoState.Playing { scene.root.status.set_text("state: Playing") }
-        if state == ui.VideoState.Finished { scene.root.status.set_text("state: Finished") }
+        if state == ui.VideoState.Playing {
+            scene.root.status.set_text("state: Playing")
+        }
+        if state == ui.VideoState.Finished {
+            scene.root.status.set_text("state: Finished")
+        }
     }
     Ok
 }

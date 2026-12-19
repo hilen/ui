@@ -33,6 +33,7 @@ MovableView {
     }
 
     title_pressed { start_drag() }
+
     corner_pressed { start_drag() }
 
     title_moved {

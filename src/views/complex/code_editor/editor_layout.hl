@@ -24,12 +24,16 @@ CodeEditor {
     show_cursor {
         pos = cursor
         y = line_y(pos.line)
-        if y < search.height { offset = offset + search.height - y }
+        if y < search.height {
+            offset = offset + search.height - y
+        }
         if y + pitch > bounds.height - 12 {
             offset = offset - (y + pitch - bounds.height + 12)
         }
         x = x_for(pos.line, pos.byte) + offset_x
-        if x < 0 { offset_x = offset_x - x }
+        if x < 0 {
+            offset_x = offset_x - x
+        }
         if x + start_x + 12 + cell > bounds.width {
             offset_x = offset_x - (x + start_x + 12 + cell - bounds.width)
         }
@@ -41,9 +45,15 @@ CodeEditor {
         metrics = measure.cell_size
         cell = metrics.width
         pitch = metrics.height + spacing
-        if pitch <= 0 or cell <= 0 or bounds.width <= 0 { return }
+        if pitch <= 0 or cell <= 0 or bounds.width <= 0 {
+            return
+        }
         count = line_count
-        largest = if numbers.is_empty { count } else { 0 }
+        largest = if numbers.is_empty {
+            count
+        } else {
+            0
+        }
         for number in numbers { largest = max(number, largest) }
         digits_count = max(2, "{largest}".size)
         gutter = F64(digits_count + 2) * cell
@@ -65,7 +75,9 @@ CodeEditor {
             offset = -line_top(load_top)
             load_top = -1
         }
-        if reveal { show_cursor() }
+        if reveal {
+            show_cursor()
+        }
         wheel_by(0, 0)
         first = max(0, line_at(-offset))
         last = min(count, line_at(bounds.height - search.height - offset - 0.001) + 1)
@@ -92,7 +104,9 @@ CodeEditor {
             spans = shown_colors(i, runs(i), false)
             rows[used].set_colors(spans)
             grounds_for_line: [TextColor] = []
-            if i < decor.count { grounds_for_line = decor[i].backgrounds.clone() }
+            if i < decor.count {
+                grounds_for_line = decor[i].backgrounds.clone()
+            }
             for marked in find_colors(i) { grounds_for_line.append(marked) }
             tinted = shown_colors(i, grounds_for_line, true)
             rows[used].style.backgrounds = tinted
@@ -113,15 +127,27 @@ CodeEditor {
             digits[used].size = size
             digits[used].style.alignment = TextAlignment.Left
             show_ground(used, i, gutter, x, y)
-            number = if numbers.is_empty { i + 1 } else if i < numbers.count { numbers[i] } else { -1 }
-            digits[used].set_text(if number < 0 { "" } else { "{number}" })
+            number = if numbers.is_empty {
+                i + 1
+            } else if i < numbers.count {
+                numbers[i]
+            } else {
+                -1
+            }
+            digits[used].set_text(if number < 0 {
+                    ""
+                } else {
+                    "{number}"
+            })
             digits[used].bounds = rect(0, y, F64(digits_count + 1) * cell + 16, pitch)
             a = buffer.info(12, i)
             selections[used].hidden = a < 0
             if a >= 0 {
                 left = x + x_for(i, a)
                 right = x + x_for(i, buffer.info(13, i))
-                if buffer.info(14, i) == 1 { right += cell }
+                if buffer.info(14, i) == 1 {
+                    right += cell
+                }
                 selections[used].set_color(color(0.2, 0.5, 1).with_alpha(0.35))
                 selections[used].bounds = rect(left, y, right - left, pitch)
             }
@@ -155,7 +181,9 @@ CodeEditor {
         load_top = -1
         reveal = false
         offset = -max(0.0, top)
-        if bounds.height > 0 and pitch > 0 { offset = scroll_offset(offset, extent, bounds.height) }
+        if bounds.height > 0 and pitch > 0 {
+            offset = scroll_offset(offset, extent, bounds.height)
+        }
         told_top = -offset
     }
 
@@ -165,6 +193,8 @@ CodeEditor {
 CodeEditor {
     set_cursor(pos: CodePos) {
         move_to(pos, false)
-        if pitch > 0 and bounds.height > 0 { wheel_by(0, 0) }
+        if pitch > 0 and bounds.height > 0 {
+            wheel_by(0, 0)
+        }
     }
 }

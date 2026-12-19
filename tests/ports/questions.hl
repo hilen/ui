@@ -30,11 +30,11 @@ test dialog_style_test {
     scene.root.caption.set_text_color(ui.rgb(255, 138, 61))
     scene.root.caption.place.frame(20, 20, 560, 40)
     scene.root.scrim.palette = Some(ui.DialogStyle {
-        background: ui.fixed_color(ui.hex("#1f1712")?)
-        ink: ui.fixed_color(ui.hex("#f3e6d8")?)
-        edge: ui.fixed_color(ui.hex("#4a3426")?)
-        button: ui.fixed_color(ui.hex("#ff8a3d")?)
-        destructive: ui.fixed_color(ui.hex("#e5484d")?)
+            background: ui.fixed_color(ui.hex("#1f1712")?)
+            ink: ui.fixed_color(ui.hex("#f3e6d8")?)
+            edge: ui.fixed_color(ui.hex("#4a3426")?)
+            button: ui.fixed_color(ui.hex("#ff8a3d")?)
+            destructive: ui.fixed_color(ui.hex("#e5484d")?)
     })
     scene.root.scrim.ask("Keep this mod enabled?", "No", "Keep", false)?
     scene.check_pixels(embed_text("probes/dialog_style_test-01.txt"))?

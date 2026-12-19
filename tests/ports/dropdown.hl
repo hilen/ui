@@ -232,7 +232,11 @@ test drop_down_ellipsis_test {
     scene.inject_touches("500 160 b\n500 160 e")?
 }
 
-drop_state(opened: Bool) -> Text = if opened { "open" } else { "closed" }
+drop_state(opened: Bool) -> Text = if opened {
+    "open"
+} else {
+    "closed"
+}
 
 tap_drop(scene: T, x: I64, y: I64, left: Bool, right: Bool) -> Result {
     scene.inject_touches("{x} {y} b\n{x} {y} e")?
@@ -291,7 +295,7 @@ test drop_down_cells {
         ui.image(embed_bytes("palm.png"))?
     ]
     scene.root.first.cell_style = Some(ui.DropCellStyle {
-        text_left: 48 icon_size: 28 selected: ui.color(0.8, 0.9, 1) hover: ui.color(0.9, 0.95, 1)
+            text_left: 48 icon_size: 28 selected: ui.color(0.8, 0.9, 1) hover: ui.color(0.9, 0.95, 1)
     })
     scene.root.first.place.frame(80, 70, 220, 44)
     scene.root.first.row_height = 44

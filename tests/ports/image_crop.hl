@@ -20,11 +20,17 @@ ImageCrop: ui.View {
 
 ImageCrop {
     after_layout {
-        if not crop.has_photo { return }
+        if not crop.has_photo {
+            return
+        }
         box = crop.cut
         value = I64(round(crop.zoom * 100))
         decimal = value % 100
-        digits = if decimal < 10 { "0{decimal}" } else { "{decimal}" }
+        digits = if decimal < 10 {
+            "0{decimal}"
+        } else {
+            "{decimal}"
+        }
         status.set_text("zoom {value / 100}.{digits}   cut {I64(round(box.left))} {I64(round(box.top))} side {I64(round(box.width))}")
     }
 

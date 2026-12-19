@@ -72,8 +72,12 @@ test plot_pan_zoom {
 }
 
 plot_field(p: ui.Point) -> ui.Color {
-    if p.x * p.x + p.y * p.y < 4 { return ui.color(32.0 / 255, 40.0 / 255, 48.0 / 255) }
-    if p.x < 0 { return ui.color(44.0 / 255, 123.0 / 255, 182.0 / 255) }
+    if p.x * p.x + p.y * p.y < 4 {
+        return ui.color(32.0 / 255, 40.0 / 255, 48.0 / 255)
+    }
+    if p.x < 0 {
+        return ui.color(44.0 / 255, 123.0 / 255, 182.0 / 255)
+    }
     ui.color(215.0 / 255, 25.0 / 255, 28.0 / 255)
 }
 

@@ -27,10 +27,12 @@ EditorBuffer {
     drop { hl_editor_drop(handle) }
 
     info(key: I32, line: I64) -> I64 = hl_editor_info(handle, key, line)
+
     read(index: I64) -> Text {
         value: Text = hl_editor_text(handle, index)
         value.clone()
     }
+
     apply(action: Text, value: Text, first: CodePos, last: CodePos, argument: I64) {
         hl_editor_action(handle, action, value, first.line, first.byte, last.line, last.byte, argument)
     }
@@ -144,17 +146,29 @@ CodeEditor {
     }
 
     text = buffer.read(-1)
+
     selected_text = buffer.read(-2)
+
     line(index: I64) -> Text = buffer.read(index)
+
     line_count = buffer.info(0, 0)
+
     version = buffer.info(3, 0)
+
     cursor = code_pos(buffer.info(1, 0), buffer.info(2, 0))
+
     can_undo = buffer.info(4, 0) != 0
+
     can_redo = buffer.info(5, 0) != 0
+
     snippet_active = buffer.info(6, 0) != 0
+
     has_selection = buffer.info(8, 0) >= 0
+
     start = code_pos(buffer.info(8, 0), buffer.info(9, 0))
+
     end = code_pos(buffer.info(10, 0), buffer.info(11, 0))
+
     extent = line_top(line_count) + 12 + search.height
 
     set_text(value: Text) {
@@ -193,7 +207,9 @@ CodeEditor {
     }
 
     runs(index: I64) -> [TextColor] {
-        if index < decor.count and not decor[index].colors.is_empty { return decor[index].colors.clone() }
+        if index < decor.count and not decor[index].colors.is_empty {
+            return decor[index].colors.clone()
+        }
         if not colors.is_empty {
             highlight = colors[0].clone()
             return highlight(line(index))
@@ -211,35 +227,63 @@ CodeEditor {
             }
         }
         count = line_count
-        edit_line = if action == "replace" or action == "keep" or action == "joined" { a.line } else { row }
-        before = if inlays.is_empty { "" } else { line(edit_line) }
+        edit_line = if action == "replace" or action == "keep" or action == "joined" {
+            a.line
+        } else {
+            row
+        }
+        before = if inlays.is_empty {
+            ""
+        } else {
+            line(edit_line)
+        }
         buffer.apply(action, value, a, b, argument)
         reveal = true
-        if pitch > 0 and bounds.height > 0 and action != "keep" and action != "joined" { show_cursor() }
+        if pitch > 0 and bounds.height > 0 and action != "keep" and action != "joined" {
+            show_cursor()
+        }
         if version != old {
-            if not search.hidden { search.count.set_text(buffer.read(-4)) }
+            if not search.hidden {
+                search.count.set_text(buffer.read(-4))
+            }
             delta = line_count - count
             if delta != 0 {
                 edit_line = min(edit_line, cursor.line)
                 for i = 0..icons.count {
-                    if icons[i].line > edit_line { icons[i].line += delta }
+                    if icons[i].line > edit_line {
+                        icons[i].line += delta
+                    }
                 }
                 for i = 0..marks.count {
-                    if marks[i].line > edit_line { marks[i].line += delta }
+                    if marks[i].line > edit_line {
+                        marks[i].line += delta
+                    }
                 }
             }
-            if not inlays.is_empty { follow_inlays(edit_line, before, delta) }
-            if not language.is_empty { refresh_colors() }
+            if not inlays.is_empty {
+                follow_inlays(edit_line, before, delta)
+            }
+            if not language.is_empty {
+                refresh_colors()
+            }
             for changed in changes { changed(version); }
         }
     }
 
     act(action: Text, flag: Bool) {
-        apply_edit(action, "", CodePos {}, CodePos {}, if flag { 1 } else { 0 })
+        apply_edit(action, "", CodePos {}, CodePos {}, if flag {
+                1
+            } else {
+                0
+        })
     }
 
     move_to(pos: CodePos, extend: Bool) {
-        apply_edit("move", "", pos, pos, if extend { 1 } else { 0 })
+        apply_edit("move", "", pos, pos, if extend {
+                1
+            } else {
+                0
+        })
     }
 
     select(a: CodePos, b: CodePos) {
@@ -252,14 +296,22 @@ CodeEditor {
 
     replace_kept(a: CodePos, b: CodePos, value: Text, joined: I64) {
         old_count = line_count
-        action = if joined < 0 { "keep" } else { "joined" }
+        action = if joined < 0 {
+            "keep"
+        } else {
+            "joined"
+        }
         apply_edit(action, value, a, b, joined)
-        if F64(b.line) * pitch <= -offset { offset = offset - F64(line_count - old_count) * pitch }
+        if F64(b.line) * pitch <= -offset {
+            offset = offset - F64(line_count - old_count) * pitch
+        }
         reveal = false
     }
 
     selection_changed(active: Bool) {
-        if active { editing = true }
+        if active {
+            editing = true
+        }
         if not active {
             dragging = false
             hide_completions()
@@ -301,16 +353,26 @@ CodeEditor {
             }
             return
         }
-        if action == PointerAction.Began { hide_completions() }
-        if icon_gesture(action, point) { return }
+        if action == PointerAction.Began {
+            hide_completions()
+        }
+        if icon_gesture(action, point) {
+            return
+        }
         if not search.hidden and point.y < search.height {
-            if action == PointerAction.Tap { find_press(point) }
+            if action == PointerAction.Tap {
+                find_press(point)
+            }
             return
         }
         if action == PointerAction.Began {
             dragging = true
             pos = position(point)
-            time = if stepped_time { frame_seconds } else { monotonic }
+            time = if stepped_time {
+                frame_seconds
+            } else {
+                monotonic
+            }
             if time - text_range.last > 0.25 or point.distance_squared(text_range.point) > 36 {
                 text_range.clicks = 0
             }

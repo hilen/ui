@@ -28,7 +28,11 @@ MarkdownView {
             if span.flags < 0 and span.end < label.title.size and label.title.part(span.end, label.title.size - 1).starts_with(" ") {
                 start = label.line_metric(w, 13, span.end)
                 finish = label.line_metric(w, 13, span.end + 3)
-                width = if finish > start { finish - start } else { label.size }
+                width = if finish > start {
+                    finish - start
+                } else {
+                    label.size
+                }
                 size = round(min(width, pitch) * 0.8)
                 x = origin + start + (width - size) / 2
                 y = top + label.baseline_at(w, span.end) - label.line_metric(w, 10, 0) + (pitch - size) / 2
@@ -37,7 +41,9 @@ MarkdownView {
                 for line = 0..label.style.line_count(label.title, w, label.size) {
                     start = max(span.start, I64(label.line_metric(w, 7, line)))
                     end = min(span.end, I64(label.line_metric(w, 8, line)))
-                    if start >= end { continue }
+                    if start >= end {
+                        continue
+                    }
                     x = label.line_metric(w, 13, start)
                     right = if end == I64(label.line_metric(w, 8, line)) {
                         label.line_metric(w, 6, line)
@@ -63,7 +69,11 @@ MarkdownView {
         toast.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
         w = ceil(toast.content_size.width + 16)
         x = max(0.0, min(bounds.width - w, over.center_x - w / 2))
-        y = if bounds.top + over.top >= 30 { over.top - 30 } else { over.bottom + 6 }
+        y = if bounds.top + over.top >= 30 {
+            over.top - 30
+        } else {
+            over.bottom + 6
+        }
         appearance.clips = false
         toast.place.frame(round(x), round(y), w, 24)
         toast.hidden = false

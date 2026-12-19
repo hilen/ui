@@ -69,7 +69,11 @@ NumberField {
             return
         }
         digits = I64(round(abs(value) * F64(factor)))
-        sign = if value < 0 { "-" } else { "" }
+        sign = if value < 0 {
+            "-"
+        } else {
+            ""
+        }
         text = "{sign}{digits / factor}"
         if factor > 1 {
             text += "."
@@ -90,6 +94,7 @@ NumberField {
     }
 
     minus_tapped { change(value - step) }
+
     plus_tapped { change(value + step) }
 
     update {

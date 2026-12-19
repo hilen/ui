@@ -44,7 +44,9 @@ BrowserActions {
     }
 
     menu_titles -> Text {
-        if menu.hidden { return "" }
+        if menu.hidden {
+            return ""
+        }
         names: [Text] = []
         for row in menu.rows { names.append(row.label.title.clone()) }
         names.join(", ")

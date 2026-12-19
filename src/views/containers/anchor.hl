@@ -47,7 +47,9 @@ AnchorView {
     }
 
     set_anchor(value: Anchor) {
-        if anchor == value { return }
+        if anchor == value {
+            return
+        }
         anchor = value
         bars = []
         maximum.hidden = value != Anchor.MaxWidth and value != Anchor.MaxHeight

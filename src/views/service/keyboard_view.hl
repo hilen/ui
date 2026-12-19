@@ -21,8 +21,20 @@ KeyboardView {
         index: I64 = 0
         height = bounds.height / 3
         for row = 0..3 {
-            count: I64 = if row == 0 { 10 } else if row == 1 { 9 } else { 7 }
-            margin = if row == 0 { 0.0 } else if row == 1 { 20.0 } else { 80.0 }
+            count: I64 = if row == 0 {
+                10
+            } else if row == 1 {
+                9
+            } else {
+                7
+            }
+            margin = if row == 0 {
+                0.0
+            } else if row == 1 {
+                20.0
+            } else {
+                80.0
+            }
             width = (bounds.width - 2 * margin) / F64(count)
             for i = 0..count {
                 buttons[index].bounds = rect(margin + F64(i) * width, height * F64(row), width, height)

@@ -8,7 +8,11 @@ Completion {
 }
 
 Completion {
-    title -> Text = if note.is_empty { label.clone() } else { "{label} {note}" }
+    title -> Text = if note.is_empty {
+        label.clone()
+    } else {
+        "{label} {note}"
+    }
 }
 
 CompletionList: View {
@@ -59,7 +63,7 @@ CompletionList {
             muted = palette[2]
             if not item.note.is_empty {
                 name.style.runs.append(TextColor {
-                    start: item.label.size + 1 end: name.title.size light: muted.light.bytes dark: muted.dark.bytes
+                        start: item.label.size + 1 end: name.title.size light: muted.light.bytes dark: muted.dark.bytes
                 })
             }
             detail = Label { style: font.clone() size: size }
@@ -85,7 +89,11 @@ CompletionList {
             details.append(detail)
             backgrounds.append(Container {})
         }
-        fixed = if with_icons { 54.0 } else { 32.0 }
+        fixed = if with_icons {
+            54.0
+        } else {
+            32.0
+        }
         width = min(720.0, max(420.0, fixed + name_width + max_detail))
         if fixed + name_width + max_detail > width {
             name_width = min(name_width, floor((width - fixed) * 0.6))
@@ -93,7 +101,11 @@ CompletionList {
     }
 
     arrange {
-        left = if with_icons { 30.0 } else { 8.0 }
+        left = if with_icons {
+            30.0
+        } else {
+            8.0
+        }
         x = left + name_width + 16
         for i = 0..items.count {
             y = F64(i - top) * 24
@@ -132,9 +144,15 @@ EditorFloat {
     }
 
     frame -> Frame {
-        if not list.hidden { return list.bounds }
-        if not panel.hidden { return panel.bounds }
-        if not scroll.hidden { return scroll.bounds }
+        if not list.hidden {
+            return list.bounds
+        }
+        if not panel.hidden {
+            return panel.bounds
+        }
+        if not scroll.hidden {
+            return scroll.bounds
+        }
         Frame {}
     }
 }
@@ -142,7 +160,9 @@ EditorFloat {
 CodeEditor {
     show_completions(at: CodePos, items: [Completion]) {
         hide_panel()
-        if items.is_empty { return }
+        if items.is_empty {
+            return
+        }
         floating.at = at
         floating.list.populate(items, measure.style.clone(), size, palette.clone())
         floating.width = floating.list.width
@@ -157,15 +177,23 @@ CodeEditor {
     }
 
     pick_completion(index: I64) {
-        if index < 0 or index >= floating.list.items.count { return }
+        if index < 0 or index >= floating.list.items.count {
+            return
+        }
         hide_completions()
         for send in picked { send(index); }
     }
 
     completion_key(key: Text) -> Bool {
-        if floating.list.hidden { return false }
+        if floating.list.hidden {
+            return false
+        }
         if key == "ArrowDown" or key == "ArrowUp" {
-            delta: I64 = if key == "ArrowDown" { 1 } else { -1 }
+            delta: I64 = if key == "ArrowDown" {
+                1
+            } else {
+                -1
+            }
             index = max(0, min(floating.list.items.count - 1, floating.list.selected + delta))
             if index != floating.list.selected {
                 floating.list.selected = index
@@ -218,8 +246,16 @@ CodeEditor {
         above = bounds.top + p.y - pitch / 2 - 2 - height
         below = bounds.top + p.y + pitch / 2 + 2
         fits = below + height <= parent.height
-        over = if note { above >= 0 or not fits } else { not fits and above >= 0 }
-        y = if over { above } else { below }
+        over = if note {
+            above >= 0 or not fits
+        } else {
+            not fits and above >= 0
+        }
+        y = if over {
+            above
+        } else {
+            below
+        }
         x = max(0.0, min(parent.width - width, bounds.left + p.x))
         rect(round(x) - bounds.left, round(y) - bounds.top, width, height)
     }
@@ -228,7 +264,9 @@ CodeEditor {
         panel = not floating.panel.hidden or not floating.list.hidden or not floating.scroll.hidden
         floating.hidden = not panel and not floating.has_note
         appearance.clips = floating.hidden
-        if floating.hidden { return }
+        if floating.hidden {
+            return
+        }
         floating.bounds = rect(0, 0, bounds.width, bounds.height)
         if panel {
             frame = floating_frame(floating.at, floating.width, floating.height, false)

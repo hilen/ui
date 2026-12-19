@@ -31,7 +31,9 @@ export_video(parts: [VideoPiece], file: Text, settings: ExportSettings) -> Resul
     if parts.is_empty or settings.rate <= 0 or settings.width <= 0 or settings.height <= 0 {
         return Err("invalid export settings")
     }
-    if file_exists(file) { return Err("export path exists") }
+    if file_exists(file) {
+        return Err("export path exists")
+    }
     args = ["-nostdin" "-n" "-v" "error" "-progress" "pipe:1"]
     inputs = ""
     filters = ""
@@ -65,21 +67,29 @@ export_video(parts: [VideoPiece], file: Text, settings: ExportSettings) -> Resul
 
 VideoExport {
     cancel -> Result {
-        if done { return Ok }
+        if done {
+            return Ok
+        }
         child.terminate?
         status = child.wait.join?
-        if file_exists(path) { remove_file(path)? }
+        if file_exists(path) {
+            remove_file(path)?
+        }
         done = true
         events.append(Cancelled)
         Ok
     }
 
     wait -> Result {
-        if done { return Ok }
+        if done {
+            return Ok
+        }
         bytes: [U8] = []
         while true {
             data = child.stdout.join?
-            if data.is_empty { break }
+            if data.is_empty {
+                break
+            }
             for byte in data { bytes.append(byte) }
         }
         status = child.wait.join?
@@ -96,7 +106,9 @@ VideoExport {
         }
         done = true
         if status != 0 {
-            if file_exists(path) { remove_file(path)? }
+            if file_exists(path) {
+                remove_file(path)?
+            }
             events.append(Failed("video export exited with {status}"))
             return Err("video export exited with {status}")
         }

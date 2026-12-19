@@ -27,7 +27,6 @@ test image_flip {
     scene.root.bl.set_image(cat.clone())
     scene.root.br.set_image(cat)
     scene.check_pixels(embed_text("probes/image_flip-01.txt"))?
-
 }
 
 WithImage: ui.View {
@@ -46,7 +45,6 @@ test image_on_view {
     scene.root.container.photo.place.center(100, 100, 0)
     scene.root.container.photo.set_image(ui.image(embed_bytes("rb.png"))?)
     scene.check_pixels(embed_text("probes/image_on_view-01.txt"))?
-
 }
 
 test image_scissor {
@@ -64,7 +62,6 @@ test image_scissor {
     scene.check_pixels(embed_text("probes/image_scissor-04.txt"))?
     scene.root.photo.place.frame(20, 500, 200, 200)
     scene.check_pixels(embed_text("probes/image_scissor-05.txt"))?
-
 }
 
 test root_view_test {
@@ -81,7 +78,6 @@ test root_view_test {
     scene.check_pixels(embed_text("probes/root_view_test-04.txt"))?
     scene.root.photo.appearance.picture = None
     scene.check_pixels(embed_text("probes/root_view_test-01.txt"))?
-
 }
 
 test background {
@@ -94,7 +90,6 @@ test background {
     scene.check_pixels(embed_text("probes/background-03.txt"))?
     scene.root.appearance.picture = None
     scene.check_pixels(embed_text("probes/background-02.txt"))?
-
 }
 
 Colors: ui.View {
@@ -128,7 +123,6 @@ test colors {
     scene.root.third.set_color(ui.hex("#7cbe16")?)
     scene.root.fourth.set_color(ui.hex("#ac47d4")?)
     scene.check_pixels(embed_text("probes/colors-01.txt"))?
-
 }
 
 ImageEdges: ui.View {
@@ -156,5 +150,4 @@ test image_edges {
     scene.root.mid.place.frame(200, 39.6, 120, 120)
     scene.root.far.place.frame(360, 39.75, 120, 120)
     scene.check_pixels(embed_text("probes/image_edges-01.txt"))?
-
 }

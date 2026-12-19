@@ -82,6 +82,7 @@ Typography {
     }
 
     fallback_name(text: Text, byte: I64) -> Text = hl_font_info(face, text, byte, 1)
+
     fallback_family(text: Text, byte: I64) -> Text = hl_font_info(face, text, byte, 2)
 
     fallback_has(text: Text, byte: I64) -> Bool {
@@ -94,7 +95,9 @@ Typography {
         for room in rooms {
             hl_runs_room(handle, room.start, room.end, room.width, room.above, room.below)
         }
-        if glyph >= 0 { hl_runs_glyph(handle, glyph) }
+        if glyph >= 0 {
+            hl_runs_glyph(handle, glyph)
+        }
         for span in fonts {
             if span.regular or not span.font.is_empty {
                 hl_runs_add(handle, span.start, span.end, span.font, span.weight)
@@ -203,7 +206,11 @@ Typography {
             return
         }
         align: I32 = alignment {
-            Automatic if system_font { 1 } else { 0 }
+            Automatic if system_font {
+                1
+            } else {
+                0
+            }
             Left 0
             Center 1
             Right 2

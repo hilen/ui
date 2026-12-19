@@ -58,10 +58,15 @@ ImageCropView {
     }
 
     has_photo = image_width > 0 and image_height > 0
+
     can_scroll = has_photo
+
     side = max(1.0, min(bounds.width, bounds.height) - 40)
+
     cut_width = min(image_width, image_height) / zoom
+
     scale = side / cut_width
+
     cut = rect(center.x - cut_width / 2, center.y - cut_width / 2, cut_width, cut_width)
 
     clamp_center {
@@ -71,15 +76,23 @@ ImageCropView {
     }
 
     pan(dx: F64, dy: F64) {
-        if not has_photo { return }
+        if not has_photo {
+            return
+        }
         center.x = center.x - dx / scale
         center.y = center.y - dy / scale
         clamp_center()
     }
 
     zoom_gesture(point: Point, amount: F64, pinch: Bool) {
-        if not has_photo { return }
-        factor = if pinch { amount } else { exp(amount * 0.002) }
+        if not has_photo {
+            return
+        }
+        factor = if pinch {
+            amount
+        } else {
+            exp(amount * 0.002)
+        }
         old = scale
         zoom = max(1.0, min(5.0, zoom * factor))
         center.x += (point.x - bounds.width / 2) * (1 / old - 1 / scale)
@@ -93,28 +106,50 @@ ImageCropView {
     }
 
     press_at(action: PointerAction, point: Point) {
-        if action == PointerAction.Began { dragging = true }
+        if action == PointerAction.Began {
+            dragging = true
+        }
         if action == PointerAction.Moved and dragging {
             pan(point.x - previous.x, point.y - previous.y)
         }
         previous = point
-        if action == PointerAction.Ended { dragging = false }
+        if action == PointerAction.Ended {
+            dragging = false
+        }
     }
 
     edit_key(key: Text, held: Modifiers) -> Bool {
-        if key == "ArrowRight" { pan(10, 0) }
-        else if key == "ArrowLeft" { pan(-10, 0) }
-        else if key == "ArrowUp" { pan(0, -10) }
-        else if key == "ArrowDown" { pan(0, 10) }
-        else if key == "+" or key == "=" { set_zoom(zoom * 1.15) }
-        else if key == "-" or key == "_" { set_zoom(zoom / 1.15) }
-        else if key == "Enter" { interaction.is_selected = false }
-        else { return false }
+        if key == "ArrowRight" {
+            pan(10, 0)
+        }
+        else if key == "ArrowLeft" {
+            pan(-10, 0)
+        }
+        else if key == "ArrowUp" {
+            pan(0, -10)
+        }
+        else if key == "ArrowDown" {
+            pan(0, 10)
+        }
+        else if key == "+" or key == "=" {
+            set_zoom(zoom * 1.15)
+        }
+        else if key == "-" or key == "_" {
+            set_zoom(zoom / 1.15)
+        }
+        else if key == "Enter" {
+            interaction.is_selected = false
+        }
+        else {
+            return false
+        }
         true
     }
 
     arrange {
-        if not has_photo { return }
+        if not has_photo {
+            return
+        }
         x = bounds.width / 2
         y = bounds.height / 2
         photo.bounds = rect(x - center.x * scale, y - center.y * scale, image_width * scale, image_height * scale)
@@ -131,11 +166,17 @@ ImageCropView {
         }
         mask.paths = []
         mask.add_fill(around, color(0, 0, 0).with_alpha(0.55), true)
-        mask.add_stroke(edge, color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if interaction.is_selected { 3.0 } else { 1.5 } })
+        mask.add_stroke(edge, color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if interaction.is_selected {
+                    3.0
+                } else {
+                    1.5
+        } })
     }
 
     cut_png(size: I32) -> Result<[U8]> {
-        if not has_photo or size <= 0 { return Err("invalid crop") }
+        if not has_photo or size <= 0 {
+            return Err("invalid crop")
+        }
         box = cut
         canvas = new_canvas(size, size, box.width, box.height)?
         canvas.translate(-box.left, -box.top)

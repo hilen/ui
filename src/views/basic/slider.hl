@@ -88,7 +88,11 @@ Slider {
         track.appearance.radius = t / 2
         fill.appearance.radius = t / 2
         thumb.appearance.radius = r
-        start = if thumb_inside { 0.0 } else { inset }
+        start = if thumb_inside {
+            0.0
+        } else {
+            inset
+        }
         span = length - 2 * start
         filled = travel * fraction + 2 * (inset - start)
         if horizontal {

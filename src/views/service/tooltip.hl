@@ -25,6 +25,7 @@ Tooltip {
     }
 
     wants_frames = pending
+
     shown = not bubble.hidden
 
     hide {
@@ -66,10 +67,22 @@ Tooltip {
             return
         }
         custom = bubble.title == custom_text and custom_size.width > 0
-        w = if custom { custom_size.width } else { ceil(bubble.content_size.width + 16) }
-        h = if custom { custom_size.height } else { 24.0 }
+        w = if custom {
+            custom_size.width
+        } else {
+            ceil(bubble.content_size.width + 16)
+        }
+        h = if custom {
+            custom_size.height
+        } else {
+            24.0
+        }
         x = max(0.0, min(corner.x, bounds.width - w))
-        y = if corner.y + h <= bounds.height { corner.y } else { source.top - 8 - h }
+        y = if corner.y + h <= bounds.height {
+            corner.y
+        } else {
+            source.top - 8 - h
+        }
         box = rect(round(x), round(max(0.0, min(y, bounds.height - h))), w, h)
         bubble.bounds = box
         if custom {

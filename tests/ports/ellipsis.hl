@@ -46,7 +46,6 @@ test label_ellipsize {
     expect(scene.root.multi.display_text(160) == text)
     scene.root.cut.set_colors([ui.text_color(0, 5, ui.rgb(255, 0, 0)) ui.text_color(5, 100, ui.rgb(0, 0, 0))])
     scene.check_pixels(embed_text("probes/label_ellipsize-02.txt"))?
-
 }
 
 test label_ellipsize_head {
@@ -76,7 +75,6 @@ test label_ellipsize_head {
     changed = scene.root.cut.display_text(100)
     expect(changed.starts_with("…") and changed.ends_with("fit.rs"))
     expect(scene.root.multi.display_text(160) == text)
-
 }
 
 LabelMaxLines: ui.View {
@@ -131,5 +129,4 @@ test label_max_lines {
     expect(scene.root.short.display_text(400) == short)
     expect(scene.root.short.style.line_count(short, 400, 20) == 1)
     scene.check_pixels(embed_text("probes/label_max_lines-01.txt"))?
-
 }

@@ -29,6 +29,7 @@ ModalLayer {
     }
 
     outside_tap { dismiss() }
+
     modal_closed = hidden
 }
 

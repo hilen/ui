@@ -1,5 +1,7 @@
 zoom_input(view: T, path: Text, point: Point, amount: F64, pinch: Bool) -> Bool {
-    if path.is_empty or view.hidden or not view.enabled { return false }
+    if path.is_empty or view.hidden or not view.enabled {
+        return false
+    }
     T.type {
         Struct(info) {
             for field in info.fields {

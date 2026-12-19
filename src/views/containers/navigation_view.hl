@@ -42,6 +42,7 @@ NavigationView: View {
 
 NavigationView {
     depth = pages.count
+
     wants_frames = sliding
 
     push(page: NavigationPage) {
@@ -65,7 +66,11 @@ NavigationView {
 
     pop {
         if depth > 1 and not sliding {
-            slide(if vertical { bounds.height } else { bounds.width }, true)
+            slide(if vertical {
+                    bounds.height
+                } else {
+                    bounds.width
+                }, true)
         }
     }
 
@@ -107,7 +112,11 @@ NavigationView {
             top = i == depth - 1
             behind = i == depth - 2 and (dragging or sliding)
             pages[i].hidden = not top and not behind
-            x = if top { position } else { (position - bounds.width) * 0.3 }
+            x = if top {
+                position
+            } else {
+                (position - bounds.width) * 0.3
+            }
             y = 0.0
             if vertical {
                 x = 0

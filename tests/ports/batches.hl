@@ -40,7 +40,6 @@ test clipped_text_batches {
     scene = ui.new_test<ClippedTextBatches>("clipped_text_batches", 600, 600, 1)?
     scene.clear_color = ui.hex("#597c95")?
     scene.check_pixels(embed_text("probes/clipped_text_batches-01.txt"))?
-
 }
 
 LabelTab: ui.View {
@@ -93,5 +92,4 @@ test label_tab {
     expect(tab - spaces < 0.5 and spaces - tab < 0.5)
     scene.root.roboto.set_text("\tint fetch;")
     scene.check_pixels(embed_text("probes/label_tab-01.txt"))?
-
 }

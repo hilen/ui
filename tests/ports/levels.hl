@@ -43,9 +43,9 @@ test game_view {
     scene.root.back.place.frame(10, 200, 100, 50)
     game = sky_level?
     game.objects.append(ui.LevelSprite {
-        texture: ui.image(embed_bytes("cat.png"))?
-        velocity: ui.Point { x: 0.1 y: 0.1 }
-        extent: ui.Point { x: 5 y: 10 }
+            texture: ui.image(embed_bytes("cat.png"))?
+            velocity: ui.Point { x: 0.1 y: 0.1 }
+            extent: ui.Point { x: 5 y: 10 }
     })
     scene.set_level(game)
     scene.next_frame?

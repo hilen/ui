@@ -97,6 +97,10 @@ Chips {
                 items[i].appearance.border = color(209.0 / 255, 209.0 / 255, 214.0 / 255)
             }
         }
-        bounds.height = if items.is_empty { 0.0 } else { y + 32 }
+        bounds.height = if items.is_empty {
+            0.0
+        } else {
+            y + 32
+        }
     }
 }

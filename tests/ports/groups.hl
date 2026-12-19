@@ -36,7 +36,6 @@ test gallery_grid {
             }
         }
     }
-
 }
 
 test flow_wrap {
@@ -70,7 +69,6 @@ test flow_wrap {
     check_frame(scene.root.group.items[3].bounds, 400, 0, 80, 30)?
     check_frame(scene.root.group.items[4].bounds, 0, 70, 340, 20)?
     check_frame(scene.root.group.bounds, 20, 20, 500, 90)?
-
 }
 
 check_frame(box: ui.Frame, x: F64, y: F64, w: F64, h: F64) -> Result {

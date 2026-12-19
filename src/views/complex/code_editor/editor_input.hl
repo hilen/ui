@@ -4,11 +4,17 @@ import std.math
 CodeEditor {
     clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
         if key == "v" {
-            if not read_only { apply_edit("paste", clipboard.value, CodePos {}, CodePos {}, 0) }
+            if not read_only {
+                apply_edit("paste", clipboard.value, CodePos {}, CodePos {}, 0)
+            }
             return true
         }
         if key == "c" or key == "x" {
-            act(if key == "x" and not read_only { "cut" } else { "copy" }, false)
+            act(if key == "x" and not read_only {
+                    "cut"
+                } else {
+                    "copy"
+                }, false)
             clipboard.value = buffer.read(-3)
             return true
         }
@@ -16,12 +22,18 @@ CodeEditor {
     }
 
     vertical_move(distance: I64, extend: Bool) {
-        flag: I64 = if extend { 1 } else { 0 }
+        flag: I64 = if extend {
+            1
+        } else {
+            0
+        }
         apply_edit("vertical", "", code_pos(flag, 0), CodePos {}, distance)
     }
 
     edit_key(key: Text, held: Modifiers) -> Bool {
-        if completion_key(key) { return true }
+        if completion_key(key) {
+            return true
+        }
         if key == "Escape" and floating.has_note {
             hide_note()
             return true
@@ -41,39 +53,99 @@ CodeEditor {
                 selection_changed(false)
             }
         } else if key == "ArrowLeft" {
-            act(if cmd { "home" } else if alt { "word left" } else { "left" }, shift)
+            act(if cmd {
+                    "home"
+                } else if alt {
+                    "word left"
+                } else {
+                    "left"
+                }, shift)
         } else if key == "ArrowRight" {
-            act(if cmd { "end" } else if alt { "word right" } else { "right" }, shift)
+            act(if cmd {
+                    "end"
+                } else if alt {
+                    "word right"
+                } else {
+                    "right"
+                }, shift)
         } else if key == "Home" or (cmd and key == "ArrowUp") {
-            act(if cmd { "first" } else { "home" }, shift)
+            act(if cmd {
+                    "first"
+                } else {
+                    "home"
+                }, shift)
         } else if key == "End" or (cmd and key == "ArrowDown") {
-            act(if cmd { "last" } else { "end" }, shift)
+            act(if cmd {
+                    "last"
+                } else {
+                    "end"
+                }, shift)
         } else if key == "ArrowUp" or key == "ArrowDown" {
             if alt {
                 if not read_only {
-                    if shift { act("duplicate", key == "ArrowUp") } else { act("move block", key == "ArrowDown") }
+                    if shift {
+                        act("duplicate", key == "ArrowUp")
+                    } else {
+                        act("move block", key == "ArrowDown")
+                    }
                 }
             } else {
-                vertical_move(if key == "ArrowUp" { -1 } else { 1 }, shift)
+                vertical_move(if key == "ArrowUp" {
+                        -1
+                    } else {
+                        1
+                    }, shift)
             }
         } else if key == "PageUp" or key == "PageDown" {
-            vertical_move(if key == "PageUp" { -page } else { page }, shift)
+            vertical_move(if key == "PageUp" {
+                    -page
+                } else {
+                    page
+                }, shift)
         } else if held.control and not cmd {
-            if lower == "a" { act("home", shift) }
-            else if lower == "e" { act("end", shift) }
-            else if lower == "f" { act("right", shift) }
-            else if lower == "b" { act("left", shift) }
-            else if lower == "p" { vertical_move(-1, shift) }
-            else if lower == "n" { vertical_move(1, shift) }
-            else if lower == "v" { vertical_move(page, shift) }
+            if lower == "a" {
+                act("home", shift)
+            }
+            else if lower == "e" {
+                act("end", shift)
+            }
+            else if lower == "f" {
+                act("right", shift)
+            }
+            else if lower == "b" {
+                act("left", shift)
+            }
+            else if lower == "p" {
+                vertical_move(-1, shift)
+            }
+            else if lower == "n" {
+                vertical_move(1, shift)
+            }
+            else if lower == "v" {
+                vertical_move(page, shift)
+            }
             else if not read_only {
-                if lower == "k" { act("kill", false) }
-                if lower == "y" { act("yank", false) }
-                if lower == "h" { act("backspace", false) }
-                if lower == "d" { act("delete", false) }
-                if lower == "w" { act("delete left", false) }
-                if lower == "t" { act("transpose", false) }
-                if lower == "j" { act("join", false) }
+                if lower == "k" {
+                    act("kill", false)
+                }
+                if lower == "y" {
+                    act("yank", false)
+                }
+                if lower == "h" {
+                    act("backspace", false)
+                }
+                if lower == "d" {
+                    act("delete", false)
+                }
+                if lower == "w" {
+                    act("delete left", false)
+                }
+                if lower == "t" {
+                    act("transpose", false)
+                }
+                if lower == "j" {
+                    act("join", false)
+                }
             }
         } else if cmd and lower == "a" {
             act("all", false)
@@ -82,19 +154,55 @@ CodeEditor {
         } else if read_only {
             return true
         } else if key == "Enter" {
-            act(if not cmd { "enter" } else if shift { "above" } else { "below" }, false)
+            act(if not cmd {
+                    "enter"
+                } else if shift {
+                    "above"
+                } else {
+                    "below"
+                }, false)
         } else if key == "Tab" {
-            act(if shift { "outdent" } else { "tab" }, false)
+            act(if shift {
+                    "outdent"
+                } else {
+                    "tab"
+                }, false)
         } else if key == "Backspace" {
-            act(if cmd { "delete start" } else if alt { "delete left" } else { "backspace" }, false)
+            act(if cmd {
+                    "delete start"
+                } else if alt {
+                    "delete left"
+                } else {
+                    "backspace"
+                }, false)
         } else if key == "Delete" {
-            act(if cmd { "delete end" } else if alt { "delete right" } else { "delete" }, false)
+            act(if cmd {
+                    "delete end"
+                } else if alt {
+                    "delete right"
+                } else {
+                    "delete"
+                }, false)
         } else if cmd {
-            if lower == "z" { act(if shift { "redo" } else { "undo" }, false) }
-            else if lower == "y" { act("redo", false) }
-            else if lower == "k" and shift { act("delete lines", false) }
-            else if lower == "/" { act("comment", false) }
-            else { return false }
+            if lower == "z" {
+                act(if shift {
+                        "redo"
+                    } else {
+                        "undo"
+                    }, false)
+            }
+            else if lower == "y" {
+                act("redo", false)
+            }
+            else if lower == "k" and shift {
+                act("delete lines", false)
+            }
+            else if lower == "/" {
+                act("comment", false)
+            }
+            else {
+                return false
+            }
         } else if not key.is_empty and next_boundary(key, 0) == key.size {
             apply_edit("type", key, CodePos {}, CodePos {}, 0)
         } else {
@@ -113,26 +221,40 @@ CodeEditor {
         menu.panel.interaction.keeps_selection = true
         menu.interaction.keeps_selection = true
         menu.show([
-            MenuItem { title: "Undo" enabled: not read_only and can_undo }
-            MenuItem { title: "Redo" enabled: not read_only and can_redo }
-            MenuItem {}
-            MenuItem { title: "Cut" enabled: not read_only and has_selection }
-            MenuItem { title: "Copy" enabled: has_selection }
-            MenuItem { title: "Paste" enabled: not read_only }
-            MenuItem {}
-            MenuItem { title: "Select All" }
-        ], Point { x: bounds.left + point.x y: bounds.top + point.y })
+                MenuItem { title: "Undo" enabled: not read_only and can_undo }
+                MenuItem { title: "Redo" enabled: not read_only and can_redo }
+                MenuItem {}
+                MenuItem { title: "Cut" enabled: not read_only and has_selection }
+                MenuItem { title: "Copy" enabled: has_selection }
+                MenuItem { title: "Paste" enabled: not read_only }
+                MenuItem {}
+                MenuItem { title: "Select All" }
+            ], Point { x: bounds.left + point.x y: bounds.top + point.y })
     }
 
     handle_menu(menu: ContextMenu, clipboard: TextClipboard) {
         action = menu.picked.try_receive.value_or("")
-        if action.is_empty { return }
-        if action == "Undo" { act("undo", false) }
-        if action == "Redo" { act("redo", false) }
-        if action == "Cut" { clipboard_key("x", clipboard); }
-        if action == "Copy" { clipboard_key("c", clipboard); }
-        if action == "Paste" { clipboard_key("v", clipboard); }
-        if action == "Select All" { act("all", false) }
+        if action.is_empty {
+            return
+        }
+        if action == "Undo" {
+            act("undo", false)
+        }
+        if action == "Redo" {
+            act("redo", false)
+        }
+        if action == "Cut" {
+            clipboard_key("x", clipboard);
+        }
+        if action == "Copy" {
+            clipboard_key("c", clipboard);
+        }
+        if action == "Paste" {
+            clipboard_key("v", clipboard);
+        }
+        if action == "Select All" {
+            act("all", false)
+        }
         interaction.is_selected = true
     }
 }

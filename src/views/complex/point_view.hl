@@ -22,5 +22,6 @@ PointView {
     }
 
     x_changed(value: F64) { changed() }
+
     y_changed(value: F64) { changed() }
 }

@@ -135,7 +135,9 @@ prepare_stepper(control: ui.NumberView, label: ui.Label, x: F64) -> Result {
 
 NumberSteps {
     middle_changed(value: F64) { middle_label.set_text("{I64(value)}.00") }
+
     right_changed(value: F64) { right_label.set_text("{I64(value)}.00") }
+
     left_changed(value: F64) { left_label.set_text("{I64(value)}.00") }
 
     check_values(a: F64, b: F64, c: F64) {

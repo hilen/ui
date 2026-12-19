@@ -51,7 +51,11 @@ PORTS ?= tests/ports
 ports: package
 	$(HL_TEST) test $(PORTS)
 
-check: package
+.PHONY: fmt
+fmt:
+	$(HL_TEST) fmt
+
+check: fmt package
 	$(HL_TEST) test tests/views
 	$(HL_TEST) test tests/human
 	$(HL_TEST) test tests/shots

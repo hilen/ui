@@ -20,8 +20,12 @@ drawing_star(x: F64) -> ui.VectorPath {
         angle = (F64(i) * 144 - 90) * 3.141592653589793 / 180
         px = x + 70 * cos(angle)
         py = 290 + 70 * sin(angle)
-        if i == 0 { path.move_to(px, py) }
-        else { path.line_to(px, py) }
+        if i == 0 {
+            path.move_to(px, py)
+        }
+        else {
+            path.line_to(px, py)
+        }
     }
     path.close()
     path

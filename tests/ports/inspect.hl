@@ -17,9 +17,15 @@ InspectKeys {
     }
 
     key_action(action: Text) -> Bool {
-        if action == "plain" { plain++ }
-        if action == "cmd" { cmd++ }
-        if action == "enter" { enter++ }
+        if action == "plain" {
+            plain++
+        }
+        if action == "cmd" {
+            cmd++
+        }
+        if action == "enter" {
+            enter++
+        }
         false
     }
 
@@ -68,10 +74,15 @@ InspectTapModifiers {
     }
 
     button_tapped {
-        if identity.window.modifiers.command { cmd++ } else { plain++ }
+        if identity.window.modifiers.command {
+            cmd++
+        } else {
+            plain++
+        }
     }
 
     button_secondary { secondary++ }
+
     counts(p: I64, c: I64, s: I64) -> Bool = plain == p and cmd == c and secondary == s
 }
 
@@ -121,8 +132,11 @@ InspectTapCovered {
     }
 
     report { counts.set_text("blue: {blue}, red: {red}, green: {green}") }
+
     target_tapped { blue++ report() }
+
     cover_tapped { red++ report() }
+
     free_tapped { green++ report() }
 }
 
@@ -190,8 +204,13 @@ InspectHover {
     }
 
     button_tapped { taps++ }
+
     button_hovered(entered: Bool) {
-        if entered { enters++ } else { exits++ }
+        if entered {
+            enters++
+        } else {
+            exits++
+        }
     }
 }
 
@@ -272,7 +291,9 @@ test inspect_tool_button {
     expect(second.nodes[0].text == "Light")
     water = false
     for node in chips.nodes {
-        if node.path == "items[0]" and node.text == "Water" { water = true }
+        if node.path == "items[0]" and node.text == "Water" {
+            water = true
+        }
     }
     expect(water)
     scene.capture?

@@ -21,7 +21,9 @@ SurfaceVector {
         ny = z * other.x - x * other.z
         nz = x * other.y - y * other.x
         length = sqrt(nx * nx + ny * ny + nz * nz)
-        if length == 0 { return SurfaceVector { x: 0 y: 1 z: 0 } }
+        if length == 0 {
+            return SurfaceVector { x: 0 y: 1 z: 0 }
+        }
         SurfaceVector { x: nx / length y: ny / length z: nz / length }
     }
 }
@@ -38,7 +40,11 @@ SurfaceMesh {
 }
 
 surface_tint(height: F64, low: F64, high: F64) -> Color {
-    share = if high > low { (height - low) / (high - low) } else { 0.5 }
+    share = if high > low {
+        (height - low) / (high - low)
+    } else {
+        0.5
+    }
     if share < 0.5 {
         t = share * 2
         return color((44 + 203 * t) / 255, (123 + 121 * t) / 255, (182 + 18 * t) / 255)
@@ -49,7 +55,9 @@ surface_tint(height: F64, low: F64, high: F64) -> Color {
 
 surface_mesh(sample: Point -> SurfaceValue, half: F64, steps: I64) -> SurfaceMesh {
     mesh = SurfaceMesh {}
-    if half <= 0 or steps <= 0 { return mesh }
+    if half <= 0 or steps <= 0 {
+        return mesh
+    }
     side = steps + 1
     scale = 5 / half
     positions: [SurfaceVector] = []
@@ -82,7 +90,9 @@ surface_mesh(sample: Point -> SurfaceValue, half: F64, steps: I64) -> SurfaceMes
             dy = positions[min(steps, row + 1) * side + column].minus(positions[max(0, row - 1) * side + column])
             tint = tints[index].value_or(surface_tint(positions[index].y, low, high))
             mesh.vertices.append(SurfaceVertex { position: positions[index] normal: dx.normal(dy) tint: tint })
-            if row == steps or column == steps { continue }
+            if row == steps or column == steps {
+                continue
+            }
             right = index + 1
             up = index + side
             last = up + 1
@@ -171,7 +181,9 @@ SurfacePlotView {
             previous = point
             dragging = false
         }
-        if action != PointerAction.Moved { return }
+        if action != PointerAction.Moved {
+            return
+        }
         dx = point.x - previous.x
         dy = point.y - previous.y
         if dragging {
@@ -179,14 +191,20 @@ SurfacePlotView {
             camera.pitch = min(1.56, max(-1.56, camera.pitch + dy * 0.008))
             dirty = true
         } else {
-            if dx * dx + dy * dy < 36 { return }
+            if dx * dx + dy * dy < 36 {
+                return
+            }
             dragging = true
         }
         previous = point
     }
 
     zoom_gesture(point: Point, amount: F64, pinch: Bool) {
-        factor = if pinch { 1 / amount } else { exp(-amount * 0.002) }
+        factor = if pinch {
+            1 / amount
+        } else {
+            exp(-amount * 0.002)
+        }
         camera.distance = max(0.1, camera.distance * factor)
         dirty = true
     }
@@ -194,10 +212,16 @@ SurfacePlotView {
     arrange {
         w = bounds.width
         h = bounds.height
-        if w <= 0 or h <= 0 { return }
-        if preview.bounds.width != w or preview.bounds.height != h { dirty = true }
+        if w <= 0 or h <= 0 {
+            return
+        }
+        if preview.bounds.width != w or preview.bounds.height != h {
+            dirty = true
+        }
         preview.bounds = rect(0, 0, w, h)
-        if not dirty and rendered_dark == dark_theme { return }
+        if not dirty and rendered_dark == dark_theme {
+            return
+        }
         mesh.picture(camera, I32(w), I32(h), dark_theme) {
             Ok(image) {
                 preview.set_image(image)

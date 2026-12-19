@@ -41,12 +41,16 @@ CodeEditor {
                 break
             }
         }
-        if not message.is_empty { marks.append(EditorMark { line: index kind: kind message: message }) }
+        if not message.is_empty {
+            marks.append(EditorMark { line: index kind: kind message: message })
+        }
     }
 
     mark(index: I64) -> Text {
         for entry in marks {
-            if entry.line == index { return entry.message.clone() }
+            if entry.line == index {
+                return entry.message.clone()
+            }
         }
         ""
     }
@@ -57,7 +61,9 @@ CodeEditor {
             index = marks[i].line
             code = buffer.info(16, index)
             for item in inlays {
-                if item.line == index { code += item.value.size }
+                if item.line == index {
+                    code += item.value.size
+                }
             }
             space = max(1, room - code - 3)
             wrapped: Text = hl_editor_wrap(buffer.handle, marks[i].message, space)
@@ -78,13 +84,17 @@ CodeEditor {
     line_top(index: I64) -> F64 {
         row = index
         for entry in marks {
-            if entry.line < index { row += entry.rows - 1 }
+            if entry.line < index {
+                row += entry.rows - 1
+            }
         }
         F64(row) * pitch
     }
 
     line_at(y: F64) -> I64 {
-        if marks.is_empty { return I64(floor(y / pitch)) }
+        if marks.is_empty {
+            return I64(floor(y / pitch))
+        }
         low: I64 = 0
         high = line_count
         while low < high {
@@ -100,10 +110,16 @@ CodeEditor {
 
     text_at(point: Point) -> CodePos? {
         pos = position(point)
-        if point.x < start_x or point.y < line_y(pos.line) or point.y >= line_y(pos.line) + pitch { return None }
-        if point.x >= start_x + offset_x + x_for(pos.line, line(pos.line).size) { return None }
+        if point.x < start_x or point.y < line_y(pos.line) or point.y >= line_y(pos.line) + pitch {
+            return None
+        }
+        if point.x >= start_x + offset_x + x_for(pos.line, line(pos.line).size) {
+            return None
+        }
         shown = nearest_byte(shown_line(pos.line), measure.style, widest + 16, size, 0, point.x - start_x - offset_x)
-        if original_byte(pos.line, shown, true) < 0 { return None }
+        if original_byte(pos.line, shown, true) < 0 {
+            return None
+        }
         Some(pos)
     }
 
@@ -122,7 +138,9 @@ CodeEditor {
         height = pitch
         messages[slot].hidden = true
         for i = 0..marks.count {
-            if marks[i].line != index { continue }
+            if marks[i].line != index {
+                continue
+            }
             key: I64 = marks[i].kind {
                 Error 5
                 Warning 7
@@ -137,7 +155,11 @@ CodeEditor {
             label.set_dark(dark_theme)
             label.set_theme_ink(number)
             label.set_text(marks[i].wrapped.clone())
-            dy = if marks[i].rows > 1 { pitch } else { 0.0 }
+            dy = if marks[i].rows > 1 {
+                pitch
+            } else {
+                0.0
+            }
             w = label.size_for_width(100000).width + label.style.inset
             label.bounds = rect(x + cell * F64(marks[i].indent) - label.style.inset, y + dy, w, height - dy)
             messages[slot] = label
@@ -179,7 +201,9 @@ CodeEditor {
 
     mark_kind(index: I64) -> MarkKind? {
         for entry in marks {
-            if entry.line == index { return Some(entry.kind) }
+            if entry.line == index {
+                return Some(entry.kind)
+            }
         }
         None
     }

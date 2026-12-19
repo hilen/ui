@@ -40,8 +40,12 @@ hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
         found.frame = rect(0, 0, view.bounds.width, view.bounds.height)
     }
     local = Point { x: point.x - view.bounds.left y: point.y - view.bounds.top }
-    if T.type == CodeEditor.type { view.resting.point = local }
-    if T.type == RingChart.type { view.pointer = local }
+    if T.type == CodeEditor.type {
+        view.resting.point = local
+    }
+    if T.type == RingChart.type {
+        view.pointer = local
+    }
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -92,7 +96,11 @@ hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
 
 apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
     if T.type == RingChart.type and entering {
-        next = if selected == path { view.hit(view.pointer) } else { "" }
+        next = if selected == path {
+            view.hit(view.pointer)
+        } else {
+            ""
+        }
         view.set_lit(next)
     }
     T.type {
