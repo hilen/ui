@@ -7,7 +7,7 @@ QrPage: ui.View {
 
 test qr_code_view_test {
     scene = ui.new_test<QrPage>("qr_code_view_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     link = "https://app.example.com/auth/code?code=ABC234"
     scene.root.title.size = 20
     scene.root.title.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -39,24 +39,24 @@ InspectHost {
     setup {
         button.set_text("main")
         button.size = 24
-        button.set_color(ui.color(1, 1, 1))
+        button.set_color(gm.color(1, 1, 1))
         button.place.frame(50, 60, 200, 100)
         interaction.add_key("k", ui.Shortcut.Plain, "count")
     }
 
     secondary {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         title.style = ui.Typography { alignment: ui.TextAlignment.Left }
         title.size = 24
         title.set_text("second window")
         title.place.frame(20, 0, 360, 40)
         button.set_text("second")
-        button.set_color(ui.color(0.9, 0.5, 0.1))
+        button.set_color(gm.color(0.9, 0.5, 0.1))
     }
 
     button_tapped { taps++ }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         if action == "count" {
             shortcuts++
         }
@@ -81,7 +81,7 @@ host_button(tree: ui.InspectTree, name: Text) -> Result<Text> {
     Err("missing {name} button")
 }
 
-tree_contains(tree: ui.InspectTree, id: Text) -> Bool {
+tree_contains(tree: ui.InspectTree, id: Text) {
     for node in tree.nodes {
         if node.path == id {
             return true
@@ -92,7 +92,7 @@ tree_contains(tree: ui.InspectTree, id: Text) -> Bool {
 
 test inspect_window {
     hosts = ui.headless_windows<InspectHost>("inspect_window", 600, 600)?
-    hosts.windows[0].clear_color = ui.hex("#597c95")?
+    hosts.windows[0].clear_color = gm.hex("#597c95")?
     opened = hosts.open("Inspect window", 400, 300)?
     i = hosts.slot(opened)?
     hosts.windows[i].root.secondary()
@@ -100,7 +100,7 @@ test inspect_window {
     expect(hosts.ready(opened))
     hosts.windows[0].capture?
     reply = hosts.request(None, ui.WindowRequest.List)?
-    number: I64 = -1
+    number = -1
     reply {
         List(entries) {
             expect(entries[0].number == 0)
@@ -139,7 +139,7 @@ test inspect_window {
             scale = hosts.windows[i].scale
             back = ui.hl_canvas_rgb(canvas.handle, 350 * scale, 250 * scale)
             corner = ui.hl_canvas_rgb(canvas.handle, 55 * scale, 65 * scale)
-            expect(back == ui.rgb(255, 255, 255).packed and corner != back)
+            expect(back == gm.rgb(255, 255, 255).packed and corner != back)
         }
         _ { expect(false) }
     }

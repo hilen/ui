@@ -9,7 +9,7 @@ ShellExample: ui.View {
     opened: Text = ""
 }
 
-shell_page(text: Text, shade: ui.Color) -> ui.NavigationPage {
+shell_page(text: Text, shade: gm.Color) {
     page = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
     page.set_color(shade)
     label = ui.Label { style: ui.Typography {} size: 32 }
@@ -19,17 +19,17 @@ shell_page(text: Text, shade: ui.Color) -> ui.NavigationPage {
     page
 }
 
-make_tab(index: I64, builds: Channel<I64>, colors: [ui.Color]) -> ui.NavigationPage {
+make_tab(index: I64, builds: Channel<I64>, colors: [gm.Color]) {
     builds.send(index)
     shell_page("page {index}", colors[index])
 }
 
-swipe_tab(pushes: Channel<Bool>) -> ui.NavigationPage {
+swipe_tab(pushes: Channel<Bool>) {
     page = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
-    page.set_color(ui.color(0.85, 0.3, 0.3))
+    page.set_color(gm.color(0.85, 0.3, 0.3))
     button = ui.Button { size: 32 }
     button.set_text("push detail")
-    button.set_color(ui.color(0.95, 0.95, 0.95))
+    button.set_color(gm.color(0.95, 0.95, 0.95))
     button.place.center(220, 64, 0)
     button.on_tap(pushes.send(true))
     page.buttons.append(button)
@@ -56,9 +56,9 @@ ShellExample {
         }
         pushes.try_receive {
             Some(_) {
-                detail = shell_page("detail page", ui.color(0.3, 0.45, 0.85))
+                detail = shell_page("detail page", gm.color(0.3, 0.45, 0.85))
                 detail.labels[0].size = 24
-                detail.labels[0].set_color(ui.color(0.75, 0.82, 0.95))
+                detail.labels[0].set_color(gm.color(0.75, 0.82, 0.95))
                 detail.labels[0].place.frame(0, 0, 0, 80)
                 detail.labels[0].place.right = 0
                 shell.navigation.push(detail)
@@ -67,17 +67,17 @@ ShellExample {
         }
     }
 
-    same_bar(frame: ui.Frame) {
+    same_bar(frame: gm.Rect) {
         box = shell.bar.bounds
-        expect(box.top == frame.top and box.left == frame.left)
+        expect(box.y == frame.y and box.x == frame.x)
         expect(box.width == frame.width and box.height == frame.height)
     }
 }
 
 open_shell_tab(scene: T, index: I64) -> Result {
     bar = scene.root.shell.bar.bounds
-    x = round(bar.left + bar.width * (F64(index) + 0.5) / 3)
-    y = round(bar.center_y)
+    x = F32(round(bar.x + bar.width * (F32(index) + 0.5) / 3))
+    y = F32(round(bar.center_y))
     scene.inject_touches("{x} {y} b\n{x} {y} e")?
     scene.next_frame?
     expect(scene.root.shell.selected == index)
@@ -88,7 +88,7 @@ open_shell_tab(scene: T, index: I64) -> Result {
 shell_settled(scene: T, depth: I64) -> Result {
     for i = 0..120 {
         scene.next_frame?
-        if scene.root.shell.navigation.depth == depth and not scene.root.shell.navigation.sliding and scene.root.shell.navigation.pages[depth - 1].bounds.left == 0 {
+        if scene.root.shell.navigation.depth == depth and not scene.root.shell.navigation.sliding and scene.root.shell.navigation.pages[depth - 1].bounds.x == 0 {
             return Ok
         }
     }
@@ -100,7 +100,7 @@ test tab_shell_test {
     scene.host.clock.enter_stepped()
     scene.root.tabs?
     scene.root.shell.bar.add_tab("Account", ui.image(embed_bytes("tab_account.svg"))?)
-    colors = [ui.hex("#f4d6d6")? ui.hex("#d6f4da")? ui.hex("#d6def4")?]
+    colors = [gm.hex("#f4d6d6")? gm.hex("#d6f4da")? gm.hex("#d6def4")?]
     queue = scene.root.builds.clone()
     scene.root.shell.build.append(make_tab(a, queue, colors))
     scene.root.shell.select(0)
@@ -110,7 +110,7 @@ test tab_shell_test {
     open_shell_tab(scene, 2)?
     scene.check_pixels(embed_text("probes/tab_shell_test-02.txt"))?
     open_shell_tab(scene, 1)?
-    scene.root.shell.navigation.push(shell_page("detail of page 1", ui.hex("#f4eed6")?))
+    scene.root.shell.navigation.push(shell_page("detail of page 1", gm.hex("#f4eed6")?))
     shell_settled(scene, 2)?
     expect(scene.root.shell.selected == 1 and scene.root.shell.navigation.depth == 2)
     scene.check_pixels(embed_text("probes/tab_shell_test-03.txt"))?
@@ -120,15 +120,15 @@ test tab_shell_test {
 test tab_shell_screen_edge {
     scene = ui.new_test<ShellExample>("tab_shell_screen_edge", 600, 600, 1)?
     scene.root.tabs?
-    bar = ui.hex("#2060c0")?
-    white = ui.color(1, 1, 1)
+    bar = gm.hex("#2060c0")?
+    white = gm.color(1, 1, 1)
     scene.root.shell.bar.set_theme_fill(ui.fixed_color(bar))
     scene.root.shell.bar.line.set_theme_fill(ui.fixed_color(bar))
     scene.root.shell.bar.selected = ui.fixed_color(white)
     scene.root.shell.bar.normal = ui.fixed_color(white)
     scene.root.shell.build.append(shell_page("page", white))
     scene.root.shell.select(0)
-    for inset in [0.0 34.0] {
+    for inset in [F32(0) F32(34)] {
         scene.root.shell.bottom_inset = inset
         scene.next_frame?
         scene.next_frame?

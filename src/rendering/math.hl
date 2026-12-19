@@ -1,0 +1,10 @@
+import C <math.h> {
+    ceilf F32 -> F32
+    floorf F32 -> F32
+    roundf F32 -> F32
+    sinf F32 -> F32
+    cosf F32 -> F32
+    sqrtf F32 -> F32
+    atan2f(y: F32, x: F32) -> F32
+    expf F32 -> F32
+}

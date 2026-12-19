@@ -27,7 +27,7 @@ Binding {
     taking: Bool
 }
 
-key_lower(key: Text) -> Text {
+key_lower(key: Text) {
     if key.size == 1 and key.byte(0) >= 'A' and key.byte(0) <= 'Z' {
         return letter(I64(key.byte(0)) + 32)
     }
@@ -35,7 +35,7 @@ key_lower(key: Text) -> Text {
 }
 
 Binding {
-    matches(value: Text, held: Modifiers) -> Bool {
+    matches(value: Text, held: Modifiers) {
         if combo == Shortcut.Plain {
             return not held.command and key == value
         }
@@ -86,13 +86,13 @@ ViewInteraction {
 }
 
 Pointer {
-    key_reaches(path: Text) -> Bool {
+    key_reaches(path: Text) {
         layer = layers.last.value_or("")
         layer.is_empty or layer == path or path.starts_with("{layer}.")
     }
 }
 
-run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
+run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) {
     T.type {
         Struct(info) {
             info.method("key_action") {
@@ -129,7 +129,7 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) -> Bool {
     false
 }
 
-dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
+dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) {
     view.ensure_window()
     if key == "Escape" and finish_drag(view, false) {
         return true
@@ -146,7 +146,7 @@ dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) -> Bool {
         return true
     }
     if key == "Escape" {
-        if close_lists(view, Point {}, true) {
+        if close_lists(view, gm.Point {}, true) {
             return true
         }
         if edit_selected(view, key, held) {

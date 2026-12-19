@@ -41,24 +41,24 @@ ButtonIcon {
     disabled_tapped { taps += 100 }
 }
 
-icon_tap(frame: ui.Frame) -> Text {
+icon_tap(frame: gm.Rect) {
     x = frame.right - 6
-    y = frame.top + 6
+    y = frame.y + 6
     "{x} {y} b\n{x} {y} e"
 }
 
 test button_icon {
     scene = ui.new_test<ButtonIcon>("button_icon", 600, 170, 1)?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
-    scene.root.panel.set_theme_fill(ui.ThemeColor { light: ui.hex("#F4F4F6")? dark: ui.hex("#27272A")? })
-    fill = ui.ThemeColor { light: ui.hex("#E2E2E8")? dark: ui.hex("#3A3A40")? }
-    ink = ui.ThemeColor { light: ui.hex("#1C1C1E")? dark: ui.hex("#F2F2F4")? }
+    scene.root.panel.set_theme_fill(ui.ThemeColor { light: gm.hex("#F4F4F6")? dark: gm.hex("#27272A")? })
+    fill = ui.ThemeColor { light: gm.hex("#E2E2E8")? dark: gm.hex("#3A3A40")? }
+    ink = ui.ThemeColor { light: gm.hex("#1C1C1E")? dark: gm.hex("#F2F2F4")? }
     style_icon(scene.root.wide, ui.image(embed_bytes("tool_save.svg"))?, "Save the project", fill, ink)
     download = ui.image(embed_bytes("tool_download.svg"))?
     style_icon(scene.root.open, download.clone(), "Open", fill, ink)
-    scene.root.open.set_color(ui.hex("#0A6CFF")?)
+    scene.root.open.set_color(gm.hex("#0A6CFF")?)
     scene.root.open.style.theme_ink = None
-    scene.root.open.style.ink = ui.rgb(255, 255, 255)
+    scene.root.open.style.ink = gm.rgb(255, 255, 255)
     style_icon(scene.root.only, ui.image(embed_bytes("tool_tag.svg"))?, "", fill, ink)
     style_icon(scene.root.disabled, download, "Export", fill, ink)
     scene.root.disabled.set_enabled(false)

@@ -33,7 +33,7 @@ TimedBox {
             seen.append(Reading { frame: frame_seconds real: ui.monotonic })
         }
         distance = (frame_seconds - start) * 300
-        place.left = 20 + distance - floor(distance / 400) * 400
+        place.left = F32(20 + distance - floor(distance / 400) * 400)
     }
 }
 
@@ -82,9 +82,9 @@ EvenFrameTime {
 
 test even_frame_time {
     scene = ui.new_test<EvenFrameTime>("even_frame_time", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.first.set_color(ui.hex("#00daff")?)
-    scene.root.second.set_color(ui.hex("#ffcb00")?)
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.first.set_color(gm.hex("#00daff")?)
+    scene.root.second.set_color(gm.hex("#ffcb00")?)
     scene.root.start(scene.host.clock.seconds, true)
     scene.root.state.set_text("real time, both boxes read the same time")
     while scene.root.second.seen.count < 30 {
@@ -110,12 +110,12 @@ test even_frame_time {
     scene.root.start(scene.host.clock.seconds, false)
     scene.root.state.set_text("frame stepped time, 5 points in every frame")
     previous = scene.host.clock.seconds
-    x = 20.0
+    x: F32 = 20
     for i = 0..30 {
         scene.step_frames(1)?
         expect(abs(scene.host.clock.seconds - previous - 1.0 / 60) < 0.000000001)
-        first = scene.root.first.bounds.left
-        expect(first == scene.root.second.bounds.left)
+        first = scene.root.first.bounds.x
+        expect(first == scene.root.second.bounds.x)
         expect(abs(first - x - 5) < 0.001)
         previous = scene.host.clock.seconds
         x = first

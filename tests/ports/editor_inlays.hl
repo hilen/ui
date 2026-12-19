@@ -1,6 +1,6 @@
 EditorPage {
     check_inlay(index: I64, byte: I64, text: Text, leads: Bool) {
-        count: I64 = 0
+        count = 0
         for item in editor.inlays {
             if item.line == index {
                 count++
@@ -47,7 +47,7 @@ test code_editor_inlays {
         Some(found) { expect(found.line == 1 and found.byte == 7) }
         None { expect(false) }
     }
-    selection_click(scene, ui.Point { x: local.x + 10 y: local.y + 10 })?
+    selection_click(scene, gm.Point { x: local.x + 10 y: local.y + 10 })?
     scene.next_frame?
     expect(scene.root.at(1, 4))
     scene.root.status.set_text("a press on `: vec3` put the caret in front of it, at the end of size")

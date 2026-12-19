@@ -4,7 +4,7 @@ CodePress {
 }
 
 CodeRest {
-    point: Point = Point {}
+    point: gm.Point = gm.Point {}
     pending: CodePos = CodePos { line: -1 }
     told: CodePos = CodePos { line: -1 }
     started: F64 = 0

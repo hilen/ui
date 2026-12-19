@@ -8,14 +8,14 @@ CursorCapture {
 
     capture_changed(value: Bool) { captures.append(value) }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         if action == "escape" {
             escapes++
         }
         false
     }
 
-    state(captured: Bool, count: I64, expected: I64) -> Bool {
+    state(captured: Bool, count: I64, expected: I64) {
         if count > 0 and not captures[0] {
             return false
         }
@@ -26,7 +26,7 @@ CursorCapture {
     }
 }
 
-check_motion(point: ui.Point, x: F64, y: F64) -> Result {
+check_motion(point: gm.Point, x: F32, y: F32) -> Result {
     if point.x != x or point.y != y {
         return Err("expected {x},{y}, got {point}")
     }
@@ -73,7 +73,7 @@ CursorHidden {
         state.size = 32
     }
 
-    matches(hide: Bool, capture: Bool) -> Bool {
+    matches(hide: Bool, capture: Bool) {
         state.set_text("hidden: {identity.window.mouse.hidden}, captured: {identity.window.mouse.captured}")
         identity.window.mouse.hidden == hide and identity.window.mouse.captured == capture
     }
@@ -81,7 +81,7 @@ CursorHidden {
 
 test cursor_hidden {
     scene = ui.new_test<CursorHidden>("cursor_hidden", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     expect(scene.root.matches(false, false))
     scene.host.mouse.hidden = true
     expect(scene.root.matches(true, false))
@@ -102,12 +102,12 @@ Marker: ui.View {
 Marker {
     setup {
         hidden = true
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         core.place.all_sides(3)
-        core.set_color(ui.color(0, 0, 0))
+        core.set_color(gm.color(0, 0, 0))
     }
 
-    show_at(x: F64, y: F64) {
+    show_at(x: F32, y: F32) {
         hidden = false
         place.frame(x - 10, y - 10, 20, 20)
     }
@@ -119,7 +119,7 @@ Area: ui.View {
 
 Area {
     setup {
-        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         caption.place.frame(20, 0, 300, 0)
         caption.place.bottom = 0
     }
@@ -127,9 +127,9 @@ Area {
     ask(icon: ui.Cursor) {
         interaction.hover.set_cursor(icon)
         if icon == ui.Cursor.Hand {
-            set_color(ui.color(0.2, 0.45, 0.8))
+            set_color(gm.color(0.2, 0.45, 0.8))
         } else {
-            set_color(ui.color(0.25, 0.28, 0.33))
+            set_color(gm.color(0.25, 0.28, 0.33))
         }
     }
 }
@@ -156,7 +156,7 @@ HoverCursorChange {
     }
 }
 
-move_to(scene: T, x: F64, y: F64) -> Result {
+move_to(scene: T, x: F32, y: F32) -> Result {
     scene.inject_touches("{x} {y} m")?
     scene.root.marker.show_at(x, y)
     Ok
@@ -176,7 +176,7 @@ shown(scene: T) -> Result<ui.Cursor> {
 
 test hover_cursor_change {
     scene = ui.new_test<HoverCursorChange>("hover_cursor_change", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.clear_hover_state()
     scene.root.area.ask(ui.Cursor.Arrow)
     move_to(scene, 150, 140)?

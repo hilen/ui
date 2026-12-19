@@ -40,7 +40,7 @@ CodeEditor {
 
     follow_inlays(index: I64, before: Text, delta: I64) {
         after = line(index)
-        prefix: I64 = 0
+        prefix = 0
         while prefix < before.size and prefix < after.size and before.byte(prefix) == after.byte(prefix) { prefix++ }
         prefix = text_boundary(before, prefix)
         old_end = before.size
@@ -69,10 +69,10 @@ CodeEditor {
         inlays = kept
     }
 
-    shown_line(index: I64) -> Text {
+    shown_line(index: I64) {
         code = line(index)
         out = ""
-        done: I64 = 0
+        done = 0
         for item in inlays {
             if item.line != index {
                 continue
@@ -90,7 +90,7 @@ CodeEditor {
         out
     }
 
-    shown_byte(index: I64, byte: I64, edge: I64) -> I64 {
+    shown_byte(index: I64, byte: I64, edge: I64) {
         shown = byte
         for item in inlays {
             if item.line == index and (item.byte < byte or (item.byte == byte and (edge > 0 or (edge == 0 and item.leads)))) {
@@ -100,8 +100,8 @@ CodeEditor {
         shown
     }
 
-    original_byte(index: I64, shown: I64, hit: Bool) -> I64 {
-        added: I64 = 0
+    original_byte(index: I64, shown: I64, hit: Bool) {
+        added = 0
         for item in inlays {
             if item.line != index {
                 continue
@@ -120,7 +120,7 @@ CodeEditor {
         shown - added
     }
 
-    shown_colors(index: I64, spans: [TextColor], ground: Bool) -> [TextColor] {
+    shown_colors(index: I64, spans: [TextColor], ground: Bool) {
         if inlays.is_empty {
             return spans
         }
@@ -135,7 +135,7 @@ CodeEditor {
         } else {
             palette[11]
         }
-        added: I64 = 0
+        added = 0
         for item in inlays {
             if item.line != index {
                 continue

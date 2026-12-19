@@ -2,16 +2,16 @@ import std.math
 import std.text
 
 MarkdownSingle {
-    math_example(source: Text, title: Text, width: F64) -> Result {
-        set_color(ui.color(1, 1, 1))
+    math_example(source: Text, title: Text, width: F32) -> Result {
+        set_color(gm.color(1, 1, 1))
         markdown_caption(caption, title, 16, 12, width)
         caption.style.multiline = false
         caption.place.frame(16, 12, width, 20)
-        body.set_text_color(ui.color(0, 0, 0))
+        body.set_text_color(gm.color(0, 0, 0))
         body.set_text(source)
         height = body.height_for_width(width)
         body.place.frame(16, 40, width, height)
-        box.set_color(ui.hex("#e8f0fe")?)
+        box.set_color(gm.hex("#e8f0fe")?)
         box.place.frame(16, 40, width, height)
         Ok
     }
@@ -24,8 +24,8 @@ test markdown_math {
     scene.check_pixels(embed_text("probes/markdown_math-01.txt"))?
     expect(scene.root.body.formulas.count == 6)
     broken = false
-    lowest: F64 = 0
-    centered: I64 = 0
+    lowest: F32 = 0
+    centered = 0
     for label in scene.root.body.labels {
         if label.title.contains("$\\frac" + letter(123) + "a" + letter(125) + "$") {
             broken = true
@@ -41,10 +41,10 @@ test markdown_math {
             }
             byte = label.title.split(source)[0].size
             w = label.bounds.width
-            x = label.bounds.left + label.style.inset + label.line_metric(w, 13, byte)
-            baseline = label.bounds.top + label.baseline_at(w, byte)
+            x = label.bounds.x + label.style.inset + label.line_metric(w, 13, byte)
+            baseline = label.bounds.y + label.baseline_at(w, byte)
             for formula in scene.root.body.formulas {
-                if abs(formula.bounds.left - x) < 0.5 and abs(formula.bounds.top + formula.ascent - baseline) < 0.5 {
+                if abs(formula.bounds.x - x) < 0.5 and abs(formula.bounds.y + formula.ascent - baseline) < 0.5 {
                     matched = true
                 }
             }
@@ -53,7 +53,7 @@ test markdown_math {
     }
     for formula in scene.root.body.formulas {
         lowest = max(lowest, formula.bounds.bottom)
-        if abs((formula.bounds.left + formula.bounds.right) / 2 - 304) < 1 {
+        if abs((formula.bounds.x + formula.bounds.right) / 2 - 304) < 1 {
             centered++
         }
     }
@@ -61,8 +61,8 @@ test markdown_math {
     expect(lowest <= scene.root.body.height + 0.01)
 }
 
-markdown_overlap(a: ui.Frame, b: ui.Frame) -> Bool {
-    a.top < b.bottom - 0.01 and b.top < a.bottom - 0.01 and a.left < b.right - 0.01 and b.left < a.right - 0.01
+markdown_overlap(a: gm.Rect, b: gm.Rect) {
+    a.y < b.bottom - 0.01 and b.y < a.bottom - 0.01 and a.x < b.right - 0.01 and b.x < a.right - 0.01
 }
 
 test markdown_tall_formula {
@@ -71,7 +71,7 @@ test markdown_tall_formula {
     scene.probe_count = 96
     scene.check_pixels(embed_text("probes/markdown_tall_formula-01.txt"))?
     expect(scene.root.body.formulas.count == 4)
-    lowest: F64 = 0
+    lowest: F32 = 0
     for i = 0..4 {
         box = scene.root.body.formulas[i].bounds
         lowest = max(lowest, box.bottom)
@@ -79,15 +79,15 @@ test markdown_tall_formula {
             expect(not markdown_overlap(box, scene.root.body.formulas[j].bounds))
         }
     }
-    markers: [F64] = []
-    items: [F64] = []
-    frames: [ui.Frame] = []
-    matched: I64 = 0
-    plain: I64 = 0
+    markers: [F32] = []
+    items: [F32] = []
+    frames: [gm.Rect] = []
+    matched = 0
+    plain = 0
     for label in scene.root.body.labels {
         frame = label.bounds
         if label.title == "•" {
-            markers.append(frame.top)
+            markers.append(frame.y)
             continue
         }
         lowest = max(lowest, frame.bottom)
@@ -95,19 +95,19 @@ test markdown_tall_formula {
         frames.append(frame)
         w = frame.width
         if label.title.contains("rate") {
-            items.append(frame.top + label.line_metric(w, 9, 0))
+            items.append(frame.y + label.line_metric(w, 9, 0))
         }
         for i = 0..label.style.line_count(label.title, w, label.size) {
-            top = frame.top + label.line_metric(w, 11, i)
+            top = frame.y + label.line_metric(w, 11, i)
             height = label.line_metric(w, 12, i)
-            baseline = frame.top + label.line_metric(w, 9, i) + label.line_metric(w, 10, i)
+            baseline = frame.y + label.line_metric(w, 9, i) + label.line_metric(w, 10, i)
             found = false
             for formula in scene.root.body.formulas {
-                if abs(formula.bounds.top + formula.ascent - baseline) < 0.5 {
+                if abs(formula.bounds.y + formula.ascent - baseline) < 0.5 {
                     found = true
                     matched++
-                    expect(formula.bounds.top >= top - 0.01 and formula.bounds.bottom <= top + height + 0.01)
-                    expect(formula.bounds.top >= frame.top - 0.01 and formula.bounds.bottom <= frame.bottom + 0.01)
+                    expect(formula.bounds.y >= top - 0.01 and formula.bounds.bottom <= top + height + 0.01)
+                    expect(formula.bounds.y >= frame.y - 0.01 and formula.bounds.bottom <= frame.bottom + 0.01)
                 }
             }
             if not found {

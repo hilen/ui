@@ -17,7 +17,7 @@ freeze_login(button: ui.LoginButton) {
 
 login_look(name: Text, provider: ui.LoginProvider, idle: Text, waiting: Text, dark: Text) -> Result {
     scene = ui.new_test<LoginLook>(name, 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.button.configure(provider)?
     scene.root.button.place.frame(180, 280, 240, 40)
     errors = scene.root.errors.clone()
@@ -60,7 +60,7 @@ LoginTexts: ui.View {
     apple: ui.LoginButton
 }
 
-login_label(label: ui.Label, text: Text, y: F64, w: F64, h: F64) {
+login_label(label: ui.Label, text: Text, y: F32, w: F32, h: F32) {
     label.style = ui.Typography { alignment: ui.TextAlignment.Center }
     label.set_text(text)
     label.size = 14
@@ -69,7 +69,7 @@ login_label(label: ui.Label, text: Text, y: F64, w: F64, h: F64) {
 
 test login_button_texts {
     scene = ui.new_test<LoginTexts>("login_button_texts", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     login_label(scene.root.google_role, "google button, russian texts", 204, 240, 20)
     login_label(scene.root.apple_role, "apple button, russian texts", 304, 240, 20)
     scene.root.google.configure(ui.LoginProvider.Google)?
@@ -125,7 +125,7 @@ AccountButtons {
 
 test google_account_buttons_look {
     scene = ui.new_test<AccountButtons>("google_account_buttons_look", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     login_label(scene.root.sign_in_name, "sign in button, the main account", 168, 320, 24)
     login_label(scene.root.link_name, "link button, one more account", 288, 320, 24)
     login_label(scene.root.status, "nothing tapped yet", 420, 560, 24)

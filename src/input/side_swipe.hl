@@ -1,7 +1,7 @@
 import std.math
 
 SwipeEvent {
-    Moved(F64)
+    Moved(F32)
     Left
     Right
     Back
@@ -10,14 +10,14 @@ SwipeEvent {
 SideSwipe {
     watching: Bool = false
     active: Bool = false
-    start: Point = Point {}
-    width: F64 = 0
-    offset: F64 = 0
-    step: F64 = 0
+    start: gm.Point = gm.Point {}
+    width: F32 = 0
+    offset: F32 = 0
+    step: F32 = 0
 }
 
 SideSwipe {
-    begin(point: Point, area: Frame) {
+    begin(point: gm.Point, area: gm.Rect) {
         watching = area.contains(point.x, point.y)
         active = false
         start = point
@@ -26,7 +26,7 @@ SideSwipe {
         step = 0
     }
 
-    move(point: Point) -> Bool {
+    move(point: gm.Point) {
         if not watching {
             return false
         }
@@ -60,7 +60,7 @@ SideSwipe {
     }
 }
 
-side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) -> Bool {
+side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) {
     T.type {
         Struct(info) {
             info.method("swiped") {
@@ -69,7 +69,7 @@ side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) -> Bool {
                         Begin(x y) {
                             pointer.swipe = SideSwipe {}
                             if layer.is_empty {
-                                point = Point { x: x y: y }
+                                point = gm.Point { x: x y: y }
                                 hit = find_target(view, layer, point, false)
                                 if not hit.sideways {
                                     pointer.swipe.begin(point, view.swipe_area)
@@ -78,7 +78,7 @@ side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) -> Bool {
                         }
                         Move(x y) {
                             was_active = pointer.swipe.active
-                            if pointer.swipe.move(Point { x: x y: y }) {
+                            if pointer.swipe.move(gm.Point { x: x y: y }) {
                                 if not was_active {
                                     pointer.holding = false
                                     deliver_pointer(view, pointer.target, Ended, x, y)

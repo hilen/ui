@@ -26,7 +26,7 @@ KeyboardFields: ui.View {
     changes: Channel<Text> = Channel.new
 }
 
-keyboard_field(field: ui.TextField, top: F64, queue: Channel<Text>) {
+keyboard_field(field: ui.TextField, top: F32, queue: Channel<Text>) {
     field.label.size = 24
     field.label.style.alignment = ui.TextAlignment.Center
     field.place.frame(20, top, 560, 50)
@@ -51,7 +51,7 @@ KeyboardFields {
 test screen_keyboard_submit {
     scene = ui.new_test<KeyboardFields>("screen_keyboard_submit", 600, 600, 1)?
     scene.probe_count = 96
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("name, Return submits")
     scene.root.outside.hidden = true
     scene.inject_touches("540 115 b\n540 115 e")?
@@ -71,7 +71,7 @@ test screen_keyboard_submit {
 test screen_keyboard_secure {
     scene = ui.new_test<KeyboardFields>("screen_keyboard_secure", 600, 600, 1)?
     scene.probe_count = 96
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("password, shows only bullets")
     scene.root.field.secure = true
     scene.root.log.style.multiline = false
@@ -96,7 +96,7 @@ test screen_keyboard_secure {
 test screen_keyboard_multiline {
     scene = ui.new_test<KeyboardFields>("screen_keyboard_multiline", 600, 600, 1)?
     scene.probe_count = 96
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("notes, Return is a new line")
     scene.root.field.label.style.multiline = true
     scene.root.field.label.style.alignment = ui.TextAlignment.Left
@@ -121,7 +121,7 @@ test screen_keyboard_multiline {
 test screen_keyboard_input {
     scene = ui.new_test<KeyboardFields>("screen_keyboard_input", 600, 600, 1)?
     scene.probe_count = 96
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("name, starts empty")
     field_title(scene.root.city_title, "city, starts with Riga", 160)
     field_title(scene.root.age_title, "age, digits only", 260)
@@ -217,9 +217,9 @@ ReturnFields {
 
 test screen_keyboard_taken_return {
     scene = ui.new_test<ReturnFields>("screen_keyboard_taken_return", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 96
-    scene.root.status.set_color(ui.hex("#dde3e8")?)
+    scene.root.status.set_color(gm.hex("#dde3e8")?)
     scene.inject_touches("540 130 b\n540 130 e")?
     scene.type_text("One")
     scene.root.take(true)

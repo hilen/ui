@@ -4,15 +4,15 @@ Button: View {
     normal_fill: ThemeColor? = None
     normal_ink: ThemeColor? = None
     disabled_fill: ThemeColor = ThemeColor {
-        light: Color { r: 0.839 g: 0.839 b: 0.847 alpha: 1 }
-        dark: Color { r: 0.173 g: 0.173 b: 0.18 alpha: 1 }
+        light: gm.Color { r: 0.839 g: 0.839 b: 0.847 alpha: 1 }
+        dark: gm.Color { r: 0.173 g: 0.173 b: 0.18 alpha: 1 }
     }
     disabled_ink: ThemeColor = ThemeColor {
-        light: Color { r: 0.557 g: 0.557 b: 0.576 alpha: 1 }
-        dark: Color { r: 0.443 g: 0.443 b: 0.467 alpha: 1 }
+        light: gm.Color { r: 0.557 g: 0.557 b: 0.576 alpha: 1 }
+        dark: gm.Color { r: 0.443 g: 0.443 b: 0.467 alpha: 1 }
     }
     style: Typography = Typography {}
-    size: F64 = 17
+    size: F32 = 17
     title: Text = ""
 }
 
@@ -43,13 +43,13 @@ Button {
         } else {
             normal_fill = Some(fill_colors)
             tint = style.ink
-            normal_ink = Some(style.theme_ink.value_or(fixed_color(color(F64(tint.red) / 255, F64(tint.green) / 255, F64(tint.blue) / 255))))
+            normal_ink = Some(style.theme_ink.value_or(fixed_color(gm.color(F32(tint.red) / 255, F32(tint.green) / 255, F32(tint.blue) / 255))))
             set_theme_fill(disabled_fill)
             style.theme_ink = Some(disabled_ink)
         }
     }
 
-    draw_button(canvas: Canvas, w: F64, h: F64) {
+    draw_button(canvas: Canvas, w: F32, h: F32) {
         flat = appearance.gradient {
             Some(_) false
             None true
@@ -64,9 +64,9 @@ Button {
         }
         icon {
             Some(image) {
-                side = F64(I64(size * 8 / 7 + 0.5))
+                side = F32(I64(size * 8 / 7 + 0.5))
                 text_width = content_size.width
-                gap = if text_width > 0 {
+                gap: F32 = if text_width > 0 {
                     6.0
                 } else {
                     0.0
@@ -93,11 +93,11 @@ Button {
 }
 
 ButtonStyle {
-    fill: Color = Color { r: 1 g: 1 b: 1 alpha: 1 }
-    radius: F64 = 0
-    size: F64 = 32
-    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
-    frame: Frame? = None
+    fill: gm.Color = gm.Color { r: 1 g: 1 b: 1 alpha: 1 }
+    radius: F32 = 0
+    size: F32 = 32
+    ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
+    frame: gm.Rect? = None
 }
 
 ButtonStyle {
@@ -107,7 +107,7 @@ ButtonStyle {
         button.size = size
         button.style.ink = ink
         frame {
-            Some(box) { button.place.frame(box.left, box.top, box.width, box.height) }
+            Some(box) { button.place.frame(box.x, box.y, box.width, box.height) }
             None {}
         }
     }

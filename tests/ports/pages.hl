@@ -1,12 +1,12 @@
 import std.math
 import std.thread
 
-number_page(index: I64) -> ui.Page {
-    colors = [ui.color(0.20, 0.47, 0.96) ui.color(0.95, 0.45, 0.20) ui.color(0.18, 0.70, 0.42) ui.color(0.62, 0.33, 0.85) ui.color(0.90, 0.25, 0.40)]
+number_page(index: I64) {
+    colors = [gm.color(0.20, 0.47, 0.96) gm.color(0.95, 0.45, 0.20) gm.color(0.18, 0.70, 0.42) gm.color(0.62, 0.33, 0.85) gm.color(0.90, 0.25, 0.40)]
     page = ui.Page {}
     page.set_color(colors[index - 1])
     label = ui.Label {}
-    label.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+    label.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
     label.set_text("Page {index}")
     label.size = 44
     label.place.all_sides(0)
@@ -24,7 +24,7 @@ Pages: ui.View {
 
 Pages {
     setup {
-        set_color(ui.color(0.1, 0.1, 0.12))
+        set_color(gm.color(0.1, 0.1, 0.12))
         pager.place.frame(0, 0, 400, 300)
         pager.set_source(5, number_page(a))
         ahead = wills.clone()
@@ -38,7 +38,7 @@ Pages {
         pager.set_page(1)
     }
 
-    progress = F64(pager.current - 1) * 400 - pager.offset
+    progress = F32(pager.current - 1) * 400 - pager.offset
 
     expect_turn(index: I64, complete: Bool) {
         turn = turns.try_receive.value_or(ui.PageTurn { index: 0 completed: false })
@@ -51,13 +51,13 @@ Pages {
     }
 }
 
-page_touch(scene: T, x: F64, y: F64, phase: Text) -> Result {
+page_touch(scene: T, x: F32, y: F32, phase: Text) -> Result {
     scene.inject_touches("{x} {y} {phase}")?
     scene.next_frame?
     Ok
 }
 
-page_slide(scene: T, y: F64, start: F64, end: F64, step: F64) -> Result {
+page_slide(scene: T, y: F32, start: F32, end: F32, step: F32) -> Result {
     x = start
     while abs(x - end) > 0.01 {
         if end > x {
@@ -78,7 +78,7 @@ slow_turn(scene: T) -> Result {
     scene.step_frames(70)
 }
 
-page_flick(scene: T, start: F64, end: F64, step: F64) -> Result {
+page_flick(scene: T, start: F32, end: F32, step: F32) -> Result {
     page_touch(scene, start, 150, "b")?
     page_slide(scene, 150, start, end, step)?
     page_touch(scene, end, 150, "e")
@@ -171,7 +171,7 @@ test page_view_catch {
     expect(abs(held - gliding) < 1)
     page_touch(scene, 200, 150, "e")?
     scene.step_frames(70)?
-    nearest: I64 = if held > 200 {
+    nearest = if held > 200 {
         2
     } else {
         1
@@ -257,12 +257,12 @@ PageButtons: ui.View {
     taps: Atomic<I64> = Atomic.new(0)
 }
 
-button_page(count: Atomic<I64>) -> ui.Page {
+button_page(count: Atomic<I64>) {
     page = ui.Page {}
-    page.set_color(ui.color(0.2, 0.47, 0.96))
+    page.set_color(gm.color(0.2, 0.47, 0.96))
     button = ui.Button {}
     button.set_text("tap")
-    button.set_color(ui.color(1, 0.9, 0.5))
+    button.set_color(gm.color(1, 0.9, 0.5))
     button.place.frame(100, 50, 200, 80)
     button.on_tap(count.add(1) >= 0)
     page.buttons.append(button)
@@ -281,7 +281,7 @@ test page_view_taps {
     expect(scene.root.taps.load == 1)
     page_touch(scene, 200, 160, "b")?
     for i = 1..6 {
-        page_slide(scene, 160 + F64(i) * 8, 200, 206, 6)?
+        page_slide(scene, 160 + F32(i) * 8, 200, 206, 6)?
     }
     page_touch(scene, 206, 200, "e")?
     scene.step_frames(30)?

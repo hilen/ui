@@ -8,9 +8,9 @@ RowMove {
 RowDrag {
     from: I64 = -1
     to: I64 = -1
-    start: Point = Point {}
-    finger: F64 = 0
-    grab: F64 = 0
+    start: gm.Point = gm.Point {}
+    finger: F32 = 0
+    grab: F32 = 0
     began: F64 = 0
     tick: F64 = 0
     active: Bool = false
@@ -18,7 +18,7 @@ RowDrag {
 }
 
 TableView {
-    move_gesture(action: PointerAction, point: Point) -> Bool {
+    move_gesture(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Secondary {
             return false
         }
@@ -65,7 +65,7 @@ TableView {
         move.tick = monotonic
         cell = Label { style: Typography {} }
         show_table_row(cell, rows[move.from])
-        cell.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        cell.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         lifted.append(cell)
     }
 
@@ -81,7 +81,7 @@ TableView {
             target++
         }
         move.to = target
-        lifted[0].bounds = rect(left_margin, y + offset, cell_width, height)
+        lifted[0].bounds = gm.rect(left_margin, y + offset, cell_width, height)
         for i = 0..indices.count {
             index = indices[i]
             top = line_top(index) + offset
@@ -91,7 +91,7 @@ TableView {
                 top += height + spacing
             }
             visible[i].hidden = index == move.from
-            visible[i].bounds.top = top
+            visible[i].bounds.origin.y = top
         }
     }
 
@@ -105,7 +105,7 @@ TableView {
         set_keep_frames(false)
     }
 
-    edit_key(key: Text, held: Modifiers) -> Bool {
+    edit_key(key: Text, held: Modifiers) {
         if key == "Escape" and move.active {
             finish_move(false)
             return true
@@ -134,9 +134,9 @@ TableView {
         if move.active {
             steps = floor((time - move.tick) * 60)
             move.tick += steps / 60
-            edge = max(0.0, 48 - max(0.0, move.finger)) - max(0.0, 48 - max(0.0, bounds.height - move.finger))
+            edge = max(F32(0.0), 48 - max(F32(0.0), move.finger)) - max(F32(0.0), 48 - max(F32(0.0), bounds.height - move.finger))
             if edge != 0 and steps > 0 {
-                scroll(steps * 14 * edge / 48)
+                scroll(F32(steps) * 14 * edge / 48)
             }
         }
     }

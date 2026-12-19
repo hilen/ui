@@ -5,10 +5,10 @@ UniformPage: ui.View {
 test uniform_instances {
     scene = ui.new_test<UniformPage>("uniform_instances", 600, 600, 1)?
     scene.probe_count = 480
-    scene.clear_color = ui.hex("#597c95")?
-    palette = [ui.color(1, 0, 0) ui.color(0, 1, 0) ui.color(0, 0, 231.0 / 255) ui.color(1, 1, 0) ui.color(1, 0, 1) ui.color(0, 1, 1)]
+    scene.clear_color = gm.hex("#597c95")?
+    palette = [gm.color(1, 0, 0) gm.color(0, 1, 0) gm.color(0, 0, 231.0 / 255) gm.color(1, 1, 0) gm.color(1, 0, 1) gm.color(0, 1, 1)]
     for i = 0..617 {
-        box = ui.rect(F64(i % 25) * 24 + 2, F64(i / 25) * 24 + 2, 20, 20)
+        box = gm.rect(F32(i % 25) * 24 + 2, F32(i / 25) * 24 + 2, 20, 20)
         scene.root.batch.rectangles.append(ui.UniformRect { box: box tint: palette[i % 6] })
     }
     expect(scene.root.batch.rectangles.count > 2 * scene.root.batch.per_chunk)
@@ -27,23 +27,23 @@ SamplePage: ui.View {
 
 SamplePage {
     setup {
-        set_color(ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+        set_color(gm.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
         title.style = ui.Typography { alignment: ui.TextAlignment.Center }
         title.size = 22
         title.place.frame(20, 10, 560, 34)
-        card.set_color(ui.color(1, 1, 1))
+        card.set_color(gm.color(1, 1, 1))
         card.appearance.radius = 16
-        card.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
+        card.set_shadow(ui.Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         card.place.frame(40, 80, 240, 140)
         text.style = ui.Typography { alignment: ui.TextAlignment.Center }
         text.set_text("a card, a text")
         text.size = 18
         text.place.frame(40, 130, 240, 40)
-        ramp.set_gradient(ui.Gradient { start: ui.color(0, 0, 231.0 / 255) end: ui.color(0, 1, 0) })
+        ramp.set_gradient(ui.Gradient { start: gm.color(0, 0, 231.0 / 255) end: gm.color(0, 1, 0) })
         ramp.appearance.radius = 10
         ramp.place.frame(330, 80, 230, 140)
-        batch.triangle = [ui.Point { x: 40 y: 490 } ui.Point { x: 300 y: 270 } ui.Point { x: 560 y: 490 }]
-        batch.tint = ui.color(1, 0, 0)
+        batch.triangle = [gm.Point { x: 40 y: 490 } gm.Point { x: 300 y: 270 } gm.Point { x: 560 y: 490 }]
+        batch.tint = gm.color(1, 0, 0)
         status.style = ui.Typography { alignment: ui.TextAlignment.Center }
         status.size = 18
         status.place.frame(20, 540, 560, 40)

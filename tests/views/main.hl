@@ -55,8 +55,8 @@ test setup_order {
 
 test button_colors {
     scene = ui.new_test<Screen>("button_colors", 320, 240, 2)?
-    scene.check_color(123, 120, ui.rgb(79, 64, 209), 4)?
-    scene.check_color(6, 6, ui.rgb(245, 245, 252), 4)?
+    scene.check_color(123, 120, gm.rgb(79, 64, 209), 4)?
+    scene.check_color(6, 6, gm.rgb(245, 245, 252), 4)?
 }
 
 test nested_tap {
@@ -86,13 +86,13 @@ test resize_moves_button {
     expect(scene.send_tap(320, 240)?)
     expect(scene.root.child.label.title == "2")
     expect(scene.root.child.calls == 1)
-    scene.check_color(123, 120, ui.rgb(245, 245, 252), 4)?
-    scene.check_color(283, 240, ui.rgb(79, 64, 209), 4)?
+    scene.check_color(123, 120, gm.rgb(245, 245, 252), 4)?
+    scene.check_color(283, 240, gm.rgb(79, 64, 209), 4)?
 }
 
 test label_repaints {
     scene = ui.new_test<Screen>("label_repaints", 320, 240, 2)?
-    scene.check_region(10, 10, 100, 40, ui.rgb(23, 20, 46), 8)?
+    scene.check_region(10, 10, 100, 40, gm.rgb(23, 20, 46), 8)?
     before = scene.render?
     expect(scene.send_tap(160, 120)?)
     scene.check_changed(before, 10, 10, 100, 40)?
@@ -121,7 +121,7 @@ test visual_failure_report {
     if file_exists(path) {
         remove_file(path)?
     }
-    scene.check_color(123, 108, ui.rgb(0, 0, 0), 0) {
+    scene.check_color(123, 108, gm.rgb(0, 0, 0), 0) {
         Ok { expect(false) }
         Err(report) {
             expect(report.contains("visual_failure_report 320x240 at 2x"))
@@ -185,9 +185,9 @@ RoundedContent {
     setup {
         appearance.radius = 50
         appearance.border_width = 5
-        appearance.border = ui.color(0, 0, 1)
+        appearance.border = gm.color(0, 0, 1)
         shade.place.all_sides(0)
-        shade.set_color(ui.color(1, 0, 0).with_alpha(0.5))
+        shade.set_color(gm.color(1, 0, 0).with_alpha(0.5))
         title.style = ui.Typography {}
         title.size = 20
         title.place.frame(-10, 0, 60, 20)
@@ -201,7 +201,7 @@ MaskPage: ui.View {
 
 test rounded_bitmap_clip {
     scene = ui.new_test<MaskPage>("rounded_bitmap_clip", 100, 100, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.card.place.all_sides(0)
     shot = scene.render?
     for y = 0..12 {
@@ -225,9 +225,9 @@ test resize_halves {
     scene = ui.new_test<SplitScreen>("resize_halves", 600, 600, 1)?
     scene.root.red.place.left_half()
     scene.root.blue.place.right_half()
-    scene.root.red.set_color(ui.color(1, 0, 0))
-    scene.root.blue.set_color(ui.color(0, 0, 231.0 / 255))
+    scene.root.red.set_color(gm.color(1, 0, 0))
+    scene.root.blue.set_color(gm.color(0, 0, 231.0 / 255))
     scene.resize(420, 300)?
-    scene.check_color(209, 150, ui.rgb(255, 0, 0), 0)?
-    scene.check_color(210, 150, ui.rgb(0, 0, 231), 0)?
+    scene.check_color(209, 150, gm.rgb(255, 0, 0), 0)?
+    scene.check_color(210, 150, gm.rgb(0, 0, 231), 0)?
 }

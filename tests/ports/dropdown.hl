@@ -31,7 +31,7 @@ DropPage {
 
 test drop_down_test_view {
     scene = ui.new_test<DropPage>("drop_down_test_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.first.place.frame(200, 5, 200, 40)
     scene.root.second.place.frame(200, 555, 200, 40)
     scene.root.first.set_values(["Dog" "Cat" "Sheep"])
@@ -63,14 +63,14 @@ test drop_down_test_view {
 
 test drop_down_over_button {
     scene = ui.new_test<DropPage>("drop_down_over_button", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.first.place.frame(20, 20, 240, 40)
     scene.root.first.set_values(["first" "second" "third"])
     scene.root.under.place.frame(20, 64, 240, 200)
     scene.root.under.set_text("under the list")
     scene.root.under.size = 32
-    scene.root.under.style.ink = ui.rgb(255, 255, 255)
-    scene.root.under.set_color(ui.hex("#0000e7")?)
+    scene.root.under.style.ink = gm.rgb(255, 255, 255)
+    scene.root.under.set_color(gm.hex("#0000e7")?)
     scene.inject_touches("140 40 b\n140 40 e")?
     expect(scene.root.first.opened.load)
     scene.check_pixels(embed_text("probes/drop_down_over_button-01.txt"))?
@@ -83,19 +83,19 @@ test drop_down_over_button {
 
 test drop_down_style {
     scene = ui.new_test<DropPage>("drop_down_style", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 128
     scene.root.card.place.frame(40, 40, 300, 260)
-    scene.root.card.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.root.card.set_color(gm.color(0.92, 0.94, 0.97))
     scene.root.card.appearance.radius = 16
     scene.root.first.place.frame(80, 70, 180, 40)
     scene.root.first.set_values(["One" "Two" "Three"])
-    scene.root.first.ink = ui.fixed_color(ui.color(0.10, 0.12, 0.17))
+    scene.root.first.ink = ui.fixed_color(gm.color(0.10, 0.12, 0.17))
     scene.root.first.size = 16
-    scene.root.first.fill = ui.fixed_color(ui.color(0.98, 0.98, 1))
+    scene.root.first.fill = ui.fixed_color(gm.color(0.98, 0.98, 1))
     scene.root.first.appearance.radius = 10
     scene.root.first.appearance.border_width = 1
-    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.root.first.edge = ui.fixed_color(gm.color(0.8, 0.84, 0.9))
     scene.check_pixels(embed_text("probes/drop_down_style-01.txt"))?
     scene.inject_touches("170 90 b\n170 90 e")?
     scene.check_pixels(embed_text("probes/drop_down_style-02.txt"))?
@@ -106,7 +106,7 @@ test drop_down_style {
 
 test drop_down_scroll {
     scene = ui.new_test<DropPage>("drop_down_scroll", 600, 600, 1)?
-    scene.root.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.root.set_color(gm.color(0.92, 0.94, 0.97))
     scene.probe_count = 128
     titles: [Text] = []
     for i = 1..41 {
@@ -179,13 +179,13 @@ test drop_down_accent_test {
 
 test text_drop_down_icons {
     scene = ui.new_test<DropPage>("text_drop_down_icons", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     field_title(scene.root.title, "a drop down with an icon before each text", 30)
     scene.root.first.set_values(["Download" "Lists"])
     scene.root.first.icons = [ui.image(embed_bytes("tool_download.svg"))? ui.image(embed_bytes("tool_button_bytes.svg"))?]
-    scene.root.first.accent = ui.fixed_color(ui.color(0.85, 0.35, 0.1))
+    scene.root.first.accent = ui.fixed_color(gm.color(0.85, 0.35, 0.1))
     scene.root.first.appearance.border_width = 1
-    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.root.first.edge = ui.fixed_color(gm.color(0.8, 0.84, 0.9))
     scene.root.first.appearance.radius = 10
     scene.root.first.place.frame(80, 70, 240, 44)
     scene.inject_touches("500 500 m")?
@@ -197,7 +197,7 @@ test text_drop_down_icons {
     scene.check_pixels(embed_text("probes/text_drop_down_icons-03.txt"))?
 }
 
-long_choice(drop: ui.DropDown, title: Text, x: F64, width: F64) -> Result {
+long_choice(drop: ui.DropDown, title: Text, x: F32, width: F32) -> Result {
     drop.set_values(["Nobody" title.clone()])
     expect(drop.set_value(title))
     drop.size = 16
@@ -208,7 +208,7 @@ long_choice(drop: ui.DropDown, title: Text, x: F64, width: F64) -> Result {
     Ok
 }
 
-shown_label(label: ui.Label) -> Text = label.display_text(label.bounds.width)
+shown_label(label: ui.Label) = label.display_text(label.bounds.width)
 
 test drop_down_ellipsis_test {
     scene = ui.new_test<DropPage>("drop_down_ellipsis_test", 530, 240, 1)?
@@ -232,7 +232,7 @@ test drop_down_ellipsis_test {
     scene.inject_touches("500 160 b\n500 160 e")?
 }
 
-drop_state(opened: Bool) -> Text = if opened {
+drop_state(opened: Bool) = if opened {
     "open"
 } else {
     "closed"
@@ -249,7 +249,7 @@ tap_drop(scene: T, x: I64, y: I64, left: Bool, right: Bool) -> Result {
 
 test drop_down_outside_tap {
     scene = ui.new_test<DropPage>("drop_down_outside_tap", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     field_title(scene.root.title, "left drop down", 16)
     scene.root.title.place.width = 260
     field_title(scene.root.caption, "right drop down", 16)
@@ -261,7 +261,7 @@ test drop_down_outside_tap {
     scene.root.under.place.frame(20, 380, 260, 44)
     scene.root.under.set_text("button")
     scene.root.under.size = 20
-    scene.root.under.set_color(ui.color(1, 1, 1))
+    scene.root.under.set_color(gm.color(1, 1, 1))
     field_title(scene.root.status, "", 450)
     scene.root.status.style.multiline = true
     scene.root.status.place.height = 130
@@ -283,10 +283,10 @@ test drop_down_outside_tap {
 
 test drop_down_cells {
     scene = ui.new_test<DropPage>("drop_down_cells", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 128
     scene.root.card.place.frame(40, 40, 320, 300)
-    scene.root.card.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.root.card.set_color(gm.color(0.92, 0.94, 0.97))
     scene.root.card.appearance.radius = 16
     scene.root.first.set_values(["Cat" "Ball" "Palm"])
     scene.root.first.icons = [
@@ -295,15 +295,15 @@ test drop_down_cells {
         ui.image(embed_bytes("palm.png"))?
     ]
     scene.root.first.cell_style = Some(ui.DropCellStyle {
-            text_left: 48 icon_size: 28 selected: ui.color(0.8, 0.9, 1) hover: ui.color(0.9, 0.95, 1)
+            text_left: 48 icon_size: 28 selected: gm.color(0.8, 0.9, 1) hover: gm.color(0.9, 0.95, 1)
     })
     scene.root.first.place.frame(80, 70, 220, 44)
     scene.root.first.row_height = 44
     scene.root.first.size = 16
-    scene.root.first.fill = ui.fixed_color(ui.color(0.98, 0.98, 1))
+    scene.root.first.fill = ui.fixed_color(gm.color(0.98, 0.98, 1))
     scene.root.first.appearance.radius = 10
     scene.root.first.appearance.border_width = 1
-    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
+    scene.root.first.edge = ui.fixed_color(gm.color(0.8, 0.84, 0.9))
     scene.check_pixels(embed_text("probes/drop_down_cells-01.txt"))?
     scene.inject_touches("190 92 b\n190 92 e")?
     scene.check_pixels(embed_text("probes/drop_down_cells-02.txt"))?
@@ -317,18 +317,18 @@ test drop_down_cells {
 
 test drop_down_box_hover {
     scene = ui.new_test<DropPage>("drop_down_box_hover", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     field_title(scene.root.title, "a drop down whose cells paint their own hover", 30)
     scene.root.first.set_values(["Apple" "Pear" "Plum"])
     scene.root.first.size = 16
     scene.root.first.row_height = 44
-    scene.root.first.cell_style = Some(ui.DropCellStyle { hover: ui.color(0.90, 0.95, 1) })
-    box = ui.color(0.98, 0.98, 1)
+    scene.root.first.cell_style = Some(ui.DropCellStyle { hover: gm.color(0.90, 0.95, 1) })
+    box = gm.color(0.98, 0.98, 1)
     scene.root.first.fill = ui.fixed_color(box)
     scene.root.first.appearance.radius = 12
     scene.root.first.appearance.border_width = 1
-    scene.root.first.edge = ui.fixed_color(ui.color(0.8, 0.84, 0.9))
-    scene.root.first.accent = ui.fixed_color(ui.color(0.85, 0.35, 0.1))
+    scene.root.first.edge = ui.fixed_color(gm.color(0.8, 0.84, 0.9))
+    scene.root.first.accent = ui.fixed_color(gm.color(0.85, 0.35, 0.1))
     scene.root.first.place.frame(80, 70, 240, 44)
     scene.inject_touches("500 500 m")?
     scene.check_pixels(embed_text("probes/drop_down_box_hover-01.txt"))?
@@ -347,9 +347,9 @@ test drop_down_box_hover {
 
 test drop_down_hover_under {
     scene = ui.new_test<DropPage>("drop_down_hover_under", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     field_title(scene.root.title, "a list with rows that take no hover, over a field", 30)
-    scene.root.card.set_color(ui.color(0.9, 0.9, 0.92))
+    scene.root.card.set_color(gm.color(0.9, 0.9, 0.92))
     scene.root.card.interaction.hover.enabled = true
     scene.root.card.place.frame(80, 150, 400, 200)
     field_title(scene.root.caption, "field under the list, lit while hovered", 318)
@@ -385,10 +385,10 @@ DeepDrop {
     }
 }
 
-blue_layers(parent: NestedBox, depth: I64) -> Void {
+blue_layers(parent: NestedBox, depth: I64) {
     if depth > 0 {
         child = NestedBox {}
-        child.set_color(ui.color(0, 0, 231.0 / 255))
+        child.set_color(gm.color(0, 0, 231.0 / 255))
         child.place.all_sides(0)
         parent.children.append(child)
         blue_layers(parent.children[0], depth - 1)
@@ -397,7 +397,7 @@ blue_layers(parent: NestedBox, depth: I64) -> Void {
 
 test drop_down_over_deep_view {
     scene = ui.new_test<DeepDrop>("drop_down_over_deep_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.box.place.frame(20, 20, 240, 40)
     scene.root.box.size = 32
     scene.root.box.set_values(["first" "second" "third"])
@@ -433,8 +433,8 @@ ClippedList {
         if card.pending {
             card.pending = false
             box = card.choice.bounds
-            box.left += card.bounds.left
-            box.top += card.bounds.top
+            box.origin.x += card.bounds.x
+            box.origin.y += card.bounds.y
             panel.toggle(card.choice, box, bounds.height)
         }
         state = drop_state(card.choice.opened.load)
@@ -444,13 +444,13 @@ ClippedList {
 
 test drop_down_clipped {
     scene = ui.new_test<ClippedList>("drop_down_clipped", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     field_title(scene.root.title, "clipping card with a drop down", 16)
     scene.root.title.place.width = 400
-    scene.root.card.set_color(ui.color(40.0 / 255, 52.0 / 255, 72.0 / 255))
+    scene.root.card.set_color(gm.color(40.0 / 255, 52.0 / 255, 72.0 / 255))
     scene.root.card.appearance.radius = 12
     scene.root.card.place.frame(20, 60, 300, 110)
-    scene.root.card.note.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(220, 225, 235) }
+    scene.root.card.note.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(220, 225, 235) }
     scene.root.card.note.size = 16
     scene.root.card.note.set_text("card")
     scene.root.card.note.place.frame(20, 12, 200, 24)
@@ -486,12 +486,12 @@ DropForm {
     close_tapped { dismiss() }
 
     open_form(escape: Bool) {
-        card.set_color(ui.color(1, 1, 1))
+        card.set_color(gm.color(1, 1, 1))
         choice.set_values(["One" "Two" "Three"])
         choice.size = 16
         choice.appearance.radius = 8
         choice.appearance.border_width = 1
-        choice.edge = ui.fixed_color(ui.color(0, 0, 0).with_alpha(0.12))
+        choice.edge = ui.fixed_color(gm.color(0, 0, 0).with_alpha(0.12))
         close.hidden = not escape
         if escape {
             present(340, 300, 0.3, true)
@@ -501,7 +501,7 @@ DropForm {
             choice.place.frame(150, 200, 200, 40)
             close.place.frame(350, 390, 100, 40)
             close.set_text("Close")
-            close.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+            close.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
             close.appearance.radius = 8
             close.size = 16
         } else {
@@ -509,7 +509,7 @@ DropForm {
             card.appearance.radius = 16
             field_title(title, "the open list is white", 186)
             title.place.frame(174, 186, 252, 30)
-            choice.ink = ui.fixed_color(ui.color(0.1, 0.12, 0.17))
+            choice.ink = ui.fixed_color(gm.color(0.1, 0.12, 0.17))
             choice.place.frame(190, 230, 220, 40)
         }
     }
@@ -524,11 +524,11 @@ DropFormPage: ui.View {
 DropFormPage {
     setup {
         page.style = ui.Typography {}
-        page.set_color(ui.color(1, 1, 1))
+        page.set_color(gm.color(1, 1, 1))
         page.place.all_sides(0)
     }
 
-    focus_input(key: Text, reverse: Bool) -> Bool {
+    focus_input(key: Text, reverse: Bool) {
         if form.hidden {
             return false
         }
@@ -550,8 +550,8 @@ DropFormPage {
             ring.frames = []
             for row in form.panel.rows {
                 frame = row.bounds
-                frame.left += form.panel.bounds.left
-                frame.top += form.panel.bounds.top
+                frame.origin.x += form.panel.bounds.x
+                frame.origin.y += form.panel.bounds.y
                 ring.frames.append(frame)
             }
             ring.focus(0)

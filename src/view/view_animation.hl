@@ -3,7 +3,7 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_monotonic -> F64
 }
 
-monotonic -> F64 = hl_monotonic
+monotonic = hl_monotonic
 
 FrameClock {
     pending_links: [OpenedLink] = []
@@ -63,23 +63,23 @@ Property {
 
 Motion {
     property: Property = X
-    start: F64 = 0
-    end: F64 = 0
+    start: F32 = 0
+    end: F32 = 0
     duration: F64 = 0
     elapsed: F64 = 0
-    current: F64 = 0
+    current: F32 = 0
     active: Bool = false
 }
 
 Motion {
-    advance(place: Placement, delta: F64) -> Bool {
+    advance(place: Placement, delta: F64) {
         if not active {
             return false
         }
         elapsed += delta
         active = elapsed < duration
         value = if active {
-            start + (end - start) * elapsed / duration
+            start + (end - start) * F32(elapsed / duration)
         } else {
             end
         }
@@ -94,11 +94,11 @@ Motion {
     }
 }
 
-continuous(view: T) -> Bool {
-    continuous_in(view, rect(0, 0, view.bounds.width, view.bounds.height), false)
+continuous(view: T) {
+    continuous_in(view, gm.rect(0, 0, view.bounds.width, view.bounds.height), false)
 }
 
-continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
+continuous_in(view: T, area: gm.Rect, bounded: Bool) {
     if view.hidden {
         return false
     }
@@ -106,21 +106,21 @@ continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
     limited = bounded
     box = view.bounds
     if limited {
-        clip.left = clip.left - box.left
-        clip.top = clip.top - box.top
+        clip.origin.x = clip.x - box.x
+        clip.origin.y = clip.y - box.y
     }
     if view.appearance.clips and box.width > 0 and box.height > 0 {
         if limited {
-            x = max(0.0, clip.left)
-            y = max(0.0, clip.top)
+            x = max(F32(0), clip.x)
+            y = max(F32(0), clip.y)
             right = min(clip.right, box.width)
             bottom = min(clip.bottom, box.height)
             if right <= x or bottom <= y {
                 return view.animating
             }
-            clip = rect(x, y, right - x, bottom - y)
+            clip = gm.rect(x, y, right - x, bottom - y)
         } else {
-            clip = rect(0, 0, box.width, box.height)
+            clip = gm.rect(0, 0, box.width, box.height)
             limited = true
         }
     }
@@ -175,7 +175,7 @@ continuous_in(view: T, area: Frame, bounded: Bool) -> Bool {
     false
 }
 
-update_frame(view: T, host: Weak<WindowState>) -> Bool {
+update_frame(view: T, host: Weak<WindowState>) {
     if not view.identity.window.alive {
         view.identity.window = host.clone()
     }
@@ -285,22 +285,22 @@ advance_frame(view: T) {
 LoopAnimation {
     period: F64
     elapsed: F64 = 0
-    changes: [F64] = []
-    previous: F64 = -1
+    changes: [F32] = []
+    previous: F32 = -1
 }
 
 LoopAnimation {
-    phase -> F64 {
+    phase {
         value = elapsed / period
-        value - floor(value)
+        F32(value - floor(value))
     }
 
-    advance_loop(delta: F64) -> F64? {
+    advance_loop(delta: F64) -> F32? {
         elapsed += delta
         if changes.is_empty {
             return Some(phase)
         }
-        pose = 0.0
+        pose: F32 = 0
         for change in changes {
             if change >= 0 and change < 1 and change <= phase + 1e-5 {
                 pose = max(pose, change)
@@ -322,12 +322,12 @@ View {
         }
     }
 
-    animating -> Bool = animation {
+    animating = animation {
         Some(state) state.motion.active
         None false
     }
 
-    animation_running -> Bool = animation {
+    animation_running = animation {
         Some(state) state.motion.active or state.keep_frames or not state.repeats.is_empty or state.cycle.period > 0
         None false
     }
@@ -342,12 +342,12 @@ View {
         }
     }
 
-    animate(property: Property, start: F64, end: F64, duration: F64) {
+    animate(property: Property, start: F32, end: F32, duration: F64) {
         ensure_animation()
         animation!.motion = Motion { property: property start: start end: end duration: duration active: true }
     }
 
-    run_loop(period: F64, changes: [F64]) {
+    run_loop(period: F64, changes: [F32]) {
         if period > 0 {
             ensure_animation()
             animation!.cycle = LoopAnimation { period: period changes: changes }
@@ -359,7 +359,7 @@ View {
         }
     }
 
-    advance_loop_phase(delta: F64) -> F64? = animation {
+    advance_loop_phase(delta: F64) = animation {
         Some(state) if state.cycle.period > 0 {
             state.cycle.advance_loop(delta)
         } else {
@@ -368,7 +368,7 @@ View {
         None None
     }
 
-    loop_phase -> F64? = animation {
+    loop_phase -> F32? = animation {
         Some(state) if state.cycle.period > 0 {
             Some(state.cycle.phase)
         } else {
@@ -391,7 +391,7 @@ View {
 }
 
 HeadlessWindows {
-    continuous_render -> Bool {
+    continuous_render {
         for i = 0..windows.count {
             if continuous(windows[i].root) {
                 return true

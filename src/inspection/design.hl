@@ -11,7 +11,7 @@ DesignPart {
     slot: I64
     place: Placement = Placement {}
     below: I64 = -1
-    box: Frame = Frame {}
+    box: gm.Rect = gm.Rect {}
     link: DesignLink? = None
 }
 
@@ -32,8 +32,8 @@ design_string(text: Text) -> Result<Text> {
     Ok(split[1].clone())
 }
 
-design_number(text: Text) -> Result<F64> = text.trim.number {
-    Some(number) Ok(number)
+design_number(text: Text) -> Result<F32> = text.trim.number {
+    Some(number) Ok(F32(number))
     None Err("invalid number {text}")
 }
 
@@ -53,7 +53,7 @@ design_runs(text: Text) -> Result<[TextColor]> {
         if range[1].starts_with("=") {
             end++
         }
-        tint = hex(design_string(pieces[1])?)?
+        tint = gm.hex(design_string(pieces[1])?)?
         runs.append(text_color(start, end, tint.bytes))
     }
     Ok(runs)
@@ -70,7 +70,7 @@ DesignView {
     }
 
     add_part(name: Text, kind: Text) -> Result {
-        slot: I64 = 0
+        slot = 0
         if kind == "Label" {
             slot = labels.count
             labels.append(Label { size: 32 style: Typography { alignment: Left } })
@@ -80,7 +80,7 @@ DesignView {
         } else if kind == "Button" {
             slot = buttons.count
             button = create<Button>()?
-            button.set_color(color(1, 1, 1))
+            button.set_color(gm.color(1, 1, 1))
             button.size = 32
             button.interaction.touch_enabled = true
             buttons.append(button)
@@ -149,10 +149,10 @@ DesignView {
         } else if method == "set_text_size" and kind == "Label" {
             labels[slot].size = design_number(args)?
         } else if method == "set_text_color" and kind == "Label" {
-            tint = hex(design_string(args)?)?
+            tint = gm.hex(design_string(args)?)?
             labels[slot].set_text_color(tint.bytes)
         } else if method == "set_color" and kind == "Container" {
-            panels[slot].set_color(hex(design_string(args)?)?)
+            panels[slot].set_color(gm.hex(design_string(args)?)?)
         } else if method == "set_corner_radius" and kind == "Container" {
             panels[slot].appearance.radius = design_number(args)?
         } else if method == "set_color_runs" and kind == "Label" {
@@ -212,7 +212,7 @@ DesignView {
             return Ok
         }
         if line.starts_with("self.set_color(") {
-            set_color(hex(design_string(line)?)?)
+            set_color(gm.hex(design_string(line)?)?)
             return Ok
         }
         name = line.split(".")[0].clone()
@@ -254,7 +254,7 @@ DesignView {
             box = parts[i].place.resolve(bounds.width, bounds.height)
             anchor = parts[i].below
             if anchor >= 0 {
-                box.top += parts[anchor].box.bottom
+                box.origin.y += parts[anchor].box.bottom
             }
             parts[i].box = box
             slot = parts[i].slot

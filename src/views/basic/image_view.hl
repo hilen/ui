@@ -3,7 +3,7 @@ ImageView: View {
 }
 
 ImageView {
-    set_cut(axis: CutAxis, start: F64, end: F64) {
+    set_cut(axis: CutAxis, start: F32, end: F32) {
         image_cut = Some(ImageCut { axis: axis start: start end: end })
     }
 }

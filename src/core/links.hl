@@ -3,7 +3,7 @@ OpenedLink {
 }
 
 OpenedLink {
-    path -> Text {
+    path {
         address = url.split("?")[0].split("#")[0].clone()
         parts = address.split(":")
         rest = address.clone()
@@ -33,7 +33,7 @@ OpenedLink {
     }
 }
 
-deliver_link(view: T, link: OpenedLink) -> Bool {
+deliver_link(view: T, link: OpenedLink) {
     received = false
     T.type {
         Struct(info) {

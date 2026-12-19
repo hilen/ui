@@ -15,7 +15,7 @@ ColorPicker: View {
     picked: I64 = -1
 }
 
-color_slider(slider: Slider, top: F64) {
+color_slider(slider: Slider, top: F32) {
     slider.set_range(0, 255)
     slider.horizontal = true
     slider.appearance.clips = false
@@ -52,13 +52,13 @@ ColorPicker {
             name = Label { style: Typography {} size: 13 }
             name.set_text(text.clone())
             name.set_theme_ink(style.ink)
-            name.place.frame(96, F64(names.count) * 32, 20, 32)
+            name.place.frame(96, F32(names.count) * 32, 20, 32)
             names.append(name)
         }
-        set_value(color(1, 1, 1))
+        set_value(gm.color(1, 1, 1))
     }
 
-    add_preset(tint: Color) {
+    add_preset(tint: gm.Color) {
         dot = Container {}
         dot.set_color(tint)
         dot.appearance.radius = 14
@@ -67,20 +67,20 @@ ColorPicker {
             Some(edge) { dot.set_theme_border(edge) }
             None {}
         }
-        dot.place.frame(36 * F64(presets.count), 136, 28, 28)
+        dot.place.frame(36 * F32(presets.count), 136, 28, 28)
         presets.append(dot)
     }
 
-    set_value(tint: Color) {
+    set_value(tint: gm.Color) {
         bytes = tint.bytes
         sample.set_color(tint)
-        red.set_value(F64(bytes.red))
-        green.set_value(F64(bytes.green))
-        blue.set_value(F64(bytes.blue))
+        red.set_value(F32(bytes.red))
+        green.set_value(F32(bytes.green))
+        blue.set_value(F32(bytes.blue))
         code.set_text(bytes.hex_text.uppercase)
     }
 
-    change(tint: Color) {
+    change(tint: gm.Color) {
         old = sample.appearance.background.bytes.packed
         set_value(tint)
         if old != tint.bytes.packed {
@@ -89,17 +89,17 @@ ColorPicker {
     }
 
     slid {
-        tint = color(round(red.value) / 255, round(green.value) / 255, round(blue.value) / 255)
+        tint = gm.color(roundf(red.value) / 255, roundf(green.value) / 255, roundf(blue.value) / 255)
         change(tint)
     }
 
-    red_changed(value: F64) { slid() }
+    red_changed(value: F32) { slid() }
 
-    green_changed(value: F64) { slid() }
+    green_changed(value: F32) { slid() }
 
-    blue_changed(value: F64) { slid() }
+    blue_changed(value: F32) { slid() }
 
-    pick_at(point: Point) -> Bool {
+    pick_at(point: gm.Point) {
         for i = 0..presets.count {
             if presets[i].bounds.contains(point.x, point.y) {
                 picked = i
@@ -114,7 +114,7 @@ ColorPicker {
     update {
         edits.try_receive {
             Some(value) {
-                hex(value) {
+                gm.hex(value) {
                     Ok(tint) { change(tint) }
                     Err(_) { code.set_text(sample.appearance.background.bytes.hex_text.uppercase) }
                 }

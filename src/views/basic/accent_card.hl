@@ -5,7 +5,7 @@ BarSide {
 
 AccentCard: View {
     bar: Container
-    bar_width: F64 = 4
+    bar_width: F32 = 4
     side: BarSide = Left
     children: [Label] = []
 }
@@ -25,6 +25,6 @@ AccentCard {
         } else {
             0.0
         }
-        bar.bounds = rect(x, 0, bar_width, bounds.height)
+        bar.bounds = gm.rect(x, 0, bar_width, bounds.height)
     }
 }

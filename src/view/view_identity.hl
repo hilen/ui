@@ -54,7 +54,7 @@ ClipboardImage {
 
 clipboard_image(bytes: [U8], width: I32, height: I32) -> Result<ClipboardImage> {
     picture = raw_image(bytes, width, height)?
-    canvas = new_canvas(width, height, F64(width), F64(height))?
-    draw_image(canvas, picture, F64(width), F64(height), ImageMode.Fill, false, false)
+    canvas = new_canvas(width, height, F32(width), F32(height))?
+    draw_image(canvas, picture, F32(width), F32(height), ImageMode.Fill, false, false)
     Ok(ClipboardImage { png: canvas.png? width: width height: height })
 }

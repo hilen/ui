@@ -8,8 +8,8 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_image_retain ImageHandle
     hl_image_drop ImageHandle
     hl_image_dimension(image: ImageHandle, vertical: Bool) -> I32
-    hl_canvas_cut(canvas: CanvasHandle, image: ImageHandle, w: F64, h: F64, vertical: Bool, start: F64, end: F64, flip_x: Bool, flip_y: Bool, nearest: Bool)
-    hl_canvas_image(canvas: CanvasHandle, image: ImageHandle, w: F64, h: F64, flip_x: Bool, flip_y: Bool, nearest: Bool, tint: I32)
+    hl_canvas_cut(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, vertical: Bool, start: F32, end: F32, flip_x: Bool, flip_y: Bool, nearest: Bool)
+    hl_canvas_image(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, flip_x: Bool, flip_y: Bool, nearest: Bool, tint: I32)
 }
 
 Image {
@@ -19,7 +19,7 @@ Image {
 }
 
 Image {
-    cached(w: I32, h: I32) -> Bool = hl_image_cached(handle, w, h)
+    cached(w: I32, h: I32) = hl_image_cached(handle, w, h)
 
     width = hl_image_dimension(handle, false)
 
@@ -41,19 +41,19 @@ image(bytes: [U8]) -> Result<Image> = hl_image_new(bytes) {
     None Err("cannot decode image")
 }
 
-draw_image(canvas: Canvas, picture: Image, w: F64, h: F64, mode: ImageMode, flip_x: Bool, flip_y: Bool) {
+draw_image(canvas: Canvas, picture: Image, w: F32, h: F32, mode: ImageMode, flip_x: Bool, flip_y: Bool) {
     width = w
     height = h
     if mode != ImageMode.Fill {
-        sx = w / F64(picture.width)
-        sy = h / F64(picture.height)
+        sx = w / F32(picture.width)
+        sy = h / F32(picture.height)
         factor = if (sx < sy) == (mode == ImageMode.AspectFit) {
             sx
         } else {
             sy
         }
-        width = F64(picture.width) * factor
-        height = F64(picture.height) * factor
+        width = F32(picture.width) * factor
+        height = F32(picture.height) * factor
     }
     canvas.translate((w - width) / 2, (h - height) / 2)
     hl_canvas_image(canvas.handle, picture.handle, width, height, flip_x, flip_y, picture.nearest, picture.tint)
@@ -72,11 +72,11 @@ CutAxis {
 
 ImageCut {
     axis: CutAxis
-    start: F64
-    end: F64
+    start: F32
+    end: F32
 }
 
-draw_cut(canvas: Canvas, picture: Image, w: F64, h: F64, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
+draw_cut(canvas: Canvas, picture: Image, w: F32, h: F32, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
     hl_canvas_cut(canvas.handle, picture.handle, w, h, cut.axis == CutAxis.Vertical, cut.start, cut.end, flip_x, flip_y, picture.nearest)
 }
 
@@ -85,10 +85,10 @@ NineSegment {
     horizontal: Image
     vertical: Image
     center: Image
-    corner_size: F64 = 64
+    corner_size: F32 = 64
 }
 
-segment_part(canvas: Canvas, picture: Image, x: F64, y: F64, w: F64, h: F64, flip_x: Bool, flip_y: Bool) {
+segment_part(canvas: Canvas, picture: Image, x: F32, y: F32, w: F32, h: F32, flip_x: Bool, flip_y: Bool) {
     if w <= 0 or h <= 0 {
         return
     }
@@ -98,7 +98,7 @@ segment_part(canvas: Canvas, picture: Image, x: F64, y: F64, w: F64, h: F64, fli
 }
 
 NineSegment {
-    draw(canvas: Canvas, w: F64, h: F64) {
+    draw(canvas: Canvas, w: F32, h: F32) {
         size = corner_size
         if w / 2 < size {
             size = w / 2
@@ -122,9 +122,9 @@ NineSegment {
     }
 }
 
-render_frame -> I64 = hl_render_frame(false)
+render_frame = hl_render_frame(false)
 
-begin_frame -> I64 = hl_render_frame(true)
+begin_frame = hl_render_frame(true)
 
 IconStore {
     names: [Text] = []

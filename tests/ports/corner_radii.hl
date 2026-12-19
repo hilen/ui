@@ -18,16 +18,16 @@ CornerRadiiTest {
         under_border.place.frame(340, 20, 140, 140)
         under_image.place.frame(20, 180, 140, 140)
         under_grad.place.frame(180, 180, 140, 140)
-        blue = ui.color(0, 0, 231.0 / 255)
-        red = ui.color(1, 0, 0)
+        blue = gm.color(0, 0, 231.0 / 255)
+        red = gm.color(1, 0, 0)
         top_round.place.frame(20, 20, 140, 140)
         top_round.set_color(blue)
         top_round.appearance.radii = ui.Corners { tl: 60 tr: 60 }
         mixed.place.frame(180, 20, 140, 140)
-        mixed.set_color(ui.color(1, 1, 0))
+        mixed.set_color(gm.color(1, 1, 0))
         mixed.appearance.radii = ui.Corners { tl: 60 br: 60 }
         bordered.place.frame(340, 20, 140, 140)
-        bordered.set_color(ui.color(0, 1, 0))
+        bordered.set_color(gm.color(0, 1, 0))
         bordered.appearance.border = red
         bordered.appearance.border_width = 6
         bordered.appearance.radii = ui.Corners { bl: 50 br: 50 }
@@ -41,13 +41,13 @@ CornerRadiiTest {
 
 test corner_radii_test {
     scene = ui.new_test<CornerRadiiTest>("corner_radii_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 96
-    scene.root.under_top.set_color(ui.hex("#ffcb00")?)
-    scene.root.under_mixed.set_color(ui.hex("#ff00ff")?)
-    scene.root.under_border.set_color(ui.hex("#bcbcbc")?)
-    scene.root.under_image.set_color(ui.hex("#00ffff")?)
-    scene.root.under_grad.set_color(ui.hex("#daaa7c")?)
+    scene.root.under_top.set_color(gm.hex("#ffcb00")?)
+    scene.root.under_mixed.set_color(gm.hex("#ff00ff")?)
+    scene.root.under_border.set_color(gm.hex("#bcbcbc")?)
+    scene.root.under_image.set_color(gm.hex("#00ffff")?)
+    scene.root.under_grad.set_color(gm.hex("#daaa7c")?)
     scene.root.image.set_image(ui.image(embed_bytes("cat.png"))?)
     scene.check_pixels(embed_text("probes/corner_radii_test-01.txt"))?
 }

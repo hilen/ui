@@ -14,7 +14,7 @@ button_segments -> Result<ui.NineSegment> {
 
 test nine_segment {
     scene = ui.new_test<ResizablePage>("nine_segment", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.segment.place.frame(50, 50, 200, 200)
     scene.root.segment.set_resizing_image(button_segments?)
     scene.root.button.set_image(ui.image(embed_bytes("cat.png"))?)
@@ -29,6 +29,6 @@ test nine_segment {
     scene.check_pixels(embed_text("probes/nine_segment-04.txt"))?
     scene.root.button.appearance.picture = None
     scene.root.button.set_resizing_image(button_segments?)
-    scene.root.button.style.ink = ui.rgb(255, 255, 255)
+    scene.root.button.style.ink = gm.rgb(255, 255, 255)
     scene.check_pixels(embed_text("probes/nine_segment-05.txt"))?
 }

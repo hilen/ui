@@ -3,7 +3,8 @@
 The [ui package](https://libs.hilen.dev) runs on Apple silicon Macs.
 Version 0.2.0 uses window 0.3.0 and gpu 0.3.0.
 Use a [Hilen compiler](https://github.com/hilen/hilen) that supports
-source folders under `src`, generic methods in binary packages and named tests.
+source folders under `src`, generic methods in binary packages, named tests
+and return type inference for recursive visitors.
 
 The [base view](src/view/view.hl) lives in [src/view](src/view) with setup,
 layout and child management. [src/views](src/views) groups widgets by purpose.
@@ -28,9 +29,21 @@ ab_glyph draws their outlines. Core Text handles simple system labels.
 The graphics package presents the finished bitmap. Surface plots use a software
 renderer. Rectangle batches and the sample count tests use Metal offscreen.
 
+## Geometry and colors
+
+The source package uses `gm` for geometry and colors. Projects that name
+these types need a direct dependency on `gm`. A view's `bounds` is a
+`gm.Rect` with a `gm.Point` origin and a `gm.Size` size. Read `bounds.x`,
+`bounds.y`, `bounds.width` and `bounds.height`. Write through `bounds.origin`
+and `bounds.size`. Use `gm.rect` to set all four values at once.
+
+Layout and drawing use `F32`. Times and durations use `F64`.
+Use `gm.color`, `gm.hex` or `gm.rgb` for colors. Theme colors belong to `ui`.
+
 ## Run the tests
 
 To build from source, keep [window](https://github.com/hilen/window) beside this repo.
+Keep the geometry repository at `../libs/gm` relative to this folder.
 The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
 Run commands from the root of this repo so the script wrapping test can read its fonts.
 

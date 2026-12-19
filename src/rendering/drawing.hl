@@ -1,19 +1,19 @@
 import C "hilen_ui" <hilen_ui.h> {
     RampHandle = HlPathRamp
     hl_ramp_new(count: I64) -> RampHandle?
-    hl_ramp_stop(handle: RampHandle, at: F64, r: F64, g: F64, b: F64, alpha: F64)
-    hl_ramp_draw(canvas: CanvasHandle, handle: RampHandle, kind: I32, x: F64, y: F64, u: F64, v: F64, grain: F64, width: F64, cap: I32, join: I32, even_odd: Bool)
-    hl_path_curve(handle: CanvasHandle, x1: F64, y1: F64, x2: F64, y2: F64, x: F64, y: F64)
-    hl_path_circle(handle: CanvasHandle, x: F64, y: F64, radius: F64)
+    hl_ramp_stop(handle: RampHandle, at: F32, r: F32, g: F32, b: F32, alpha: F32)
+    hl_ramp_draw(canvas: CanvasHandle, handle: RampHandle, kind: I32, x: F32, y: F32, u: F32, v: F32, grain: F32, width: F32, cap: I32, join: I32, even_odd: Bool)
+    hl_path_curve(handle: CanvasHandle, x1: F32, y1: F32, x2: F32, y2: F32, x: F32, y: F32)
+    hl_path_circle(handle: CanvasHandle, x: F32, y: F32, radius: F32)
     hl_path_close(handle: CanvasHandle)
-    hl_path_finish(handle: CanvasHandle, width: F64, cap: I32, join: I32, even_odd: Bool, r: F64, g: F64, b: F64, alpha: F64)
+    hl_path_finish(handle: CanvasHandle, width: F32, cap: I32, join: I32, even_odd: Bool, r: F32, g: F32, b: F32, alpha: F32)
 }
 
 PathStep {
-    Move(F64 F64)
-    Line(F64 F64)
-    Cubic(F64 F64 F64 F64 F64 F64)
-    Circle(F64 F64 F64)
+    Move(F32 F32)
+    Line(F32 F32)
+    Cubic(F32 F32 F32 F32 F32 F32)
+    Circle(F32 F32 F32)
     Close
 }
 
@@ -22,15 +22,15 @@ VectorPath {
 }
 
 VectorPath {
-    move_to(x: F64, y: F64) { steps.append(Move(x y)) }
+    move_to(x: F32, y: F32) { steps.append(Move(x y)) }
 
-    line_to(x: F64, y: F64) { steps.append(Line(x y)) }
+    line_to(x: F32, y: F32) { steps.append(Line(x y)) }
 
-    cubic_to(x1: F64, y1: F64, x2: F64, y2: F64, x: F64, y: F64) {
+    cubic_to(x1: F32, y1: F32, x2: F32, y2: F32, x: F32, y: F32) {
         steps.append(Cubic(x1 y1 x2 y2 x y))
     }
 
-    circle(x: F64, y: F64, radius: F64) { steps.append(Circle(x y radius)) }
+    circle(x: F32, y: F32, radius: F32) { steps.append(Circle(x y radius)) }
 
     close { steps.append(Close) }
 
@@ -48,26 +48,26 @@ VectorPath {
 }
 
 StrokeStyle {
-    width: F64
+    width: F32
     cap: I32 = 0
     join: I32 = 0
 }
 
 PaintStop {
-    at: F64
-    tint: Color
+    at: F32
+    tint: gm.Color
 }
 
 PathPaint {
     kind: I32
-    x: F64
-    y: F64
-    u: F64
-    v: F64 = 0
-    start: Color
-    end: Color
+    x: F32
+    y: F32
+    u: F32
+    v: F32 = 0
+    start: gm.Color
+    end: gm.Color
     stops: [PaintStop] = []
-    grain: F64 = 0
+    grain: F32 = 0
 }
 
 PathPaint {
@@ -89,7 +89,7 @@ PathPaint {
 }
 
 VectorPath {
-    rectangle(x: F64, y: F64, width: F64, height: F64) {
+    rectangle(x: F32, y: F32, width: F32, height: F32) {
         move_to(x, y)
         line_to(x + width, y)
         line_to(x + width, y + height)

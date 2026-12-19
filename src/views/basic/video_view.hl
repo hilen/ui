@@ -38,15 +38,15 @@ VideoClip {
 
     audio_frames = I64(hl_video_info(handle, 5))
 
-    decoder -> Text = hl_video_decoder(handle)
+    decoder = hl_video_decoder(handle)
 
     frame(index: I64, w: I32, h: I32) -> Result<Image> {
-        factor = if w <= 0 or h <= 0 {
+        factor: F32 = if w <= 0 or h <= 0 {
             1.0
         } else {
-            min(1.0, min(F64(w) / F64(width), F64(h) / F64(height)))
+            min(F32(1), min(F32(w) / F32(width), F32(h) / F32(height)))
         }
-        hl_video_frame(handle, index, I32(round(factor * F64(width))), I32(round(factor * F64(height)))) {
+        hl_video_frame(handle, index, I32(roundf(factor * F32(width))), I32(roundf(factor * F32(height)))) {
             Some(data) Ok(Image { handle: data })
             None Err("cannot read video frame {index}")
         }

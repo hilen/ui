@@ -11,14 +11,14 @@ LabelBackgroundRuns: ui.View {
     cleared: ui.Label
 }
 
-text_caption(label: ui.Label, value: Text, y: F64) {
+text_caption(label: ui.Label, value: Text, y: F32) {
     label.place.frame(20, y, 560, 24)
     label.set_text(value)
     label.size = 16
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
 }
 
-mono_row(label: ui.Label, value: Text, size: F64, y: F64, grid: Bool) {
+mono_row(label: ui.Label, value: Text, size: F32, y: F32, grid: Bool) {
     label.set_text(value)
     label.size = size
     label.style = ui.Typography {
@@ -27,7 +27,7 @@ mono_row(label: ui.Label, value: Text, size: F64, y: F64, grid: Bool) {
         grid: grid
         alignment: ui.TextAlignment.Left
     }
-    label.set_color(ui.color(1, 1, 1))
+    label.set_color(gm.color(1, 1, 1))
     label.place.frame(20, y, 560, label.cell_size.height)
 }
 
@@ -37,8 +37,8 @@ LabelBackgroundRuns {
         text_caption(wrapped_title, "a range over 2 lines, yellow on both", 110)
         text_caption(rows_title, "3 rows on a cell grid, no gap between", 296)
         text_caption(cleared_title, "a new text has no colors behind it", 470)
-        red = ui.rgb(255, 0, 0)
-        green = ui.rgb(0, 255, 0)
+        red = gm.rgb(255, 0, 0)
+        green = gm.rgb(0, 255, 0)
         code_line(line, "plain RED GREEN plain", 44, 50)
         line.size = 26
         line.style.backgrounds = [ui.text_color(6, 9, red) ui.text_color(10, 15, green)]
@@ -46,14 +46,14 @@ LabelBackgroundRuns {
         wrapped.size = 26
         wrapped.place.width = 330
         wrapped.style.multiline = true
-        wrapped.style.backgrounds = [ui.text_color(8, 41, ui.rgb(255, 255, 0))]
+        wrapped.style.backgrounds = [ui.text_color(8, 41, gm.rgb(255, 255, 0))]
         mono_row(row_one, "first row ", 30, 330, true)
         cell = row_one.cell_size.height
         mono_row(row_two, "second row", 30, 330 + cell, true)
         mono_row(row_three, "third row ", 30, 330 + 2 * cell, true)
         row_one.style.backgrounds = [ui.text_color(0, row_one.title.size, red)]
         row_two.style.backgrounds = [ui.text_color(0, row_two.title.size, green)]
-        row_three.style.backgrounds = [ui.text_color(0, row_three.title.size, ui.rgb(255, 203, 0))]
+        row_three.style.backgrounds = [ui.text_color(0, row_three.title.size, gm.rgb(255, 203, 0))]
         code_line(cleared, "plain RED GREEN plain", 498, 50)
         cleared.size = 26
         cleared.style.backgrounds = [ui.text_color(0, cleared.title.size, red)]
@@ -62,7 +62,7 @@ LabelBackgroundRuns {
 
 test label_background_runs {
     scene = ui.new_test<LabelBackgroundRuns>("label_background_runs", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     expect(scene.root.line.style.backgrounds.count == 2)
     scene.root.cleared.set_text("a new text")
     expect(scene.root.cleared.style.backgrounds.count == 0)

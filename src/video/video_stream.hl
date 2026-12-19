@@ -140,7 +140,7 @@ VideoView {
         Ok
     }
 
-    buffering -> Bool {
+    buffering {
         not transfers.is_empty and not transfers[0].complete and position >= transfers[0].available
     }
 }

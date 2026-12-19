@@ -8,7 +8,7 @@ LabelRange {
     continues: Bool = false
     clicks: I64 = 0
     last: F64 = -1
-    point: Point = Point {}
+    point: gm.Point = gm.Point {}
 }
 
 LabelRange {
@@ -39,14 +39,14 @@ Label {
         }
     }
 
-    selected_text -> Text {
+    selected_text {
         if not interaction.is_selected or text_range.first == text_range.last_byte or text_range.last_byte > title.size {
             return ""
         }
         title.part(text_range.first, text_range.last_byte - 1).clone()
     }
 
-    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+    clipboard_key(key: Text, clipboard: TextClipboard) {
         if key == "c" and not selected_text.is_empty {
             clipboard.value = selected_text
             return true
@@ -54,14 +54,14 @@ Label {
         false
     }
 
-    text_top -> F64 {
+    text_top -> F32 {
         if style.top {
             return 0
         }
-        (bounds.height - F64(style.line_count(title, bounds.width, size)) * style.pitch(title, bounds.width, size)) / 2
+        (bounds.height - F32(style.line_count(title, bounds.width, size)) * style.pitch(title, bounds.width, size)) / 2
     }
 
-    row_left(line: I64) -> F64 {
+    row_left(line: I64) {
         width = style.metric(title, bounds.width, size, 6, line)
         if style.centered {
             return (bounds.width - width) / 2
@@ -72,8 +72,8 @@ Label {
         style.inset
     }
 
-    byte_point(byte: I64) -> Point {
-        line: I64 = 0
+    byte_point(byte: I64) {
+        line = 0
         count = style.line_count(title, bounds.width, size)
         while line + 1 < count and I64(style.metric(title, bounds.width, size, 7, line + 1)) <= byte {
             line++
@@ -84,20 +84,20 @@ Label {
         if byte > start {
             x += style.metric(title.part(start, byte - 1), bounds.width, size, 5, byte - start)
         }
-        Point { x: x y: text_top + (F64(line) + 0.5) * pitch }
+        gm.Point { x: x y: text_top + (F32(line) + 0.5) * pitch }
     }
 
-    byte_at(point: Point) -> I64 {
+    byte_at(point: gm.Point) {
         if title.is_empty {
             return 0
         }
         pitch = style.pitch(title, bounds.width, size)
         count = style.line_count(title, bounds.width, size)
-        line = I64(max(0.0, min(F64(count - 1), floor((point.y - text_top) / pitch))))
+        line = I64(max(F32(0.0), min(F32(count - 1), floorf((point.y - text_top) / pitch))))
         nearest_byte(title, style, bounds.width, size, line, point.x - row_left(line))
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if not text_range.enabled {
             return
         }
@@ -155,7 +155,7 @@ Label {
                 right += pitch * 0.3
             }
             if right > left {
-                canvas.translate(left, top + F64(line) * pitch)
+                canvas.translate(left, top + F32(line) * pitch)
                 hl_canvas_fill(canvas.handle, right - left, pitch, 0.2, 0.5, 1, 0.35, false)
                 canvas.restore()
             }
@@ -163,11 +163,11 @@ Label {
     }
 }
 
-nearest_byte(text: Text, style: Typography, width: F64, size: F64, line: I64, x: F64) -> I64 {
+nearest_byte(text: Text, style: Typography, width: F32, size: F32, line: I64, x: F32) {
     first = I64(style.metric(text, width, size, 7, line))
     end = I64(style.metric(text, width, size, 8, line))
     byte = first
-    left = 0.0
+    left: F32 = 0.0
     while byte < end {
         next = next_boundary(text, byte)
         right = style.metric(text.part(first, next - 1), width, size, 5, next - first)
@@ -180,7 +180,7 @@ nearest_byte(text: Text, style: Typography, width: F64, size: F64, line: I64, x:
     byte
 }
 
-selection_around(text: Text, byte: I64, line: Bool) -> LabelRange {
+selection_around(text: Text, byte: I64, line: Bool) {
     caret = byte
     first = caret
     while first > 0 {

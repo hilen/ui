@@ -2,12 +2,12 @@ import std.math
 import std.thread
 
 DropCellStyle {
-    icon_size: F64 = 16
-    icon_left: F64 = 10
-    text_left: F64 = 12
-    inset: F64 = 16
-    selected: Color = Color {}
-    hover: Color = Color {}
+    icon_size: F32 = 16
+    icon_left: F32 = 10
+    text_left: F32 = 12
+    inset: F32 = 16
+    selected: gm.Color = gm.Color {}
+    hover: gm.Color = gm.Color {}
     hover_enabled: Bool = true
 }
 
@@ -23,13 +23,13 @@ DropDown: View {
     selected_index: Atomic<I64> = Atomic.new(0)
     opened: Atomic<Bool> = Atomic.new(false)
     changes: Channel<Text> = Channel.new
-    accent: ThemeColor = fixed_color(color(0, 218.0 / 255, 1))
-    ink: ThemeColor = ThemeColor { light: color(0, 0, 0) dark: color(242.0 / 255, 242.0 / 255, 244.0 / 255) }
-    fill: ThemeColor = ThemeColor { light: color(1, 1, 1) dark: color(42.0 / 255, 45.0 / 255, 51.0 / 255) }
-    edge: ThemeColor = fixed_color(Color {})
-    idle_border: Color? = None
-    row_height: F64 = 36
-    size: F64 = 20
+    accent: ThemeColor = fixed_color(gm.color(0, 218.0 / 255, 1))
+    ink: ThemeColor = ThemeColor { light: gm.color(0, 0, 0) dark: gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255) }
+    fill: ThemeColor = ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(42.0 / 255, 45.0 / 255, 51.0 / 255) }
+    edge: ThemeColor = fixed_color(gm.Color {})
+    idle_border: gm.Color? = None
+    row_height: F32 = 36
+    size: F32 = 20
 }
 
 DropDown {
@@ -58,7 +58,7 @@ DropDown {
         opened.store(false)
     }
 
-    set_value(title: Text) -> Bool {
+    set_value(title: Text) {
         for i = 0..titles.count {
             if titles[i] == title {
                 selected_index.store(i)
@@ -68,7 +68,7 @@ DropDown {
         false
     }
 
-    value -> Text {
+    value {
         index = selected_index.load
         if index < 0 or index >= titles.count {
             return ""
@@ -86,7 +86,7 @@ DropDown {
             appearance.border = idle_border.value_or(edge.resolve(dark_theme))
         }
         if interaction.hover.inside {
-            set_color(color(base.r * 0.92 + tint.r * 0.08, base.g * 0.92 + tint.g * 0.08, base.b * 0.92 + tint.b * 0.08))
+            set_color(gm.color(base.r * 0.92 + tint.r * 0.08, base.g * 0.92 + tint.g * 0.08, base.b * 0.92 + tint.b * 0.08))
         } else {
             set_color(base)
         }
@@ -94,26 +94,26 @@ DropDown {
         icon.hidden = index >= icons.count
         if not icon.hidden {
             icon.set_icon(icons[index].clone(), ink)
-            icon.bounds = rect(12, (bounds.height - 16) / 2, 16, 16)
+            icon.bounds = gm.rect(12, (bounds.height - 16) / 2, 16, 16)
         }
         label.set_theme_ink(ink)
         label.size = size
         label.set_text(value)
-        x = if icon.hidden {
+        x: F32 = if icon.hidden {
             12.0
         } else {
             36.0
         }
-        label.bounds = rect(x, 0, bounds.width - x - 34, bounds.height)
+        label.bounds = gm.rect(x, 0, bounds.width - x - 34, bounds.height)
         cell_style {
             Some(style) {
                 side = style.icon_size
-                icon.bounds = rect(style.icon_left, (bounds.height - side) / 2, side, side)
+                icon.bounds = gm.rect(style.icon_left, (bounds.height - side) / 2, side, side)
                 if not icon.hidden {
                     icon.set_image(icons[index].clone())
                 }
                 label.style.inset = style.inset
-                label.bounds = rect(style.text_left, 0, bounds.width - style.text_left - 36, bounds.height)
+                label.bounds = gm.rect(style.text_left, 0, bounds.width - style.text_left - 36, bounds.height)
             }
             None {}
         }
@@ -122,7 +122,7 @@ DropDown {
         } else {
             arrow_light.clone()
         }
-        arrow.bounds = rect(bounds.width - 26, (bounds.height - 16) / 2, 16, 16)
+        arrow.bounds = gm.rect(bounds.width - 26, (bounds.height - 16) / 2, 16, 16)
     }
 }
 
@@ -132,7 +132,7 @@ DropRow: View {
     mark: DrawingView
     active: Bool = false
     cell_style: DropCellStyle? = None
-    accent: Color = Color {}
+    accent: gm.Color = gm.Color {}
 }
 
 DropRow {
@@ -144,11 +144,11 @@ DropRow {
                 } else if interaction.hover.inside {
                     set_color(style.hover)
                 } else {
-                    set_color(Color {})
+                    set_color(gm.Color {})
                 }
                 side = style.icon_size
-                icon.bounds = rect(style.icon_left, (bounds.height - side) / 2, side, side)
-                label.bounds = rect(style.text_left, 0, bounds.width - style.text_left - 8, bounds.height)
+                icon.bounds = gm.rect(style.icon_left, (bounds.height - side) / 2, side, side)
+                label.bounds = gm.rect(style.text_left, 0, bounds.width - style.text_left - 8, bounds.height)
                 return
             }
             None {}
@@ -158,16 +158,16 @@ DropRow {
         } else if active {
             set_color(accent.with_alpha(0.08))
         } else {
-            set_color(Color {})
+            set_color(gm.Color {})
         }
-        icon.bounds = rect(8, (bounds.height - 16) / 2, 16, 16)
-        x = if icon.hidden {
+        icon.bounds = gm.rect(8, (bounds.height - 16) / 2, 16, 16)
+        x: F32 = if icon.hidden {
             8.0
         } else {
             32.0
         }
-        label.bounds = rect(x, 0, bounds.width - x - 26, bounds.height)
-        mark.bounds = rect(bounds.width - 22, (bounds.height - 14) / 2, 14, 14)
+        label.bounds = gm.rect(x, 0, bounds.width - x - 26, bounds.height)
+        mark.bounds = gm.rect(bounds.width - 22, (bounds.height - 14) / 2, 14, 14)
     }
 }
 
@@ -176,10 +176,10 @@ DropPanel: View {
     selection: Atomic<I64> = Atomic.new(0)
     changes: Channel<Text> = Channel.new
     rows: [DropRow] = []
-    box: Frame = Frame {}
+    box: gm.Rect = gm.Rect {}
     bar: Container
-    offset: F64 = 0
-    row_height: F64 = 36
+    offset: F32 = 0
+    row_height: F32 = 36
     picked: I64 = 0
 }
 
@@ -189,7 +189,7 @@ DropPanel {
         interaction.touch_enabled = true
         interaction.high_priority = true
         interaction.hover.enabled = true
-        set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         style_scroll_bar(bar)
     }
 
@@ -198,7 +198,7 @@ DropPanel {
         owner.store(false)
     }
 
-    toggle(control: DropDown, anchor: Frame, screen_height: F64) {
+    toggle(control: DropDown, anchor: gm.Rect, screen_height: F32) {
         closing = control.opened.load
         dismiss()
         if closing or control.titles.is_empty {
@@ -239,9 +239,9 @@ DropPanel {
             }
             if item.active {
                 item.mark.add_path([
-                        Point { x: 0.7 y: 8.3 } Point { x: 2.3 y: 6.7 }
-                        Point { x: 5.4 y: 9.9 } Point { x: 11.7 y: 2.3 }
-                        Point { x: 13.3 y: 3.7 } Point { x: 5.6 y: 13.1 }
+                        gm.Point { x: 0.7 y: 8.3 } gm.Point { x: 2.3 y: 6.7 }
+                        gm.Point { x: 5.4 y: 9.9 } gm.Point { x: 11.7 y: 2.3 }
+                        gm.Point { x: 13.3 y: 3.7 } gm.Point { x: 5.6 y: 13.1 }
                     ], item.accent)
             }
             item.cell_style = control.cell_style
@@ -260,31 +260,31 @@ DropPanel {
             }
             rows.append(item)
         }
-        wanted = F64(rows.count) * row_height + 8
+        wanted = F32(rows.count) * row_height + 8
         below = screen_height - anchor.bottom - 14
-        above = anchor.top - 14
+        above = anchor.y - 14
         down = wanted <= below or below >= above
         room = if down {
             below
         } else {
             above
         }
-        height = min(wanted, max(44.0, room))
+        height = min(wanted, max(F32(44.0), room))
         y = if down {
             anchor.bottom + 6
         } else {
-            anchor.top - height - 6
+            anchor.y - height - 6
         }
-        place.frame(anchor.left, y, anchor.width, height)
+        place.frame(anchor.x, y, anchor.width, height)
     }
 
-    can_scroll = F64(rows.count) * row_height > bounds.height - 8
+    can_scroll = F32(rows.count) * row_height > bounds.height - 8
 
-    wheel_by(dx: F64, dy: F64) {
-        offset = scroll_offset(offset + dy, F64(rows.count) * row_height, bounds.height - 8)
+    wheel_by(dx: F32, dy: F32) {
+        offset = scroll_offset(offset + dy, F32(rows.count) * row_height, bounds.height - 8)
     }
 
-    pick_at(point: Point) -> Bool {
+    pick_at(point: gm.Point) {
         if point.y < 4 or point.y >= bounds.height - 4 {
             return false
         }
@@ -305,15 +305,15 @@ DropPanel {
             return
         }
         for i = 0..rows.count {
-            rows[i].bounds = rect(4, 4 + offset + F64(i) * row_height, bounds.width - 8, row_height)
+            rows[i].bounds = gm.rect(4, 4 + offset + F32(i) * row_height, bounds.width - 8, row_height)
         }
-        position_scroll_bar(bar, rect(0, 0, bounds.width - 8, bounds.height - 8), F64(rows.count) * row_height, offset, false, false)
-        bar.bounds.top += 4
-        bar.bounds.left += 4
+        position_scroll_bar(bar, gm.rect(0, 0, bounds.width - 8, bounds.height - 8), F32(rows.count) * row_height, offset, false, false)
+        bar.bounds.origin.y += 4
+        bar.bounds.origin.x += 4
     }
 }
 
-close_lists(view: T, point: Point, escape: Bool) -> Bool {
+close_lists(view: T, point: gm.Point, escape: Bool) {
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -321,7 +321,7 @@ close_lists(view: T, point: Point, escape: Bool) -> Bool {
                     if not field.get(view).calendar.hidden {
                         box = field.get(view).bounds
                         calendar = field.get(view).calendar.bounds
-                        if escape or (not box.contains(point.x, point.y) and not calendar.contains(point.x - box.left, point.y - box.top)) {
+                        if escape or (not box.contains(point.x, point.y) and not calendar.contains(point.x - box.x, point.y - box.y)) {
                             field.get(view).set_open(false)
                             return true
                         }

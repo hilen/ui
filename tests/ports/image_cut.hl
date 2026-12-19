@@ -61,7 +61,7 @@ CutPage {
 
 test image_cut {
     scene = ui.new_test<CutPage>("image_cut", 640, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     board = ui.image(embed_bytes("cut.png"))?
     scene.root.whole.set_image(board.clone())
     scene.root.whole.set_cut(ui.CutAxis.Horizontal, 50, 50)

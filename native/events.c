@@ -5,7 +5,7 @@
 // The window poll also consumes the native mouse and key events.
 typedef struct Input {
     int kind;
-    double x, y, dx, dy;
+    float x, y, dx, dy;
     SDL_Keymod held;
     SDL_Keycode key;
     SDL_Scancode code;
@@ -161,7 +161,7 @@ int32_t hl_events_next(HlEvents handle) {
     return failed ? -1 : node ? events->current.kind : 0;
 }
 
-double hl_events_coord(HlEvents events, bool y) {
+float hl_events_coord(HlEvents events, bool y) {
     Input *input = &((Events *)events)->current;
     return y ? input->y : input->x;
 }
@@ -231,7 +231,7 @@ bool hl_events_cursor(HlEvents handle, int32_t icon) {
     return true;
 }
 
-double hl_events_motion(HlEvents events, bool y) {
+float hl_events_motion(HlEvents events, bool y) {
     Input *input = &((Events *)events)->current;
     return y ? input->dy : input->dx;
 }

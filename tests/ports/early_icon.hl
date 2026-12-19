@@ -3,7 +3,7 @@ EarlyIcon: ui.View {
 }
 
 EarlyIcon {
-    has_size(waiting: Bool) -> Bool = icon.appearance.picture {
+    has_size(waiting: Bool) = icon.appearance.picture {
         Some(value) (value.width == 1 and value.height == 1) == waiting
         None false
     }
@@ -11,7 +11,7 @@ EarlyIcon {
 
 test early_icon {
     scene = ui.new_test<EarlyIcon>("early_icon", 600, 600, 1)?
-    scene.clear_color = ui.hex("#ffffff")?
+    scene.clear_color = gm.hex("#ffffff")?
     icons = ui.IconStore {}
     name = "early-icon-test.svg"
     scene.root.icon.place.frame(100, 100, 96, 96)

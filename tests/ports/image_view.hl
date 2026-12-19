@@ -11,7 +11,7 @@ ImagePage {
 
 test image_view {
     scene = ui.new_test<ImagePage>("image_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.image_view.set_image(ui.image(embed_bytes("gradient.png"))?)
     scene.check_pixels(embed_text("probes/image_view-01.txt"))?
     scene.root.image_view.place.frame(100, 100, 400, 400)

@@ -48,7 +48,7 @@ ImageCache {
 }
 
 ImageCache {
-    alive(name: Text) -> Bool {
+    alive(name: Text) {
         for entry in entries {
             if entry.name == name {
                 return true
@@ -75,11 +75,11 @@ ImageCache {
         if limit <= 0 {
             return
         }
-        total: I64 = 0
+        total = 0
         for entry in entries { total += entry.size }
         frame = render_frame
         while total > limit {
-            index: I64 = -1
+            index = -1
             oldest = frame + 1
             for i = 0..entries.count {
                 last = hl_image_drawn_at(entries[i].image.handle)

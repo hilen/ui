@@ -14,14 +14,14 @@ use layout::{Item, MathBox, lay_out};
 pub(crate) const MATH_FONT_DATA: &[u8] = include_bytes!("../LatinModernMath.otf");
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn hl_math_ratio(data: *const u8, count: usize) -> f64 {
+unsafe extern "C" fn hl_math_ratio(data: *const u8, count: usize) -> f32 {
     fn x_height(data: &[u8]) -> Option<f32> {
         let face = Face::parse(data, 0).ok()?;
         Some(f32::from(face.x_height()?) / f32::from(face.units_per_em()))
     }
     let font = if count == 0 { REGULAR } else { unsafe { from_raw_parts(data, count) } };
     match (x_height(font), x_height(MATH_FONT_DATA)) {
-        (Some(text), Some(math)) if math > 0.0 => f64::from((text / math).clamp(1.0, 1.3)),
+        (Some(text), Some(math)) if math > 0.0 => (text / math).clamp(1.0, 1.3),
         _ => 1.0,
     }
 }
@@ -32,27 +32,27 @@ unsafe extern "C" fn hl_runs_glyph(runs: *mut Runs, glyph: i32) {
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn hl_math_new(text: *const c_char, size: f64, display: bool) -> *mut MathBox {
+unsafe extern "C" fn hl_math_new(text: *const c_char, size: f32, display: bool) -> *mut MathBox {
     let source = unsafe { CStr::from_ptr(text) }.to_string_lossy();
-    match parse::parse(&source).and_then(|nodes| lay_out(&nodes, size as f32, display)) {
+    match parse::parse(&source).and_then(|nodes| lay_out(&nodes, size, display)) {
         Ok(formula) => Box::into_raw(Box::new(formula)),
         Err(_) => null_mut(),
     }
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn hl_math_field(formula: *const MathBox, index: i64, field: i32) -> f64 {
+unsafe extern "C" fn hl_math_field(formula: *const MathBox, index: i64, field: i32) -> f32 {
     let formula = unsafe { &*formula };
     if index < 0 {
         return match field {
-            0 => f64::from(formula.width),
-            1 => f64::from(formula.ascent),
-            2 => f64::from(formula.depth),
-            _ => formula.items.len() as f64,
+            0 => formula.width,
+            1 => formula.ascent,
+            2 => formula.depth,
+            _ => formula.items.len() as f32,
         };
     }
     let Some(item) = formula.items.get(index as usize) else { return 0.0 };
-    f64::from(match *item {
+    match *item {
         Item::Glyph { id, x, y, size, .. } => match field {
             0 => f32::from(id),
             1 => x,
@@ -81,7 +81,7 @@ unsafe extern "C" fn hl_math_field(formula: *const MathBox, index: i64, field: i
             3 => width,
             _ => height,
         },
-    })
+    }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn hl_math_drop(formula: *mut MathBox) {

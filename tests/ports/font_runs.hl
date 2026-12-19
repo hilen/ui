@@ -6,7 +6,7 @@ LabelFontRuns: ui.View {
     overlap: ui.Label
 }
 
-font_line(label: ui.Label, text: Text, y: F64, height: F64) {
+font_line(label: ui.Label, text: Text, y: F32, height: F32) {
     code_line(label, text, y, height)
     label.size = 22
 }
@@ -31,7 +31,7 @@ LabelFontRuns {
                 ui.FontRun { start: 16 end: 63 underline: true }
                 ui.FontRun { start: 52 end: 56 font: embed_bytes("DroidSansMono.ttf") underline: true }
         ])
-        wrapped.set_colors([ui.text_color(16, 42, ui.rgb(0, 0, 231))])
+        wrapped.set_colors([ui.text_color(16, 42, gm.rgb(0, 0, 231))])
         font_line(overlap, "overlap wins", 370, 50)
         overlap.set_font_runs([
                 ui.FontRun { start: 0 end: 7 underline: true }
@@ -43,10 +43,10 @@ LabelFontRuns {
 
 test label_font_runs {
     scene = ui.new_test<LabelFontRuns>("label_font_runs", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 800
     shot = scene.render?
-    expect(ui.regions_match(shot, ui.rect(20, 20, 560, 50), shot, ui.rect(20, 90, 560, 50), 0))
+    expect(ui.regions_match(shot, gm.rect(20, 20, 560, 50), shot, gm.rect(20, 90, 560, 50), 0))
     delta = scene.root.mixed.content_size.width - scene.root.plain.content_size.width
     expect(delta > 1 or delta < -1)
     expect(scene.root.overlap.style.fonts.count == 3)

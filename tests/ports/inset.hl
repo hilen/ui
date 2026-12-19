@@ -12,8 +12,8 @@ LabelTextInset: ui.View {
     status: ui.Label
 }
 
-inset_row(card: ui.Container, label: ui.Label, y: F64, text: Text) {
-    card.set_color(ui.color(1, 1, 1))
+inset_row(card: ui.Container, label: ui.Label, y: F32, text: Text) {
+    card.set_color(gm.color(1, 1, 1))
     card.place.frame(10, y, 180, 36)
     label.set_text(text)
     label.size = 20
@@ -29,15 +29,15 @@ LabelTextInset {
         title.place.frame(0, 4, 200, 20)
         inset_row(left_card, left, 30, "Left 8")
         left.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 8 }
-        left_strip.set_color(ui.color(1, 0, 0))
+        left_strip.set_color(gm.color(1, 0, 0))
         left_strip.place.frame(10, 30, 8, 36)
         inset_row(zero_card, zero, 76, "Left 0")
         zero.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 }
-        zero_strip.set_color(ui.color(1, 0, 0))
+        zero_strip.set_color(gm.color(1, 0, 0))
         zero_strip.place.frame(2, 76, 8, 36)
         inset_row(right_card, right, 122, "Right 8")
         right.style = ui.Typography { alignment: ui.TextAlignment.Right inset: 8 }
-        right_strip.set_color(ui.color(1, 0, 0))
+        right_strip.set_color(gm.color(1, 0, 0))
         right_strip.place.frame(182, 122, 8, 36)
         status.set_text("scale 1")
         status.size = 14
@@ -47,7 +47,7 @@ LabelTextInset {
 
 test label_text_inset {
     scene = ui.new_test<LabelTextInset>("label_text_inset", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/label_text_inset-01.txt"))?
     for scale in [2 3] {
         scene.set_scale(I32(scale))?

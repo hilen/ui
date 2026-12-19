@@ -14,30 +14,30 @@ DragPicture: ui.View {
 }
 
 DragPicture {
-    drag_source(point: ui.Point) -> ui.DragItem? {
+    drag_source(point: gm.Point) -> ui.DragItem? {
         box = board.bounds
         if not box.contains(point.x, point.y) {
             return None
         }
-        piece: I64 = 0
+        piece = 0
         if point.x >= box.center_x {
             piece++
         }
         if point.y >= box.center_y {
             piece += 2
         }
-        tile = ui.Label { size: 14 style: ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(28, 28, 30) } }
+        tile = ui.Label { size: 14 style: ui.Typography { alignment: ui.TextAlignment.Center ink: gm.rgb(28, 28, 30) } }
         tile.set_text("piece {piece}")
-        tile.set_color(ui.color(1, 1, 1))
+        tile.set_color(gm.color(1, 1, 1))
         tile.appearance.border = board.pieces[piece].appearance.background
         tile.appearance.border_width = 3
-        tile.bounds = ui.rect(point.x - 40, point.y - 16, 80, 32)
+        tile.bounds = gm.rect(point.x - 40, point.y - 16, 80, 32)
         Some(ui.DragItem { data: ui.DragPayload.Number(piece) picture: tile })
     }
 
-    drop_zones -> [ui.DropZone] = [ui.DropZone { frame: target.bounds }]
+    drop_zones = [ui.DropZone { frame: target.bounds }]
 
-    drop_result(data: ui.DragPayload, zone: I64, point: ui.Point) {
+    drop_result(data: ui.DragPayload, zone: I64, point: gm.Point) {
         if zone < 0 {
             return
         }
@@ -53,25 +53,25 @@ DragPicture {
 
 test drag_picture_test {
     scene = ui.new_test<DragPicture>("drag_picture_test", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#22252C")?)
+    scene.root.set_color(gm.hex("#22252C")?)
     scene.root.board.place.frame(20, 20, 300, 300)
     colors = ["#E07A5F" "#81B29A" "#F2CC8F" "#3D85C6"]
     for i = 0..4 {
-        label = ui.Label { size: 32 style: ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(28, 28, 30) } }
+        label = ui.Label { size: 32 style: ui.Typography { alignment: ui.TextAlignment.Center ink: gm.rgb(28, 28, 30) } }
         label.set_text("piece {i}")
-        label.set_color(ui.hex(colors[i])?)
-        label.place.frame(150 * F64(i % 2), 150 * F64(i / 2), 150, 150)
+        label.set_color(gm.hex(colors[i])?)
+        label.place.frame(150 * F32(i % 2), 150 * F32(i / 2), 150, 150)
         scene.root.board.pieces.append(label)
     }
     scene.root.target.place.frame(360, 20, 200, 200)
     scene.root.target.size = 32
     scene.root.status.size = 32
     scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
-    scene.root.target.set_color(ui.hex("#4F6B8F")?)
-    scene.root.target.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(232, 228, 216) }
+    scene.root.target.set_color(gm.hex("#4F6B8F")?)
+    scene.root.target.style = ui.Typography { alignment: ui.TextAlignment.Center ink: gm.rgb(232, 228, 216) }
     scene.root.target.set_text("drop box")
     scene.root.status.place.frame(20, 340, 400, 40)
-    scene.root.status.set_text_color(ui.rgb(232, 228, 216))
+    scene.root.status.set_text_color(gm.rgb(232, 228, 216))
     scene.root.status.set_text("dropped: nothing")
     scene.inject_mouse_touches("90 90 b\n90 105 m")?
     frame = scene.root.drag.preview.bounds
@@ -94,34 +94,34 @@ CardColumn: ui.View {
     labels: [ui.Label] = []
 }
 
-drag_card(card: I64, box: ui.Frame) -> ui.Label {
+drag_card(card: I64, box: gm.Rect) {
     label = ui.Label { size: 32 style: ui.Typography {} bounds: box }
     label.set_text("card {card}")
-    label.set_color(ui.color(242.0 / 255, 210.0 / 255, 155.0 / 255))
+    label.set_color(gm.color(242.0 / 255, 210.0 / 255, 155.0 / 255))
     label
 }
 
 CardColumn {
     build(lit: Bool, count: Atomic<I64>) {
         set_color(if lit {
-                ui.color(79.0 / 255, 107.0 / 255, 143.0 / 255)
+                gm.color(79.0 / 255, 107.0 / 255, 143.0 / 255)
             } else {
-                ui.color(58.0 / 255, 63.0 / 255, 75.0 / 255)
+                gm.color(58.0 / 255, 63.0 / 255, 75.0 / 255)
         })
         labels = []
         for i = 0..cards.count {
-            label = drag_card(cards[i], ui.rect(10, 10 + F64(i) * 70, 230, 60))
+            label = drag_card(cards[i], gm.rect(10, 10 + F32(i) * 70, 230, 60))
             counter = count.clone()
             label.on_tap(counter.add(1) >= 0)
             labels.append(label)
         }
     }
 
-    source(point: ui.Point, parent: ui.Frame) -> ui.DragItem? {
+    source(point: gm.Point, parent: gm.Rect) -> ui.DragItem? {
         for i = 0..labels.count {
             box = labels[i].bounds
-            box.left += parent.left + bounds.left
-            box.top += parent.top + bounds.top
+            box.origin.x += parent.x + bounds.x
+            box.origin.y += parent.y + bounds.y
             if box.contains(point.x, point.y) {
                 return Some(ui.DragItem { data: ui.DragPayload.Number(cards[i]) picture: drag_card(cards[i], box) })
             }
@@ -138,7 +138,7 @@ CardColumn {
         }
     }
 
-    add_card(card: I64, y: F64) {
+    add_card(card: I64, y: F32) {
         index = max(0, I64(round((y - 10) / 70)))
         cards.insert(min(cards.count, index), card)
     }
@@ -149,7 +149,7 @@ CardScroll: ui.ScrollView {
 }
 
 CardScroll {
-    after_layout { column.bounds.top = offset }
+    after_layout { column.bounds.origin.y = offset }
 }
 
 DragCards: ui.View {
@@ -193,20 +193,20 @@ DragCards {
         status.set_text("taps {taps.load} ends {ends}")
     }
 
-    drag_source(point: ui.Point) -> ui.DragItem? {
+    drag_source(point: gm.Point) {
         if scroll.bounds.contains(point.x, point.y) {
             return scroll.column.source(point, scroll.bounds)
         }
-        left.source(point, ui.Frame {})
+        left.source(point, gm.Rect {})
     }
 
-    drop_zones -> [ui.DropZone] {
+    drop_zones {
         [ui.DropZone { frame: left.bounds } ui.DropZone { frame: scroll.bounds } ui.DropZone { frame: text_box.bounds accepts_text: true }]
     }
 
     drag_scroll { drag.scroll_edge(scroll) }
 
-    drop_result(data: ui.DragPayload, zone: I64, point: ui.Point) {
+    drop_result(data: ui.DragPayload, zone: I64, point: gm.Point) {
         ended.append(zone >= 0)
         if zone < 0 {
             return
@@ -216,9 +216,9 @@ DragCards {
                 left.remove_card(card)
                 scroll.column.remove_card(card)
                 if zone == 0 {
-                    left.add_card(card, point.y - left.bounds.top)
+                    left.add_card(card, point.y - left.bounds.y)
                 } else {
-                    scroll.column.add_card(card, point.y - scroll.bounds.top - scroll.offset)
+                    scroll.column.add_card(card, point.y - scroll.bounds.y - scroll.offset)
                 }
             }
             String(_) { texts++ }
@@ -238,9 +238,9 @@ DragCards {
 test drag_drop_test {
     scene = ui.new_test<DragCards>("drag_drop_test", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.root.set_color(ui.hex("#22252C")?)
-    scene.root.text_box.set_color(ui.hex("#6B5A7A")?)
-    scene.root.status.set_color(ui.hex("#E8E4D8")?)
+    scene.root.set_color(gm.hex("#22252C")?)
+    scene.root.text_box.set_color(gm.hex("#6B5A7A")?)
+    scene.root.status.set_color(gm.hex("#E8E4D8")?)
     scene.root.drag.finger_scroll = false
     scene.inject_touches("145 60 b\n145 60 e")?
     scene.root.check_state([0 1 2], [], [])

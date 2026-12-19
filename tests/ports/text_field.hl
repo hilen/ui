@@ -51,11 +51,11 @@ SingleField: ui.View {
 
 test custom_text_field {
     scene = ui.new_test<SingleField>("custom_text_field", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
     scene.root.field.set_text("1.eĘEŠ")
-    scene.root.field.set_color(ui.color(1, 1, 0))
-    scene.root.field.appearance.border = ui.color(0, 1, 1)
+    scene.root.field.set_color(gm.color(1, 1, 0))
+    scene.root.field.appearance.border = gm.color(0, 1, 1)
     scene.root.field.label.size = 50
     scene.root.field.appearance.radius = 28
     scene.root.field.appearance.border_width = 10
@@ -71,12 +71,12 @@ test custom_text_field {
 
 test text_field_placeholder_color {
     scene = ui.new_test<SingleField>("text_field_placeholder_color", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
-    scene.root.field.set_theme_fill(ui.ThemeColor { light: ui.hex("#f0f2f5")? dark: ui.hex("#31353c")? })
+    scene.root.field.set_theme_fill(ui.ThemeColor { light: gm.hex("#f0f2f5")? dark: gm.hex("#31353c")? })
     scene.root.field.appearance.radius = 10
-    scene.root.field.ink = ui.ThemeColor { light: ui.hex("#17191d")? dark: ui.hex("#f2f4f7")? }
-    scene.root.field.hint = ui.ThemeColor { light: ui.hex("#8a8f98")? dark: ui.hex("#6f747d")? }
+    scene.root.field.ink = ui.ThemeColor { light: gm.hex("#17191d")? dark: gm.hex("#f2f4f7")? }
+    scene.root.field.hint = ui.ThemeColor { light: gm.hex("#8a8f98")? dark: gm.hex("#6f747d")? }
     scene.root.field.placeholder = "Search"
     scene.root.field.label.size = 32
     scene.root.field.place.frame(20, 20, 300, 44)
@@ -97,7 +97,7 @@ test text_field_placeholder_color {
 
 test secure_text_field {
     scene = ui.new_test<SingleField>("secure_text_field", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 128
     scene.root.field.place.frame(20, 20, 400, 60)
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
@@ -123,7 +123,7 @@ test secure_text_field {
     scene.check_pixels(embed_text("probes/secure_text_field-01.txt"))?
 }
 
-field_title(label: ui.Label, message: Text, top: F64) {
+field_title(label: ui.Label, message: Text, top: F32) {
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
     label.size = 18
     label.set_text(message)
@@ -200,7 +200,7 @@ test text_field_insert {
 
 test text_field_focus_by_code {
     scene = ui.new_test<EditingExample>("text_field_focus_by_code", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("a field that code puts the focus on")
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
     scene.root.field.set_text("Riga")
@@ -226,7 +226,7 @@ test text_field_focus_by_code {
 
 test text_field_font {
     scene = ui.new_test<FieldPair>("text_field_font", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
     scene.root.other.place.left = 20
     scene.root.field.label.style.alignment = ui.TextAlignment.Center
@@ -253,10 +253,10 @@ test text_field_font {
 
 test text_field_theme {
     scene = ui.new_test<SingleField>("text_field_theme", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    fill = ui.ThemeColor { light: ui.hex("#f0f2f5")? dark: ui.hex("#31353c")? }
+    scene.clear_color = gm.hex("#597c95")?
+    fill = ui.ThemeColor { light: gm.hex("#f0f2f5")? dark: gm.hex("#31353c")? }
     scene.root.field.set_theme_fill(fill)
-    scene.root.field.ink = ui.ThemeColor { light: ui.hex("#17191d")? dark: ui.hex("#f2f4f7")? }
+    scene.root.field.ink = ui.ThemeColor { light: gm.hex("#17191d")? dark: gm.hex("#f2f4f7")? }
     scene.root.field.appearance.radius = 10
     scene.root.field.place.frame(20, 20, 300, 44)
     scene.root.field.label.size = 32
@@ -276,7 +276,7 @@ test text_field_theme {
 
 test text_field_caret_scale {
     scene = ui.new_test<EditingExample>("text_field_caret_scale", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 128
     scene.root.title.set_text("the caret sits before the P")
     scene.root.title.style.alignment = ui.TextAlignment.Center
@@ -284,8 +284,8 @@ test text_field_caret_scale {
     scene.root.title.place.frame(10, 20, 0, 30)
     scene.root.title.place.right = 10
     scene.root.field.placeholder = "Password"
-    scene.root.field.hint = ui.fixed_color(ui.hex("#bcbcbc")?)
-    scene.root.field.selected_color = Some(ui.fixed_color(ui.color(1, 1, 1)))
+    scene.root.field.hint = ui.fixed_color(gm.hex("#bcbcbc")?)
+    scene.root.field.selected_color = Some(ui.fixed_color(gm.color(1, 1, 1)))
     scene.root.field.label.size = 30
     scene.root.field.place.frame(12, 70, 0, 60)
     scene.root.field.place.right = 12
@@ -303,7 +303,7 @@ EditingFills: ui.View {
     chosen: ui.TextField
 }
 
-filled_field(field: ui.TextField, top: F64, tint: ui.ThemeColor) {
+filled_field(field: ui.TextField, top: F32, tint: ui.ThemeColor) {
     field.place.frame(20, top, 560, 50)
     field.set_theme_fill(tint)
     field.appearance.radius = 8
@@ -314,9 +314,9 @@ filled_field(field: ui.TextField, top: F64, tint: ui.ThemeColor) {
 
 test text_field_keeps_color {
     scene = ui.new_test<EditingFills>("text_field_keeps_color", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    own = ui.ThemeColor { light: ui.hex("#e8f1ea")? dark: ui.hex("#24342a")? }
-    edit = ui.ThemeColor { light: ui.hex("#fff2c4")? dark: ui.hex("#4a3f1a")? }
+    scene.clear_color = gm.hex("#597c95")?
+    own = ui.ThemeColor { light: gm.hex("#e8f1ea")? dark: gm.hex("#24342a")? }
+    edit = ui.ThemeColor { light: gm.hex("#fff2c4")? dark: gm.hex("#4a3f1a")? }
     field_title(scene.root.plain_title, "a field in its own fill", 60)
     field_title(scene.root.chosen_title, "a field with a fill for editing", 180)
     filled_field(scene.root.plain, 90, own)
@@ -373,7 +373,7 @@ test text_field_dropped_while_edited {
 
 test text_field {
     scene = ui.new_test<FieldPair>("text_field", 640, 800, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 128
     scene.root.field.place.center(600, 200, 0)
     scene.root.other.place.frame(220, 210, 200, 50)
@@ -396,7 +396,7 @@ test text_field {
 
 test multiline_field_grows {
     scene = ui.new_test<EditingExample>("multiline_field_grows", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 96
     scene.root.title.set_text("a text area that its owner makes higher")
     scene.root.state.place.frame(20, 340, 560, 80)
@@ -420,7 +420,7 @@ test multiline_field_grows {
     scene.root.state.set_text("room for 4 lines: the last lines show, six at the bottom edge")
     scene.check_pixels(embed_text("probes/multiline_field_grows-02.txt"))?
     expect(abs(scene.root.field.label.bounds.bottom - 130) < 0.5)
-    expect(scene.root.field.cursor_line.bounds.top >= 0 and scene.root.field.cursor_line.bounds.bottom <= 130.5)
+    expect(scene.root.field.cursor_line.bounds.y >= 0 and scene.root.field.cursor_line.bounds.bottom <= 130.5)
     scene.root.field.place.height = 230
     scene.root.state.set_text("room for all 6 lines: one is at the top, nothing is scrolled")
     scene.check_pixels(embed_text("probes/multiline_field_grows-03.txt"))?
@@ -478,7 +478,7 @@ SubmitFields {
 
 test text_field_submit {
     scene = ui.new_test<SubmitFields>("text_field_submit", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     ui.select_view(scene.root, "name")
     scene.type_text("Ann")
     scene.inject_key("Escape")
@@ -559,7 +559,7 @@ ChatFields {
 
 test multiline_submit {
     scene = ui.new_test<ChatFields>("multiline_submit", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches("200 100 b\n200 100 e")?
     scene.type_text("hi")
     scene.host.modifiers.shift = true

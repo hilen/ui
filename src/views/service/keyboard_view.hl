@@ -8,8 +8,8 @@ KeyboardView {
             for i = 0..row.size {
                 key = Button {}
                 key.set_text(row.part(i, i).clone())
-                key.set_color(color(1, 1, 1))
-                key.appearance.border = color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+                key.set_color(gm.color(1, 1, 1))
+                key.appearance.border = gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
                 key.appearance.border_width = 1
                 key.interaction.touch_enabled = true
                 buttons.append(key)
@@ -18,26 +18,26 @@ KeyboardView {
     }
 
     arrange {
-        index: I64 = 0
+        index = 0
         height = bounds.height / 3
         for row = 0..3 {
-            count: I64 = if row == 0 {
+            count = if row == 0 {
                 10
             } else if row == 1 {
                 9
             } else {
                 7
             }
-            margin = if row == 0 {
+            margin: F32 = if row == 0 {
                 0.0
             } else if row == 1 {
                 20.0
             } else {
                 80.0
             }
-            width = (bounds.width - 2 * margin) / F64(count)
+            width = (bounds.width - 2 * margin) / F32(count)
             for i = 0..count {
-                buttons[index].bounds = rect(margin + F64(i) * width, height * F64(row), width, height)
+                buttons[index].bounds = gm.rect(margin + F32(i) * width, height * F32(row), width, height)
                 index++
             }
         }

@@ -7,19 +7,19 @@ MeasuredTable: ui.View {
     step: ui.Label
     asked: Channel<I64> = Channel.new
     built: Channel<I64> = Channel.new
-    heights: [F64] = []
+    heights: [F32] = []
     first: I64 = 0
 }
 
-measure_item(queue: Channel<I64>, name: I64, height: F64) -> F64 {
+measure_item(queue: Channel<I64>, name: I64, height: F32) {
     queue.send(name)
     height
 }
 
-build_item(queue: Channel<I64>, name: I64, height: F64, note: Text) -> ui.TableRow {
+build_item(queue: Channel<I64>, name: I64, height: F32, note: Text) {
     queue.send(name)
-    even = ui.color(207.0 / 255, 227.0 / 255, 1)
-    odd = ui.color(1, 226.0 / 255, 184.0 / 255)
+    even = gm.color(207.0 / 255, 227.0 / 255, 1)
+    odd = gm.color(1, 226.0 / 255, 184.0 / 255)
     ui.TableRow {
         height: height
         size: 14
@@ -34,12 +34,12 @@ build_item(queue: Channel<I64>, name: I64, height: F64, note: Text) -> ui.TableR
 
 ShownRow {
     name: I64
-    top: F64
-    height: F64
+    top: F32
+    height: F32
 }
 
 same_rows(before: [ShownRow], after: [ShownRow]) {
-    kept: I64 = 0
+    kept = 0
     for row in after {
         for old in before {
             if old.name == row.name {
@@ -51,7 +51,7 @@ same_rows(before: [ShownRow], after: [ShownRow]) {
     expect(kept > 3)
 }
 
-calls(queue: Channel<I64>) -> [I64] {
+calls(queue: Channel<I64>) {
     names: [I64] = []
     while true {
         queue.try_receive {
@@ -70,8 +70,8 @@ check_calls(queue: Channel<I64>, expected: [I64]) {
 
 MeasuredTable {
     setup {
-        set_color(ui.color(1, 1, 1))
-        under.set_color(ui.color(59.0 / 255, 66.0 / 255, 82.0 / 255))
+        set_color(gm.color(1, 1, 1))
+        under.set_color(gm.color(59.0 / 255, 66.0 / 255, 82.0 / 255))
         under.place.frame(0, 0, 400, 600)
         table.place.frame(0, 0, 400, 600)
         table.spacing = 4
@@ -80,7 +80,7 @@ MeasuredTable {
         step.place.frame(410, 12, 182, 200)
     }
 
-    item(name: I64, height: F64, note: Text) -> ui.TableItem {
+    item(name: I64, height: F32, note: Text) {
         measurements = asked.clone()
         builds = built.clone()
         ui.TableItem {
@@ -92,7 +92,7 @@ MeasuredTable {
     load(count: I64, varied: Bool) {
         data: [ui.TableItem] = []
         for i = 0..count {
-            height = if varied and i % 3 == 0 {
+            height: F32 = if varied and i % 3 == 0 {
                 70.0
             } else {
                 40.0
@@ -113,26 +113,26 @@ MeasuredTable {
         table.drop_first_cells(count)
     }
 
-    shown -> [ShownRow] {
+    shown {
         result: [ShownRow] = []
         for i = 0..table.indices.count {
             box = table.visible[i].bounds
-            result.append(ShownRow { name: first + table.indices[i] top: box.top height: box.height })
+            result.append(ShownRow { name: first + table.indices[i] top: box.y height: box.height })
         }
         result
     }
 
-    verify -> Text {
+    verify {
         expect(not table.visible.is_empty)
-        top = 0.0
+        top: F32 = 0
         frames = "{table.extent}/{table.offset}"
         for i = 0..heights.count {
             for j = 0..table.indices.count {
                 if table.indices[j] == i {
                     box = table.visible[j].bounds
-                    expect(abs(box.top - table.offset - top) < 0.01)
+                    expect(abs(box.y - table.offset - top) < 0.01)
                     expect(abs(box.height - heights[i]) < 0.01)
-                    frames += "/{i}:{box.top}:{box.height}"
+                    frames += "/{i}:{box.y}:{box.height}"
                 }
             }
             top += heights[i] + 4
@@ -141,7 +141,7 @@ MeasuredTable {
         frames
     }
 
-    update_row(index: I64, height: F64, note: Text) {
+    update_row(index: I64, height: F32, note: Text) {
         heights[index] = height
         replacement = item(index, height, note)
         table.reload_item(index, replacement)

@@ -2,13 +2,13 @@ import std.math
 import std.thread
 import std.text
 
-completion_items -> [ui.Completion] = [
+completion_items = [
     ui.Completion { label: "plate" detail: "module" }
     ui.Completion { label: "plate_with_holes" detail: "module" }
     ui.Completion { label: "place" detail: "function" }
 ]
 
-editor_box(title: Text, fill: ui.Color, edge: ui.Color) -> ui.Label {
+editor_box(title: Text, fill: gm.Color, edge: gm.Color) {
     label = ui.Label { size: 14 style: ui.Typography {} }
     label.set_text(title)
     label.set_color(fill)
@@ -19,7 +19,7 @@ editor_box(title: Text, fill: ui.Color, edge: ui.Color) -> ui.Label {
 }
 
 yellow_box(title: Text) -> Result<ui.Label> {
-    Ok(editor_box(title, ui.hex("#fff8c5")?, ui.hex("#d4a72c")?))
+    Ok(editor_box(title, gm.hex("#fff8c5")?, gm.hex("#d4a72c")?))
 }
 
 test code_editor_completions {
@@ -63,7 +63,7 @@ test code_editor_completions {
     expect(scene.root.editor.floating.frame.width == 0)
 }
 
-open_ten(scene: T) -> Result {
+open_ten(scene: T) {
     rows: [ui.Completion] = []
     for i = 0..10 { rows.append(ui.Completion { label: "plate_{i}" detail: "module" }) }
     scene.root.editor.show_completions(ui.code_pos(11, 0), rows)
@@ -194,12 +194,12 @@ test code_editor_note {
     note = scene.root.editor.floating.note.bounds
     panel = scene.root.editor.floating.frame
     expect(not scene.root.editor.floating.note.hidden and note.height == 30 and note.bottom <= module - half)
-    expect(panel.height > 0 and panel.top >= module + half)
+    expect(panel.height > 0 and panel.y >= module + half)
     scene.check_pixels(embed_text("probes/code_editor_note-note_and_list.txt"))?
     top = scene.root.editor.point_of(ui.code_pos(11, 0)).y - half
     scene.root.editor.hide_completions()
     scene.root.editor.show_note(ui.code_pos(11, 0), yellow_box("note: plate()")?, 220, 30)
-    label = editor_box("a panel over line 12", ui.hex("#ddf4ff")?, ui.hex("#54aeff")?)
+    label = editor_box("a panel over line 12", gm.hex("#ddf4ff")?, gm.hex("#54aeff")?)
     scene.root.editor.show_panel(ui.code_pos(11, 0), label, 220, 170)
     scene.root.status.set_text("line 12 is near the bottom: the blue panel has no room under it and lies over it, where the note of that line would be, so the note does not show")
     scene.next_frame?
@@ -219,7 +219,7 @@ test code_editor_note {
     scene.root.status.set_text("a note 200 high has no room over line 1, it lies under that line")
     scene.next_frame?
     note = scene.root.editor.floating.note.bounds
-    expect(note.height == 200 and note.top >= bottom)
+    expect(note.height == 200 and note.y >= bottom)
     scene.capture?
     scene.root.editor.hide_note()
     expect(not scene.root.editor.floating.has_note)

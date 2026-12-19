@@ -17,13 +17,13 @@ ImageViewSVG {
 
 test image_view_s_v_g {
     scene = ui.new_test<ImageViewSVG>("image_view_s_v_g", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.bin.set_image(ui.image(embed_bytes("bin.svg"))?)
     gear = ui.image(embed_bytes("settings.svg"))?
     scene.root.settings.set_image(gear.clone())
     scene.check_pixels(embed_text("probes/image_view_s_v_g-01.txt"))?
     scene.check_pixels(embed_text("probes/image_view_s_v_g-02.txt"))?
-    gear.tint = ui.rgb(0, 0, 231).packed
+    gear.tint = gm.rgb(0, 0, 231).packed
     scene.root.settings.set_image(gear)
     scene.check_pixels(embed_text("probes/image_view_s_v_g-03.txt"))?
 }

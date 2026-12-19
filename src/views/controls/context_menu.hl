@@ -23,21 +23,21 @@ MenuItem {
 }
 
 MenuStyle {
-    fill: ThemeColor = ThemeColor { light: color(1, 1, 1) dark: color(0.173, 0.173, 0.18) }
-    edge: ThemeColor = ThemeColor { light: color(0.82, 0.82, 0.84) dark: color(0.33, 0.33, 0.35) }
-    ink: ThemeColor = ThemeColor { light: color(0, 0, 0) dark: color(1, 1, 1) }
-    disabled: ThemeColor = ThemeColor { light: color(0.557, 0.557, 0.576) dark: color(0.443, 0.443, 0.467) }
-    danger: ThemeColor = ThemeColor { light: color(1, 0.231, 0.188) dark: color(1, 0.271, 0.227) }
-    highlight: ThemeColor = ThemeColor { light: color(0.93, 0.93, 0.94) dark: color(0.27, 0.27, 0.29) }
+    fill: ThemeColor = ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(0.173, 0.173, 0.18) }
+    edge: ThemeColor = ThemeColor { light: gm.color(0.82, 0.82, 0.84) dark: gm.color(0.33, 0.33, 0.35) }
+    ink: ThemeColor = ThemeColor { light: gm.color(0, 0, 0) dark: gm.color(1, 1, 1) }
+    disabled: ThemeColor = ThemeColor { light: gm.color(0.557, 0.557, 0.576) dark: gm.color(0.443, 0.443, 0.467) }
+    danger: ThemeColor = ThemeColor { light: gm.color(1, 0.231, 0.188) dark: gm.color(1, 0.271, 0.227) }
+    highlight: ThemeColor = ThemeColor { light: gm.color(0.93, 0.93, 0.94) dark: gm.color(0.27, 0.27, 0.29) }
     separator: ThemeColor? = None
-    row_height: F64 = 28
-    text_size: F64 = 14
-    weight: F64 = 0
-    blur: F64 = 0
-    border_width: F64 = 1
-    radius: F64 = 8
+    row_height: F32 = 28
+    text_size: F32 = 14
+    weight: F32 = 0
+    blur: F32 = 0
+    border_width: F32 = 1
+    radius: F32 = 8
     shadow: Bool = true
-    arrow: F64 = 0
+    arrow: F32 = 0
 }
 
 MenuRow: View {
@@ -49,7 +49,7 @@ MenuRow: View {
 }
 
 MenuRow {
-    configure(item: MenuItem, style: MenuStyle, checks: Bool, icons: Bool, mark: Image) -> F64 {
+    configure(item: MenuItem, style: MenuStyle, checks: Bool, icons: Bool, mark: Image) {
         enabled = item.enabled
         action = if item.action.is_empty {
             item.title.clone()
@@ -57,7 +57,7 @@ MenuRow {
             item.action.clone()
         }
         interaction.hover.enabled = enabled
-        appearance.radius = max(0.0, style.radius - 4)
+        appearance.radius = max(F32(0.0), style.radius - 4)
         ink = if not enabled {
             style.disabled
         } else if item.danger {
@@ -73,7 +73,7 @@ MenuRow {
         }
         label.set_theme_ink(ink)
         label.set_text(item.title.clone())
-        x = 8.0
+        x: F32 = 8.0
         check.hidden = not item.checked.value_or(false)
         if not check.hidden {
             check.set_icon(mark, ink)
@@ -94,7 +94,7 @@ MenuRow {
         }
         label.place.frame(x, 0, 0, style.row_height)
         label.place.right = 8
-        offset = 8.0
+        offset: F32 = 8.0
         for badge in item.badges {
             tag = Label { style: Typography {} size: 11 }
             tag.set_text(badge.text.clone())
@@ -104,7 +104,7 @@ MenuRow {
         i = badges.count
         while i > 0 {
             i = i - 1
-            width = ceil(badges[i].content_size.width)
+            width = ceilf(badges[i].content_size.width)
             badges[i].place.frame(0, 0, width, style.row_height)
             badges[i].place.right = offset
             offset += width + 6
@@ -125,8 +125,8 @@ ContextMenu: View {
     hovered_row: I64 = -1
     style: MenuStyle = MenuStyle {}
     mark: Image? = None
-    frame: Frame = Frame {}
-    tail_x: F64 = 0
+    frame: gm.Rect = gm.Rect {}
+    tail_x: F32 = 0
     above: Bool = false
 }
 
@@ -150,15 +150,15 @@ ContextMenu {
 
     outside_tap { dismiss() }
 
-    show(items: [MenuItem], point: Point) {
-        open(items, rect(point.x, point.y, 0, 0), Left, false, false)
+    show(items: [MenuItem], point: gm.Point) {
+        open(items, gm.rect(point.x, point.y, 0, 0), Left, false, false)
     }
 
-    attached(items: [MenuItem], anchor: Frame, align: MenuAlign, over: Bool) {
+    attached(items: [MenuItem], anchor: gm.Rect, align: MenuAlign, over: Bool) {
         open(items, anchor, align, over, true)
     }
 
-    open(items: [MenuItem], anchor: Frame, align: MenuAlign, over: Bool, attached: Bool) {
+    open(items: [MenuItem], anchor: gm.Rect, align: MenuAlign, over: Bool, attached: Bool) {
         hidden = false
         marked = -1
         pointer_away = false
@@ -183,12 +183,12 @@ ContextMenu {
         } else {
             0.0
         }
-        top = if over {
+        top: F32 = if over {
             0.0
         } else {
             arrow
         }
-        width = 160.0
+        width: F32 = 160.0
         y = top + 4
         for item in items {
             if item.title.is_empty {
@@ -211,23 +211,23 @@ ContextMenu {
                 y += style.row_height
             }
         }
-        width = ceil(width)
+        width = ceilf(width)
         height = y + 4 + arrow - top
         left = align {
-            Left anchor.left
+            Left anchor.x
             Center anchor.center_x - width / 2
             Right anchor.right - width
         }
         start = if not attached {
-            anchor.top
+            anchor.y
         } else if over {
-            anchor.top - 4 - height
+            anchor.y - 4 - height
         } else {
             anchor.bottom + 4
         }
-        x = round(max(0.0, min(left, bounds.width - width)))
-        start = round(max(0.0, min(start, bounds.height - height)))
-        frame = rect(x, start, width, height)
+        x = roundf(max(F32(0.0), min(left, bounds.width - width)))
+        start = roundf(max(F32(0.0), min(start, bounds.height - height)))
+        frame = gm.rect(x, start, width, height)
         panel.place.frame(x, start + top, width, height - arrow)
         panel.appearance.radius = style.radius
         panel.set_theme_fill(style.fill)
@@ -236,7 +236,7 @@ ContextMenu {
         panel.appearance.blur_radius = style.blur
         panel.set_shadow(Shadow {})
         if style.shadow {
-            panel.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+            panel.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         }
         for i = 0..rows.count {
             rows[i].place.left += x
@@ -257,14 +257,14 @@ ContextMenu {
                 0.0
             }
             tail.place.frame(x + tail_x - arrow, start + sy, arrow * 2, arrow + 1)
-            base = if over {
+            base: F32 = if over {
                 0.0
             } else {
                 arrow + 1
             }
             tip = arrow + 1 - base
             tail.paths = []
-            tail.add_path([Point { y: base } Point { x: 2 * arrow y: base } Point { x: arrow y: tip }], style.fill.resolve(dark_theme))
+            tail.add_path([gm.Point { y: base } gm.Point { x: 2 * arrow y: base } gm.Point { x: arrow y: tip }], style.fill.resolve(dark_theme))
         }
     }
 
@@ -277,16 +277,16 @@ ContextMenu {
     }
 
     panel_tapped {
-        y = panel.bounds.top + interaction.pointer_position.y
+        y = panel.bounds.y + interaction.pointer_position.y
         for i = 0..rows.count {
-            if y >= rows[i].bounds.top and y < rows[i].bounds.bottom {
+            if y >= rows[i].bounds.y and y < rows[i].bounds.bottom {
                 choose(i)
                 return
             }
         }
     }
 
-    menu_key(key: Text) -> Bool {
+    menu_key(key: Text) {
         if key == "Escape" {
             dismiss()
             return true
@@ -299,7 +299,7 @@ ContextMenu {
             return false
         }
         pointer_away = false
-        delta: I64 = if key == "ArrowDown" {
+        delta = if key == "ArrowDown" {
             1
         } else {
             -1
@@ -320,7 +320,7 @@ ContextMenu {
     }
 
     arrange {
-        hovered: I64 = -1
+        hovered = -1
         for i = 0..rows.count {
             if rows[i].interaction.hover.inside and rows[i].enabled {
                 hovered = i
@@ -336,13 +336,13 @@ ContextMenu {
             if marked == i {
                 rows[i].set_color(style.highlight.resolve(dark_theme))
             } else {
-                rows[i].set_color(Color {})
+                rows[i].set_color(gm.Color {})
             }
         }
     }
 }
 
-route_menu(view: T, key: Text) -> Bool {
+route_menu(view: T, key: Text) {
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -369,7 +369,7 @@ ContextMenu {
         menu_key("ArrowDown");
     }
 
-    marked_title -> Text {
+    marked_title {
         if hidden or marked < 0 or marked >= rows.count {
             return ""
         }

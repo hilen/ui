@@ -3,18 +3,18 @@ MultitouchScroll: ui.View {
     right: ui.ScrollView
 }
 
-fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
-    scroll.set_color(ui.hex("#e9e9ee")?)
+fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: gm.Color) -> Result {
+    scroll.set_color(gm.hex("#e9e9ee")?)
     scroll.requested_height = 60 * 88
     for i = 0..60 {
-        top = F64(i) * 88
+        top = F32(i) * 88
         card = ui.Container {}
         card.place.frame(8, top, 304, 84)
         card.appearance.radius = 10
         card.set_color(if i % 2 == 0 {
-                ui.color(1, 1, 1)
+                gm.color(1, 1, 1)
             } else {
-                ui.color(0.95, 0.95, 0.98)
+                gm.color(0.95, 0.95, 0.98)
         })
         scroll.content.items.append(card)
         avatar = ui.Container {}
@@ -29,13 +29,13 @@ fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
         title.place.frame(92, top + 16, 148, 26)
         scroll.content.labels.append(title)
         subtitle = ui.Label {}
-        subtitle.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(188, 188, 188) }
+        subtitle.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(188, 188, 188) }
         subtitle.size = 14
         subtitle.set_text("tap to open")
         subtitle.place.frame(92, top + 46, 148, 20)
         scroll.content.labels.append(subtitle)
         badge = ui.Label {}
-        badge.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+        badge.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
         badge.size = 14
         badge.set_text("{i}")
         badge.place.frame(252, top + 29, 46, 26)
@@ -43,7 +43,7 @@ fill_scroll(scroll: ui.ScrollView, prefix: Text, accent: ui.Color) -> Result {
         badge.appearance.radius = 13
         scroll.content.labels.append(badge)
         divider = ui.Container {}
-        divider.set_color(ui.color(0.85, 0.85, 0.88))
+        divider.set_color(gm.color(0.85, 0.85, 0.88))
         divider.place.frame(8, top + 83, 304, 1)
         scroll.content.items.append(divider)
     }
@@ -54,8 +54,8 @@ test multitouch_scroll {
     scene = ui.new_test<MultitouchScroll>("multitouch_scroll", 640, 1000, 1)?
     scene.root.left.place.left_half()
     scene.root.right.place.right_half()
-    fill_scroll(scene.root.left, "Inbox", ui.hex("#0000e7")?)?
-    fill_scroll(scene.root.right, "Album", ui.color(0, 1, 0))?
+    fill_scroll(scene.root.left, "Inbox", gm.hex("#0000e7")?)?
+    fill_scroll(scene.root.right, "Album", gm.color(0, 1, 0))?
     sequence = "120 960 b 1\n500 960 b 2\n"
     for i = 1..21 {
         sequence += "120 {960 - i * 40} m 1\n500 {960 - i * 25} m 2\n"

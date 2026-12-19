@@ -2,7 +2,7 @@ import std.thread
 import std.math
 
 CodeEditor {
-    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+    clipboard_key(key: Text, clipboard: TextClipboard) {
         if key == "v" {
             if not read_only {
                 apply_edit("paste", clipboard.value, CodePos {}, CodePos {}, 0)
@@ -22,7 +22,7 @@ CodeEditor {
     }
 
     vertical_move(distance: I64, extend: Bool) {
-        flag: I64 = if extend {
+        flag = if extend {
             1
         } else {
             0
@@ -30,7 +30,7 @@ CodeEditor {
         apply_edit("vertical", "", code_pos(flag, 0), CodePos {}, distance)
     }
 
-    edit_key(key: Text, held: Modifiers) -> Bool {
+    edit_key(key: Text, held: Modifiers) {
         if completion_key(key) {
             return true
         }
@@ -42,7 +42,7 @@ CodeEditor {
         cmd = held.meta
         alt = held.alt
         lower = key_lower(key)
-        page = max(1, I64(floor(bounds.height / max(1.0, pitch))) - 2)
+        page = max(1, I64(floorf(bounds.height / max(F32(1.0), pitch))) - 2)
         if cmd and lower == "f" {
             start_search(alt)
         } else if key == "Escape" {
@@ -213,7 +213,7 @@ CodeEditor {
 }
 
 CodeEditor {
-    open_menu(menu: ContextMenu, point: Point) {
+    open_menu(menu: ContextMenu, point: gm.Point) {
         pos = position(point)
         if not has_selection or pos.line < start.line or pos.line > end.line or (pos.line == start.line and pos.byte < start.byte) or (pos.line == end.line and pos.byte > end.byte) {
             move_to(pos, false)
@@ -229,7 +229,7 @@ CodeEditor {
                 MenuItem { title: "Paste" enabled: not read_only }
                 MenuItem {}
                 MenuItem { title: "Select All" }
-            ], Point { x: bounds.left + point.x y: bounds.top + point.y })
+            ], gm.Point { x: bounds.x + point.x y: bounds.y + point.y })
     }
 
     handle_menu(menu: ContextMenu, clipboard: TextClipboard) {

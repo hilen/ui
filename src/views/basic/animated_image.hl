@@ -75,7 +75,7 @@ AnimatedImage {
         set_image(frames[index].clone())
     }
 
-    advance_image(delta: F64) -> Bool {
+    advance_image(delta: F64) {
         if not playing {
             return false
         }

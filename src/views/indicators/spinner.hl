@@ -2,7 +2,7 @@ import std.math
 
 Spinner: View {
     dots: [Container] = []
-    dot_color: Color = Color { alpha: 1 }
+    dot_color: gm.Color = gm.Color { alpha: 1 }
     period: F64 = 1.5
 }
 
@@ -19,15 +19,15 @@ Spinner {
         side = min(bounds.width, bounds.height)
         size = side * 0.115
         phase = if period > 0 {
-            frame_seconds / period
+            F32(frame_seconds / period)
         } else {
             0.0
         }
         for i = 0..6 {
-            angle = 6.283185307179586 * (phase + F64(i) / 6 - 0.5)
-            x = (bounds.width - size) / 2 + side * 0.285 * cos(angle)
-            y = (bounds.height - size) / 2 + side * 0.285 * sin(angle)
-            dots[i].bounds = rect(x, y, size, size)
+            angle: F32 = 6.283185307179586 * (phase + F32(i) / 6 - 0.5)
+            x = (bounds.width - size) / 2 + side * 0.285 * cosf(angle)
+            y = (bounds.height - size) / 2 + side * 0.285 * sinf(angle)
+            dots[i].bounds = gm.rect(x, y, size, size)
             dots[i].appearance.radius = size / 2
             dots[i].set_color(dot_color)
         }

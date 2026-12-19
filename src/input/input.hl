@@ -1,7 +1,7 @@
 Touch {
-    Begin(F64 F64)
-    Move(F64 F64)
-    End(F64 F64)
+    Begin(F32 F32)
+    Move(F32 F32)
+    End(F32 F32)
     Cancel
 }
 
@@ -13,22 +13,9 @@ MouseButton {
     Middle
 }
 
-Point {
-    x: F64 = 0
-    y: F64 = 0
-}
-
-Point {
-    distance_squared(other: Point) -> F64 {
-        dx = x - other.x
-        dy = y - other.y
-        dx * dx + dy * dy
-    }
-}
-
 PendingTap {
     path: Text
-    position: Point
+    position: gm.Point
     at: F64
 }
 
@@ -37,9 +24,9 @@ Pointer {
     swipe: SideSwipe = SideSwipe {}
     pressed_link: Text = ""
     hit: HoverHit = HoverHit {}
-    position: Point = Point {}
+    position: gm.Point = gm.Point {}
     target: Text = ""
-    origin: Point = Point {}
+    origin: gm.Point = gm.Point {}
     began: F64 = 0
     holding: Bool = false
     locked_cursor: Cursor? = None
@@ -65,13 +52,13 @@ Pointer {
     }
 }
 
-touch_stack(view: T) -> [Text] {
+touch_stack(view: T) {
     names = ["Layer: Root view"]
     for name in collect_touches(view) { names.append(name.clone()) }
     names
 }
 
-collect_touches(view: T) -> [Text] {
+collect_touches(view: T) {
     names: [Text] = []
     T.type {
         Struct(info) {
@@ -126,7 +113,7 @@ collect_touches(view: T) -> [Text] {
     names
 }
 
-touch_layers(view: T) -> [[Text]] {
+touch_layers(view: T) {
     layers = [touch_stack(view)]
     T.type {
         Struct(info) {
@@ -158,7 +145,7 @@ touch_layers(view: T) -> [[Text]] {
     layers
 }
 
-active_layer(view: T, pointer: Pointer) -> Text {
+active_layer(view: T, pointer: Pointer) {
     layer = pointer.layers.last.value_or("")
     T.type {
         Struct(info) {
@@ -183,11 +170,11 @@ active_layer(view: T, pointer: Pointer) -> Text {
     layer
 }
 
-target_at(view: T, layer: Text, x: F64, y: F64, w: F64, h: F64) -> Text {
+target_at(view: T, layer: Text, x: F32, y: F32, w: F32, h: F32) {
     hit_path(view, layer, x, y, w, h, false)
 }
 
-wheel_target(view: T) -> Bool = T.type {
+wheel_target(view: T) = T.type {
     Struct(info) info.method("can_scroll") {
         Some(method) view.enabled and method.call(view)
         None false
@@ -205,16 +192,16 @@ HitTarget {
 }
 
 HitTarget {
-    consider(child: T, name: Text, point: Point, scrolling: Bool, callback: Bool) {
+    consider(child: T, name: Text, point: gm.Point, scrolling: Bool, callback: Bool) {
         box = child.bounds
         inside = box.contains(point.x, point.y)
         if T.type == NumberView.type {
-            inside = point.x >= box.left and point.y >= box.top and point.x <= box.right and point.y <= box.bottom
+            inside = point.x >= box.x and point.y >= box.y and point.x <= box.right and point.y <= box.bottom
         }
         if child.hidden or (not inside and child.appearance.clips) {
             return
         }
-        local = Point { x: point.x - box.left y: point.y - box.top }
+        local = gm.Point { x: point.x - box.x y: point.y - box.y }
         nested = find_target(child, "", child_point(child, local), scrolling)
         if nested.path.is_empty {
             if not inside {
@@ -258,7 +245,7 @@ HitTarget {
     }
 }
 
-find_target(view: T, layer: Text, point: Point, scrolling: Bool) -> HitTarget {
+find_target(view: T, layer: Text, point: gm.Point, scrolling: Bool) {
     target = HitTarget {}
     if T.type == DrawerShell.type {
         if not view.modal_closed {
@@ -315,11 +302,11 @@ find_target(view: T, layer: Text, point: Point, scrolling: Bool) -> HitTarget {
     target
 }
 
-hit_path(view: T, layer: Text, x: F64, y: F64, w: F64, h: F64, scrolling: Bool) -> Text {
+hit_path(view: T, layer: Text, x: F32, y: F32, w: F32, h: F32, scrolling: Bool) {
     if view.hidden or x < 0 or y < 0 or x >= w or y >= h {
         return ""
     }
-    hit = find_target(view, layer, Point { x: x y: y }, scrolling)
+    hit = find_target(view, layer, gm.Point { x: x y: y }, scrolling)
     hit.path.clone()
 }
 
@@ -336,7 +323,7 @@ PointerAction {
     MiddleClick
 }
 
-deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> Bool {
+deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
     if path.is_empty or view.hidden {
         return false
     }
@@ -360,7 +347,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                 child.method("scroll_gesture") {
                                     Some(handle) {
                                         if path == field.name or path.starts_with(field.name + ".") {
-                                            local = Point { x: x - box.left y: y - box.top }
+                                            local = gm.Point { x: x - box.x y: y - box.y }
                                             if handle.call(field.get(view), action, local) {
                                                 return true
                                             }
@@ -372,7 +359,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                     if field.get(view).hidden {
                                         return false
                                     }
-                                    view.interaction.pointer_position = Point { x: x - box.left y: y - box.top }
+                                    view.interaction.pointer_position = gm.Point { x: x - box.x y: y - box.y }
                                     field.get(view).interaction.pointer_position = view.interaction.pointer_position.clone()
                                     if not field.get(view).enabled {
                                         return true
@@ -387,9 +374,9 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                                 field.get(view).dragging = false
                                                 if field.type == StickView.type {
                                                     if not field.get(view).keep_position {
-                                                        field.get(view).direction = Point {}
+                                                        field.get(view).direction = gm.Point {}
                                                         info.method(field.name + "_changed") {
-                                                            Some(callback) callback.call(view, Point {})
+                                                            Some(callback) callback.call(view, gm.Point {})
                                                             None {}
                                                         }
                                                     }
@@ -552,7 +539,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                 prefix = "{field.name}."
                                 if path.starts_with(prefix) {
                                     tail = path.part(prefix.size, path.size - 1)
-                                    local = child_point(field.get(view), Point { x: x - box.left y: y - box.top })
+                                    local = child_point(field.get(view), gm.Point { x: x - box.x y: y - box.y })
                                     return deliver_pointer(field.get(view), tail, action, local.x, local.y)
                                 }
                             }
@@ -580,7 +567,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                                     }
                                                     Wheel { return deliver_wheel(field.get(view)[i], x, y) }
                                                     Tap {
-                                                        point = Point { x: x - box.left y: y - box.top }
+                                                        point = gm.Point { x: x - box.x y: y - box.y }
                                                         info.method(field.name + "_item_tapped") {
                                                             Some(callback) {
                                                                 callback.call(view, i)
@@ -599,7 +586,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
                                                 if action == PointerAction.Wheel {
                                                     return deliver_pointer(field.get(view)[i], tail, action, x, y)
                                                 }
-                                                return deliver_pointer(field.get(view)[i], tail, action, x - box.left, y - box.top)
+                                                return deliver_pointer(field.get(view)[i], tail, action, x - box.x, y - box.y)
                                             }
                                         }
                                     }
@@ -618,7 +605,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F64, y: F64) -> B
     false
 }
 
-process_pending(view: T, pointer: Pointer, time: F64) -> Bool {
+process_pending(view: T, pointer: Pointer, time: F64) {
     changed = tick_drag(view, pointer, time)
     if pointer.holding and time - pointer.began >= 0.5 {
         pointer.holding = false
@@ -645,12 +632,12 @@ process_pending(view: T, pointer: Pointer, time: F64) -> Bool {
     changed
 }
 
-register_tap(view: T, pointer: Pointer, path: Text, x: F64, y: F64, time: F64) -> Bool {
+register_tap(view: T, pointer: Pointer, path: Text, x: F32, y: F32, time: F64) {
     tapped = deliver_pointer(view, path, Tap, x, y)
     if not deliver_pointer(view, path, Waits, x, y) {
         return tapped
     }
-    position = Point { x: x y: y }
+    position = gm.Point { x: x y: y }
     index = pointer.waiting.count
     while index > 0 {
         index = index - 1
@@ -667,7 +654,7 @@ register_tap(view: T, pointer: Pointer, path: Text, x: F64, y: F64, time: F64) -
     true
 }
 
-external_link(link: Text) -> Bool {
+external_link(link: Text) {
     scheme = link.split(":")
     if scheme.count < 2 {
         return false
@@ -676,7 +663,7 @@ external_link(link: Text) -> Bool {
     name == "http" or name == "https" or name == "mailto" or name == "tel"
 }
 
-link_clicked(view: T, link: Text) -> Bool {
+link_clicked(view: T, link: Text) {
     T.type {
         Struct(info) {
             info.method("link_clicked") {
@@ -692,8 +679,8 @@ link_clicked(view: T, link: Text) -> Bool {
     false
 }
 
-begin_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F64, time: F64) -> Bool {
-    pointer.position = Point { x: x y: y }
+begin_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F32, time: F64) {
+    pointer.position = gm.Point { x: x y: y }
     hint_for(view, HoverHit {}, pointer.position, false)
     focus_pointer(view, pointer.position, true)
     close_lists(view, pointer.position, false)
@@ -717,17 +704,17 @@ begin_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F
     if icon == Cursor.Column or icon == Cursor.Row {
         pointer.locked_cursor = Some(icon)
     }
-    pointer.origin = Point { x: x y: y }
+    pointer.origin = gm.Point { x: x y: y }
     pointer.began = time
     pointer.holding = not pointer.target.is_empty or not hover_at(view, layer, pointer.position, "").tip.is_empty
     return deliver_pointer(view, pointer.target, Began, x, y)
 }
 
-end_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F64, time: F64) -> Bool {
+end_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F32, time: F64) {
     if not pointer.pressed_link.is_empty {
         link = pointer.pressed_link.clone()
         pointer.pressed_link = ""
-        hit = find_target(view, layer, Point { x: x y: y }, false)
+        hit = find_target(view, layer, gm.Point { x: x y: y }, false)
         if hit.link == link {
             link_clicked(view, link)
         }
@@ -736,7 +723,7 @@ end_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F64
     pointer.locked_cursor {
         Some(_) {
             pointer.locked_cursor = None
-            pointer.position = Point { x: x y: y }
+            pointer.position = gm.Point { x: x y: y }
             refresh_hover(view, pointer, true)
         }
         None {}
@@ -752,7 +739,7 @@ end_touch(view: T, pointer: Pointer, layer: Text, x: F64, y: F64, w: F64, h: F64
     return released
 }
 
-dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F64, h: F64, time: F64) -> Bool {
+dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F32, h: F32, time: F64) {
     layout(view, w, h)
     changed = process_pending(view, pointer, time)
     if drag_touch(view, pointer, event, time) {
@@ -767,10 +754,10 @@ dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F64, h: F64, time: F6
             return begin_touch(view, pointer, layer, x, y, w, h, time) or changed
         }
         Move(x y) {
-            focus_pointer(view, Point { x: x y: y }, false)
-            pointer.position = Point { x: x y: y }
+            focus_pointer(view, gm.Point { x: x y: y }, false)
+            pointer.position = gm.Point { x: x y: y }
             refresh_hover(view, pointer, true)
-            if pointer.origin.distance_squared(Point { x: x y: y }) > 100 {
+            if pointer.origin.distance_squared(gm.Point { x: x y: y }) > 100 {
                 pointer.holding = false
             }
             return deliver_pointer(view, pointer.target, Moved, x, y) or changed
@@ -801,7 +788,7 @@ hear_button(view: T, button: MouseButton) {
     }
 }
 
-click(view: T, pointer: Pointer, x: F64, y: F64, w: F64, h: F64, button: MouseButton, time: F64) -> Bool {
+click(view: T, pointer: Pointer, x: F32, y: F32, w: F32, h: F32, button: MouseButton, time: F64) {
     if button == MouseButton.Left {
         dispatch_touch(view, pointer, Begin(x y), w, h, time)
         return dispatch_touch(view, pointer, End(x y), w, h, time)
@@ -809,7 +796,7 @@ click(view: T, pointer: Pointer, x: F64, y: F64, w: F64, h: F64, button: MouseBu
     hear_button(view, button)
     if button == MouseButton.Middle {
         layout(view, w, h)
-        hit = find_target(view, active_layer(view, pointer), Point { x: x y: y }, false)
+        hit = find_target(view, active_layer(view, pointer), gm.Point { x: x y: y }, false)
         if not hit.link.is_empty {
             return link_clicked(view, hit.link)
         }
@@ -824,7 +811,7 @@ click(view: T, pointer: Pointer, x: F64, y: F64, w: F64, h: F64, button: MouseBu
     false
 }
 
-tap(view: T, px: F64, py: F64, w: F64, h: F64) -> Bool {
+tap(view: T, px: F32, py: F32, w: F32, h: F32) {
     pointer = Pointer {}
     click(view, pointer, px, py, w, h, MouseButton.Left, monotonic)
 }
@@ -840,11 +827,11 @@ read_touches(sequence: Text) -> Result<[Touch]> {
             return Err("invalid touch {line}")
         }
         x = parts[0].number {
-            Some(value) value
+            Some(value) F32(value)
             None { return Err("invalid touch x in {line}") }
         }
         y = parts[1].number {
-            Some(value) value
+            Some(value) F32(value)
             None { return Err("invalid touch y in {line}") }
         }
         if parts[2] == "b" {
@@ -870,7 +857,7 @@ Contact {
     pointer: Pointer = Pointer {}
 }
 
-dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F64, h: F64, time: F64) {
+dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F32, h: F32, time: F64) {
     slot = contacts.count
     for i = 0..contacts.count {
         if contacts[i].id == id {
@@ -893,7 +880,7 @@ dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F64, h
                     if pair_zoom(view, surface, first, first, 1) {
                         dispatch_touch(view, contacts[i].pointer, Cancel, w, h, time)
                         contacts[i].pinching = true
-                        second = Pointer { position: Point { x: x y: y } }
+                        second = Pointer { position: gm.Point { x: x y: y } }
                         contacts.append(Contact { id: id surface: surface pinching: true pointer: second })
                         return
                     }
@@ -915,7 +902,7 @@ dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F64, h
         event {
             Move(x y) {
                 old = contacts[slot].pointer.position
-                next = Point { x: x y: y }
+                next = gm.Point { x: x y: y }
                 contacts[slot].pointer.position = next
                 for i = 0..contacts.count {
                     if i != slot and contacts[i].pinching and contacts[i].surface == contacts[slot].surface {

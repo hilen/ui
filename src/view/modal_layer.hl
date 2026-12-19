@@ -12,10 +12,10 @@ ModalLayer {
         place.all_sides(0)
     }
 
-    present(width: F64, height: F64, dim: F64, cancel: Bool) {
+    present(width: F32, height: F32, dim: F32, cancel: Bool) {
         card.place.center(width, height, 0)
         card.interaction.touch_enabled = true
-        set_color(color(0, 0, 0).with_alpha(dim))
+        set_color(gm.color(0, 0, 0).with_alpha(dim))
         cancellable = cancel
         cancelled = false
         hidden = false
@@ -33,7 +33,7 @@ ModalLayer {
     modal_closed = hidden
 }
 
-dismiss_modal(view: T, layer: Text) -> Bool {
+dismiss_modal(view: T, layer: Text) {
     if layer.is_empty {
         return false
     }

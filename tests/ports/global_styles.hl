@@ -20,14 +20,14 @@ GlobalStyles {
 
 test global_styles {
     global = ui.ButtonStyle {
-        fill: ui.color(175.0 / 255, 129.0 / 255, 115.0 / 255)
+        fill: gm.color(175.0 / 255, 129.0 / 255, 115.0 / 255)
         radius: 20
         size: 55
-        ink: ui.rgb(0, 0, 231)
+        ink: gm.rgb(0, 0, 231)
     }
     styles = ui.Styles { buttons: Some(global) }
     scene = ui.styled_test<GlobalStyles>("global_styles", 600, 600, 1, styles)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/global_styles-01.txt"))?
     styles.buttons = Some(ui.ButtonStyle {})
     scene.replace_root(ui.create_styled<GlobalStyles>(styles)?)

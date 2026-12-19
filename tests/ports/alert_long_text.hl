@@ -1,6 +1,6 @@
 test alert_long_text {
     scene = ui.new_test<AlertPage>("alert_long_text", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     message = ""
     for i = 1..41 {
         message += "line {i}\n"

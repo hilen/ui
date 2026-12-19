@@ -27,9 +27,9 @@ stripe_cells(label: ui.Label) {
             label.style.backgrounds[n - 1].end = i
         }
         tint = if n % 2 == 0 {
-            ui.rgb(231, 231, 231)
+            gm.rgb(231, 231, 231)
         } else {
-            ui.rgb(188, 188, 188)
+            gm.rgb(188, 188, 188)
         }
         label.style.backgrounds.append(ui.text_color(i, label.title.size, tint))
     }
@@ -57,18 +57,18 @@ LabelCellGrid {
     }
 }
 
-on_cell(label: ui.Label, byte: I64, cell: I64) -> Bool {
-    abs(label.x_at(byte) - label.cell_size.width * F64(cell)) < 0.01
+on_cell(label: ui.Label, byte: I64, cell: I64) {
+    abs(label.x_at(byte) - label.cell_size.width * F32(cell)) < 0.01
 }
 
 test label_cell_grid {
     scene = ui.new_test<LabelCellGrid>("label_cell_grid", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
     cell = scene.root.digits.cell_size
     for side in [cell.width cell.height] {
-        pixels = side * F64(scene.scale)
-        expect(side > 0 and abs(pixels - F64(I64(pixels))) < 0.001)
+        pixels = side * F32(scene.scale)
+        expect(side > 0 and abs(pixels - F32(I64(pixels))) < 0.001)
     }
     for byte = 0..(scene.root.digits.title.size + 1) {
         expect(on_cell(scene.root.digits, byte, byte))

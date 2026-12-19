@@ -5,7 +5,7 @@ AnchorExample: ui.View {
 test anchor_view_test {
     scene = ui.new_test<AnchorExample>("anchor_view_test", 600, 600, 1)?
     scene.root.diagram.place.frame(50, 50, 200, 200)
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     anchors = [
         ui.Anchor.Top
         ui.Anchor.Bottom

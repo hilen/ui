@@ -2,6 +2,7 @@
 name = "shots"
 
 [dependencies]
+gm = { path = "../../../libs/gm" }
 ui = { path = "../.." }
 gpu = "0.3.0"
 

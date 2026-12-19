@@ -16,7 +16,7 @@ LargeTable {
     }
 }
 
-numbered_row(index: I64, columns: I64) -> ui.TableRow {
+numbered_row(index: I64, columns: I64) {
     text = if columns == 1 {
         "Cell number: {index + 1}"
     } else {
@@ -27,11 +27,11 @@ numbered_row(index: I64, columns: I64) -> ui.TableRow {
 
 test long_table_test {
     scene = ui.new_test<LargeTable>("long_table_test", 640, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.table.place.frame(100, 0, 440, 1000)
     scene.root.table.drag_enabled = true
     scene.root.table.grid_width = 4
-    scene.root.table.grid_color = ui.hex("#bcbcbc")?
+    scene.root.table.grid_color = gm.hex("#bcbcbc")?
     scene.root.table.set_source(2000000, 40, numbered_row(a, b))
     scene.next_frame?
     expect(scene.root.table.extent == 80000000)
@@ -44,7 +44,7 @@ test long_table_test {
     while scene.root.table.wants_frames { scene.next_frame? }
     expect(scene.root.table.visible.count <= 26)
     frame = scene.root.table.bounds
-    expected = scene.root.table.index_at(ui.Point { x: 157 - frame.left y: 351 - frame.top })
+    expected = scene.root.table.index_at(gm.Point { x: 157 - frame.x y: 351 - frame.y })
     expect(expected > 0)
     scene.inject_touches(embed_text("touches/long_table_test-03.txt"))?
     expect(scene.root.selected == expected)
@@ -55,25 +55,25 @@ test long_table_test {
     scene.capture?
 }
 
-colored_row(index: I64, palette: [ui.Color]) -> ui.TableRow {
+colored_row(index: I64, palette: [gm.Color]) {
     ui.TableRow {
         title: "{index}"
         height: 100
         size: 32
         background: palette[index % palette.count]
         border: palette[(index + 1) % palette.count]
-        border_width: F64(index % 20)
-        radius: F64(index % 40)
+        border_width: F32(index % 20)
+        radius: F32(index % 40)
     }
 }
 
 test table_view_2_test {
     scene = ui.new_test<LargeTable>("table_view_2_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.table.place.all_sides(0)
-    palette: [ui.Color] = []
+    palette: [gm.Color] = []
     for tint in ["#000000" "#ffffff" "#ff0000" "#00ff00" "#0000e7" "#00daff" "#ffff00" "#ffcb00" "#ff00ff" "#00ffff" "#daaa7c" "#e7e7e7" "#f3f3f3"] {
-        palette.append(ui.hex(tint)?)
+        palette.append(gm.hex(tint)?)
     }
     scene.root.table.set_source(100000, 100, colored_row(a, palette))
     scene.inject_touches(embed_text("touches/table_view_2_test-01.txt"))?

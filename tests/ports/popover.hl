@@ -13,30 +13,30 @@ PopoverPage {
     setup {
         status.place.frame(16, 8, 0, 22)
         status.place.right = 16
-        status.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(32, 35, 42) }
+        status.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(32, 35, 42) }
         status.size = 14
         status.set_text("nothing open")
-        top.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        top.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         top.size = 14
         top.set_text("Top button")
         top.place.frame(200, 50, 140, 32)
-        bar.set_color(ui.color(43.0 / 255, 45.0 / 255, 49.0 / 255))
+        bar.set_color(gm.color(43.0 / 255, 45.0 / 255, 49.0 / 255))
         bar.place.frame(0, 0, 0, 28)
         bar.place.right = 0
         bar.place.bottom = 0
-        note.set_color(ui.color(232.0 / 255, 192.0 / 255, 208.0 / 255))
+        note.set_color(gm.color(232.0 / 255, 192.0 / 255, 208.0 / 255))
         note.set_text("Format failed")
         note.size = 13
         note.place.frame(0, 0, 110, 28)
         note.place.right = 120
         note.place.bottom = 0
-        popover.content.style = ui.Typography { ink: ui.rgb(32, 35, 42) }
+        popover.content.style = ui.Typography { ink: gm.rgb(32, 35, 42) }
         popover.content.size = 16
         popover.content.set_text("popover content")
         popover.action.hidden = false
         popover.action.set_text("Inside")
         popover.action.size = 14
-        popover.action.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        popover.action.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         popover.action.appearance.radius = 6
         count = taps.clone()
         popover.action.on_tap(count.add(1) >= 0)
@@ -59,12 +59,12 @@ PopoverPage {
 
 test popover_anchor {
     scene = ui.new_test<PopoverPage>("popover_anchor", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches("425 586 b\n425 586 e")?
     scene.next_frame?
     box = scene.root.popover.frame
     expect(not scene.root.popover.sheet)
-    expect(box.center_x == scene.root.note.bounds.center_x and box.bottom == scene.root.note.bounds.top - 4)
+    expect(box.center_x == scene.root.note.bounds.center_x and box.bottom == scene.root.note.bounds.y - 4)
     expect(box.width == 260 and box.height == 128)
     scene.check_pixels(embed_text("probes/popover_anchor-01.txt"))?
     inside = scene.root.popover.action.bounds
@@ -75,7 +75,7 @@ test popover_anchor {
     scene.inject_touches("270 66 b\n270 66 e")?
     scene.next_frame?
     below = scene.root.popover.frame
-    expect(below.center_x == scene.root.top.bounds.center_x and below.top == scene.root.top.bounds.bottom + 4)
+    expect(below.center_x == scene.root.top.bounds.center_x and below.y == scene.root.top.bounds.bottom + 4)
     scene.check_pixels(embed_text("probes/popover_anchor-02.txt"))?
     scene.inject_key("Escape")
     expect(scene.root.popover.hidden and scene.root.popover.closed == 2)
@@ -85,13 +85,13 @@ settled_sheet(scene: T) -> Result {
     scene.step_frames(16)?
     frame = scene.root.popover.frame
     expect(not scene.root.popover.hidden and scene.root.popover.sheet)
-    expect(frame.left == 0 and frame.top == 480 and frame.width == 400 and frame.height == 220)
+    expect(frame.x == 0 and frame.y == 480 and frame.width == 400 and frame.height == 220)
     Ok
 }
 
 test popover_sheet {
     scene = ui.new_test<PopoverPage>("popover_sheet", 400, 700, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.bar.hidden = true
     scene.root.note.hidden = true

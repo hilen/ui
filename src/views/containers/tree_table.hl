@@ -17,8 +17,8 @@ TreeTable: View {
     arrows: [ImageView] = []
     right: Image? = None
     down: Image? = None
-    tint: ThemeColor = fixed_color(Color {})
-    indent: F64 = 20
+    tint: ThemeColor = fixed_color(gm.Color {})
+    indent: F32 = 20
     toggle_row: Bool = false
     rows: [TreeRow] = []
     shown: [I64] = []
@@ -37,11 +37,11 @@ TreeTable {
 
     setup { table.place.all_sides(0) }
 
-    has_children(index: I64) -> Bool {
+    has_children(index: I64) {
         index + 1 < rows.count and rows[index + 1].level > rows[index].level
     }
 
-    is_folded(key: I64) -> Bool {
+    is_folded(key: I64) {
         for value in closed {
             if value == key {
                 return true
@@ -69,7 +69,7 @@ TreeTable {
     reload_data {
         shown = []
         data: [TableRow] = []
-        skip: I64 = -1
+        skip = -1
         for i = 0..rows.count {
             level = rows[i].level
             if skip >= 0 and level > skip {
@@ -91,7 +91,7 @@ TreeTable {
             return
         }
         index = shown[line]
-        left = F64(rows[index].level) * indent
+        left = F32(rows[index].level) * indent
         arrow = interaction.pointer_position.x >= left and interaction.pointer_position.x < left + 28
         if (arrow or toggle_row) and (has_children(index) or rows[index].pending) {
             key = rows[index].key
@@ -104,10 +104,10 @@ TreeTable {
     }
 
     after_layout {
-        count: I64 = 0
+        count = 0
         for slot = 0..table.indices.count {
             index = shown[table.indices[slot]]
-            left = F64(rows[index].level) * indent
+            left = F32(rows[index].level) * indent
             branch = has_children(index) or rows[index].pending
             table.visible[slot].style.alignment = TextAlignment.Left
             table.visible[slot].style.inset = left + 28
@@ -125,7 +125,7 @@ TreeTable {
                 arrows.append(ImageView {})
             }
             box = table.visible[slot].bounds
-            arrows[count].bounds = rect(left + 6, box.center_y - 8, 16, 16)
+            arrows[count].bounds = gm.rect(left + 6, box.center_y - 8, 16, 16)
             icon = if has_children(index) and not is_folded(rows[index].key) {
                 down.clone()
             } else {

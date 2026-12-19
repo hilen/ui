@@ -17,7 +17,7 @@ NavigationPage {
         back.interaction.high_priority = true
     }
 
-    scene_title -> Text {
+    scene_title {
         if labels.is_empty {
             return ""
         }
@@ -27,16 +27,16 @@ NavigationPage {
 
 NavigationView: View {
     pages: [NavigationPage] = []
-    position: F64 = 0
-    start_position: F64 = 0
-    end_position: F64 = 0
+    position: F32 = 0
+    start_position: F32 = 0
+    end_position: F32 = 0
     started: F64 = 0
     sliding: Bool = false
     popping: Bool = false
     vertical: Bool = false
     watching: Bool = false
     dragging: Bool = false
-    origin: Point = Point {}
+    origin: gm.Point = gm.Point {}
     last_move: F64 = 0
 }
 
@@ -74,7 +74,7 @@ NavigationView {
         }
     }
 
-    slide(destination: F64, remove: Bool) {
+    slide(destination: F32, remove: Bool) {
         start_position = position
         end_position = destination
         started = frame_seconds
@@ -86,7 +86,7 @@ NavigationView {
         if not sliding {
             return
         }
-        fraction = (frame_seconds - started) / 0.3
+        fraction = F32((frame_seconds - started) / 0.3)
         if fraction < 1 {
             position = start_position + (end_position - start_position) * fraction
             return
@@ -117,18 +117,18 @@ NavigationView {
             } else {
                 (position - bounds.width) * 0.3
             }
-            y = 0.0
+            y: F32 = 0.0
             if vertical {
                 x = 0
                 if top {
                     y = position
                 }
             }
-            pages[i].bounds = rect(x, y, bounds.width, bounds.height)
+            pages[i].bounds = gm.rect(x, y, bounds.width, bounds.height)
         }
     }
 
-    navigate(key: Text) -> Bool {
+    navigate(key: Text) {
         if depth == 0 {
             return false
         }
@@ -144,7 +144,7 @@ NavigationView {
         false
     }
 
-    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+    scroll_gesture(action: PointerAction, point: gm.Point) {
         if sliding {
             return true
         }
@@ -164,7 +164,7 @@ NavigationView {
                 }
             }
             if dragging {
-                next = min(bounds.width, max(0.0, dx))
+                next = min(bounds.width, max(F32(0.0), dx))
                 last_move = next - position
                 position = next
                 return true
@@ -191,7 +191,7 @@ NavigationView {
     }
 }
 
-navigation_key(view: T, key: Text) -> Bool {
+navigation_key(view: T, key: Text) {
     T.type {
         Struct(info) {
             for field in info.fields {

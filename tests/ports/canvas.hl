@@ -1,6 +1,6 @@
 import std.math
 
-zoom_text(value: F64) -> Text {
+zoom_text(value: F32) {
     scaled = I64(round(value * 100))
     digits = scaled % 100
     tail = if digits < 10 {
@@ -11,26 +11,26 @@ zoom_text(value: F64) -> Text {
     "{scaled / 100}.{tail}"
 }
 
-prepare_canvas(page: T, size: F64) -> Result {
-    page.set_color(ui.color(1, 1, 1))
+prepare_canvas(page: T, size: F32) -> Result {
+    page.set_color(gm.color(1, 1, 1))
     page.status.style = ui.Typography {}
     page.status.size = size
-    page.status.set_text_color(ui.rgb(27, 31, 36))
+    page.status.set_text_color(gm.rgb(27, 31, 36))
     page.status.place.frame(0, 0, 600, 44)
     page.canvas.interaction.touch_enabled = true
     page.canvas.appearance.clips = true
-    page.canvas.set_color(ui.hex("#eef1f5")?)
-    page.canvas.appearance.border = ui.hex("#9aa4b2")?
+    page.canvas.set_color(gm.hex("#eef1f5")?)
+    page.canvas.appearance.border = gm.hex("#9aa4b2")?
     page.canvas.appearance.border_width = 2
     page.canvas.appearance.radius = 8
     page.canvas.place.frame(12, 52, 576, 536)
     Ok
 }
 
-map_button(button: ui.Button, title: Text, x: F64, y: F64, height: F64, fill: ui.Color) {
+map_button(button: ui.Button, title: Text, x: F32, y: F32, height: F32, fill: gm.Color) {
     button.set_text(title)
     button.size = 18
-    button.style.ink = ui.rgb(255, 255, 255)
+    button.style.ink = gm.rgb(255, 255, 255)
     button.set_color(fill)
     button.appearance.radius = 10
     button.place.frame(x, y, 120, height)
@@ -45,45 +45,45 @@ ZoomScene: ui.CanvasView {
     pad: ui.Container
     pad_title: ui.Label
     taps: I64 = 0
-    pad_touch: ui.Point = ui.Point {}
+    pad_touch: gm.Point = gm.Point {}
 }
 
 ZoomScene {
     prepare -> Result {
-        card.set_color(ui.hex("#2f6fed")?)
+        card.set_color(gm.hex("#2f6fed")?)
         card.appearance.radius = 14
         card.appearance.border_width = 3
-        card.appearance.border = ui.hex("#12357a")?
+        card.appearance.border = gm.hex("#12357a")?
         card.place.frame(16, 16, 120, 70)
         card_title.style = ui.Typography {}
         card_title.size = 18
-        card_title.set_text_color(ui.rgb(255, 255, 255))
+        card_title.set_text_color(gm.rgb(255, 255, 255))
         card_title.set_text("card")
         card_title.place.frame(16, 16, 120, 70)
-        map_button(button, "button", 150, 16, 70, ui.hex("#1f9d55")?)
+        map_button(button, "button", 150, 16, 70, gm.hex("#1f9d55")?)
         zig = ui.VectorPath {}
         zig.move_to(8, 40)
         zig.line_to(34, 10)
         zig.line_to(60, 40)
         zig.line_to(86, 10)
         zig.line_to(112, 40)
-        path.add_stroke(zig, ui.hex("#e8590c")?, ui.StrokeStyle { width: 6 })
-        path.set_color(ui.color(1, 1, 1))
+        path.add_stroke(zig, gm.hex("#e8590c")?, ui.StrokeStyle { width: 6 })
+        path.set_color(gm.color(1, 1, 1))
         path.appearance.radius = 6
         path.place.frame(16, 100, 120, 50)
         path_title.style = ui.Typography {}
         path_title.set_text("path")
         path_title.size = 14
-        path_title.set_text_color(ui.rgb(27, 31, 36))
+        path_title.set_text_color(gm.rgb(27, 31, 36))
         path_title.place.frame(16, 150, 120, 20)
-        pad.set_color(ui.hex("#c9d1db")?)
+        pad.set_color(gm.hex("#c9d1db")?)
         pad.appearance.radius = 6
         pad.place.frame(150, 100, 120, 70)
         pad.interaction.touch_enabled = true
         pad_title.style = ui.Typography {}
         pad_title.set_text("pad")
         pad_title.size = 18
-        pad_title.set_text_color(ui.rgb(27, 31, 36))
+        pad_title.set_text_color(gm.rgb(27, 31, 36))
         pad_title.place.frame(150, 100, 120, 70)
         Ok
     }
@@ -101,7 +101,7 @@ CanvasZoom: ui.View {
 CanvasZoom {
     after_layout { status.set_text("zoom {zoom_text(canvas.zoom)}   taps {canvas.taps}") }
 
-    under_cursor = canvas.content_point(ui.Point { x: 300 - canvas.bounds.left y: 300 - canvas.bounds.top })
+    under_cursor = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 300 - canvas.bounds.y })
 }
 
 test canvas_zoom {
@@ -109,7 +109,7 @@ test canvas_zoom {
     prepare_canvas(scene.root, 22)?
     scene.root.canvas.prepare?
     scene.check_pixels(embed_text("probes/canvas_zoom-01.txt"))?
-    scene.root.canvas.zoom_at(ui.Point {}, 2)
+    scene.root.canvas.zoom_at(gm.Point {}, 2)
     scene.check_pixels(embed_text("probes/canvas_zoom-02.txt"))?
     scene.inject_touches(embed_text("touches/canvas_zoom-01.txt"))?
     expect(scene.root.canvas.taps == 1)
@@ -118,7 +118,7 @@ test canvas_zoom {
     scene.inject_touches(embed_text("touches/canvas_zoom-03.txt"))?
     expect(scene.root.canvas.pad_touch.x == 10 and scene.root.canvas.pad_touch.y == 10)
     scene.inject_touches(embed_text("touches/canvas_zoom-04.txt"))?
-    expect(scene.root.canvas.offset.distance_squared(ui.Point { x: -50 y: 30 }) < 0.0001)
+    expect(scene.root.canvas.offset.distance_squared(gm.Point { x: -50 y: 30 }) < 0.0001)
     scene.check_pixels(embed_text("probes/canvas_zoom-03.txt"))?
     scene.inject_touches(embed_text("touches/canvas_zoom-05.txt"))?
     before = scene.root.under_cursor
@@ -143,16 +143,16 @@ PinchScene {
         wire.move_to(110, 130)
         wire.line_to(288, 230)
         wire.line_to(460, 130)
-        links.add_stroke(wire, ui.hex("#5c6b7a")?, ui.StrokeStyle { width: 4 })
+        links.add_stroke(wire, gm.hex("#5c6b7a")?, ui.StrokeStyle { width: 4 })
         links.place.all_sides(0)
-        router.set_color(ui.hex("#e8590c")?)
+        router.set_color(gm.hex("#e8590c")?)
         router.appearance.radius = 24
         router.place.frame(86, 106, 48, 48)
-        laptop.set_color(ui.hex("#2f6fed")?)
+        laptop.set_color(gm.hex("#2f6fed")?)
         laptop.appearance.radius = 24
         laptop.place.frame(436, 106, 48, 48)
         laptop.interaction.touch_enabled = true
-        map_button(node, "node", 228, 200, 60, ui.hex("#1f9d55")?)
+        map_button(node, "node", 228, 200, 60, gm.hex("#1f9d55")?)
         node.appearance.radius = 12
         Ok
     }
@@ -161,9 +161,9 @@ PinchScene {
 
     laptop_tapped { blue_taps++ }
 
-    node_center -> ui.Point {
-        p = screen_point(ui.Point { x: node.bounds.center_x y: node.bounds.center_y })
-        ui.Point { x: p.x + bounds.left y: p.y + bounds.top }
+    node_center {
+        p = screen_point(gm.Point { x: node.bounds.center_x y: node.bounds.center_y })
+        gm.Point { x: p.x + bounds.x y: p.y + bounds.y }
     }
 }
 
@@ -185,13 +185,13 @@ CanvasPinch {
         status.set_text("zoom {zoom_text(canvas.zoom)}   node {canvas.taps}   blue {canvas.blue_taps}   left {left_taps}   right {right_taps}")
     }
 
-    middle = canvas.content_point(ui.Point { x: 300 - canvas.bounds.left y: 282 - canvas.bounds.top })
+    middle = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 282 - canvas.bounds.y })
 }
 
 test canvas_pinch {
     scene = ui.new_test<CanvasPinch>("canvas_pinch", 600, 600, 1)?
     prepare_canvas(scene.root, 20)?
-    purple = ui.hex("#7048e8")?
+    purple = gm.hex("#7048e8")?
     map_button(scene.root.left, "left", 24, 516, 60, purple)
     map_button(scene.root.right, "right", 456, 64, 60, purple)
     scene.root.canvas.prepare?
@@ -211,7 +211,7 @@ test canvas_pinch {
     old = scene.root.canvas.offset
     scene.inject_touches(embed_text("touches/canvas_pinch-04.txt"))?
     expect(abs(scene.root.canvas.zoom - 1.5) < 0.001)
-    expect(scene.root.canvas.offset.distance_squared(ui.Point { x: old.x + 40 y: old.y + 20 }) < 0.0025)
+    expect(scene.root.canvas.offset.distance_squared(gm.Point { x: old.x + 40 y: old.y + 20 }) < 0.0025)
     scene.inject_touches(embed_text("touches/canvas_pinch-05.txt"))?
     scene.capture?
     node = scene.root.canvas.node_center

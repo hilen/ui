@@ -19,7 +19,7 @@ StressRng {
         }
     }
 
-    below(bound: I64) -> I64 {
+    below(bound: I64) {
         left(13)
         for i = 0..57 {
             bits[i] = (bits[i] + bits[i + 7]) % 2
@@ -32,7 +32,7 @@ StressRng {
         value
     }
 
-    sentence(words: [Text], separator: Text) -> Text {
+    sentence(words: [Text], separator: Text) {
         count = 3 + below(5)
         text = ""
         for i = 0..count {
@@ -57,7 +57,7 @@ LabelStress {
     add_slot(font: [U8], script: I64) {
         index = labels.count
         label = ui.Label {}
-        label.place.frame(F64(index % 2 * 320), F64(index / 2 * 50), 320, 50)
+        label.place.frame(F32(index % 2 * 320), F32(index / 2 * 50), 320, 50)
         label.size = 32
         label.style = ui.Typography { alignment: ui.TextAlignment.Left font: font }
         labels.append(label)
@@ -175,7 +175,7 @@ LabelStress {
 
 test label_stress {
     scene = ui.new_test<LabelStress>("label_stress", 640, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 512
     for iteration = 1..81 {
         scene.root.randomize()

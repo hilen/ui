@@ -34,7 +34,7 @@ stream_reply(request: StreamRequest) -> Result {
     server.requests.send(head.clone())
     file = read_bytes(server.file)?
     total = file.count
-    start: I64 = 0
+    start = 0
     for line in head.lines {
         if line.starts_with("range: bytes=") {
             start = I64(line.split("=")[1].split("-")[0].number.value_or(0))
@@ -150,7 +150,7 @@ test video_stream {
     port = server.listener.port?
     job = Thread.spawn(server.clone(), stream_server)
     scene = ui.new_test<StreamPage>("video_stream", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("video over http, the server stalls at 3 s", false)
     scene.root.video.stream("http://127.0.0.1:{port}/stream.mp4", ["X-Hilen-Token: secret-of-the-test"])?
     wait_video(scene, ui.VideoState.Paused, 0, 10)?
@@ -173,7 +173,7 @@ test video_stream {
     scene.root.video.close_stream?
     server.listener.stop()
     job.join?
-    count: I64 = 0
+    count = 0
     while true {
         server.requests.try_receive {
             Some(head) {
@@ -197,7 +197,7 @@ test video_stalled_seek {
     port = server.listener.port?
     job = Thread.spawn(server.clone(), stream_server)
     scene = ui.new_test<StreamPage>("video_stalled_seek", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("a seek while the stream is stalled at 2.5 s", true)
     scene.root.video.stream("http://127.0.0.1:{port}/stalled.mkv", [])?
     wait_video(scene, ui.VideoState.Paused, 0, 10)?
@@ -222,7 +222,7 @@ NetworkHold {
     blocked: Bool
 }
 
-release_network(hold: NetworkHold) -> Bool {
+release_network(hold: NetworkHold) {
     deadline = ui.monotonic + 2
     while hold.flag.load == hold.blocked and ui.monotonic < deadline { sleep(0.005).join }
     hold.flag.store(not hold.blocked)
@@ -236,7 +236,7 @@ PlaybackChange {
     Seek
 }
 
-held_call(video: ui.VideoView, flag: Atomic<Bool>, blocked: Bool, change: PlaybackChange) -> F64 {
+held_call(video: ui.VideoView, flag: Atomic<Bool>, blocked: Bool, change: PlaybackChange) {
     flag.store(blocked)
     job = Thread.spawn(NetworkHold { flag: flag.clone() blocked: blocked }, release_network)
     start = ui.monotonic
@@ -257,7 +257,7 @@ test video_slow_sound {
     port = server.listener.port?
     job = Thread.spawn(server.clone(), stream_server)
     scene = ui.new_test<StreamPage>("video_slow_sound", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("the sound opens while the network is shut", true)
     scene.root.video.stream("http://127.0.0.1:{port}/slow_sound.mkv", [])?
     wait_video(scene, ui.VideoState.Paused, 0, 10)?

@@ -10,7 +10,7 @@ LogExample: ui.View {
 
 LogExample {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         log.style.font = embed_bytes("RobotoMono.ttf")
         log.style.weight = 400
         log.size = 16
@@ -20,23 +20,23 @@ LogExample {
         status.place.frame(10, 400, 580, 180)
     }
 
-    find_line(part: Text) -> I64 {
+    find_line(part: Text) {
         for i = 0..log.labels.count {
             box = log.labels[i].bounds
-            if box.bottom > 0 and box.top < log.bounds.height and log.labels[i].title.contains(part) {
+            if box.bottom > 0 and box.y < log.bounds.height and log.labels[i].title.contains(part) {
                 return i
             }
         }
         -1
     }
 
-    end_shown -> Bool {
+    end_shown {
         i = find_line("line {log.counts.count - 1} of")
         i >= 0 and log.labels[i].bounds.bottom <= log.bounds.height + 0.5
     }
 }
 
-log_digits(index: I64, digits: I64) -> Text {
+log_digits(index: I64, digits: I64) {
     padded = "{index}"
     while padded.size < digits {
         padded = "0" + padded
@@ -62,32 +62,32 @@ test log_view_wrap {
     scene.root.status.set_text("5 lines, the second one is long and wraps")
     log_settle(scene)?
     wide = scene.root.log.labels[1].bounds
-    after = scene.root.log.labels[2].bounds.top
+    after = scene.root.log.labels[2].bounds.y
     expect(wide.height > scene.root.log.labels[0].bounds.height * 1.5)
     expect(abs(after - wide.bottom) < 0.5)
-    expect(abs(wide.left - scene.root.log.labels[3].bounds.left) < 0.5)
-    expect(scene.root.log.prefixes[1].bounds.right <= wide.left + 0.5)
+    expect(abs(wide.x - scene.root.log.labels[3].bounds.x) < 0.5)
+    expect(scene.root.log.prefixes[1].bounds.right <= wide.x + 0.5)
     scene.check_pixels(embed_text("probes/log_view_wrap-01.txt"))?
     scene.root.log.place.width = 340
     scene.root.status.set_text("the log is narrower\nthe long line takes more rows")
     log_settle(scene)?
     narrow = scene.root.log.labels[1].bounds
     expect(narrow.height > wide.height)
-    expect(abs(scene.root.log.labels[2].bounds.top - narrow.bottom) < 0.5)
+    expect(abs(scene.root.log.labels[2].bounds.y - narrow.bottom) < 0.5)
     scene.check_pixels(embed_text("probes/log_view_wrap-02.txt"))?
     scene.root.log.place.width = 580
     scene.root.status.set_text("the log is wide again\nthe rows are as at the start")
     log_settle(scene)?
     expect(abs(scene.root.log.labels[1].bounds.height - wide.height) < 0.5)
-    expect(abs(scene.root.log.labels[2].bounds.top - after) < 0.5)
+    expect(abs(scene.root.log.labels[2].bounds.y - after) < 0.5)
     scene.check_pixels(embed_text("probes/log_view_wrap-03.txt"))?
 }
 
-follow_line(index: I64) -> ui.LogLine {
+follow_line(index: I64) {
     ui.LogLine { prefix: log_digits(index, 3) text: "line {index} of the log" }
 }
 
-follow_add(scene: T, message: Text) -> Result {
+follow_add(scene: T, message: Text) {
     count = scene.root.log.counts.count
     scene.root.log.lines_added(count + 5)
     scene.root.status.set_text(message)
@@ -114,12 +114,12 @@ test log_view_follow {
     expect(not scene.root.log.following and not scene.root.end_shown)
     i = scene.root.find_line("line 20 of")
     expect(i >= 0)
-    marker = scene.root.log.labels[i].bounds.top
+    marker = scene.root.log.labels[i].bounds.y
     scene.check_pixels(embed_text("probes/log_view_follow-03.txt"))?
     follow_add(scene, "5 more lines were added\nthe log stayed where it was")?
     expect(not scene.root.log.following and not scene.root.end_shown)
     i = scene.root.find_line("line 20 of")
-    expect(i >= 0 and scene.root.log.labels[i].bounds.top == marker)
+    expect(i >= 0 and scene.root.log.labels[i].bounds.y == marker)
     scene.check_pixels(embed_text("probes/log_view_follow-04.txt"))?
     box = scene.root.log.bounds
     expect(scene.send_tap(box.right - 28, box.bottom - 28)?)
@@ -138,7 +138,7 @@ test log_view_follow {
     expect(scene.root.log.following and scene.root.find_line("line 54 of") >= 0)
 }
 
-resize_line(index: I64, asked: Channel<I64>) -> ui.LogLine {
+resize_line(index: I64, asked: Channel<I64>) {
     asked.send(index)
     text = if index % 5 == 0 {
         "line {index} is a longer line, it wraps into more rows when the log gets narrower than this"
@@ -148,7 +148,7 @@ resize_line(index: I64, asked: Channel<I64>) -> ui.LogLine {
     ui.LogLine { prefix: log_digits(index, 5) text: text }
 }
 
-append_line(index: I64, asked: Channel<I64>) -> ui.LogLine {
+append_line(index: I64, asked: Channel<I64>) {
     asked.send(index)
     text = if index % 7 == 0 {
         "line {index}: a longer line that wraps in a log of this width, so rows have different heights"
@@ -158,7 +158,7 @@ append_line(index: I64, asked: Channel<I64>) -> ui.LogLine {
     ui.LogLine { prefix: log_digits(index, 5) text: text }
 }
 
-log_queries(queue: Channel<I64>) -> [I64] {
+log_queries(queue: Channel<I64>) {
     list: [I64] = []
     while true {
         queue.try_receive {
@@ -176,9 +176,9 @@ show_queries(scene: T, step: Text) -> Result<I64> {
     Ok(count)
 }
 
-first_log_line(log: ui.LogView) -> I64 {
+first_log_line(log: ui.LogView) {
     for i = 0..log.labels.count {
-        if log.labels[i].bounds.top >= 0 and log.labels[i].title.contains(" is ") {
+        if log.labels[i].bounds.y >= 0 and log.labels[i].title.contains(" is ") {
             return i
         }
     }
@@ -208,7 +208,7 @@ test log_view_resize {
     i = first_log_line(scene.root.log)
     expect(i >= 0)
     first = scene.root.log.labels[i].title.clone()
-    before = scene.root.log.labels[i].bounds.top
+    before = scene.root.log.labels[i].bounds.y
     scene.check_pixels(embed_text("probes/log_view_resize-03.txt"))?
     scene.root.log.place.width = 580
     log_settle(scene)?
@@ -216,7 +216,7 @@ test log_view_resize {
     expect(show_queries(scene, "the log is wide again\nthe first line on screen stayed at its place")? <= 400)
     i = first_log_line(scene.root.log)
     expect(i >= 0 and scene.root.log.labels[i].title == first)
-    expect(abs(scene.root.log.labels[i].bounds.top - before) < 0.5)
+    expect(abs(scene.root.log.labels[i].bounds.y - before) < 0.5)
     scene.check_pixels(embed_text("probes/log_view_resize-04.txt"))?
 }
 
@@ -236,7 +236,7 @@ test log_view_append {
     asked = log_queries(scene.root.asked)
     seen: [Bool] = []
     for i = 0..10200 { seen.append(false) }
-    old: I64 = 0
+    old = 0
     for index in asked {
         if index < 200 {
             old++
@@ -303,9 +303,9 @@ test log_view_colors {
     scene.check_pixels(embed_text("probes/log_view_colors-03.txt"))?
 }
 
-log_point(label: ui.Label, part: Text, after: Bool) -> ui.Point {
+log_point(label: ui.Label, part: Text, after: Bool) {
     point = selection_point(label, part, after)
-    ui.Point { x: point.x + 10 y: point.y + 10 }
+    gm.Point { x: point.x + 10 y: point.y + 10 }
 }
 
 show_log_selection(scene: T, step: Text) -> Result<Text> {
@@ -358,7 +358,7 @@ test log_view_selection {
     scene.check_pixels(embed_text("probes/log_view_selection-04.txt"))?
 }
 
-trim_line(name: I64, asked: Channel<I64>) -> ui.LogLine {
+trim_line(name: I64, asked: Channel<I64>) {
     asked.send(name)
     text = if name % 4 == 0 {
         "line {name} of the log is long enough to wrap into a second row in a log this wide"
@@ -374,7 +374,7 @@ test log_view_trim {
     scene.root.log.place.height = 300
     scene.root.status.place.frame(10, 320, 580, 270)
     scene.root.status.set_text("60 lines, named 0 to 59")
-    base: Atomic<I64> = Atomic.new(0)
+    base = Atomic.new(0)
     first = base.clone()
     asked = scene.root.asked.clone()
     scene.root.log.set_source(60, trim_line(first.load + a, asked))
@@ -391,7 +391,7 @@ test log_view_trim {
     scene.next_frame?
     selected = "37 of the log\n038 line 38 of the log\n039 line 39"
     expect(scene.root.log.selected_text == selected)
-    before = scene.root.log.labels[i].bounds.top
+    before = scene.root.log.labels[i].bounds.y
     scene.root.status.set_text("in the middle of the log\nlines 37 to 39 are selected")
     scene.check_pixels(embed_text("probes/log_view_trim-01.txt"))?
     log_queries(scene.root.asked)
@@ -400,7 +400,7 @@ test log_view_trim {
     log_settle(scene)?
     expect(log_queries(scene.root.asked).count <= 4)
     i = scene.root.find_line("line 37 of")
-    expect(i >= 0 and scene.root.log.labels[i].bounds.top == before)
+    expect(i >= 0 and scene.root.log.labels[i].bounds.y == before)
     expect(scene.root.log.selected_text == selected)
     scene.root.status.set_text("lines 0 to 19 left the data\nno line on screen moved\nthe selection is on the same text")
     scene.check_pixels(embed_text("probes/log_view_trim-02.txt"))?
@@ -421,16 +421,16 @@ test log_view_trim {
     scene.check_pixels(embed_text("probes/log_view_trim-04.txt"))?
 }
 
-log_mix(index: I64, salt: I64) -> I64 {
+log_mix(index: I64, salt: I64) {
     mask: U128 = 18446744073709551615
-    value: U128 = (U128(index + salt) * 11400714819323198485) and mask
+    value = (U128(index + salt) * 11400714819323198485) and mask
     value = value xor (value shr 30)
     value = (value * 13787848793156543929) and mask
     value = value xor (value shr 27)
     I64(value % 1000000)
 }
 
-big_prefix(index: I64) -> Text {
+big_prefix(index: I64) {
     if log_mix(index, 6) % 23 == 0 {
         return ""
     }
@@ -448,7 +448,7 @@ big_prefix(index: I64) -> Text {
     "{esc}[2m{h}:{m}:{s}.{ms}{esc}[0m {esc}[{colors[service]}m{name}{esc}[0m"
 }
 
-big_text(index: I64) -> Text {
+big_text(index: I64) {
     id = log_mix(index, 3)
     ms = log_mix(index, 4) % 900 + 1
     esc = letter(27)

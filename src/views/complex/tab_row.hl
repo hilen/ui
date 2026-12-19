@@ -35,20 +35,20 @@ default_tab_colors -> Result<TabColors> {
             selected: theme_pair("#f5f5f5", "#3a3a3a")?
             text: theme_pair("#3c3c3c", "#d0d0d0")?
             selected_text: theme_pair("#111111", "#f2f2f2")?
-            close_hover: fixed_color(hex("#ec5f5f")?)
+            close_hover: fixed_color(gm.hex("#ec5f5f")?)
             closed: theme_pair("#d38080", "#903d3d")?
-            closed_hover: fixed_color(hex("#d44a4a")?)
-            closed_text: fixed_color(hex("#f6f6f6")?)
+            closed_hover: fixed_color(gm.hex("#d44a4a")?)
+            closed_text: fixed_color(gm.hex("#f6f6f6")?)
     })
 }
 
 TabCell: View {
     name: Label
     mark: Label
-    unit: F64 = 0
+    unit: F32 = 0
 }
 
-tab_cell(title: Text, closed: Bool) -> TabCell {
+tab_cell(title: Text, closed: Bool) {
     cell = TabCell { name: Label {} mark: Label {} }
     cell.interaction.hover.enabled = true
     cell.mark.interaction.hover.enabled = true
@@ -67,8 +67,8 @@ TabCell {
     arrange {
         width = min(unit * 3, bounds.width)
         lead = min(unit, bounds.width - width)
-        name.bounds = rect(lead, 0, bounds.width - width - lead, bounds.height)
-        mark.bounds = rect(bounds.width - width, 0, width, bounds.height)
+        name.bounds = gm.rect(lead, 0, bounds.width - width - lead, bounds.height)
+        mark.bounds = gm.rect(bounds.width - width, 0, width, bounds.height)
     }
 
     display(colors: TabColors, selected: Bool, closed: Bool) {
@@ -109,16 +109,16 @@ TabRow: View {
     add: Label
     carried: [TabCell] = []
     colors: TabColors? = None
-    size: F64 = 14
+    size: F32 = 14
     picked: I64 = -1
     events: Channel<TabEvent> = Channel.new
     pressed: I64 = -1
     held_mark: Bool = false
-    start: Point = Point {}
+    start: gm.Point = gm.Point {}
     from: I64 = -1
     at: I64 = -1
-    grab: F64 = 0
-    left: F64 = 0
+    grab: F32 = 0
+    left: F32 = 0
     consumed: Bool = false
 }
 
@@ -154,17 +154,17 @@ TabRow {
         }
     }
 
-    unit = max(1.0, (add.style.measure("0000000000", 0, size).width - add.style.measure("0", 0, size).width) / 9)
+    unit = max(F32(1.0), (add.style.measure("0000000000", 0, size).width - add.style.measure("0", 0, size).width) / 9)
 
     arrange {
         add.size = size
         u = unit
-        pad = round(bounds.height * 0.05)
-        height = max(0.0, bounds.height - 2 * pad)
+        pad = roundf(bounds.height * 0.05)
+        height = max(F32(0.0), bounds.height - 2 * pad)
         appearance.radius = bounds.height * 0.0875
-        widths: [F64] = []
-        total = 0.0
-        closed: I64 = 0
+        widths: [F32] = []
+        total: F32 = 0.0
+        closed = 0
         cap = 7 * u
         for i = 0..cells.count {
             cells[i].unit = u
@@ -181,19 +181,19 @@ TabRow {
                 widths.append(w)
             }
         }
-        gaps = F64(max(0, cells.count - closed - 1)) * u
-        available = max(0.0, bounds.width - (4 + F64(closed)) * u)
-        restored = if closed == 0 {
+        gaps = F32(max(0, cells.count - closed - 1)) * u
+        available = max(F32(0.0), bounds.width - (4 + F32(closed)) * u)
+        restored: F32 = if closed == 0 {
             0.0
         } else {
-            min(10 * u, max(4 * u, (available - total - gaps) / F64(closed)))
+            min(10 * u, max(4 * u, (available - total - gaps) / F32(closed)))
         }
-        budget = available - restored * F64(closed) - gaps
+        budget = available - restored * F32(closed) - gaps
         if total > budget {
             low = 7 * u
             for n = 0..32 {
                 mid = (low + cap) / 2
-                sum = 0.0
+                sum: F32 = 0.0
                 for width in widths { sum += min(width, mid) }
                 if sum <= budget {
                     low = mid
@@ -203,23 +203,23 @@ TabRow {
             }
             cap = low
         }
-        x = 0.0
-        right = bounds.width - F64(closed) * restored - F64(max(0, closed - 1)) * u
+        x: F32 = 0.0
+        right = bounds.width - F32(closed) * restored - F32(max(0, closed - 1)) * u
         for i = 0..cells.count {
             if tabs[i].closed {
-                cells[i].bounds = rect(right, pad, restored, height)
+                cells[i].bounds = gm.rect(right, pad, restored, height)
                 right += restored + u
             } else {
                 w = min(cap, widths[i])
-                fits = x + w <= available - restored * F64(closed) + 0.5
+                fits = x + w <= available - restored * F32(closed) + 0.5
                 cells[i].hidden = not fits or (from >= 0 and at == i)
-                cells[i].bounds = rect(x, pad, w, height)
+                cells[i].bounds = gm.rect(x, pad, w, height)
                 if fits {
                     x += w + u
                 }
             }
         }
-        add.bounds = rect(x, pad, 3 * u, height)
+        add.bounds = gm.rect(x, pad, 3 * u, height)
         colors {
             Some(palette) {
                 set_theme_fill(palette.row)
@@ -228,7 +228,7 @@ TabRow {
                     cells[i].display(palette, i == picked, tabs[i].closed)
                 }
                 if from >= 0 {
-                    carried[0].bounds = rect(left, pad, cells[at].bounds.width, height)
+                    carried[0].bounds = gm.rect(left, pad, cells[at].bounds.width, height)
                     carried[0].unit = u
                     carried[0].name.size = size
                     carried[0].mark.size = size
@@ -240,7 +240,7 @@ TabRow {
         }
     }
 
-    tab_at(point: Point) -> I64 {
+    tab_at(point: gm.Point) {
         for i = 0..cells.count {
             if not cells[i].hidden and cells[i].bounds.contains(point.x, point.y) {
                 return i
@@ -249,9 +249,9 @@ TabRow {
         -1
     }
 
-    accepts(point: Point) = add.bounds.contains(point.x, point.y) or tab_at(point) >= 0
+    accepts(point: gm.Point) = add.bounds.contains(point.x, point.y) or tab_at(point) >= 0
 
-    middle_click(point: Point) -> Bool {
+    middle_click(point: gm.Point) {
         i = tab_at(point)
         if i >= 0 and not tabs[i].closed {
             events.send(TabEvent.Close(i))
@@ -260,7 +260,7 @@ TabRow {
         false
     }
 
-    pick_at(point: Point) -> Bool {
+    pick_at(point: gm.Point) {
         if consumed {
             return true
         }
@@ -302,7 +302,7 @@ TabRow {
         arrange()
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             pressed = tab_at(point)
             start = point
@@ -315,12 +315,12 @@ TabRow {
                 }
                 from = pressed
                 at = pressed
-                grab = start.x - cells[pressed].bounds.left
+                grab = start.x - cells[pressed].bounds.x
                 carried.append(tab_cell(tabs[pressed].title.clone(), false))
                 consumed = true
             }
             w = cells[at].bounds.width
-            left = max(0.0, min(bounds.width - w, point.x - grab))
+            left = max(F32(0.0), min(bounds.width - w, point.x - grab))
             middle = left + w / 2
             target = at
             for i = 0..tabs.count {
@@ -347,7 +347,7 @@ TabRow {
         }
     }
 
-    edit_key(key: Text, held: Modifiers) -> Bool {
+    edit_key(key: Text, held: Modifiers) {
         if key != "Escape" or from < 0 {
             return false
         }

@@ -2,80 +2,80 @@ import std.math
 import std.thread
 
 RingPiece {
-    value: F64
+    value: F32
     parent: I64
     tint: ThemeColor? = None
     depth: I64
     path: Text
-    inner: F64 = 0
-    outer: F64 = 0
-    start: F64 = 0
-    end: F64 = 0
-    fill: Color = Color {}
+    inner: F32 = 0
+    outer: F32 = 0
+    start: F32 = 0
+    end: F32 = 0
+    fill: gm.Color = gm.Color {}
 }
 
-ring_light(c: Color) -> Color {
-    color(c.r * 0.7 + 0.3, c.g * 0.7 + 0.3, c.b * 0.7 + 0.3).with_alpha(c.alpha)
+ring_light(c: gm.Color) {
+    gm.color(c.r * 0.7 + 0.3, c.g * 0.7 + 0.3, c.b * 0.7 + 0.3).with_alpha(c.alpha)
 }
 
-ring_hue(share: F64, depth: F64, dark: Bool) -> Color {
-    base = if dark {
+ring_hue(share: F32, depth: F32, dark: Bool) {
+    base: F32 = if dark {
         0.6
     } else {
         0.55
     }
-    light = min(0.86, base + 0.06 * depth)
-    saturation = max(0.35, 0.72 - 0.04 * depth)
+    light = min(F32(0.86), base + 0.06 * depth)
+    saturation = max(F32(0.35), 0.72 - 0.04 * depth)
     hue = 130 + 330 * share
-    sixth = (hue - 360 * floor(hue / 360)) / 60
+    sixth = (hue - 360 * floorf(hue / 360)) / 60
     chroma = (1 - abs(2 * light - 1)) * saturation
-    x = chroma * (1 - abs(sixth - 2 * floor(sixth / 2) - 1))
+    x = chroma * (1 - abs(sixth - 2 * floorf(sixth / 2) - 1))
     low = light - chroma / 2
     high = low + chroma
     mid = low + x
     if sixth < 1 {
-        return color(high, mid, low)
+        return gm.color(high, mid, low)
     }
     if sixth < 2 {
-        return color(mid, high, low)
+        return gm.color(mid, high, low)
     }
     if sixth < 3 {
-        return color(low, high, mid)
+        return gm.color(low, high, mid)
     }
     if sixth < 4 {
-        return color(low, mid, high)
+        return gm.color(low, mid, high)
     }
     if sixth < 5 {
-        return color(mid, low, high)
+        return gm.color(mid, low, high)
     }
-    color(high, low, mid)
+    gm.color(high, low, mid)
 }
 
-ring_position(center: Point, radius: F64, angle: F64) -> Point {
-    Point { x: center.x + radius * sin(angle) y: center.y - radius * cos(angle) }
+ring_position(center: gm.Point, radius: F32, angle: F32) {
+    gm.Point { x: center.x + radius * sinf(angle) y: center.y - radius * cosf(angle) }
 }
 
 RingPiece {
-    sector(center: Point) -> VectorPath {
+    sector(center: gm.Point) {
         path_shape = VectorPath {}
-        step = 6.283185307179586 / 120
+        step: F32 = 6.283185307179586 / 120
         a = start + 1 / outer
         b = end - 1 / outer
-        path_shape.move_to(center.x + outer * sin(a), center.y - outer * cos(a))
+        path_shape.move_to(center.x + outer * sinf(a), center.y - outer * cosf(a))
         a += step
         while a < b {
-            path_shape.line_to(center.x + outer * sin(a), center.y - outer * cos(a))
+            path_shape.line_to(center.x + outer * sinf(a), center.y - outer * cosf(a))
             a += step
         }
-        path_shape.line_to(center.x + outer * sin(b), center.y - outer * cos(b))
+        path_shape.line_to(center.x + outer * sinf(b), center.y - outer * cosf(b))
         middle = (start + end) / 2
         a = max(middle, end - 1 / inner)
         b = min(middle, start + 1 / inner)
         while a > b {
-            path_shape.line_to(center.x + inner * sin(a), center.y - inner * cos(a))
+            path_shape.line_to(center.x + inner * sinf(a), center.y - inner * cosf(a))
             a = a - step
         }
-        path_shape.line_to(center.x + inner * sin(b), center.y - inner * cos(b))
+        path_shape.line_to(center.x + inner * sinf(b), center.y - inner * cosf(b))
         path_shape.close()
         path_shape
     }
@@ -83,19 +83,19 @@ RingPiece {
 
 RingChart: View {
     rings: I64 = 4
-    falloff: F64 = 1
-    total: F64 = 0
+    falloff: F32 = 1
+    total: F32 = 0
     hues: Bool = false
-    center_color: ThemeColor = fixed_color(Color {})
-    center_border: ThemeColor = fixed_color(Color {})
-    edge_width: F64 = 0
+    center_color: ThemeColor = fixed_color(gm.Color {})
+    center_border: ThemeColor = fixed_color(gm.Color {})
+    edge_width: F32 = 0
     palette: [ThemeColor] = []
     pieces: [RingPiece] = []
     plot: DrawingView
     lit: Text = ""
     taps: Channel<Text> = Channel.new
     changes: Channel<Text> = Channel.new
-    pointer: Point = Point {}
+    pointer: gm.Point = gm.Point {}
 }
 
 RingChart {
@@ -117,13 +117,13 @@ RingChart {
         Ok
     }
 
-    center = Point { x: bounds.width / 2 y: bounds.height / 2 }
+    center = gm.Point { x: bounds.width / 2 y: bounds.height / 2 }
 
     radius_now = min(bounds.width, bounds.height) / 2
 
-    add_piece(parent: I64, value: F64) -> I64 {
+    add_piece(parent: I64, value: F32) {
         index = pieces.count
-        order: I64 = 0
+        order = 0
         for item in pieces {
             if item.parent == parent {
                 order++
@@ -139,16 +139,16 @@ RingChart {
         } else {
             "{pieces[parent].path}, {order}"
         }
-        pieces.append(RingPiece { value: max(0.0, value) parent: parent depth: depth path: path })
+        pieces.append(RingPiece { value: max(F32(0.0), value) parent: parent depth: depth path: path })
         index
     }
 
-    hit(point: Point) -> Text {
-        distance = sqrt(center.distance_squared(point))
+    hit(point: gm.Point) {
+        distance = sqrtf(center.distance_squared(point))
         if distance <= radius_now * 0.3 {
             return "center"
         }
-        angle = atan2(point.x - center.x, center.y - point.y)
+        angle = atan2f(point.x - center.x, center.y - point.y)
         if angle < 0 {
             angle += 6.283185307179586
         }
@@ -160,7 +160,7 @@ RingChart {
         ""
     }
 
-    piece_center(path: Text) -> Result<Point> {
+    piece_center(path: Text) -> Result<gm.Point> {
         for item in pieces {
             if item.path == path and item.outer > 0 {
                 return Ok(ring_position(center, (item.inner + item.outer) / 2, (item.start + item.end) / 2))
@@ -169,7 +169,7 @@ RingChart {
         Err("no visible piece {path}")
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Tap {
             key = hit(point)
             if not key.is_empty {
@@ -192,9 +192,9 @@ RingChart {
             return
         }
         core = radius_now * 0.3
-        weight = 1.0
-        sum = 0.0
-        weights: [F64] = []
+        weight: F32 = 1.0
+        sum: F32 = 0.0
+        weights: [F32] = []
         for i = 0..rings {
             weights.append(weight)
             sum += weight
@@ -207,16 +207,16 @@ RingChart {
             edge = edges[i] + (radius_now - core) * weights[i] / sum
             edges.append(edge)
         }
-        totals: [F64] = [0]
-        angles: [F64] = [0]
+        totals: [F32] = [0]
+        angles: [F32] = [0]
         for item in pieces {
             totals[item.parent + 1] += item.value
             totals.append(0)
             angles.append(0)
         }
-        whole = max(total, max(0.000000001, totals[0]))
-        turn = 6.283185307179586
-        top: I64 = 0
+        whole = max(total, max(F32(0.000000001), totals[0]))
+        turn: F32 = 6.283185307179586
+        top = 0
         for i = 0..pieces.count {
             parent = pieces[i].parent
             depth = pieces[i].depth
@@ -245,7 +245,7 @@ RingChart {
             }
             if hues {
                 fraction = (start + sweep / 2) / (turn * totals[0] / whole)
-                inherited = ring_hue(fraction, F64(depth), dark_theme)
+                inherited = ring_hue(fraction, F32(depth), dark_theme)
             }
             pieces[i].tint {
                 Some(own) { inherited = own.resolve(dark_theme) }
@@ -283,9 +283,9 @@ RingChart {
         }
         if not outline.steps.is_empty {
             ink = if dark_theme {
-                color(242.0 / 255, 242.0 / 255, 244.0 / 255)
+                gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255)
             } else {
-                color(28.0 / 255, 28.0 / 255, 30.0 / 255)
+                gm.color(28.0 / 255, 28.0 / 255, 30.0 / 255)
             }
             plot.add_stroke(outline, ink, StrokeStyle { width: 2 })
         }

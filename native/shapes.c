@@ -3,7 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-void hl_canvas_opacity(HlCanvas canvas, double opacity, bool group) {
+void hl_canvas_opacity(HlCanvas canvas, float opacity, bool group) {
     CGContextSetAlpha(canvas, opacity);
     if (group) CGContextBeginTransparencyLayer(canvas, NULL);
 }
@@ -12,10 +12,10 @@ void hl_canvas_end_group(HlCanvas canvas) {
     CGContextEndTransparencyLayer(canvas);
 }
 
-static void box_path(CGContextRef ctx, double w, double h, double inset,
-                     double tl, double tr, double bl, double br) {
-    double x = w - inset, y = h - inset;
-    double limit = fmin(w, h) / 2 - inset;
+static void box_path(CGContextRef ctx, float w, float h, float inset,
+                     float tl, float tr, float bl, float br) {
+    float x = w - inset, y = h - inset;
+    float limit = fmin(w, h) / 2 - inset;
     if (limit <= 0) return;
     tl = fmax(0, fmin(limit, tl - inset));
     tr = fmax(0, fmin(limit, tr - inset));
@@ -29,8 +29,8 @@ static void box_path(CGContextRef ctx, double w, double h, double inset,
     CGContextClosePath(ctx);
 }
 
-void hl_canvas_shape(HlCanvas ctx, double w, double h, double tl, double tr, double bl, double br,
-                     double border, double r, double g, double b, double alpha) {
+void hl_canvas_shape(HlCanvas ctx, float w, float h, float tl, float tr, float bl, float br,
+                     float border, float r, float g, float b, float alpha) {
     if (tl > 0 || tr > 0 || bl > 0 || br > 0) {
         box_path(ctx, w, h, 0, tl, tr, bl, br);
         CGContextClip(ctx);
@@ -48,9 +48,9 @@ void hl_canvas_shape(HlCanvas ctx, double w, double h, double tl, double tr, dou
     }
 }
 
-void hl_canvas_gradient(HlCanvas ctx, double w, double h, double r, double g, double b, double a,
-                        double r2, double g2, double b2, double a2, double angle, bool radial,
-                        double x, double y, double stop) {
+void hl_canvas_gradient(HlCanvas ctx, float w, float h, float r, float g, float b, float a,
+                        float r2, float g2, float b2, float a2, float angle, bool radial,
+                        float x, float y, float stop) {
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     if (a == 0) { r = r2; g = g2; b = b2; }
     if (a2 == 0) { r2 = r; g2 = g; b2 = b; }
@@ -67,9 +67,9 @@ void hl_canvas_gradient(HlCanvas ctx, double w, double h, double r, double g, do
         CGContextDrawRadialGradient(ctx, gradient, CGPointZero, 0, CGPointZero, sqrt(2) * stop,
                                     kCGGradientDrawsAfterEndLocation);
     } else {
-        double radians = angle * acos(-1) / 180;
-        double dx = sin(radians), dy = -cos(radians);
-        double length = w * fabs(dx) + h * fabs(dy);
+        float radians = angle * acos(-1) / 180;
+        float dx = sin(radians), dy = -cos(radians);
+        float length = w * fabs(dx) + h * fabs(dy);
         CGPoint start = CGPointMake((w - dx * length) / 2, (h - dy * length) / 2);
         CGPoint end = CGPointMake(start.x + dx * length * stop, start.y + dy * length * stop);
         CGContextDrawLinearGradient(ctx, gradient, start, end, kCGGradientDrawsAfterEndLocation);
@@ -78,21 +78,21 @@ void hl_canvas_gradient(HlCanvas ctx, double w, double h, double r, double g, do
     CGGradientRelease(gradient);
 }
 
-void hl_canvas_vertex(HlCanvas canvas, double x, double y, bool first) {
+void hl_canvas_vertex(HlCanvas canvas, float x, float y, bool first) {
     if (first) CGContextMoveToPoint(canvas, x, y);
     else CGContextAddLineToPoint(canvas, x, y);
 }
 
-void hl_canvas_polygon(HlCanvas canvas, double r, double g, double b, double alpha) {
+void hl_canvas_polygon(HlCanvas canvas, float r, float g, float b, float alpha) {
     CGContextSetRGBFillColor(canvas, r, g, b, alpha);
     CGContextFillPath(canvas);
 }
 
-void hl_exclude_shadow(HlCanvas canvas, double x, double y, double w, double h, double radius, double blur, double alpha) {
+void hl_exclude_shadow(HlCanvas canvas, float x, float y, float w, float h, float radius, float blur, float alpha) {
     CGContextSaveGState(canvas);
     if (alpha < 0.004 || blur <= 0) return;
     // The shadow writes depth wherever the shader keeps its fragment.
-    double edge = blur * (2 * sin(asin(1 - 0.008 / alpha) / 3));
+    float edge = blur * (2 * sin(asin(1 - 0.008 / alpha) / 3));
     CGRect outer = CGContextGetClipBoundingBox(canvas);
     CGRect inner = CGRectInset(CGRectMake(x, y, w, h), -edge, -edge);
     if (!CGRectIntersectsRect(outer, inner)) return;
@@ -103,10 +103,10 @@ void hl_exclude_shadow(HlCanvas canvas, double x, double y, double w, double h, 
     CGPathRelease(path);
 }
 
-void hl_canvas_shadow(HlCanvas canvas, double w, double h, double radius, double dx, double dy,
-                      double blur, double r, double g, double b, double alpha) {
+void hl_canvas_shadow(HlCanvas canvas, float w, float h, float radius, float dx, float dy,
+                      float blur, float r, float g, float b, float alpha) {
     if (blur <= 0 || alpha <= 0) return;
-    double scale = fabs(CGContextGetCTM(canvas).a);
+    float scale = fabs(CGContextGetCTM(canvas).a);
     CGRect area = CGRectMake(dx - blur, dy - blur, w + 2 * blur, h + 2 * blur);
     area = CGRectIntersection(area, CGContextGetClipBoundingBox(canvas));
     if (CGRectIsEmpty(area)) return;
@@ -118,12 +118,12 @@ void hl_canvas_shadow(HlCanvas canvas, double w, double h, double radius, double
     uint8_t *pixels = CGBitmapContextGetData(layer);
     size_t stride = CGBitmapContextGetBytesPerRow(layer);
     for (int y = 0; y < height; y++) {
-        double qy = fabs(area.origin.y + (y + 0.5) / scale - dy - h / 2) - h / 2 + radius;
+        float qy = fabs(area.origin.y + (y + 0.5) / scale - dy - h / 2) - h / 2 + radius;
         for (int x = 0; x < width; x++) {
-            double qx = fabs(area.origin.x + (x + 0.5) / scale - dx - w / 2) - w / 2 + radius;
-            double distance = hypot(fmax(qx, 0), fmax(qy, 0)) + fmin(fmax(qx, qy), 0) - radius;
-            double t = fmax(0, fmin(1, (blur - distance) / (2 * blur)));
-            double a = 255 * alpha * t * t * (3 - 2 * t);
+            float qx = fabs(area.origin.x + (x + 0.5) / scale - dx - w / 2) - w / 2 + radius;
+            float distance = hypot(fmax(qx, 0), fmax(qy, 0)) + fmin(fmax(qx, qy), 0) - radius;
+            float t = fmax(0, fmin(1, (blur - distance) / (2 * blur)));
+            float a = 255 * alpha * t * t * (3 - 2 * t);
             uint8_t *p = pixels + y * stride + 4 * x;
             p[0] = lround(r * a);
             p[1] = lround(g * a);
@@ -145,11 +145,11 @@ void hl_canvas_shadow(HlCanvas canvas, double w, double h, double radius, double
     CGImageRelease(image);
 }
 
-void hl_path_curve(HlCanvas canvas, double x1, double y1, double x2, double y2, double x, double y) {
+void hl_path_curve(HlCanvas canvas, float x1, float y1, float x2, float y2, float x, float y) {
     CGContextAddCurveToPoint(canvas, x1, y1, x2, y2, x, y);
 }
 
-void hl_path_circle(HlCanvas canvas, double x, double y, double radius) {
+void hl_path_circle(HlCanvas canvas, float x, float y, float radius) {
     CGContextAddEllipseInRect(canvas, CGRectMake(x - radius, y - radius, radius * 2, radius * 2));
 }
 
@@ -157,7 +157,7 @@ void hl_path_close(HlCanvas canvas) {
     CGContextClosePath(canvas);
 }
 
-static bool stroke_samples(CGContextRef canvas, double r, double g, double b, double alpha) {
+static bool stroke_samples(CGContextRef canvas, float r, float g, float b, float alpha) {
     CGPathRef outline = CGContextCopyPath(canvas);
     if (!outline) return false;
     CGRect box = CGRectIntersection(CGPathGetBoundingBox(outline), CGContextGetClipBoundingBox(canvas));
@@ -201,8 +201,8 @@ static bool stroke_samples(CGContextRef canvas, double r, double g, double b, do
     return image != NULL;
 }
 
-void hl_path_finish(HlCanvas canvas, double width, int32_t cap, int32_t join, bool even_odd,
-                    double r, double g, double b, double alpha) {
+void hl_path_finish(HlCanvas canvas, float width, int32_t cap, int32_t join, bool even_odd,
+                    float r, float g, float b, float alpha) {
     CGContextSaveGState(canvas);
     if (width > 0) {
         CGContextSetLineWidth(canvas, width);
@@ -222,7 +222,7 @@ void hl_path_finish(HlCanvas canvas, double width, int32_t cap, int32_t join, bo
 }
 
 typedef struct {
-    double at, rgba[4];
+    float at, rgba[4];
 } PaintStop;
 
 typedef struct {
@@ -237,7 +237,7 @@ HlPathRamp hl_ramp_new(int64_t count) {
     return ramp;
 }
 
-void hl_ramp_stop(HlPathRamp handle, double at, double r, double g, double b, double a) {
+void hl_ramp_stop(HlPathRamp handle, float at, float r, float g, float b, float a) {
     PathRamp *ramp = handle;
     if (!ramp || ramp->count == ramp->capacity) return;
     ramp->stops[ramp->count++] = (PaintStop){at, {r * a, g * a, b * a, a}};
@@ -249,19 +249,19 @@ static uint32_t grain_hash(uint32_t input) {
     return (word >> 22u) ^ word;
 }
 
-static void sample_ramp(PathRamp *ramp, double t, double light, uint8_t *pixel) {
+static void sample_ramp(PathRamp *ramp, float t, float light, uint8_t *pixel) {
     int i = 1;
     while (i + 1 < ramp->count && t > ramp->stops[i].at) i++;
     PaintStop *a = &ramp->stops[i - 1], *b = &ramp->stops[i];
-    double k = fmin(1, fmax(0, (t - a->at) / fmax(0.0001, b->at - a->at)));
+    float k = fmin(1, fmax(0, (t - a->at) / fmax(0.0001, b->at - a->at)));
     for (int c = 3; c >= 0; c--) {
-        double value = a->rgba[c] * (1 - k) + b->rgba[c] * k;
+        float value = a->rgba[c] * (1 - k) + b->rgba[c] * k;
         pixel[c] = lround(fmax(0, fmin(c == 3 ? 255 : pixel[3], 255 * value * (c == 3 ? 1 : light))));
     }
 }
 
-void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, double x, double y, double u, double v,
-                  double grain, double width, int32_t cap, int32_t join, bool even_odd) {
+void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, float x, float y, float u, float v,
+                  float grain, float width, int32_t cap, int32_t join, bool even_odd) {
     PathRamp *ramp = handle;
     CGContextSaveGState(canvas);
     if (width > 0) {
@@ -281,16 +281,16 @@ void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, double x, do
         CGColorSpaceRelease(space);
         if (bitmap) {
             uint8_t *pixels = CGBitmapContextGetData(bitmap);
-            double ax = u - x, ay = v - y;
+            float ax = u - x, ay = v - y;
             for (int j = 0; j < h; j++) {
                 for (int i = 0; i < w; i++) {
-                    double px = box.origin.x + (i + 0.5) * box.size.width / w;
-                    double py = box.origin.y + (j + 0.5) * box.size.height / h;
-                    double dx = px - x, dy = py - y, t;
+                    float px = box.origin.x + (i + 0.5) * box.size.width / w;
+                    float py = box.origin.y + (j + 0.5) * box.size.height / h;
+                    float dx = px - x, dy = py - y, t;
                     int32_t sx = floor(px * 4), sy = floor(py * 4);
                     if (kind == 2) {
-                        double angle = atan2(dy, dx);
-                        double turns = angle * u / (2 * M_PI);
+                        float angle = atan2(dy, dx);
+                        float turns = angle * u / (2 * M_PI);
                         t = fabs((turns - floor(turns)) * 2 - 1);
                         sx = floor(angle * 1000);
                         sy = 0;
@@ -299,7 +299,7 @@ void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, double x, do
                     } else {
                         t = (dx * ax + dy * ay) / fmax(ax * ax + ay * ay, 1e-9);
                     }
-                    double noise = (grain_hash(sx ^ grain_hash(sy)) & 65535) / 65535.0 - 0.5;
+                    float noise = (grain_hash(sx ^ grain_hash(sy)) & 65535) / 65535.0 - 0.5;
                     sample_ramp(ramp, t, 1 + noise * grain, pixels + 4 * (j * w + i));
                 }
             }

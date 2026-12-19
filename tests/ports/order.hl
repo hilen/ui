@@ -8,19 +8,19 @@ ViewOrder: ui.View {
 ViewOrder {
     setup {
         view_1.place.frame(0, 0, 200, 200)
-        view_1.set_color(ui.color(1, 0, 0))
+        view_1.set_color(gm.color(1, 0, 0))
         view_2.place.frame(100, 100, 200, 200)
-        view_2.set_color(ui.color(0, 1, 0))
+        view_2.set_color(gm.color(0, 1, 0))
         view_3.place.frame(200, 200, 200, 200)
-        view_3.set_color(ui.color(0, 0, 231.0 / 255))
+        view_3.set_color(gm.color(0, 0, 231.0 / 255))
         view_4.place.frame(300, 300, 200, 200)
-        view_4.set_color(ui.color(0, 0, 0))
+        view_4.set_color(gm.color(0, 0, 0))
     }
 }
 
 test view_order {
     scene = ui.new_test<ViewOrder>("view_order", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     names = ui.subviews(scene.root)
     expect(names.count == 4)
     expect(scene.root.view_1.identity.view_label == "ViewOrder.view_1: Container")
@@ -45,13 +45,13 @@ TouchOrder: ui.View {
 TouchOrder {
     setup {
         view_1.place.frame(0, 0, 200, 200)
-        view_1.set_color(ui.color(1, 0, 0).with_alpha(0.5))
+        view_1.set_color(gm.color(1, 0, 0).with_alpha(0.5))
         view_2.place.frame(50, 50, 200, 200)
-        view_2.set_color(ui.color(0, 1, 0).with_alpha(0.5))
+        view_2.set_color(gm.color(0, 1, 0).with_alpha(0.5))
         view_3.place.frame(100, 100, 200, 200)
-        view_3.set_color(ui.color(0, 0, 231.0 / 255).with_alpha(0.5))
+        view_3.set_color(gm.color(0, 0, 231.0 / 255).with_alpha(0.5))
         view_4.place.frame(150, 150, 200, 200)
-        view_4.set_color(ui.color(0, 0, 0).with_alpha(0.5))
+        view_4.set_color(gm.color(0, 0, 0).with_alpha(0.5))
     }
 
     view_1_tapped { callbacks += view_1.identity.view_label + "\n" }

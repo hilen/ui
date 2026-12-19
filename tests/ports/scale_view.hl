@@ -12,7 +12,7 @@ ScaleView: ui.View {
 
 ScaleView {
     setup {
-        white = ui.color(1, 1, 1)
+        white = gm.color(1, 1, 1)
         label.style = ui.Typography {}
         label.size = 32
         label.set_color(white)
@@ -48,13 +48,13 @@ ScaleView {
     br_button_tapped { data.append(br_button.identity.view_label.clone()) }
 }
 
-scale_cell(index: I64) -> ui.TableRow {
-    ui.TableRow { height: 50 size: 32 title: "{index}" background: ui.color(1, 1, 1) }
+scale_cell(index: I64) {
+    ui.TableRow { height: 50 size: 32 title: "{index}" background: gm.color(1, 1, 1) }
 }
 
 test scale_view {
     scene = ui.new_test<ScaleView>("scale_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     sequence = "ScaleView.bl_button: Button|ScaleView.br_button: Button|ScaleView.tr_button: Button|ScaleView.button: Button"
     scene.inject_touches(embed_text("touches/scale_view-01.txt"))?
     expect(scene.root.data.join("|") == sequence)

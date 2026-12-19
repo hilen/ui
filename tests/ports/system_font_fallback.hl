@@ -6,13 +6,13 @@ SystemFontFallback: ui.View {
 
 SystemFontFallback {
     setup {
-        muted = ui.rgb(74, 81, 92)
+        muted = gm.rgb(74, 81, 92)
         state.style = ui.Typography { ink: muted alignment: ui.TextAlignment.Left }
         state.size = 22
         state.place.frame(20, 20, 560, 30)
         state.set_text("Roboto label, system fallback on, the default")
-        fallback_line(text, "Jötunn /ˈjɔːtʊn/", 64, ui.rect(20, 60, 560, 110))
-        text.set_color(ui.color(1, 1, 1))
+        fallback_line(text, "Jötunn /ˈjɔːtʊn/", 64, gm.rect(20, 60, 560, 110))
+        text.set_color(gm.color(1, 1, 1))
         text.style.alignment = ui.TextAlignment.Left
         families = ""
         last = ""
@@ -36,7 +36,7 @@ SystemFontFallback {
 test system_font_fallback {
     ui.system_fallback(true)
     scene = ui.new_test<SystemFontFallback>("system_font_fallback", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#e8ebef")?)
+    scene.root.set_color(gm.hex("#e8ebef")?)
     text = scene.root.text.title.clone()
     for at in [9 12 14 17] {
         expect(not scene.root.text.style.base_has(text, at))

@@ -21,20 +21,20 @@ CssColors {
 
 test css_colors {
     scene = ui.new_test<CssColors>("css_colors", 600, 600, 1)?
-    green = ui.hex("#22c55e")?
-    dark = ui.hex("#0a0a0a")?
-    scene.root.set_color(ui.hex("#ffffff")?)
+    green = gm.hex("#22c55e")?
+    dark = gm.hex("#0a0a0a")?
+    scene.root.set_color(gm.hex("#ffffff")?)
     scene.root.green.set_color(green)
     scene.root.dark.set_color(dark)
     scene.root.muted.set_color(dark.with_alpha(0.55))
     scene.root.tint.set_color(green.with_alpha(0.14))
-    scene.root.mid.set_color(ui.color(0.5, 0.5, 0.5))
-    scene.check_color(70, 70, ui.rgb(34, 197, 94), 0)?
-    scene.check_color(190, 70, ui.rgb(10, 10, 10), 0)?
-    scene.check_color(310, 70, ui.rgb(120, 120, 120), 0)?
-    scene.check_color(70, 190, ui.rgb(224, 247, 232), 0)?
-    scene.check_color(190, 190, ui.rgb(128, 128, 128), 0)?
-    scene.check_color(500, 300, ui.rgb(255, 255, 255), 0)?
+    scene.root.mid.set_color(gm.color(0.5, 0.5, 0.5))
+    scene.check_color(70, 70, gm.rgb(34, 197, 94), 0)?
+    scene.check_color(190, 70, gm.rgb(10, 10, 10), 0)?
+    scene.check_color(310, 70, gm.rgb(120, 120, 120), 0)?
+    scene.check_color(70, 190, gm.rgb(224, 247, 232), 0)?
+    scene.check_color(190, 190, gm.rgb(128, 128, 128), 0)?
+    scene.check_color(500, 300, gm.rgb(255, 255, 255), 0)?
 }
 
 JustView: ui.View {
@@ -46,8 +46,8 @@ JustView {
     setup {
         red.place.left_half()
         blue.place.right_half()
-        red.set_color(ui.color(1, 0, 0))
-        blue.set_color(ui.color(0, 0, 231.0 / 255))
+        red.set_color(gm.color(1, 0, 0))
+        blue.set_color(gm.color(0, 0, 231.0 / 255))
     }
 }
 
@@ -63,13 +63,13 @@ TestColorChecker: ui.View {
 TestColorChecker {
     setup {
         square.place.frame(80, 200, 20, 20)
-        square.set_color(ui.color(0, 1, 0))
+        square.set_color(gm.color(0, 1, 0))
     }
 }
 
 test test_color_checker {
     scene = ui.new_test<TestColorChecker>("Test color checker", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.check_pixels(embed_text("probes/test_color_checker-01.txt"))?
     if not scene.recording {
         scene.defer_failures = false

@@ -19,13 +19,13 @@ MenuButtons {
 
 test styles {
     scene = ui.new_test<MenuButtons>("styles", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     menu = ui.ButtonStyle {
-        fill: ui.color(75.0 / 255, 129.0 / 255, 244.0 / 255)
+        fill: gm.color(75.0 / 255, 129.0 / 255, 244.0 / 255)
         radius: 20
         size: 64
-        ink: ui.rgb(255, 203, 0)
-        frame: Some(ui.rect(50, 0, 280, 100))
+        ink: gm.rgb(255, 203, 0)
+        frame: Some(gm.rect(50, 0, 280, 100))
     }
     menu.apply(scene.root.button_1)
     menu.apply(scene.root.button_2)

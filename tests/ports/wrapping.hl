@@ -1,18 +1,18 @@
 test flow_wrap_corner {
     scene = ui.new_test<GroupPage>("flow_wrap_corner", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.group.corner.set_color(ui.color(1, 1, 1))
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.group.corner.set_color(gm.color(1, 1, 1))
     scene.root.group.corner.set_text("corner")
     scene.root.group.corner.size = 16
     scene.root.group.corner.style = ui.Typography {}
     scene.root.group.corner.place.frame(0, 0, 80, 60)
     scene.root.group.corner.place.right = 0
-    red = ui.color(1, 0, 0)
-    green = ui.color(0, 1, 0)
+    red = gm.color(1, 0, 0)
+    green = gm.color(0, 1, 0)
     scene.root.group.add(100, 30, red)
     scene.root.group.add(100, 30, green)
-    scene.root.group.add(60, 20, ui.hex("#0000e7")?)
-    scene.root.group.add(120, 30, ui.color(1, 1, 0))
+    scene.root.group.add(60, 20, gm.hex("#0000e7")?)
+    scene.root.group.add(120, 30, gm.color(1, 1, 0))
     scene.root.group.add(150, 30, red)
     scene.root.group.add(100, 40, green)
     scene.check_pixels(embed_text("probes/flow_wrap_corner-01.txt"))?
@@ -30,27 +30,27 @@ test flow_wrap_corner {
     check_frame(scene.root.group.bounds, 20, 20, 300, 60)?
 }
 
-check_corner(group: ui.Group, x: [F64], y: [F64], height: F64) -> Result {
-    widths: [F64] = [100 100 60 120 150 100]
-    heights: [F64] = [30 30 20 30 30 40]
+check_corner(group: ui.Group, x: [F32], y: [F32], height: F32) -> Result {
+    widths: [F32] = [100 100 60 120 150 100]
+    heights: [F32] = [30 30 20 30 30 40]
     for i = 0..6 { check_frame(group.items[i].bounds, x[i], y[i], widths[i], heights[i])? }
     check_frame(group.bounds, 20, 20, 300, height)
 }
 
 test tiling_layout {
     scene = ui.new_test<GroupPage>("tiling_layout", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.group.place.frame(20, 20, 280, 280)
     scene.root.group.gap = 0
     scene.root.group.mode = ui.GroupLayout.Tiles
-    scene.root.group.add(0, 0, ui.color(1, 0, 0))
-    scene.root.group.add(0, 0, ui.color(0, 1, 0))
-    scene.root.group.add(0, 0, ui.hex("#0000e7")?)
+    scene.root.group.add(0, 0, gm.color(1, 0, 0))
+    scene.root.group.add(0, 0, gm.color(0, 1, 0))
+    scene.root.group.add(0, 0, gm.hex("#0000e7")?)
     scene.check_pixels(embed_text("probes/tiling_layout-01.txt"))?
     scene.root.group.clear()
     scene.check_pixels(embed_text("probes/tiling_layout-02.txt"))?
     for title in ["Classic" "Custom Game" "Settings"] {
-        scene.root.group.add(0, 0, ui.color(1, 1, 1))
+        scene.root.group.add(0, 0, gm.color(1, 1, 1))
         index = scene.root.group.items.count - 1
         scene.root.group.items[index].set_text(title.clone())
         scene.root.group.items[index].size = 80
@@ -66,14 +66,14 @@ TextOccclusion: ui.View {
 
 test text_occclusion {
     scene = ui.new_test<TextOccclusion>("text_occclusion", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.below.place.center(400, 400, 0)
-    scene.root.below.set_color(ui.color(1, 1, 1))
+    scene.root.below.set_color(gm.color(1, 1, 1))
     scene.root.below.size = 100
     scene.root.below.set_text("OOOOOOOO")
     scene.root.below.style = ui.Typography {}
     scene.root.above.place.right_half()
-    scene.root.above.set_color(ui.hex("#e7e7e7")?)
+    scene.root.above.set_color(gm.hex("#e7e7e7")?)
     scene.root.above.size = 140
     scene.root.above.set_text("A A A A A")
     scene.root.above.style = ui.Typography {}

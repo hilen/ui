@@ -59,18 +59,18 @@ DrawerExample {
         shell.side_width = 200
         shell.narrow_below = 400
         shell.bar.title.set_text("page")
-        shell.side.set_color(ui.hex("#2060c0")?)
-        shell.content.set_color(ui.hex("#f4f1e8")?)
+        shell.side.set_color(gm.hex("#2060c0")?)
+        shell.content.set_color(gm.hex("#f4f1e8")?)
         side = ui.Button { size: 32 }
         side.set_text("side")
-        side.set_color(ui.hex("#e0a030")?)
+        side.set_color(gm.hex("#e0a030")?)
         side.place.frame(20, 100, 160, 50)
         first = taps.clone()
         side.on_tap(first.send(true))
         shell.side.buttons.append(side)
         page = ui.Button { size: 32 }
         page.set_text("page")
-        page.set_color(ui.hex("#e0a030")?)
+        page.set_color(gm.hex("#e0a030")?)
         page.place.frame(100, 200, 160, 50)
         second = taps.clone()
         page.on_tap(second.send(false))
@@ -92,7 +92,7 @@ drawer_settle(scene: T) -> Result {
 
 drawer_green_pixels(scene: T) -> Result<I64> {
     shot = scene.render?
-    count: I64 = 0
+    count = 0
     for y = 12..32 {
         for x = 48..68 {
             pixel = shot.pixel(I32(x), I32(y))?
@@ -144,7 +144,7 @@ drawer_wait(scene: T, open: Bool) -> Result {
         scene.next_frame?
         if scene.root.shell.open == open and not scene.root.shell.wants_frames {
             if open {
-                expect(abs(scene.root.shell.side.bounds.left) < 0.5 and not scene.root.shell.side.hidden)
+                expect(abs(scene.root.shell.side.bounds.x) < 0.5 and not scene.root.shell.side.hidden)
             } else {
                 expect(scene.root.shell.side.hidden)
             }

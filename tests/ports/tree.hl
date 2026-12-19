@@ -6,25 +6,25 @@ TreeExample: ui.View {
     loading: Bool = false
 }
 
-tree_row(level: I64, key: I64, title: Text, shade: F64, pending: Bool) -> ui.TreeRow {
+tree_row(level: I64, key: I64, title: Text, shade: F32, pending: Bool) {
     ui.TreeRow {
         level: level key: key pending: pending
-        cell: ui.TableRow { height: 40 size: 32 title: title background: ui.color(shade, shade, 1) }
+        cell: ui.TableRow { height: 40 size: 32 title: title background: gm.color(shade, shade, 1) }
     }
 }
 
 TreeExample {
     setup {
-        set_color(ui.color(0.2, 0.2, 0.25))
+        set_color(gm.color(0.2, 0.2, 0.25))
         tree.place.frame(0, 0, 400, 520)
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
         status.size = 16
-        status.set_color(ui.color(0.95, 0.9, 0.7))
+        status.set_color(gm.color(0.95, 0.9, 0.7))
         status.place.frame(0, 530, 600, 70)
         status.set_text("no row selected")
     }
 
-    names -> Text {
+    names {
         list: [Text] = []
         for i in tree.shown {
             list.append(tree.rows[i].cell.title.clone())
@@ -141,7 +141,7 @@ test tree_table_loads {
 
 test tree_table_test {
     scene = ui.new_test<TreeExample>("tree_table_test", 600, 600, 1)?
-    scene.root.set_color(ui.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
+    scene.root.set_color(gm.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
     scene.root.status.hidden = true
     scene.root.tree.place.frame(0, 0, 400, 400)
     scene.root.tree.indent = 28

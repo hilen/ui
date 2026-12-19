@@ -6,9 +6,9 @@ LabelEllipsize: ui.View {
     multi: ui.Label
 }
 
-path_label(label: ui.Label, y: F64, width: F64, height: F64, mode: ui.Ellipsis) {
+path_label(label: ui.Label, y: F32, width: F32, height: F32, mode: ui.Ellipsis) {
     label.place.frame(20, y, width, height)
-    label.set_color(ui.color(1, 1, 1))
+    label.set_color(gm.color(1, 1, 1))
     label.set_text("src/ui/settings_sheet/tools_tab.rs")
     label.style = ui.Typography { alignment: ui.TextAlignment.Left ellipsis: mode }
     label.size = 20
@@ -16,7 +16,7 @@ path_label(label: ui.Label, y: F64, width: F64, height: F64, mode: ui.Ellipsis) 
 
 test label_ellipsize {
     scene = ui.new_test<LabelEllipsize>("label_ellipsize", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     text = "src/ui/settings_sheet/tools_tab.rs"
     path_label(scene.root.plain, 20, 400, 40, ui.Ellipsis.Off)
     path_label(scene.root.wide, 70, 400, 40, ui.Ellipsis.Tail)
@@ -26,14 +26,14 @@ test label_ellipsize {
     scene.root.multi.style.multiline = true
     expect(scene.root.wide.display_text(400) == text)
     before = scene.checkpoint(-1, -1)?
-    expect(ui.regions_match(before, ui.rect(20, 20, 400, 40), before, ui.rect(20, 70, 400, 40), 1))
+    expect(ui.regions_match(before, gm.rect(20, 20, 400, 40), before, gm.rect(20, 70, 400, 40), 1))
     cut = scene.root.cut.display_text(160)
     expect(cut.ends_with("…"))
     expect(cut.size < text.size)
     expect(text.starts_with(cut.part(0, cut.size - 4)))
     scene.root.twin.set_text(cut.clone())
     shot = scene.checkpoint(-1, -1)?
-    expect(ui.regions_match(shot, ui.rect(20, 120, 160, 40), shot, ui.rect(20, 170, 160, 40), 1))
+    expect(ui.regions_match(shot, gm.rect(20, 120, 160, 40), shot, gm.rect(20, 170, 160, 40), 1))
     scene.check_pixels(embed_text("probes/label_ellipsize-01.txt"))?
     scene.capture?
     scene.root.cut.place.frame(20, 120, 100, 40)
@@ -44,13 +44,13 @@ test label_ellipsize {
     changed = scene.root.cut.display_text(100)
     expect(changed.starts_with("other") and changed.ends_with("…"))
     expect(scene.root.multi.display_text(160) == text)
-    scene.root.cut.set_colors([ui.text_color(0, 5, ui.rgb(255, 0, 0)) ui.text_color(5, 100, ui.rgb(0, 0, 0))])
+    scene.root.cut.set_colors([ui.text_color(0, 5, gm.rgb(255, 0, 0)) ui.text_color(5, 100, gm.rgb(0, 0, 0))])
     scene.check_pixels(embed_text("probes/label_ellipsize-02.txt"))?
 }
 
 test label_ellipsize_head {
     scene = ui.new_test<LabelEllipsize>("label_ellipsize_head", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     text = "src/ui/settings_sheet/tools_tab.rs"
     path_label(scene.root.wide, 20, 400, 40, ui.Ellipsis.Head)
     path_label(scene.root.cut, 70, 160, 40, ui.Ellipsis.Head)
@@ -64,7 +64,7 @@ test label_ellipsize_head {
     expect(text.ends_with(cut.part(3, cut.size - 1)))
     scene.root.twin.set_text(cut.clone())
     shot = scene.checkpoint(-1, -1)?
-    expect(ui.regions_match(shot, ui.rect(20, 70, 160, 40), shot, ui.rect(20, 120, 160, 40), 1))
+    expect(ui.regions_match(shot, gm.rect(20, 70, 160, 40), shot, gm.rect(20, 120, 160, 40), 1))
     scene.check_pixels(embed_text("probes/label_ellipsize_head-01.txt"))?
     scene.capture?
     scene.root.cut.place.frame(20, 70, 100, 40)
@@ -85,12 +85,12 @@ LabelMaxLines: ui.View {
     short: ui.Label
 }
 
-line_limit(label: ui.Label, lines: I64, value: Text, top: F64, height: F64) {
+line_limit(label: ui.Label, lines: I64, value: Text, top: F32, height: F32) {
     label.place.frame(20, top, 400, height)
     label.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true top: true max_lines: lines }
     label.size = 20
     label.set_text(value)
-    label.set_color(ui.color(1, 1, 1))
+    label.set_color(gm.color(1, 1, 1))
 }
 
 check_limit(label: ui.Label, limit: I64) -> Result {
@@ -112,7 +112,7 @@ check_limit(label: ui.Label, limit: I64) -> Result {
 
 test label_max_lines {
     scene = ui.new_test<LabelMaxLines>("label_max_lines", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     text = "A long description of a film that goes on and on, with far more words than fit in the few lines a card has room for, so the last line that still shows has to end in an ellipsis."
     short = "Short enough to fit."
     line_limit(scene.root.free, 0, text.clone(), 20, 150)

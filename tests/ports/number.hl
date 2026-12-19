@@ -10,13 +10,13 @@ test number_view_design {
     style = ui.NumberStyle {
         up: "+"
         down: "–"
-        ink: ui.rgb(231, 231, 231)
+        ink: gm.rgb(231, 231, 231)
         size: 80
-        ramp: ui.Gradient { start: ui.hex("#0000e7")? end: ui.hex("#009696")? }
+        ramp: ui.Gradient { start: gm.hex("#0000e7")? end: gm.hex("#009696")? }
         radius: 20
     }
     scene = ui.styled_test<NumberDesign>("number_view_design", 600, 600, 1, ui.Styles { numbers: Some(style) })?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/number_view_design-01.txt"))?
 }
 
@@ -27,17 +27,17 @@ NumberValue: ui.View {
 
 NumberValue {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         stepper.place.frame(100, 100, 160, 60)
         stepper.shown.hidden = false
         stepper.shown.size = 20
-        stepper.shown.set_text_color(ui.rgb(26, 31, 43))
+        stepper.shown.set_text_color(gm.rgb(26, 31, 43))
         stepper.set_min(9)
         stepper.maximum = 12
         stepper.set_value(10)
         stepper.appearance.radius = 8
         stepper.appearance.border_width = 1
-        stepper.appearance.border = ui.color(0.8, 0.84, 0.9)
+        stepper.appearance.border = gm.color(0.8, 0.84, 0.9)
         stepper.separator.set_color(stepper.appearance.border)
         status.place.frame(20, 200, 560, 40)
         status.set_text("stepper at 10")
@@ -73,36 +73,36 @@ LabelSettings {
         label.place.frame(80, 80, 280, 280)
         label.style = ui.Typography {}
         label.size = 32
-        label.set_color(ui.color(1, 1, 1))
+        label.set_color(gm.color(1, 1, 1))
         label.set_text("ßšėčыў")
         stepper.place.frame(20, 300, 50, 50)
         stepper.set_value(32)
         stepper.step = 5
     }
 
-    stepper_changed(value: F64) { label.size = value }
+    stepper_changed(value: F64) { label.size = F32(value) }
 }
 
 test label_settings {
     scene = ui.new_test<LabelSettings>("label_settings", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/label_settings-01.txt"))?
     scene.inject_touches(embed_text("touches/label_settings-01.txt"))?
     scene.check_pixels(embed_text("probes/label_settings-02.txt"))?
-    scene.root.label.set_text_color(ui.rgb(0, 0, 231))
+    scene.root.label.set_text_color(gm.rgb(0, 0, 231))
     scene.check_pixels(embed_text("probes/label_settings-03.txt"))?
     scene.root.label.size = 28
     left = ui.Label {}
     left.style = ui.Typography { alignment: ui.TextAlignment.Left }
     left.size = 32
-    left.set_color(ui.hex("#f3f3f3")?)
+    left.set_color(gm.hex("#f3f3f3")?)
     left.set_text("Left Left")
     left.place.frame(60, 60, 200, 60)
     scene.root.extra.append(left)
     right = ui.Label {}
     right.style = ui.Typography { alignment: ui.TextAlignment.Right }
     right.size = 32
-    right.set_color(ui.hex("#f3f3f3")?)
+    right.set_color(gm.hex("#f3f3f3")?)
     right.set_text("Right")
     right.place.frame(60, 280, 200, 60)
     scene.root.extra.append(right)
@@ -118,16 +118,16 @@ NumberSteps: ui.View {
     left_label: ui.Label
 }
 
-prepare_stepper(control: ui.NumberView, label: ui.Label, x: F64) -> Result {
+prepare_stepper(control: ui.NumberView, label: ui.Label, x: F32) -> Result {
     control.place.frame(x, 200, 100, 200)
     control.set_chevrons?
-    control.separator.set_color(ui.color(0.8, 0.84, 0.9))
-    control.set_bevel(ui.color(1, 1, 1), ui.color(0.88, 0.91, 0.95))
+    control.separator.set_color(gm.color(0.8, 0.84, 0.9))
+    control.set_bevel(gm.color(1, 1, 1), gm.color(0.88, 0.91, 0.95))
     control.appearance.radius = 12
     control.appearance.border_width = 1
-    control.appearance.border = ui.color(0.8, 0.84, 0.9)
-    control.set_shadow(ui.Shadow { y: 2 radius: 6 tint: ui.color(0, 0, 0).with_alpha(0.25) })
-    label.style = ui.Typography { ink: ui.rgb(26, 31, 43) }
+    control.appearance.border = gm.color(0.8, 0.84, 0.9)
+    control.set_shadow(ui.Shadow { y: 2 radius: 6 tint: gm.color(0, 0, 0).with_alpha(0.25) })
+    label.style = ui.Typography { ink: gm.rgb(26, 31, 43) }
     label.size = 22
     label.place.frame(x, 130, 100, 50)
     Ok
@@ -149,7 +149,7 @@ NumberSteps {
 
 test number_test_view {
     scene = ui.new_test<NumberSteps>("number_test_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     prepare_stepper(scene.root.middle, scene.root.middle_label, 200)?
     prepare_stepper(scene.root.right, scene.root.right_label, 320)?
     prepare_stepper(scene.root.left, scene.root.left_label, 80)?

@@ -12,12 +12,12 @@ TableRowMoves: ui.View {
 
 TableRowMoves {
     setup {
-        set_color(ui.color(0.2, 0.2, 0.25))
+        set_color(gm.color(0.2, 0.2, 0.25))
         table.place.frame(0, 0, 400, 520)
         table.row_moves = true
         status.style = ui.Typography {}
         status.size = 16
-        status.set_color(ui.color(0.95, 0.9, 0.7))
+        status.set_color(gm.color(0.95, 0.9, 0.7))
         status.place.frame(0, 530, 600, 70)
         for i = 0..20 { order.append(i) }
         load_order()
@@ -32,8 +32,8 @@ TableRowMoves {
     load_order {
         data: [ui.TableRow] = []
         for name in order {
-            shade = 0.45 + 0.5 * (F64(name) / 20)
-            data.append(ui.TableRow { height: 80 title: "row {name}" size: 32 background: ui.color(shade, 0.75, 1 - shade * 0.5) })
+            shade: F32 = 0.45 + 0.5 * (F32(name) / 20)
+            data.append(ui.TableRow { height: 80 title: "row {name}" size: 32 background: gm.color(shade, 0.75, 1 - shade * 0.5) })
         }
         table.reload(data)
         show_order()

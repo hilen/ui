@@ -1,6 +1,6 @@
 test system_emoji {
     scene = ui.new_test<EmojiPage>("system_emoji", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 120
     scene.root.rows[0].style.system_emoji = true
     scene.root.rows[1].style.font = embed_bytes("TwemojiColr0.ttf")

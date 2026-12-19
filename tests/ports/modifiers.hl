@@ -18,7 +18,7 @@ KeymapAlt {
             row = ui.Label {}
             row.size = 22
             row.style = ui.Typography { alignment: ui.TextAlignment.Left }
-            row.place.frame(20, F64(20 + i * 56), 0, 44)
+            row.place.frame(20, F32(20 + i * 56), 0, 44)
             row.place.right = 20
             rows.append(row)
         }
@@ -44,7 +44,7 @@ KeymapAlt {
         rows[7].set_text("the view heard: {heard}")
     }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         if action == "plain" {
             plain++
         } else if action == "alt" {
@@ -73,14 +73,14 @@ KeymapAlt {
         show()
     }
 
-    counts(p: I64, a: I64, s: I64, m: I64, t: I64, pass: I64) -> Bool {
+    counts(p: I64, a: I64, s: I64, m: I64, t: I64, pass: I64) {
         plain == p and alt == a and alt_shift == s and app == m and taken == t and passed == pass
     }
 }
 
 test keymap_alt {
     scene = ui.new_test<KeymapAlt>("keymap_alt", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#ECF0F1")?)
+    scene.root.set_color(gm.hex("#ECF0F1")?)
     scene.inject_key("n")
     expect(scene.root.counts(1, 0, 0, 0, 0, 0))
     scene.capture?
@@ -141,7 +141,7 @@ CommandHeld: ui.View {
 
 CommandHeld {
     setup {
-        target.set_color(ui.color(0, 0, 231.0 / 255))
+        target.set_color(gm.color(0, 0, 231.0 / 255))
         target.place.frame(100, 100, 200, 200)
     }
 
@@ -156,7 +156,7 @@ CommandHeld {
 
 test command_held {
     scene = ui.new_test<CommandHeld>("command_held", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches(embed_text("touches/command_held-01.txt"))?
     expect(scene.root.plain == 1 and scene.root.command == 0)
     scene.inject_modifiers(ui.Modifiers { meta: true })
@@ -199,12 +199,12 @@ check_layer(scene: T, wants_outside: Bool) -> Result {
     if outside != wants_outside or not overlay {
         return Err("outside {outside}, overlay {overlay}")
     }
-    scene.root.overlay.set_color(ui.color(0, 1, 0))
+    scene.root.overlay.set_color(gm.color(0, 1, 0))
     if outside {
-        scene.root.outside.set_color(ui.color(0, 1, 0))
+        scene.root.outside.set_color(gm.color(0, 1, 0))
         scene.root.state.set_text("outside answers, overlay answers")
     } else {
-        scene.root.outside.set_color(ui.hex("#e7e7e7")?)
+        scene.root.outside.set_color(gm.hex("#e7e7e7")?)
         scene.root.state.set_text("outside is silent, overlay answers")
     }
     scene.capture
@@ -212,7 +212,7 @@ check_layer(scene: T, wants_outside: Bool) -> Result {
 
 test key_reaches_layer {
     scene = ui.new_test<KeyReachesLayer>("key_reaches_layer", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     check_layer(scene, true)?
     scene.pointer.push_layer("overlay")
     check_layer(scene, false)?

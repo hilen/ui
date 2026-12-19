@@ -15,9 +15,9 @@ RemovedWhilePaused {
 
 test removed_while_paused {
     scene = ui.new_test<RemovedWhilePaused>("removed_while_paused", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     child = ui.create<ui.Container>()?
-    child.set_color(ui.color(1, 0, 0))
+    child.set_color(gm.color(1, 0, 0))
     child.place.frame(20, 120, 200, 120)
     removed = child.identity.weak
     index = ui.add_subview(scene.root, child)

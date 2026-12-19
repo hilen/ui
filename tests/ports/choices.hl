@@ -9,7 +9,7 @@ RadioExample {
 
 test radio_group_test_view {
     scene = ui.new_test<RadioExample>("radio_group_test_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
     scene.root.group.place.frame(200, 40, 200, 120)
     scene.root.group.size = 32
@@ -50,9 +50,9 @@ SegmentsPage {
         extra.place.frame(20, 150, 560, 24)
         extra.style = ui.Typography { alignment: ui.TextAlignment.Left }
         extra.size = 14
-        marker.set_color(ui.color(0, 0, 0))
+        marker.set_color(gm.color(0, 0, 0))
         marker.appearance.border_width = 2
-        marker.appearance.border = ui.color(1, 1, 1)
+        marker.appearance.border = gm.color(1, 1, 1)
         marker.hidden = true
     }
 }
@@ -61,7 +61,7 @@ test segmented_style_test {
     style = ui.SegmentedStyle {
         track: ui.theme_pair("#dce3f5", "#1b2340")?
         picked: ui.theme_pair("#3d5afe", "#5b73ff")?
-        picked_ink: Some(ui.fixed_color(ui.color(1, 1, 1)))
+        picked_ink: Some(ui.fixed_color(gm.color(1, 1, 1)))
     }
     scene = ui.styled_test<SegmentsPage>("segmented_style_test", 600, 600, 1, ui.Styles { segments: Some(style) })?
     scene.root.set_theme_fill(ui.theme_pair("#f4f6fc", "#0e1222")?)
@@ -95,8 +95,8 @@ test segmented_look {
     scene.root.extra.set_theme_ink(ui.theme_pair("#646464", "#b0b4ba")?)
     scene.root.custom.style = ui.SegmentedStyle {
         track: ui.theme_pair("#f3e9dd", "#2a221b")?
-        picked: ui.fixed_color(ui.hex("#e8590c")?)
-        picked_ink: Some(ui.fixed_color(ui.color(1, 1, 1)))
+        picked: ui.fixed_color(gm.hex("#e8590c")?)
+        picked_ink: Some(ui.fixed_color(gm.color(1, 1, 1)))
         ink: ui.theme_pair("#6b5b4d", "#c9b8a6")?
         line: ui.theme_pair("#cdb59a", "#5a4a3b")?
         hover: ui.theme_pair("#eadbc9", "#3a2f25")?
@@ -118,7 +118,7 @@ test segmented_look {
 segment_pointer(scene: T, x: I64, y: I64, text: Text) -> Result {
     scene.inject_touches("{x} {y} m")?
     scene.root.marker.hidden = false
-    scene.root.marker.place.frame(F64(x) - 5, F64(y) - 5, 10, 10)
+    scene.root.marker.place.frame(F32(x) - 5, F32(y) - 5, 10, 10)
     scene.root.status.set_text(text)
     scene.step_frames(3)
 }
@@ -126,7 +126,7 @@ segment_pointer(scene: T, x: I64, y: I64, text: Text) -> Result {
 test segmented_hover {
     scene = ui.new_test<SegmentsPage>("segmented_hover", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.status.set_text("pointer away, List picked")
     scene.root.picker.style.hover = ui.theme_pair("#b9ccff", "#33406a")?
     scene.root.picker.set_texts(["List" "Grid" "Map"])?
@@ -148,7 +148,7 @@ ChipsSegmented: ui.View {
     events: [Text] = []
 }
 
-index_text(values: [I64]) -> Text {
+index_text(values: [I64]) {
     labels: [Text] = []
     for value in values {
         labels.append("{value}")
@@ -168,9 +168,9 @@ ChipsSegmented {
     picker_changed(index: I64) { events.append("segment {index}") }
 }
 
-chip_center(chips: ui.Chips, index: I64) -> Text {
-    x = chips.bounds.left + chips.items[index].bounds.center_x
-    y = chips.bounds.top + chips.items[index].bounds.center_y
+chip_center(chips: ui.Chips, index: I64) {
+    x = chips.bounds.x + chips.items[index].bounds.center_x
+    y = chips.bounds.y + chips.items[index].bounds.center_y
     "{x} {y} b\n{x} {y} e"
 }
 
@@ -190,7 +190,7 @@ test chips_segmented {
     scene.root.picker.set_texts(["List" "Grid" "Map"])?
     scene.root.picker.place.frame(20, 260, 300, 32)
     scene.next_frame?
-    expect(scene.root.many.items[5].bounds.top > scene.root.many.items[0].bounds.top)
+    expect(scene.root.many.items[5].bounds.y > scene.root.many.items[0].bounds.y)
     expect(scene.root.many.bounds.height == scene.root.many.items[5].bounds.bottom)
     expect(scene.root.one.picked == 0)
     scene.root.many.set_on_indexes([1 3])

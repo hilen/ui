@@ -10,27 +10,27 @@ LogView: View {
     caret: LogPosition = LogPosition {}
     lines: [LogLine] = []
     source: [I64 -> LogLine] = []
-    size: F64 = 12
-    padding: F64 = 4
-    prefix_gap: F64 = 0
-    prefix_width: F64 = 0
+    size: F32 = 12
+    padding: F32 = 4
+    prefix_gap: F32 = 0
+    prefix_width: F32 = 0
     prefix_chars: I64 = 0
     counts: [I64] = []
-    tops: [F64] = []
-    heights: [F64] = []
+    tops: [F32] = []
+    heights: [F32] = []
     measured_rows: [Bool] = []
     following: Bool = true
-    offset: F64 = 0
-    extent: F64 = 0
-    laid_width: F64 = 0
-    pitch: F64 = 0
-    advance: F64 = 0
-    margin: F64 = 0
+    offset: F32 = 0
+    extent: F32 = 0
+    laid_width: F32 = 0
+    pitch: F32 = 0
+    advance: F32 = 0
+    margin: F32 = 0
     style: Typography = Typography { alignment: TextAlignment.Left top: true multiline: true }
     palette: [ThemeColor] = []
-    paper: ThemeColor = fixed_color(Color {})
-    ink: ThemeColor = fixed_color(Color {})
-    faint: ThemeColor = fixed_color(Color {})
+    paper: ThemeColor = fixed_color(gm.Color {})
+    ink: ThemeColor = fixed_color(gm.Color {})
+    faint: ThemeColor = fixed_color(gm.Color {})
     indices: [I64] = []
     prefixes: [Label] = []
     labels: [Label] = []
@@ -39,7 +39,7 @@ LogView: View {
     arrow: ImageView
 }
 
-log_label(style: Typography, size: F64, ink: ThemeColor) -> Label {
+log_label(style: Typography, size: F32, ink: ThemeColor) {
     label = Label { style: style.clone() size: size }
     label.set_theme_ink(ink)
     label
@@ -75,7 +75,7 @@ LogView {
         jump.interaction.touch_enabled = true
         jump.set_theme_fill(theme_pair("#ffffff", "#30363d")?)
         jump.appearance.radius = 16
-        jump.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        jump.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         arrow.set_icon(image(embed_bytes("../../../../icons/arrow_down.svg"))?, theme_pair("#57606a", "#c9d1d9")?)
         Ok
     }
@@ -86,11 +86,11 @@ LogView {
         padding
     }
 
-    text_width = max(1.0, bounds.width - text_left - padding - 8)
+    text_width = max(F32(1.0), bounds.width - text_left - padding - 8)
 
     can_scroll = extent > bounds.height
 
-    get_line(index: I64) -> LogLine {
+    get_line(index: I64) {
         if source.is_empty {
             return lines[index].clone()
         }
@@ -139,8 +139,8 @@ LogView {
         }
     }
 
-    line_at(y: F64) -> I64 {
-        low: I64 = 0
+    line_at(y: F32) {
+        low = 0
         high = tops.count
         while low < high {
             mid = (low + high) / 2
@@ -155,7 +155,7 @@ LogView {
 
     measure_lines {
         first = line_at(-offset)
-        old = if tops.is_empty {
+        old: F32 = if tops.is_empty {
             0.0
         } else {
             tops[first] + offset
@@ -165,21 +165,21 @@ LogView {
             once = style.measure("MMMMMMMMMM", 100000, size)
             twice = style.measure("MMMMMMMMMMMMMMMMMMMM", 100000, size)
             pitch = once.height
-            advance = max(1.0, (twice.width - once.width) / 10)
-            margin = max(0.0, once.width - 10 * advance)
+            advance = max(F32(1.0), (twice.width - once.width) / 10)
+            margin = max(F32(0.0), once.width - 10 * advance)
             heights = []
             measured_rows = []
             tops = []
             extent = padding * 2
             laid_width = bounds.width
         }
-        per_row = max(1.0, floor((text_width - margin) / advance))
+        per_row = max(F32(1.0), floorf((text_width - margin) / advance))
         for i = heights.count..counts.count {
-            height = max(1.0, ceil(F64(counts[i]) / per_row)) * pitch
+            height = max(F32(1.0), ceilf(F32(counts[i]) / per_row)) * pitch
             tops.append(extent - padding)
             heights.append(height)
             measured_rows.append(false)
-            extent = F64(F32(extent - 2 * padding) + F32(height)) + 2 * padding
+            extent = (extent - 2 * padding + height) + 2 * padding
         }
         if rewrap {
             place_lines()
@@ -192,7 +192,7 @@ LogView {
 
     align_end {
         if following {
-            offset = min(0.0, bounds.height - extent)
+            offset = min(F32(0.0), bounds.height - extent)
         } else {
             offset = scroll_offset(offset, extent, bounds.height)
         }
@@ -220,14 +220,14 @@ LogView {
             y = tops[first]
             for i = first..heights.count {
                 tops[i] = y
-                y = F64(F32(y - padding) + F32(heights[i])) + padding
+                y = (y - padding + heights[i]) + padding
             }
             extent = y + padding
             align_end()
         }
     }
 
-    wheel_by(dx: F64, dy: F64) {
+    wheel_by(dx: F32, dy: F32) {
         offset = scroll_offset(offset + dy, extent, bounds.height)
         following = extent + offset <= bounds.height + 1
     }
@@ -249,14 +249,14 @@ LogView {
         position_scroll_bar(bar, bounds, extent, offset, false, false)
         jump.hidden = following
         arrow.hidden = following
-        jump.bounds = rect(bounds.width - 44, bounds.height - 44, 32, 32)
-        arrow.bounds = rect(bounds.width - 37, bounds.height - 37, 18, 18)
+        jump.bounds = gm.rect(bounds.width - 44, bounds.height - 44, 32, 32)
+        arrow.bounds = gm.rect(bounds.width - 37, bounds.height - 37, 18, 18)
         place_lines()
     }
 
     place_lines {
-        slot: I64 = 0
-        extra: I64 = 2
+        slot = 0
+        extra = 2
         for i = line_at(-offset)..tops.count {
             y = tops[i] + offset
             if y >= bounds.height {
@@ -279,8 +279,8 @@ LogView {
                 ansi_label(prefixes[slot], line.prefix, faint, paper, palette)
                 ansi_label(labels[slot], line.text, ink, paper, palette)
             }
-            prefixes[slot].bounds = rect(padding, y, prefix_width, heights[i])
-            labels[slot].bounds = rect(text_left, y, text_width, heights[i])
+            prefixes[slot].bounds = gm.rect(padding, y, prefix_width, heights[i])
+            labels[slot].bounds = gm.rect(text_left, y, text_width, heights[i])
             show_selection(slot)
             slot++
         }

@@ -13,15 +13,15 @@ test offscreen_clip {
 
 test scroll_bar_theme {
     scene = ui.new_test<ScrollExample>("scroll_bar_theme", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.scroll.set_content_size(300, 1200)
     scene.root.scroll.place.frame(0, 0, 300, 300)
-    scene.root.scroll.set_color(ui.color(1, 1, 1))
+    scene.root.scroll.set_color(gm.color(1, 1, 1))
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
     ui.set_system_dark(scene.root, false)
     scene.next_frame?
     scene.check_pixels(embed_text("probes/bar_theme-01.txt"))?
-    scene.root.scroll.set_color(ui.hex("#16161a")?)
+    scene.root.scroll.set_color(gm.hex("#16161a")?)
     ui.set_system_dark(scene.root, true)
     scene.next_frame?
     scene.check_pixels(embed_text("probes/bar_theme-02.txt"))?
@@ -30,12 +30,12 @@ test scroll_bar_theme {
 
 test scroll_view_test {
     scene = ui.new_test<ScrollExample>("scroll_view_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.scroll.place.all_sides(0)
     scene.root.scroll.set_content_size(600, 600)
     for i = 0..4 {
         box = ui.Container {}
-        box.set_color(ui.color(0, 1, 1))
+        box.set_color(gm.color(0, 1, 1))
         box.place.frame(0, 0, 100, 100)
         if i % 2 == 1 {
             box.place.right = 0
@@ -47,7 +47,7 @@ test scroll_view_test {
     }
     scene.check_pixels(embed_text("probes/scroll-01.txt"))?
     expect(scene.root.scroll.offset == 0)
-    for distance in [5.0 20.0 30.0] {
+    for distance in [F32(5) F32(20) F32(30)] {
         scene.inject_wheel(0, -distance)
         expect(scene.root.scroll.offset == 0)
     }
@@ -69,19 +69,19 @@ test scroll_view_test {
 
 test auto_content_test {
     scene = ui.new_test<ScrollExample>("auto_content_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.scroll.place.frame(0, 0, 300, 300)
     scene.host.clock.enter_stepped()
     for i = 0..10 {
         row = ui.Container {}
-        row.place.frame(0, F64(i) * 50, 0, 50)
+        row.place.frame(0, F32(i) * 50, 0, 50)
         row.place.right = 0
         if i == 9 {
-            row.set_color(ui.color(0, 1, 0))
+            row.set_color(gm.color(0, 1, 0))
         } else if i % 2 == 0 {
-            row.set_color(ui.hex("#0000e7")?)
+            row.set_color(gm.hex("#0000e7")?)
         } else {
-            row.set_color(ui.color(1, 1, 0))
+            row.set_color(gm.color(1, 1, 0))
         }
         scene.root.scroll.content.items.append(row)
     }
@@ -107,16 +107,16 @@ test auto_content_test {
 test trackpad_scroll_distance {
     scene = ui.new_test<ScrollExample>("trackpad_scroll_distance", 600, 600, 2)?
     scene.root.scroll.place.frame(20, 20, 400, 400)
-    scene.root.scroll.set_color(ui.color(0.85, 0.9, 0.95))
+    scene.root.scroll.set_color(gm.color(0.85, 0.9, 0.95))
     filler = ui.Container {}
     filler.place.frame(0, 1500, 1, 1)
     scene.root.scroll.content.items.append(filler)
     scene.inject_touches("200 200 b\n200 200 e")?
     for i = 0..3 {
-        scene.inject_trackpad(-40 * F64(scene.scale), false)
+        scene.inject_trackpad(-40 * F32(scene.scale), false)
     }
     expect(scene.root.scroll.offset == -120)
-    scene.inject_trackpad(-40 * F64(scene.scale), true)
+    scene.inject_trackpad(-40 * F32(scene.scale), true)
     expect(scene.root.scroll.offset == -120)
 }
 
@@ -126,8 +126,8 @@ ScrollClip: ui.View {
     scroll: ui.ScrollView
 }
 
-scroll_band(label: ui.Label, text: Text, top: F64, tint: ui.Color) {
-    label.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+scroll_band(label: ui.Label, text: Text, top: F32, tint: gm.Color) {
+    label.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
     label.size = 32
     label.set_text(text)
     label.set_color(tint)
@@ -136,7 +136,7 @@ scroll_band(label: ui.Label, text: Text, top: F64, tint: ui.Color) {
 
 test scroll_clip_test {
     scene = ui.new_test<ScrollClip>("scroll_clip_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 48
     scroll_band(scene.root.header, "HEADER", 0, scene.clear_color)
     scroll_band(scene.root.footer, "FOOTER", 500, scene.clear_color)
@@ -147,9 +147,9 @@ test scroll_clip_test {
         item = ui.Label {}
         item.style = ui.Typography {}
         item.size = 32
-        item.set_color(ui.hex(colors[i])?)
+        item.set_color(gm.hex(colors[i])?)
         item.set_text("ITEM {i}")
-        item.place.frame(0, 100 * F64(i), 400, 100)
+        item.place.frame(0, 100 * F32(i), 400, 100)
         scene.root.scroll.content.labels.append(item)
     }
     photo = ui.ImageView {}
@@ -184,8 +184,8 @@ test drag_cancel {
     scene.root.scroll.place.all_sides(0)
     button = ui.Button {}
     button.place.frame(50, 50, 200, 100)
-    button.set_color(ui.color(1, 1, 1))
-    taps: Atomic<I64> = Atomic.new(0)
+    button.set_color(gm.color(1, 1, 1))
+    taps = Atomic.new(0)
     counter = taps.clone()
     button.on_tap(counter.add(1) >= 0)
     scene.root.scroll.content.buttons.append(button)
@@ -217,7 +217,7 @@ settle_scroll(scene: T) -> Result<I64> {
     Err("scrolling did not stop in 2000 frames")
 }
 
-flick_scroll(scene: T) -> Result {
+flick_scroll(scene: T) {
     scene.root.scroll.steps = 0
     scene.inject_touches("300 300 b\n300 280 m\n300 260 m\n300 260 e")
 }
@@ -254,19 +254,19 @@ ScrollButtonPage: ui.View {
 
 test scroll_clip_touch {
     scene = ui.new_test<ScrollButtonPage>("scroll_clip_touch", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.scroll.set_color(ui.color(0.92, 0.94, 0.97))
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.scroll.set_color(gm.color(0.92, 0.94, 0.97))
     scene.root.scroll.appearance.radius = 16
     scene.root.scroll.appearance.border_width = 1
-    scene.root.scroll.appearance.border = ui.color(0.8, 0.84, 0.9)
+    scene.root.scroll.appearance.border = gm.color(0.8, 0.84, 0.9)
     scene.root.scroll.place.frame(20, 20, 300, 200)
     button = ui.Button {}
     button.set_text("Tap me")
-    button.style.ink = ui.rgb(255, 255, 255)
+    button.style.ink = gm.rgb(255, 255, 255)
     button.size = 20
     button.appearance.radius = 14
-    button.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
-    button.set_gradient(ui.Gradient { start: ui.color(0.13, 0.80, 0.98) end: ui.color(0.55, 0.36, 0.96) })
+    button.set_shadow(ui.Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
+    button.set_gradient(ui.Gradient { start: gm.color(0.13, 0.80, 0.98) end: gm.color(0.55, 0.36, 0.96) })
     button.place.frame(60, 160, 180, 80)
     counter = scene.root.taps.clone()
     button.on_tap(counter.add(1) >= 0)

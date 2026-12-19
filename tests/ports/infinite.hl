@@ -4,18 +4,18 @@ InfiniteScrollTest: ui.View {
     table: ui.TableView
     spinner: ui.Spinner
     total: I64 = 200
-    requested: Channel<F64> = Channel.new
+    requested: Channel<F32> = Channel.new
     requesting: Bool = false
     started: F64 = 0
     taps: Text = ""
 }
 
-infinite_cell(index: I64) -> ui.TableRow {
+infinite_cell(index: I64) {
     ui.TableRow {
         height: 80 title: "{index}" size: 32
         inset_left: 20 inset_right: 20 inset_y: 5
-        background: ui.color(85.0 / 255, 85.0 / 255, 170.0 / 255).with_alpha(85.0 / 255)
-        border: ui.color(0.2, 0.2, 0.2).with_alpha(0.2)
+        background: gm.color(85.0 / 255, 85.0 / 255, 170.0 / 255).with_alpha(85.0 / 255)
+        border: gm.color(0.2, 0.2, 0.2).with_alpha(0.2)
         border_width: 10
     }
 }
@@ -25,7 +25,7 @@ InfiniteScrollTest {
         table.place.frame(0, 120, 600, 360)
         table.columns = 2
         table.drag_enabled = true
-        table.appearance.border = ui.color(0, 0, 0)
+        table.appearance.border = gm.color(0, 0, 0)
         table.appearance.border_width = 5
         table.set_source(total, 80, infinite_cell(a))
         requests = requested.clone()
@@ -62,7 +62,7 @@ InfiniteScrollTest {
 
 test infinite_scroll_test {
     scene = ui.new_test<InfiniteScrollTest>("infinite_scroll_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/infinite_scroll_test-01.txt"))?
     scene.inject_touches(embed_text("touches/infinite_scroll_test-01.txt"))?
     scene.inject_wheel(0, -400)
@@ -92,8 +92,8 @@ test infinite_scroll_test {
     scene.root.taps = ""
     expect(scene.root.table.offset == -8640)
     // All three drags arrive before the next frame. Each press stops the previous fling.
-    distances = [228.0 269.0 215.0]
-    drag: I64 = 0
+    distances: [F32] = [228.0 269.0 215.0]
+    drag = 0
     start = scene.root.table.offset
     events = ui.read_touches(embed_text("touches/infinite_scroll_test-07.txt"))?
     for event in events {

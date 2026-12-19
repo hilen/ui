@@ -55,5 +55,5 @@ VideoView {
 }
 
 Image {
-    same_image(other: Image) -> Bool = hl_image_same(handle, other.handle)
+    same_image(other: Image) = hl_image_same(handle, other.handle)
 }

@@ -1,4 +1,4 @@
-zoom_input(view: T, path: Text, point: Point, amount: F64, pinch: Bool) -> Bool {
+zoom_input(view: T, path: Text, point: gm.Point, amount: F32, pinch: Bool) {
     if path.is_empty or view.hidden or not view.enabled {
         return false
     }
@@ -10,7 +10,7 @@ zoom_input(view: T, path: Text, point: Point, amount: F64, pinch: Bool) -> Bool 
                         child.method("identify") {
                             Some(_) {
                                 box = field.get(view).bounds
-                                local = Point { x: point.x - box.left y: point.y - box.top }
+                                local = gm.Point { x: point.x - box.x y: point.y - box.y }
                                 if path == field.name {
                                     child.method("zoom_gesture") {
                                         Some(gesture) {
@@ -37,15 +37,15 @@ zoom_input(view: T, path: Text, point: Point, amount: F64, pinch: Bool) -> Bool 
     false
 }
 
-pinch_at(view: T, pointer: Pointer, point: Point, factor: F64) -> Bool {
+pinch_at(view: T, pointer: Pointer, point: gm.Point, factor: F32) {
     layer = active_layer(view, pointer)
     path = hit_path(view, layer, point.x, point.y, view.bounds.width, view.bounds.height, true)
     zoom_input(view, path, point, factor, true)
 }
 
 Test {
-    inject_pinch(x: F64, y: F64, factor: F64) -> Bool {
-        layout(root, F64(width) / zoom, F64(height) / zoom)
-        pinch_at(root, pointer, Point { x: x y: y }, factor)
+    inject_pinch(x: F32, y: F32, factor: F32) {
+        layout(root, F32(width) / zoom, F32(height) / zoom)
+        pinch_at(root, pointer, gm.Point { x: x y: y }, factor)
     }
 }

@@ -2,12 +2,12 @@ import std.math
 
 PlotCurve {
     functions: [F64 -> F64] = []
-    points: [Point] = []
-    tint: Color
+    points: [gm.Point] = []
+    tint: gm.Color
 }
 
-plot_step(raw: F64) -> F64 {
-    power = 1.0
+plot_step(raw: F32) {
+    power: F32 = 1.0
     while power * 10 <= raw { power = power * 10 }
     while power > raw { power = power / 10 }
     if raw < power * 1.5 {
@@ -22,7 +22,7 @@ plot_step(raw: F64) -> F64 {
     power * 10
 }
 
-plot_number(value: F64, step: F64) -> Text {
+plot_number(value: F64, step: F64) {
     scale = 1.0
     while step * scale < 0.999999 and scale < 1e12 { scale = scale * 10 }
     magnitude = round(abs(value) * scale)
@@ -50,16 +50,16 @@ plot_number(value: F64, step: F64) -> Text {
 }
 
 PlotView: View {
-    center_x: F64 = 0
-    center_y: F64 = 0
-    span: F64 = 20
+    center_x: F32 = 0
+    center_y: F32 = 0
+    span: F32 = 20
     curves: [PlotCurve] = []
-    fields: [Point -> Color] = []
+    fields: [gm.Point -> gm.Color] = []
     field_image: ImageView
     drawing: DrawingView
     labels: [Label] = []
     panning: Bool = false
-    previous: Point = Point {}
+    previous: gm.Point = gm.Point {}
 }
 
 PlotView {
@@ -70,25 +70,25 @@ PlotView {
 
     can_scroll = interaction.touch_enabled
 
-    units -> F64 = span / max(1.0, bounds.width)
+    units = span / max(F32(1.0), bounds.width)
 
-    left_x -> F64 = center_x - span / 2
+    left_x = center_x - span / 2
 
-    right_x -> F64 = center_x + span / 2
+    right_x = center_x + span / 2
 
-    top_y -> F64 = center_y + bounds.height * units / 2
+    top_y = center_y + bounds.height * units / 2
 
-    set_x_range(low: F64, high: F64, y: F64) {
+    set_x_range(low: F32, high: F32, y: F32) {
         span = min(1e9, max(1e-9, high - low))
         center_x = low / 2 + high / 2
         center_y = y
     }
 
-    graph_point(point: Point) -> Point {
-        Point { x: left_x + point.x * units y: top_y - point.y * units }
+    graph_point(point: gm.Point) {
+        gm.Point { x: left_x + point.x * units y: top_y - point.y * units }
     }
 
-    move_anchor(before: Point, after: Point, factor: F64) {
+    move_anchor(before: gm.Point, after: gm.Point, factor: F32) {
         anchor = graph_point(before)
         span = min(1e9, max(1e-9, span / factor))
         moved = graph_point(after)
@@ -96,17 +96,17 @@ PlotView {
         center_y += anchor.y - moved.y
     }
 
-    zoom_at(point: Point, factor: F64) { move_anchor(point, point, factor) }
+    zoom_at(point: gm.Point, factor: F32) { move_anchor(point, point, factor) }
 
-    zoom_gesture(point: Point, amount: F64, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
         zoom_at(point, if pinch {
                 amount
             } else {
-                exp(amount * 0.002)
+                expf(amount * 0.002)
         })
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             panning = true
         }
@@ -124,11 +124,11 @@ PlotView {
         for evaluate in curve.functions {
             step = 2 * units
             for i = 0..I64(bounds.width / 2) + 2 {
-                x = left_x + F64(i) * step
+                x = left_x + F32(i) * step
                 if x > right_x + step {
                     break
                 }
-                samples.append(Point { x: x y: evaluate(x) })
+                samples.append(gm.Point { x: x y: F32(evaluate(x)) })
             }
         }
         path = VectorPath {}
@@ -153,12 +153,12 @@ PlotView {
     draw_field {
         field_image.hidden = true
         for field in fields {
-            w = I64(ceil(bounds.width / 2))
-            h = I64(ceil(bounds.height / 2))
+            w = I64(ceilf(bounds.width / 2))
+            h = I64(ceilf(bounds.height / 2))
             pixels: [U8] = []
             for row = 0..h {
                 for column = 0..w {
-                    tint = field(graph_point(Point { x: 2 * F64(column) + 1 y: 2 * F64(row) + 1 }))
+                    tint = field(graph_point(gm.Point { x: 2 * F32(column) + 1 y: 2 * F32(row) + 1 }))
                     bytes = tint.bytes
                     pixels.append(bytes.red)
                     pixels.append(bytes.green)
@@ -179,7 +179,7 @@ PlotView {
     arrange {
         w = bounds.width
         h = bounds.height
-        drawing.bounds = rect(0, 0, w, h)
+        drawing.bounds = gm.rect(0, 0, w, h)
         field_image.bounds = drawing.bounds.clone()
         drawing.paths = []
         labels = []
@@ -188,14 +188,14 @@ PlotView {
         }
         draw_field()
         grid = if dark_theme {
-            color(42.0 / 255, 48.0 / 255, 60.0 / 255)
+            gm.color(42.0 / 255, 48.0 / 255, 60.0 / 255)
         } else {
-            color(227.0 / 255, 230.0 / 255, 236.0 / 255)
+            gm.color(227.0 / 255, 230.0 / 255, 236.0 / 255)
         }
         axis = if dark_theme {
-            color(154.0 / 255, 163.0 / 255, 178.0 / 255)
+            gm.color(154.0 / 255, 163.0 / 255, 178.0 / 255)
         } else {
-            color(91.0 / 255, 100.0 / 255, 114.0 / 255)
+            gm.color(91.0 / 255, 100.0 / 255, 114.0 / 255)
         }
         step = plot_step(90 * units)
         ox = -left_x / units
@@ -214,9 +214,9 @@ PlotView {
             } else {
                 top_y
             }
-            first = ceil(low / step)
-            for i = 0..I64(ceil((high - low) / step)) + 1 {
-                value = (first + F64(i)) * step
+            first = ceilf(low / step)
+            for i = 0..I64(ceilf((high - low) / step)) + 1 {
+                value = (first + F32(i)) * step
                 if value > high {
                     break
                 }
@@ -225,7 +225,7 @@ PlotView {
                     lines.move_to(x, 0)
                     lines.line_to(x, h)
                     if value != 0 and x >= 32 and x <= w - 32 {
-                        box = rect(x - 32, max(0.0, min(h - 18, oy + 4)), 64, 18)
+                        box = gm.rect(x - 32, max(F32(0.0), min(h - 18, oy + 4)), 64, 18)
                         labels.append(chart_label(plot_number(value, step), box, 13, TextAlignment.Center, axis.bytes))
                     }
                 } else {
@@ -233,7 +233,7 @@ PlotView {
                     lines.move_to(0, y)
                     lines.line_to(w, y)
                     if value != 0 and y >= 9 and y <= h - 9 {
-                        box = rect(max(0.0, min(w - 64, ox + 4)), y - 9, 64, 18)
+                        box = gm.rect(max(F32(0.0), min(w - 64, ox + 4)), y - 9, 64, 18)
                         labels.append(chart_label(plot_number(value, step), box, 13, TextAlignment.Left, axis.bytes))
                     }
                 }

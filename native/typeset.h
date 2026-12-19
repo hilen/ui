@@ -22,6 +22,6 @@ typedef struct HlTextStyle {
     float spread;
 } HlTextStyle;
 
-double hl_typeset(const char *text, const uint8_t *data, size_t count,
+float hl_typeset(const char *text, const uint8_t *data, size_t count,
                   const HlTextStyle *style, const HlSurfacePixels *surface, int32_t metric);
 #endif

@@ -11,23 +11,23 @@ SelectableRows: ui.View {
     taps: [I64] = []
 }
 
-single_line(index: I64) -> Text = "Row {index}: a single line of text"
+single_line(index: I64) = "Row {index}: a single line of text"
 
-hold_row(index: I64) -> ui.TableRow {
+hold_row(index: I64) {
     ui.TableRow {
         height: 36 size: 18 inset_y: 8 inset_left: 8 inset_right: 8
         title: single_line(index)
-        ink: ui.rgb(0, 0, 0)
+        ink: gm.rgb(0, 0, 0)
     }
 }
 
-selection_height(index: I64) -> F64 = if index % 3 == 2 {
+selection_height(index: I64) -> F32 = if index % 3 == 2 {
     72
 } else {
     36
 }
 
-selection_row(index: I64, height: F64) -> ui.TableRow {
+selection_row(index: I64, height: F32) {
     row = hold_row(index)
     row.height = height
     row.inset_left = 48
@@ -35,7 +35,7 @@ selection_row(index: I64, height: F64) -> ui.TableRow {
     row.annotation_width = 40
     row.annotation_height = 20
     row.annotation_top = 10
-    row.annotation_ink = ui.rgb(188, 188, 188)
+    row.annotation_ink = gm.rgb(188, 188, 188)
     if index % 3 == 2 {
         row.markdown = true
         row.title = "**Row {index}** is prose.\n\nIt has a second paragraph."
@@ -43,7 +43,7 @@ selection_row(index: I64, height: F64) -> ui.TableRow {
     row
 }
 
-rows_copy(first: I64, end: I64) -> Text {
+rows_copy(first: I64, end: I64) {
     rows: [Text] = []
     for i = first..end {
         if i % 3 == 2 {
@@ -57,7 +57,7 @@ rows_copy(first: I64, end: I64) -> Text {
 
 SelectableRows {
     prepare(touch: Bool) -> Result {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         title = if touch {
             "table with selectable text, driven like a touch screen"
         } else {
@@ -65,7 +65,7 @@ SelectableRows {
         }
         selection_label(role, title, 8, 20, 14)
         table.set_text_selectable(true)?
-        table.appearance.border = ui.hex("#bcbcbc")?
+        table.appearance.border = gm.hex("#bcbcbc")?
         table.appearance.border_width = 1
         table.place.frame(12, 32, 576, 380)
         table.drag_enabled = touch
@@ -89,18 +89,18 @@ SelectableRows {
 
     table_tapped { taps.append(table.index_at(interaction.pointer_position)) }
 
-    point(row: I64, word: Text, after: Bool) -> ui.Point {
+    point(row: I64, word: Text, after: Bool) {
         for i = 0..table.indices.count {
             if table.indices[i] == row {
                 local = selection_point(table.visible[i], word, after)
-                return ui.Point { x: table.bounds.left + local.x y: table.bounds.top + local.y }
+                return gm.Point { x: table.bounds.x + local.x y: table.bounds.y + local.y }
             }
         }
         expect(false)
-        ui.Point {}
+        gm.Point {}
     }
 
-    show(message: Text) -> Text {
+    show(message: Text) {
         step.set_text(message)
         text = table.selected_text
         shown = if text.is_empty {
@@ -131,7 +131,7 @@ test text_selection_hold {
     expect(not scene.root.menu.hidden and scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].enabled)
     scene.check_pixels(embed_text("probes/text_selection_hold-01.txt"))?
     copy = scene.root.menu.rows[0].bounds
-    selection_click(scene, ui.Point { x: copy.center_x y: copy.center_y })?
+    selection_click(scene, gm.Point { x: copy.center_x y: copy.center_y })?
     scene.root.table.handle_selection_menu(scene.root.menu, scene.host.clipboard)
     expect(scene.root.menu.hidden and scene.root.clipboard_text == "single")
     expect(scene.root.show("tap on Copy, the word stays selected") == "single")
@@ -158,7 +158,7 @@ test text_selection_hold {
     scene.root.menu.dismiss()
     selection_click(scene, other)?
     box = scene.root.table.bounds
-    selection_drag(scene, ui.Point { x: box.center_x y: box.bottom - 60 }, ui.Point { x: box.center_x y: box.top + 60 })?
+    selection_drag(scene, gm.Point { x: box.center_x y: box.bottom - 60 }, gm.Point { x: box.center_x y: box.y + 60 })?
     for i = 0..300 {
         if scene.root.table.offset <= box.height - scene.root.table.extent + 0.5 {
             break

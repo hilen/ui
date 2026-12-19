@@ -21,7 +21,7 @@ WakeCounter: ui.View {
 
 WakeCounter {
     setup {
-        set_color(ui.color(0, 218.0 / 255, 1))
+        set_color(gm.color(0, 218.0 / 255, 1))
         count.size = 24
         count.style = ui.Typography { alignment: ui.TextAlignment.Left }
         count.place.all_sides(0)
@@ -63,7 +63,7 @@ IdlePage {
     }
 }
 
-async change_counter(changed: Atomic<Bool>) -> Bool {
+async change_counter(changed: Atomic<Bool>) {
     sleep(0.3).await
     changed.store(true)
     true
@@ -71,7 +71,7 @@ async change_counter(changed: Atomic<Bool>) -> Bool {
 
 test idle_draws_no_frame {
     scene = ui.new_test<IdlePage>("idle_draws_no_frame", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     before = scene.root.counter.updates
     start = ui.monotonic

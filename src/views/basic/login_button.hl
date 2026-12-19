@@ -42,10 +42,10 @@ LoginButton {
             dark_mark.set_image(image(embed_bytes("../../../icons/apple_logo_black.svg"))?)
         } else if kind == LoginProvider.Discord {
             sign_in = "Sign in with Discord"
-            fill = fixed_color(hex("#5865f2")?)
+            fill = fixed_color(gm.hex("#5865f2")?)
             edge = fill
-            ink = fixed_color(color(1, 1, 1))
-            faint = fixed_color(hex("#e0e3ff")?)
+            ink = fixed_color(gm.color(1, 1, 1))
+            faint = fixed_color(gm.hex("#e0e3ff")?)
             mark.set_image(image(embed_bytes("../../../icons/discord_logo_white.svg"))?)
         } else {
             if kind == LoginProvider.GoogleLink {
@@ -73,11 +73,11 @@ LoginButton {
         dark_mark.hidden = waiting or not dark
         spinner.hidden = not waiting
         cancel.hidden = not waiting
-        mark.bounds = rect(12, (bounds.height - 18) / 2, 18, 18)
+        mark.bounds = gm.rect(12, (bounds.height - 18) / 2, 18, 18)
         dark_mark.bounds = mark.bounds.clone()
         spinner.place.frame(12, (bounds.height - 18) / 2, 18, 18)
-        caption.bounds = rect(40, 0, bounds.width - 52, bounds.height)
-        cancel.bounds = rect(bounds.width - 68, 4, 64, bounds.height - 8)
+        caption.bounds = gm.rect(40, 0, bounds.width - 52, bounds.height)
+        cancel.bounds = gm.rect(bounds.width - 68, 4, 64, bounds.height - 8)
         caption.set_text(if waiting {
                 waiting_title.clone()
             } else {

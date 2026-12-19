@@ -11,9 +11,9 @@ HiddenTouch: ui.View {
 HiddenTouch {
     setup {
         b.place.frame(300, 300, 200, 200)
-        b.set_color(ui.color(0, 0, 231.0 / 255))
+        b.set_color(gm.color(0, 0, 231.0 / 255))
         a.place.frame(0, 0, 200, 200)
-        a.set_color(ui.color(1, 0, 0))
+        a.set_color(gm.color(1, 0, 0))
     }
 
     a_tapped { a_up++ }
@@ -25,7 +25,7 @@ HiddenTouch {
 
 test hidden_touch {
     scene = ui.new_test<HiddenTouch>("hidden_touch", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches(embed_text("touches/hidden_touch-01.txt"))?
     expect(scene.root.b_up == 1)
     scene.inject_touches(embed_text("touches/hidden_touch-02.txt"))?
@@ -45,10 +45,10 @@ TouchParent: ui.View {
 
 TouchParent {
     setup {
-        set_color(ui.color(0, 0, 231.0 / 255))
+        set_color(gm.color(0, 0, 231.0 / 255))
         place.frame(0, 0, 300, 300)
         child.place.frame(50, 50, 100, 100)
-        child.set_color(ui.color(1, 0, 0))
+        child.set_color(gm.color(1, 0, 0))
     }
 
     child_tapped { taps++ }
@@ -60,7 +60,7 @@ HiddenParentTouch: ui.View {
 
 test hidden_parent_touch {
     scene = ui.new_test<HiddenParentTouch>("hidden_parent_touch", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches(embed_text("touches/hidden_parent_touch-01.txt"))?
     expect(scene.root.parent.taps == 1)
     scene.root.parent.hidden = true
@@ -81,7 +81,7 @@ OverlayTouchLayer: ui.View {
 
 OverlayTouchLayer {
     setup {
-        under.set_color(ui.color(0, 0, 231.0 / 255))
+        under.set_color(gm.color(0, 0, 231.0 / 255))
         under.place.frame(0, 0, 200, 200)
         overlay.hidden = true
         overlay.place.frame(0, 0, 200, 200)
@@ -95,7 +95,7 @@ OverlayTouchLayer {
 
 test overlay_touch_layer {
     scene = ui.new_test<OverlayTouchLayer>("overlay_touch_layer", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches(embed_text("touches/overlay_touch_layer-01.txt"))?
     expect(scene.root.under_taps == 1 and scene.root.overlay.taps == 0)
     scene.root.overlay.hidden = false
@@ -126,7 +126,7 @@ HeldDrag: ui.View {
 HeldDrag {
     setup {
         pad.place.frame(40, 40, 400, 200)
-        pad.set_color(ui.color(0, 0, 231.0 / 255))
+        pad.set_color(gm.color(0, 0, 231.0 / 255))
         pad.interaction.touch_enabled = true
         name.set_text("drag pad, no hold action")
         name.size = 32
@@ -145,14 +145,14 @@ HeldDrag {
 
     pad_released {
         ends++
-        pad.set_color(ui.color(0, 1, 0))
+        pad.set_color(gm.color(0, 1, 0))
         show()
     }
 }
 
 test held_drag {
     scene = ui.new_test<HeldDrag>("held_drag", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches(embed_text("touches/held_drag-01.txt"))?
     sleep(0.7).join
     scene.inject_touches(embed_text("touches/held_drag-02.txt"))?
@@ -164,14 +164,14 @@ SecondaryClick: ui.View {
     target: ui.Container
     other: ui.Container
     taps: I64 = 0
-    secondary: [ui.Point] = []
+    secondary: [gm.Point] = []
 }
 
 SecondaryClick {
     setup {
-        target.set_color(ui.color(0, 0, 231.0 / 255))
+        target.set_color(gm.color(0, 0, 231.0 / 255))
         target.place.frame(100, 100, 200, 200)
-        other.set_color(ui.color(0, 1, 0))
+        other.set_color(gm.color(0, 1, 0))
         other.place.frame(100, 400, 200, 100)
         other.interaction.touch_enabled = true
     }
@@ -183,7 +183,7 @@ SecondaryClick {
 
 test secondary_click {
     scene = ui.new_test<SecondaryClick>("secondary_click", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.send_click(150, 160, ui.MouseButton.Right)?
     expect(scene.root.secondary.count == 1)
     expect(scene.root.secondary[0].x == 50 and scene.root.secondary[0].y == 60)
@@ -222,7 +222,7 @@ SideMouseButtons {
         title.size = 24
         title.set_text("side buttons of a mouse over a button")
         button.place.frame(100, 100, 400, 120)
-        button.set_color(ui.color(1, 1, 1))
+        button.set_color(gm.color(1, 1, 1))
         button.size = 32
         state.place.frame(20, 260, 560, 30)
         state.size = 24
@@ -250,7 +250,7 @@ SideMouseButtons {
 
 test side_mouse_buttons {
     scene = ui.new_test<SideMouseButtons>("side_mouse_buttons", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     for key in [ui.MouseButton.Back ui.MouseButton.Forward ui.MouseButton.Middle] {
         scene.send_click(300, 160, key)?;
     }

@@ -6,8 +6,8 @@ TimeField: View {
     changes: Channel<Text> = Channel.new
     edits: Channel<Text> = Channel.new
     value: Text = ""
-    bad: ThemeColor = fixed_color(Color {})
-    edge: ThemeColor = fixed_color(Color {})
+    bad: ThemeColor = fixed_color(gm.Color {})
+    edge: ThemeColor = fixed_color(gm.Color {})
 }
 
 TimeField {

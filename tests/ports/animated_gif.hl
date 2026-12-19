@@ -14,7 +14,7 @@ AnimatedGif {
 
 test animated_gif {
     scene = ui.new_test<AnimatedGif>("animated_gif", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.anim.set_gif(embed_bytes("rooster.gif"))?
     scene.root.anim.pause()
     scene.root.anim.show_frame(0)

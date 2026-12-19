@@ -3,7 +3,7 @@ import std.thread
 
 SortHeader: View {
     titles: [Text] = []
-    weights: [F64] = []
+    weights: [F32] = []
     buttons: [ToolButton] = []
     picked: I64 = -1
     descending: Bool = false
@@ -16,22 +16,22 @@ SortHeader {
         place.height = 32
         appearance.border_width = 1
         set_theme_border(ThemeColor {
-                light: color(0.898, 0.898, 0.918)
-                dark: color(0.227, 0.227, 0.235)
+                light: gm.color(0.898, 0.898, 0.918)
+                dark: gm.color(0.227, 0.227, 0.235)
         })
     }
 
-    add_column(title: Text, weight: F64) -> Result {
+    add_column(title: Text, weight: F32) -> Result {
         button = create<ToolButton>()?
         button.fills_width = true
         button.interaction.touch_enabled = false
         buttons.append(button)
         titles.append(title)
-        weights.append(max(0.01, weight))
+        weights.append(max(F32(0.01), weight))
         Ok
     }
 
-    pick_at(point: Point) -> Bool {
+    pick_at(point: gm.Point) {
         for i = 0..buttons.count {
             if buttons[i].bounds.contains(point.x, point.y) {
                 descending = i == picked and not descending
@@ -49,14 +49,14 @@ SortHeader {
     }
 
     arrange {
-        total = 0.0
+        total: F32 = 0.0
         for weight in weights {
             total += weight
         }
-        x = 0.0
+        x: F32 = 0.0
         for i = 0..buttons.count {
             width = bounds.width * weights[i] / total
-            buttons[i].bounds = rect(x, 0, width, 32)
+            buttons[i].bounds = gm.rect(x, 0, width, 32)
             buttons[i].on = i == picked
             suffix = if i != picked {
                 ""

@@ -52,7 +52,7 @@ FrameCounter: ui.View {
 
 FrameCounter {
     setup {
-        set_color(ui.color(0, 218.0 / 255, 1))
+        set_color(gm.color(0, 218.0 / 255, 1))
         count.size = 24
         count.style = ui.Typography { alignment: ui.TextAlignment.Left }
         count.place.all_sides(0)
@@ -90,7 +90,7 @@ KeepFramesWhile {
 
 test keep_frames_while {
     scene = ui.new_test<KeepFramesWhile>("keep_frames_while", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     counter = ui.create<FrameCounter>()?
     counter.place.frame(100, 140, 0, 120)
     counter.place.right = 100

@@ -12,13 +12,13 @@ AccessibleRole {
 AccessibleNode {
     role: AccessibleRole = Button
     label: Text = ""
-    frame: Frame
+    frame: gm.Rect
     value: Text? = None
     checked: Bool? = None
 }
 
 AccessibleNode {
-    activate(root: T, pointer: Pointer) -> Bool {
+    activate(root: T, pointer: Pointer) {
         w = root.bounds.width
         h = root.bounds.height
         click(root, pointer, frame.center_x, frame.center_y, w, h, MouseButton.Left, monotonic)
@@ -42,13 +42,13 @@ Accessibility {
         visit(root, 0, 0, w, h)
     }
 
-    visit(view: T, x: F64, y: F64, w: F64, h: F64) -> Void {
+    visit(view: T, x: F32, y: F32, w: F32, h: F32) {
         if view.hidden or not view.identity.attached {
             return
         }
         box = view.bounds
-        box.left += x
-        box.top += y
+        box.origin.x += x
+        box.origin.y += y
         node = AccessibleNode { frame: box }
         leaf = true
         if T.type == Button.type {
@@ -72,7 +72,7 @@ Accessibility {
             node.checked = Some(view.on)
         } else if T.type == Slider.type {
             node.role = AccessibleRole.Slider
-            node.value = Some("{I64(round(view.value))}")
+            node.value = Some("{I64(roundf(view.value))}")
         } else if T.type == Label.type {
             node.role = AccessibleRole.Text
             node.label = view.title.clone()
@@ -84,17 +84,17 @@ Accessibility {
             }
         }
         node.label = view.identity.accessibility_label.value_or(node.label)
-        visible = box.width > 0 and box.height > 0 and box.left < w and box.top < h and box.right > 0 and box.bottom > 0
+        visible = box.width > 0 and box.height > 0 and box.x < w and box.y < h and box.right > 0 and box.bottom > 0
         if node.role == AccessibleRole.TextBox or (visible and not node.label.is_empty) {
             nodes.append(node)
         }
         if leaf {
             return
         }
-        visit_children(view, self, rect(box.left, box.top, w, h))
+        visit_children(view, self, gm.rect(box.x, box.y, w, h))
     }
 
-    visit_child(child: T, name: Text, index: I64, area: Frame) -> Void {
-        visit(child, area.left, area.top, area.width, area.height)
+    visit_child(child: T, name: Text, index: I64, area: gm.Rect) {
+        visit(child, area.x, area.y, area.width, area.height)
     }
 }

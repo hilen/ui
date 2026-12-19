@@ -1,13 +1,13 @@
 import std.math
 
-quarters_png -> Result<[U8]> = quarter_image(600, 400)
+quarters_png = quarter_image(600, 400)
 
 quarter_image(w: I32, h: I32) -> Result<[U8]> {
-    canvas = ui.new_canvas(w, h, F64(w), F64(h))?
-    colors = [ui.hex("#e03131")? ui.hex("#1c7ed6")? ui.hex("#2f9e44")? ui.hex("#f59f00")?]
+    canvas = ui.new_canvas(w, h, F32(w), F32(h))?
+    colors = [gm.hex("#e03131")? gm.hex("#1c7ed6")? gm.hex("#2f9e44")? gm.hex("#f59f00")?]
     for i = 0..4 {
-        canvas.translate(F64(i % 2) * F64(w) / 2, F64(i / 2) * F64(h) / 2)
-        canvas.fill(F64(w) / 2, F64(h) / 2, colors[i])
+        canvas.translate(F32(i % 2) * F32(w) / 2, F32(i / 2) * F32(h) / 2)
+        canvas.fill(F32(w) / 2, F32(h) / 2, colors[i])
         canvas.restore()
     }
     canvas.png
@@ -31,29 +31,29 @@ ImageCrop {
         } else {
             "{decimal}"
         }
-        status.set_text("zoom {value / 100}.{digits}   cut {I64(round(box.left))} {I64(round(box.top))} side {I64(round(box.width))}")
+        status.set_text("zoom {value / 100}.{digits}   cut {I64(round(box.x))} {I64(round(box.y))} side {I64(round(box.width))}")
     }
 
-    expect_cut(x: F64) {
+    expect_cut(x: F32) {
         box = crop.cut
-        expect(box.left == x and box.top == 0 and box.width == 400 and box.height == 400)
+        expect(box.x == x and box.y == 0 and box.width == 400 and box.height == 400)
     }
 }
 
 crop_pixel(canvas: ui.Canvas, x: I32, y: I32, r: U8, g: U8, b: U8) {
-    expect(ui.hl_canvas_rgb(canvas.handle, x, y) == ui.rgb(r, g, b).packed)
+    expect(ui.hl_canvas_rgb(canvas.handle, x, y) == gm.rgb(r, g, b).packed)
     expect(canvas.alpha_at(x, y) == 255)
 }
 
 test image_crop {
     scene = ui.new_test<ImageCrop>("image_crop", 600, 600, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.status.style = ui.Typography {}
     scene.root.status.size = 20
-    scene.root.status.set_text_color(ui.rgb(27, 31, 36))
+    scene.root.status.set_text_color(gm.rgb(27, 31, 36))
     scene.root.status.set_text("reading the photo")
     scene.root.status.place.frame(0, 0, 600, 44)
-    scene.root.crop.set_color(ui.hex("#20242a")?)
+    scene.root.crop.set_color(gm.hex("#20242a")?)
     scene.root.crop.place.frame(100, 60, 400, 400)
     scene.root.crop.set_photo(quarters_png?)?
     scene.next_frame?
@@ -75,8 +75,8 @@ test image_crop {
     scene.inject_touches("300 260 b\n300 260 e")?
     before = scene.root.crop.cut
     scene.inject_key("ArrowRight")
-    scale = 360.0 / 400 * scene.root.crop.zoom
-    expect(abs(scene.root.crop.cut.left - (before.left - 10 / scale)) < 0.01)
+    scale: F32 = 360.0 / 400 * scene.root.crop.zoom
+    expect(abs(scene.root.crop.cut.x - (before.x - 10 / scale)) < 0.01)
     zoom = scene.root.crop.zoom
     scene.inject_key("-")
     expect(abs(scene.root.crop.zoom - zoom / 1.15) < 0.01)
@@ -86,7 +86,7 @@ test image_crop {
     saved = scene.root.crop.cut
     scene.inject_key("ArrowRight")
     now = scene.root.crop.cut
-    expect(now.left == saved.left and now.top == saved.top and now.width == saved.width and now.height == saved.height)
+    expect(now.x == saved.x and now.y == saved.y and now.width == saved.width and now.height == saved.height)
     scene.root.crop.shape = ui.CropShape.Square
     scene.root.crop.set_zoom(1)
     scene.inject_touches("480 260 b\n110 260 m\n110 260 e")?
@@ -110,7 +110,7 @@ ImageCropPromptTest: ui.View {
 
 test image_crop_prompt_test {
     scene = ui.new_test<ImageCropPromptTest>("image_crop_prompt_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.status.style = ui.Typography {}
     scene.root.status.size = 20
     scene.root.status.set_text("the page under the prompt")

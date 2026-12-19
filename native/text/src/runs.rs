@@ -42,10 +42,10 @@ pub struct Room {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn hl_runs_room(
-    runs: *mut Runs, start: usize, end: usize, width: f64, above: f64, below: f64,
+    runs: *mut Runs, start: usize, end: usize, width: f32, above: f32, below: f32,
 ) {
     let runs = unsafe { &mut *runs };
-    runs.rooms.push(Room { start, end, width: width as f32, above: above as f32, below: below as f32 });
+    runs.rooms.push(Room { start, end, width, above, below });
 }
 
 pub struct Runs {
@@ -60,18 +60,18 @@ pub struct Runs {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn hl_runs_new(grid: bool, boxes: bool, darkening: f64, emoji: bool) -> *mut Runs {
+extern "C" fn hl_runs_new(grid: bool, boxes: bool, darkening: f32, emoji: bool) -> *mut Runs {
     let fallbacks = FALLBACKS.read().expect("font registry").clone();
-    Box::into_raw(Box::new(Runs { rooms: Vec::new(), boxes, glyph: None, entries: Vec::new(), grid, fallbacks, emoji, darkening: darkening as f32 }))
+    Box::into_raw(Box::new(Runs { rooms: Vec::new(), boxes, glyph: None, entries: Vec::new(), grid, fallbacks, emoji, darkening }))
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn hl_runs_add(
-    runs: *mut Runs, start: usize, end: usize, bytes: *const u8, count: usize, weight: f64,
+    runs: *mut Runs, start: usize, end: usize, bytes: *const u8, count: usize, weight: f32,
 ) {
     let runs = unsafe { &mut *runs };
     let bytes = if count == 0 { Vec::new() } else { unsafe { from_raw_parts(bytes, count) }.to_vec() };
-    runs.entries.push(Run { start, end, bytes, weight: weight as f32 });
+    runs.entries.push(Run { start, end, bytes, weight });
 }
 
 #[unsafe(no_mangle)]

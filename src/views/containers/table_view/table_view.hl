@@ -2,30 +2,30 @@ import std.math
 import std.thread
 
 TableItem {
-    measure: I64 -> F64
-    build: (I64, F64) -> TableRow
+    measure: I64 -> F32
+    build: (I64, F32) -> TableRow
 }
 
 TableRow {
     markdown: Bool = false
     annotation: Text = ""
-    annotation_ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
-    annotation_width: F64 = 0
-    annotation_height: F64 = 0
-    annotation_top: F64 = 0
-    height: F64
-    inset_left: F64 = 0
-    inset_right: F64 = 0
-    inset_y: F64 = 0
+    annotation_ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
+    annotation_width: F32 = 0
+    annotation_height: F32 = 0
+    annotation_top: F32 = 0
+    height: F32
+    inset_left: F32 = 0
+    inset_right: F32 = 0
+    inset_y: F32 = 0
     pinned: Bool = false
     regions: [TableRegion] = []
     title: Text = ""
-    size: F64 = 20
-    background: Color = Color {}
-    border: Color = Color {}
-    border_width: F64 = 0
-    radius: F64 = 0
-    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    size: F32 = 20
+    background: gm.Color = gm.Color {}
+    border: gm.Color = gm.Color {}
+    border_width: F32 = 0
+    radius: F32 = 0
+    ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
     image: Image? = None
     segments: NineSegment? = None
 }
@@ -41,21 +41,21 @@ TableView: View {
     loaded: [Bool] = []
     sources: [(I64, I64) -> TableRow] = []
     total: I64 = 0
-    row_height: F64 = 0
+    row_height: F32 = 0
     prefetch_lines: I64 = 0
     cell_added: [I64 -> Bool] = []
     cell_removed: [I64 -> Bool] = []
-    grid_width: F64 = 0
-    grid_color: Color = Color {}
+    grid_width: F32 = 0
+    grid_color: gm.Color = gm.Color {}
     grid: [Container] = []
     columns: I64 = 1
-    spacing: F64 = 0
-    left_margin: F64 = 0
-    right_margin: F64 = 0
-    header_height: F64 = 0
-    sticky_top: F64 = 0
-    sticky_height: F64 = 0
-    footer_height: F64 = 0
+    spacing: F32 = 0
+    left_margin: F32 = 0
+    right_margin: F32 = 0
+    header_height: F32 = 0
+    sticky_top: F32 = 0
+    sticky_height: F32 = 0
+    footer_height: F32 = 0
     keeps_end: Bool = false
     at_end: Bool = true
     drag_enabled: Bool = false
@@ -64,16 +64,16 @@ TableView: View {
     moved: Channel<RowMove> = Channel.new
     dragging: Bool = false
     held: Bool = false
-    velocity: F64 = 0
-    bottom_reached: [F64 -> Bool] = []
-    previous_y: F64 = 0
-    previous_x: F64 = 0
+    velocity: F32 = 0
+    bottom_reached: [F32 -> Bool] = []
+    previous_y: F32 = 0
+    previous_x: F32 = 0
     sideways: Bool = false
-    offset_x: F64 = 0
-    content_width: F64 = 0
-    offset: F64 = 0
-    extent: F64 = 0
-    starts: [F64] = []
+    offset_x: F32 = 0
+    content_width: F32 = 0
+    offset: F32 = 0
+    extent: F32 = 0
+    starts: [F32] = []
     header: Label
     visible: [Label] = []
     selection: TableSelection = TableSelection {}
@@ -101,7 +101,7 @@ TableView {
         style_scroll_bar(horizontal)
     }
 
-    cell_width = (bounds.width - left_margin - right_margin - F64(columns - 1) * spacing) / F64(columns)
+    cell_width = (bounds.width - left_margin - right_margin - F32(columns - 1) * spacing) / F32(columns)
 
     row_count = if sources.is_empty {
         rows.count
@@ -191,13 +191,13 @@ TableView {
         measure_rows()
     }
 
-    set_source(count: I64, height: F64, make: (I64, I64) -> TableRow) {
+    set_source(count: I64, height: F32, make: (I64, I64) -> TableRow) {
         rows = []
         items = []
         loaded = []
         sources = [make]
         total = max(0, count)
-        row_height = max(1.0, height)
+        row_height = max(F32(1.0), height)
         measure_rows()
     }
 
@@ -245,7 +245,7 @@ TableView {
         keep_position()
     }
 
-    set_footer_height(height: F64) {
+    set_footer_height(height: F32) {
         footer_height = height
         measure_rows()
     }
@@ -277,7 +277,7 @@ TableView {
             }
         }
         if not sources.is_empty and total > 0 {
-            extent += F64(line_count) * row_height + F64(line_count - 1) * spacing
+            extent += F32(line_count) * row_height + F32(line_count - 1) * spacing
         }
         extent += footer_height
         keep_position()
@@ -291,7 +291,7 @@ TableView {
         }
     }
 
-    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+    scroll_gesture(action: PointerAction, point: gm.Point) {
         if selection.enabled and select_gesture(action, point) {
             return true
         }
@@ -341,12 +341,12 @@ TableView {
         buttons.append(button)
     }
 
-    set_content_offset(y: F64) {
+    set_content_offset(y: F32) {
         velocity = 0
         apply_offset(y)
     }
 
-    apply_offset(y: F64) {
+    apply_offset(y: F32) {
         offset = y
         if offset < bounds.height - extent {
             offset = bounds.height - extent
@@ -359,7 +359,7 @@ TableView {
     }
 
     position_sections {
-        low: I64 = 0
+        low = 0
         high = sections.count
         while low < high {
             mid = (low + high) / 2
@@ -369,10 +369,10 @@ TableView {
                 high = mid
             }
         }
-        slot: I64 = 0
+        slot = 0
         for i = max(0, low - 1)..sections.count {
             index = sections[i]
-            top = max(0.0, line_top(index / columns) + offset)
+            top = max(F32(0.0), line_top(index / columns) + offset)
             if top >= bounds.height {
                 break
             }
@@ -385,7 +385,7 @@ TableView {
                 pinned_indices.append(index)
             }
             pinned_indices[slot] = index
-            pinned[slot].bounds = rect(left_margin, top, bounds.width - left_margin - right_margin, height)
+            pinned[slot].bounds = gm.rect(left_margin, top, bounds.width - left_margin - right_margin, height)
             show_table_row(pinned[slot], rows[index])
             slot++
         }
@@ -397,13 +397,13 @@ TableView {
 
     can_scroll = extent > bounds.height or content_width > bounds.width
 
-    set_content_offset_x(value: F64) {
+    set_content_offset_x(value: F32) {
         offset_x = scroll_offset(value, content_width, bounds.width)
     }
 
     wants_frames = (not held and velocity != 0) or (selection.tracking and selection.moved)
 
-    move_content(delta: F64) {
+    move_content(delta: F32) {
         if sideways {
             set_content_offset_x(offset_x + delta)
             if offset_x == 0 or offset_x + content_width <= bounds.width {
@@ -417,13 +417,13 @@ TableView {
         }
     }
 
-    wheel_by(dx: F64, dy: F64) {
+    wheel_by(dx: F32, dy: F32) {
         velocity = 0
         set_content_offset_x(offset_x + dx)
         scroll(dy)
     }
 
-    scroll(distance: F64) {
+    scroll(distance: F32) {
         apply_offset(offset + distance)
         if distance < 0 and extent > bounds.height and at_end {
             for reached in bottom_reached {
@@ -440,18 +440,18 @@ TableView {
         }
     }
 
-    line_top(line: I64) -> F64 {
+    line_top(line: I64) {
         if sources.is_empty {
             return starts[line]
         }
-        header_height + F64(line) * (row_height + spacing)
+        header_height + F32(line) * (row_height + spacing)
     }
 
-    line_at(y: F64) -> I64 {
+    line_at(y: F32) {
         if not sources.is_empty {
-            return max(0, min(line_count - 1, I64(floor((y - header_height) / (row_height + spacing)))))
+            return max(0, min(line_count - 1, I64(floorf((y - header_height) / (row_height + spacing)))))
         }
-        low: I64 = 0
+        low = 0
         high = starts.count
         while low < high {
             mid = (low + high) / 2
@@ -468,7 +468,7 @@ TableView {
         }
     }
 
-    index_at(point: Point) -> I64 {
+    index_at(point: gm.Point) {
         y = point.y - offset
         if row_count == 0 or y < header_height or y > extent - footer_height + spacing / 2 or cell_width <= 0 {
             return -1
@@ -481,7 +481,7 @@ TableView {
                 return pinned_indices[i]
             }
         }
-        column = I64(round((point.x - left_margin - cell_width / 2) / (cell_width + spacing)))
+        column = I64(roundf((point.x - left_margin - cell_width / 2) / (cell_width + spacing)))
         if column < 0 {
             column = 0
         }
@@ -506,14 +506,14 @@ TableView {
         } else {
             header_height
         }
-        header.bounds = rect(0, offset, bounds.width, plain)
+        header.bounds = gm.rect(0, offset, bounds.width, plain)
         sticky.hidden = sticky_height <= 0
-        sticky.bounds = rect(0, sticky_top + offset, bounds.width, sticky_height)
-        if sticky.bounds.top < 0 {
-            sticky.bounds.top = 0
+        sticky.bounds = gm.rect(0, sticky_top + offset, bounds.width, sticky_height)
+        if sticky.bounds.y < 0 {
+            sticky.bounds.origin.y = 0
         }
         footer.hidden = footer_height <= 0
-        footer.bounds = rect(0, offset + extent - footer_height, bounds.width, footer_height)
+        footer.bounds = gm.rect(0, offset + extent - footer_height, bounds.width, footer_height)
         for i = 0..buttons.count {
             index = button_rows[i]
             buttons[i].hidden = index < 0 or index >= row_count
@@ -524,8 +524,8 @@ TableView {
                     row_height
                 }
                 box = buttons[i].view_frame(cell_width, height)
-                box.left += left_margin + F64(index % columns) * (cell_width + spacing)
-                box.top += line_top(index / columns) + offset
+                box.origin.x += left_margin + F32(index % columns) * (cell_width + spacing)
+                box.origin.y += line_top(index / columns) + offset
                 buttons[i].bounds = box
             }
         }
@@ -555,8 +555,8 @@ TableView {
                     0
             })
         }
-        count: I64 = 0
-        used: I64 = 0
+        count = 0
+        used = 0
         while line < end and (prefetch_lines > 0 or line_top(line) + offset < bounds.height) {
             top = line_top(line) + offset
             for column = 0..columns {
@@ -578,8 +578,8 @@ TableView {
                 }
                 indices[count] = index
                 visible[count].hidden = false
-                x = left_margin + F64(column) * (cell_width + spacing)
-                visible[count].bounds = rect(x, top, cell_width, height)
+                x = left_margin + F32(column) * (cell_width + spacing)
+                visible[count].bounds = gm.rect(x, top, cell_width, height)
                 if sources.is_empty {
                     if not items.is_empty and not loaded[index] {
                         build = items[index].build.clone()
@@ -609,8 +609,8 @@ TableView {
                     }
                     grid[2 * count].set_color(grid_color)
                     grid[2 * count + 1].set_color(grid_color)
-                    grid[2 * count].bounds = rect(x, top, grid_width, height)
-                    grid[2 * count + 1].bounds = rect(x, top, cell_width, grid_width)
+                    grid[2 * count].bounds = gm.rect(x, top, grid_width, height)
+                    grid[2 * count + 1].bounds = gm.rect(x, top, cell_width, grid_width)
                 }
                 count++
             }
@@ -655,7 +655,7 @@ TableView {
 }
 
 notify_cells(current: [I64], other: [I64], listeners: [I64 -> Bool]) {
-    j: I64 = 0
+    j = 0
     for index in current {
         while j < other.count and other[j] < index {
             j++
@@ -669,10 +669,10 @@ notify_cells(current: [I64], other: [I64], listeners: [I64 -> Bool]) {
 }
 
 show_table_row(label: Label, row: TableRow) {
-    label.bounds.left += row.inset_left
-    label.bounds.top += row.inset_y
-    label.bounds.width = label.bounds.width - row.inset_left - row.inset_right
-    label.bounds.height = label.bounds.height - 2 * row.inset_y
+    label.bounds.origin.x += row.inset_left
+    label.bounds.origin.y += row.inset_y
+    label.bounds.size.width = label.bounds.width - row.inset_left - row.inset_right
+    label.bounds.size.height = label.bounds.height - 2 * row.inset_y
     label.set_text(row.title.clone())
     label.size = row.size
     label.set_color(row.background)

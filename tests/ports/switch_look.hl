@@ -13,7 +13,7 @@ SwitchLook {
 
 test switch_look {
     scene = ui.new_test<SwitchLook>("switch_look", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     scene.next_frame?
     expect(not scene.root.off.on)

@@ -20,7 +20,7 @@ ImageViewerTest {
         viewer.show([wide small], at)
     }
 
-    count_closed -> I64 {
+    count_closed {
         while viewer.closed.try_receive.value_or(false) { closed++ }
         closed
     }
@@ -29,7 +29,7 @@ ImageViewerTest {
 test image_viewer_test {
     scene = ui.new_test<ImageViewerTest>("image_viewer_test", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.open(0)?
     scene.check_pixels(embed_text("probes/image_viewer_test-01.txt"))?
     scene.inject_touches("150 200 b\n150 200 e\n150 200 b\n150 200 e")?

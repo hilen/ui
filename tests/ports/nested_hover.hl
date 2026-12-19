@@ -6,10 +6,10 @@ HoverRow: ui.View {
 HoverRow {
     setup {
         interaction.hover.enabled = true
-        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         caption.place.frame(20, 0, 200, 0)
         caption.place.bottom = 0
-        add.set_color(ui.color(0.9, 0.45, 0.1))
+        add.set_color(gm.color(0.9, 0.45, 0.1))
         add.place.frame(0, 20, 160, 60)
         add.place.right = 20
         add.set_text("Add")
@@ -20,18 +20,18 @@ HoverRow {
 
     add_hovered(entered: Bool) {
         if entered {
-            add.set_color(ui.color(1, 1, 0))
+            add.set_color(gm.color(1, 1, 0))
         } else {
-            add.set_color(ui.color(0.9, 0.45, 0.1))
+            add.set_color(gm.color(0.9, 0.45, 0.1))
         }
     }
 
     within(entered: Bool) {
         add.hidden = not entered
         if entered {
-            set_color(ui.color(0.35, 0.5, 0.7))
+            set_color(gm.color(0.35, 0.5, 0.7))
         } else {
-            set_color(ui.color(0.25, 0.28, 0.33))
+            set_color(gm.color(0.25, 0.28, 0.33))
         }
     }
 }
@@ -77,7 +77,7 @@ HoverWithin {
     }
 }
 
-hover_log(scene: T, x: F64, y: F64) -> Result<Text> {
+hover_log(scene: T, x: F32, y: F32) -> Result<Text> {
     move_to(scene, x, y)?
     log = scene.root.log.join(", ")
     scene.capture?
@@ -86,7 +86,7 @@ hover_log(scene: T, x: F64, y: F64) -> Result<Text> {
 
 test hover_within {
     scene = ui.new_test<HoverWithin>("hover_within", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.clear_hover_state()
     scene.root.log = []
     scene.root.caption.set_text("")
@@ -109,23 +109,23 @@ FrontRow: ui.View {
 FrontRow {
     setup {
         caption.set_text("row")
-        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         caption.place.all_sides(0)
         button.place.frame(0, 20, 160, 60)
         button.place.right = 20
         button.set_text("button")
         button.style = ui.Typography { alignment: ui.TextAlignment.Left }
         button.interaction.hover.enabled = true
-        button.set_color(ui.color(1, 0, 0))
+        button.set_color(gm.color(1, 0, 0))
         interaction.hover.enabled = true
-        set_color(ui.color(0, 0, 231.0 / 255))
+        set_color(gm.color(0, 0, 231.0 / 255))
     }
 
     button_hovered(entered: Bool) {
         if entered {
-            button.set_color(ui.color(1, 1, 0))
+            button.set_color(gm.color(1, 1, 0))
         } else {
-            button.set_color(ui.color(1, 0, 0))
+            button.set_color(gm.color(1, 0, 0))
         }
     }
 }
@@ -141,15 +141,15 @@ HoverViewport {
         clipped.caption.set_text("clipped row, its lower half is hidden")
         clipped.caption.place.frame(0, 0, 560, 80)
         clipped.interaction.hover.enabled = true
-        clipped.set_color(ui.color(0, 0, 231.0 / 255))
+        clipped.set_color(gm.color(0, 0, 231.0 / 255))
         filler.place.frame(0, 400, 1, 1)
     }
 
     clipped_hovered(entered: Bool) {
         if entered {
-            clipped.set_color(ui.color(0, 1, 0))
+            clipped.set_color(gm.color(0, 1, 0))
         } else {
-            clipped.set_color(ui.color(0, 0, 231.0 / 255))
+            clipped.set_color(gm.color(0, 0, 231.0 / 255))
         }
     }
 }
@@ -165,23 +165,23 @@ HoverFront {
     setup {
         row.place.frame(20, 20, 560, 100)
         scroll.place.frame(20, 160, 560, 160)
-        scroll.set_color(ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
-        bar.set_color(ui.color(0.3, 0.3, 0.3))
+        scroll.set_color(gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
+        bar.set_color(gm.color(0.3, 0.3, 0.3))
         bar.place.frame(20, 320, 560, 80)
         bar.set_text("bar, the hidden half of the clipped row is under it")
-        bar.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        bar.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
     }
 
     row_hovered(entered: Bool) {
         if entered {
-            row.set_color(ui.color(0, 1, 0))
+            row.set_color(gm.color(0, 1, 0))
         } else {
-            row.set_color(ui.color(0, 0, 231.0 / 255))
+            row.set_color(gm.color(0, 0, 231.0 / 255))
         }
     }
 }
 
-hovered_at(scene: T, x: F64, y: F64) -> Result<Text> {
+hovered_at(scene: T, x: F32, y: F32) -> Result<Text> {
     move_to(scene, x, y)?
     path = scene.pointer.hit.path.clone()
     scene.capture?
@@ -190,7 +190,7 @@ hovered_at(scene: T, x: F64, y: F64) -> Result<Text> {
 
 test hover_front {
     scene = ui.new_test<HoverFront>("hover_front", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.clear_hover_state()
     expect(hovered_at(scene, 500, 70)? == ".row.button")
     expect(hovered_at(scene, 150, 70)? == ".row")

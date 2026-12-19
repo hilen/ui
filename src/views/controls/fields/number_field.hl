@@ -37,7 +37,7 @@ NumberField {
         unit.size = 14
         field.label.style.alignment = TextAlignment.Right
         field.label.size = 15
-        field.set_color(Color {})
+        field.set_color(gm.Color {})
         queue = edits.clone()
         field.on_ended(queue.send(a.clone()))
         set_value(0)
@@ -45,14 +45,14 @@ NumberField {
 
     arrange {
         width = unit.content_size.width + 4
-        minus.bounds = rect(0, 0, 32, bounds.height)
-        plus.bounds = rect(bounds.width - 32, 0, 32, bounds.height)
-        unit.bounds = rect(bounds.width - 36 - width, 0, width, bounds.height)
-        field.bounds = rect(32, 0, unit.bounds.left - 36, bounds.height)
+        minus.bounds = gm.rect(0, 0, 32, bounds.height)
+        plus.bounds = gm.rect(bounds.width - 32, 0, 32, bounds.height)
+        unit.bounds = gm.rect(bounds.width - 36 - width, 0, width, bounds.height)
+        field.bounds = gm.rect(32, 0, unit.bounds.x - 36, bounds.height)
     }
 
     set_value(number: F64) {
-        factor: I64 = 1
+        factor = 1
         if step > 0 {
             while factor < 1000000 and abs(step * F64(factor) - round(step * F64(factor))) > 0.000000001 {
                 factor = factor * 10

@@ -12,43 +12,43 @@ MarkdownPair: ui.View {
     second: ui.MarkdownView
 }
 
-markdown_caption(label: ui.Label, text: Text, x: F64, y: F64, width: F64) {
+markdown_caption(label: ui.Label, text: Text, x: F32, y: F32, width: F32) {
     label.set_text(text)
-    label.set_text_color(ui.rgb(0, 0, 0))
+    label.set_text_color(gm.rgb(0, 0, 0))
     label.size = 13
     label.style.top = true
     label.style.multiline = true
     label.place.frame(x, y, width, 40)
 }
 
-markdown_show(view: ui.MarkdownView, box: ui.Container, source: Text, x: F64, width: F64, edge: Bool) {
-    view.set_text_color(ui.color(0, 0, 0))
+markdown_show(view: ui.MarkdownView, box: ui.Container, source: Text, x: F32, width: F32, edge: Bool) {
+    view.set_text_color(gm.color(0, 0, 0))
     view.set_text(source)
     h = view.height_for_width(width)
     view.place.frame(x, 60, width, h)
     if edge {
-        box.set_color(ui.color(224.0 / 255, 90.0 / 255, 43.0 / 255))
+        box.set_color(gm.color(224.0 / 255, 90.0 / 255, 43.0 / 255))
         box.place.frame(x - 2, 60, 2, h)
     } else {
-        box.set_color(ui.color(232.0 / 255, 240.0 / 255, 254.0 / 255))
+        box.set_color(gm.color(232.0 / 255, 240.0 / 255, 254.0 / 255))
         box.place.frame(x, 60, width, h)
     }
 }
 
 MarkdownPair {
     show(source: Text, a: Text, b: Text, edge: Bool) {
-        set_color(ui.color(1, 1, 1))
-        x: F64 = if edge {
+        set_color(gm.color(1, 1, 1))
+        x: F32 = if edge {
             20
         } else {
             16
         }
-        right: F64 = if edge {
+        right: F32 = if edge {
             340
         } else {
             328
         }
-        width: F64 = if edge {
+        width: F32 = if edge {
             280
         } else {
             296
@@ -101,13 +101,13 @@ test markdown_text_inset {
     a = scene.root.first.labels
     b = scene.root.second.labels
     inset = a[0].style.inset
-    expect(inset > 0 and abs(a[0].bounds.left + a[0].style.inset - inset) < 0.01)
-    expect(abs(b[0].bounds.left + b[0].style.inset) < 0.01)
+    expect(inset > 0 and abs(a[0].bounds.x + a[0].style.inset - inset) < 0.01)
+    expect(abs(b[0].bounds.x + b[0].style.inset) < 0.01)
     expect(abs(b[b.count - 1].style.inset - inset) < 0.01)
     again = ui.create<ui.MarkdownView>()?
     again.set_text(embed_text("markdown_text_inset-text.txt"))
     h = again.height_for_width(280)
-    expect(abs(again.labels[0].view_frame(280, h).left + again.labels[0].style.inset - inset) < 0.01)
+    expect(abs(again.labels[0].view_frame(280, h).x + again.labels[0].style.inset - inset) < 0.01)
 }
 
 MarkdownMeasure: ui.View {
@@ -119,7 +119,7 @@ MarkdownMeasure: ui.View {
 }
 
 MarkdownMeasure {
-    room(h: F64) {
+    room(h: F32) {
         shown.place.frame(20, 64, 360, h)
         box.place.frame(20, 64, 360, h)
     }
@@ -128,10 +128,10 @@ MarkdownMeasure {
         step.set_text("{message}\nlayouts: shown {shown.layouts}, hidden {measure.layouts}")
     }
 
-    bottom -> F64 {
-        end: F64 = 0
+    bottom {
+        end: F32 = 0
         for label in shown.labels {
-            end = max(end, label.bounds.top + label.bounds.height)
+            end = max(end, label.bounds.y + label.bounds.height)
         }
         end
     }
@@ -141,12 +141,12 @@ test markdown_one_layout {
     scene = ui.new_test<MarkdownMeasure>("markdown_one_layout", 400, 360, 1)?
     scene.probe_count = 96
     scene.host.clock.enter_stepped()
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     markdown_caption(scene.root.caption, "a text and its color lay out once\nthe tinted box is as high as the hidden view measured", 20, 12, 360)
     scene.root.measure.place.frame(0, 0, 10, 10)
     scene.root.measure.hidden = true
-    scene.root.box.set_color(ui.hex("#e8f0fe")?)
-    black = ui.color(0, 0, 0)
+    scene.root.box.set_color(gm.hex("#e8f0fe")?)
+    black = gm.color(0, 0, 0)
     scene.root.shown.set_text_color(black)
     scene.root.shown.set_text(embed_text("markdown_one_layout-first.txt"))
     initial = scene.root.shown.height_for_width(360)
@@ -175,7 +175,7 @@ test markdown_one_layout {
     scene.root.shown.set_text_color(black)
     scene.step_frames(2)?
     expect(scene.root.shown.layouts == start)
-    scene.root.shown.set_text_color(ui.hex("#1a56c4")?)
+    scene.root.shown.set_text_color(gm.hex("#1a56c4")?)
     scene.root.shown.set_text(embed_text("markdown_one_layout-second.txt"))
     scene.root.room(second)
     expect(scene.root.shown.layouts == start)
@@ -199,16 +199,16 @@ MarkdownPlain: ui.View {
 MarkdownPlain {
     show(title: Text) -> Result {
         markdown_caption(caption, title, 0, 12, 296)
-        body.set_text_color(ui.color(0, 0, 0))
+        body.set_text_color(gm.color(0, 0, 0))
         body.set_plain_text(embed_text("markdown_plain_height-text.txt"))
         h = body.height_for_width(296)
         body.place.frame(0, 60, 296, h)
-        box.set_color(ui.hex("#e8f0fe")?)
+        box.set_color(gm.hex("#e8f0fe")?)
         box.place.frame(0, 60, 296, h)
         following.size = 13
         following.set_text("the next row starts here")
-        following.set_text_color(ui.rgb(255, 255, 255))
-        following.set_color(ui.hex("#3b4252")?)
+        following.set_text_color(gm.rgb(255, 255, 255))
+        following.set_color(gm.hex("#3b4252")?)
         following.place.frame(0, 60 + h, 296, 28)
         Ok
     }
@@ -220,12 +220,12 @@ MarkdownPlain {
         pitch = label.style.pitch(label.title, label.bounds.width, label.size)
         natural = label.style.clone()
         natural.line_height = 0
-        needed = F64(lines - 1) * pitch + natural.metric("x", 296, label.size, 1, 0)
+        needed = F32(lines - 1) * pitch + natural.metric("x", 296, label.size, 1, 0)
         expect(lines >= 9)
         expect(body.height >= needed - 0.5)
         expect(body.height <= needed + pitch)
         if terminal {
-            expect(abs(body.height - F64(lines) * 22) < 0.01)
+            expect(abs(body.height - F32(lines) * 22) < 0.01)
         }
     }
 }
@@ -237,7 +237,7 @@ MarkdownPlainPair: ui.View {
 
 test markdown_plain_height {
     scene = ui.new_test<MarkdownPlainPair>("markdown_plain_height", 640, 460, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     ui.register_fallback(embed_bytes("TwemojiColr0.ttf"))?
     scene.root.first.place.frame(16, 0, 296, 460)
     scene.root.second.place.frame(328, 0, 296, 460)
@@ -261,7 +261,7 @@ MarkdownSingle: ui.View {
 
 test markdown_bold_item {
     scene = ui.new_test<MarkdownSingle>("markdown_bold_item", 400, 220, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     markdown_caption(scene.root.caption, "the item Docs. and the last paragraph are bold as a whole\nboth show, the nested list is under Docs.", 16, 12, 360)
     markdown_show(scene.root.body, scene.root.box, embed_text("markdown_bold_item-text.txt"), 16, 360, false)
     scene.probe_count = 96
@@ -272,7 +272,7 @@ test markdown_bold_item {
     expect(line > 1)
     expect(abs(rows[3].bounds.height - line) < 0.01)
     expect(abs(rows[8].bounds.height - line) < 0.01)
-    expect(rows[6].bounds.top >= rows[3].bounds.top + rows[3].bounds.height)
+    expect(rows[6].bounds.y >= rows[3].bounds.y + rows[3].bounds.height)
 }
 
 test markdown_link_hosts_test {
@@ -283,17 +283,17 @@ test markdown_link_hosts_test {
     expect(abs(scene.root.first.bounds.height - scene.root.second.bounds.height) < 0.5)
 }
 
-markdown_bottom(row: ui.Label) -> F64 = row.bounds.top + row.bounds.height
+markdown_bottom(row: ui.Label) = row.bounds.y + row.bounds.height
 
-markdown_gaps(view: ui.MarkdownView, gap: F64, item: F64) {
+markdown_gaps(view: ui.MarkdownView, gap: F32, item: F32) {
     rows = view.labels
     expect(rows.count == 9)
     for i = 0..2 {
-        expect(abs(rows[i + 1].bounds.top - markdown_bottom(rows[i]) - gap) < 0.01)
+        expect(abs(rows[i + 1].bounds.y - markdown_bottom(rows[i]) - gap) < 0.01)
         bottom = max(markdown_bottom(rows[6 + i]), markdown_bottom(rows[3 + i]))
-        expect(abs(rows[7 + i].bounds.top - bottom - item) < 0.01)
+        expect(abs(rows[7 + i].bounds.y - bottom - item) < 0.01)
     }
-    end: F64 = 0
+    end: F32 = 0
     for row in rows { end = max(end, markdown_bottom(row)) }
     expect(abs(end - view.height) < 0.01)
 }
@@ -327,11 +327,11 @@ test markdown_spacing {
     markdown_gaps(scene.root.second, 22, 2)
 }
 
-markdown_formula(caption: ui.Label, view: ui.MarkdownView, title: Text, x: F64) {
+markdown_formula(caption: ui.Label, view: ui.MarkdownView, title: Text, x: F32) {
     markdown_caption(caption, title, x, 12, 296)
     caption.style.multiline = false
     caption.place.frame(x, 12, 296, 20)
-    view.set_text_color(ui.color(0, 0, 0))
+    view.set_text_color(gm.color(0, 0, 0))
     view.set_text(embed_text("markdown_math_style-text.txt"))
     h = view.height_for_width(296)
     view.place.frame(x, 50, 296, h)
@@ -339,7 +339,7 @@ markdown_formula(caption: ui.Label, view: ui.MarkdownView, title: Text, x: F64) 
 
 test markdown_math_style {
     scene = ui.new_test<MarkdownPair>("markdown_math_style", 640, 160, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.second.style.math_scale = 1.3
     scene.root.second.style.math_darkening = 0.5
     markdown_formula(scene.root.first_caption, scene.root.first, "default style", 16)
@@ -354,14 +354,14 @@ test markdown_math_style {
 
 MarkdownSingle {
     show_links(source: Text) {
-        set_color(ui.color(1, 1, 1))
-        body.set_text_color(ui.color(0, 0, 0))
+        set_color(gm.color(1, 1, 1))
+        body.set_text_color(gm.color(0, 0, 0))
         body.set_text(source)
         h = body.height_for_width(600)
         body.place.frame(20, 20, 600, h)
     }
 
-    tapped -> Text = body.link_tapped.try_receive {
+    tapped = body.link_tapped.try_receive {
         Some(url) url
         None ""
     }
@@ -408,23 +408,23 @@ test markdown_view_test {
 
 test markdown_box_table {
     scene = ui.new_test<MarkdownSingle>("markdown_box_table", 420, 340, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     markdown_caption(scene.root.caption, "a box table in a phone column, drawn as a real table", 16, 12, 400)
     scene.root.caption.style.multiline = false
     scene.root.caption.place.frame(16, 12, 400, 20)
     scene.root.body.style.breaks = true
     scene.root.body.style.boxes = true
-    scene.root.body.set_text_color(ui.color(0, 0, 0))
+    scene.root.body.set_text_color(gm.color(0, 0, 0))
     scene.root.body.set_text(embed_text("markdown_box_table-text.txt"))
     h = scene.root.body.height_for_width(300)
     scene.root.body.place.frame(16, 40, 300, h)
-    scene.root.box.set_color(ui.hex("#e8f0fe")?)
+    scene.root.box.set_color(gm.hex("#e8f0fe")?)
     scene.root.box.place.frame(16, 40, 300, h)
     scene.probe_count = 96
     scene.check_pixels(embed_text("probes/markdown_box_table-01.txt"))?
     rows = scene.root.body.labels
     names: [Text] = []
-    lowest: F64 = 0
+    lowest: F32 = 0
     for i = 0..rows.count {
         frame = rows[i].bounds
         lowest = max(lowest, frame.bottom)
@@ -434,13 +434,13 @@ test markdown_box_table {
             continue
         }
         names.append(title.clone())
-        expect(frame.left >= -0.01 and frame.right <= 300.01)
+        expect(frame.x >= -0.01 and frame.right <= 300.01)
         for j = 0..i {
             if rows[j].title == "The steps:" {
                 continue
             }
             other = rows[j].bounds
-            expect(frame.left >= other.right - 0.01 or other.left >= frame.right - 0.01 or frame.top >= other.bottom - 0.01 or other.top >= frame.bottom - 0.01)
+            expect(frame.x >= other.right - 0.01 or other.x >= frame.right - 0.01 or frame.y >= other.bottom - 0.01 or other.y >= frame.bottom - 0.01)
         }
         lines = rows[i].style.line_count(title, frame.width, rows[i].size)
         if title == "Step" or title == "Name" or title == "speed" or title == "snap" or title == "jounce" {

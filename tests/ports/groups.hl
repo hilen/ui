@@ -5,7 +5,7 @@ GroupPage: ui.View {
 GroupPage {
     setup {
         group.appearance.clips = false
-        group.set_color(ui.color(0, 0, 0))
+        group.set_color(gm.color(0, 0, 0))
         group.place.frame(20, 20, 300, 0)
         group.gap = 10
         group.mode = ui.GroupLayout.Wrap
@@ -18,7 +18,7 @@ test gallery_grid {
     scene.root.group.place.all_sides(0)
     scene.root.group.columns = 3
     for title in ["one" "two" "three" "four" "five"] {
-        scene.root.group.add(0, 0, ui.color(1, 1, 1))
+        scene.root.group.add(0, 0, gm.color(1, 1, 1))
         last = scene.root.group.items.count - 1
         scene.root.group.items[last].set_text(title.clone())
     }
@@ -30,9 +30,9 @@ test gallery_grid {
         for i = 0..3 {
             expect(row[i].width == rows[0][0].width)
             expect(row[i].height == rows[0][0].height)
-            expect(row[i].left == rows[0][i].left)
+            expect(row[i].x == rows[0][i].x)
             if i > 0 {
-                expect(row[i].left > row[i - 1].left)
+                expect(row[i].x > row[i - 1].x)
             }
         }
     }
@@ -40,12 +40,12 @@ test gallery_grid {
 
 test flow_wrap {
     scene = ui.new_test<GroupPage>("flow_wrap", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
-    scene.root.group.add(100, 50, ui.color(1, 0, 0))
-    scene.root.group.add(120, 40, ui.color(0, 1, 0))
-    scene.root.group.add(150, 60, ui.color(0, 0, 231.0 / 255))
-    scene.root.group.add(80, 30, ui.color(1, 1, 0))
-    scene.root.group.add(340, 20, ui.color(1, 1, 1))
+    scene.root.set_color(gm.hex("#597c95")?)
+    scene.root.group.add(100, 50, gm.color(1, 0, 0))
+    scene.root.group.add(120, 40, gm.color(0, 1, 0))
+    scene.root.group.add(150, 60, gm.color(0, 0, 231.0 / 255))
+    scene.root.group.add(80, 30, gm.color(1, 1, 0))
+    scene.root.group.add(340, 20, gm.color(1, 1, 1))
     scene.check_pixels(embed_text("probes/flow_wrap-01.txt"))?
     check_frame(scene.root.group.items[0].bounds, 0, 0, 100, 50)?
     check_frame(scene.root.group.items[1].bounds, 110, 0, 120, 40)?
@@ -71,8 +71,8 @@ test flow_wrap {
     check_frame(scene.root.group.bounds, 20, 20, 500, 90)?
 }
 
-check_frame(box: ui.Frame, x: F64, y: F64, w: F64, h: F64) -> Result {
-    if box.left != x or box.top != y or box.width != w or box.height != h {
+check_frame(box: gm.Rect, x: F32, y: F32, w: F32, h: F32) -> Result {
+    if box.x != x or box.y != y or box.width != w or box.height != h {
         return Err("expected {x},{y} {w}x{h}, got {box}")
     }
     Ok

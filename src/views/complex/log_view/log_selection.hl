@@ -46,7 +46,7 @@ LogView {
         caret = LogPosition { index: last byte: plain_row(last).size }
     }
 
-    plain_row(index: I64) -> Text {
+    plain_row(index: I64) {
         row = get_line(index)
         text = ansi_plain(row.text)
         if row.prefix.is_empty {
@@ -67,7 +67,7 @@ LogView {
         anchor
     }
 
-    selected_text -> Text {
+    selected_text {
         start = selection_start
         end = selection_end
         if start.index < 0 or not start.before(end) {
@@ -95,26 +95,26 @@ LogView {
         parts.join("\n")
     }
 
-    text_at(point: Point) -> LogPosition {
+    text_at(point: gm.Point) {
         if indices.is_empty {
             return LogPosition {}
         }
         row = line_at(point.y - offset)
         slot = min(indices.count - 1, max(0, row - indices[0]))
-        y = point.y - labels[slot].bounds.top
-        lead: I64 = 0
+        y = point.y - labels[slot].bounds.y
+        lead = 0
         if not prefixes[slot].hidden {
             if point.x < text_left {
-                byte = prefixes[slot].byte_at(Point { x: point.x - padding y: y })
+                byte = prefixes[slot].byte_at(gm.Point { x: point.x - padding y: y })
                 return LogPosition { index: row byte: byte }
             }
             lead = prefixes[slot].title.size + 1
         }
-        byte = labels[slot].byte_at(Point { x: point.x - text_left y: y })
+        byte = labels[slot].byte_at(gm.Point { x: point.x - text_left y: y })
         LogPosition { index: row byte: lead + byte }
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             anchor = text_at(point)
             caret = anchor
@@ -172,9 +172,9 @@ LogView {
         }
         shift = tops[count] - padding
         next_counts: [I64] = []
-        next_heights: [F64] = []
+        next_heights: [F32] = []
         next_exact: [Bool] = []
-        next_tops: [F64] = []
+        next_tops: [F32] = []
         for i = count..counts.count {
             next_counts.append(counts[i])
             next_heights.append(heights[i])

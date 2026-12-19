@@ -14,15 +14,15 @@ ImageViewer: View {
     close: Button
     position: Label
     closed: Channel<Bool> = Channel.new
-    down: Point = Point {}
+    down: gm.Point = gm.Point {}
 }
 
 viewer_button(button: Button, icon: Image) {
     button.interaction.touch_enabled = true
     button.appearance.radius = 22
     button.size = 21
-    button.set_color(color(0, 0, 0).with_alpha(0.55))
-    button.style.ink = rgb(255, 255, 255)
+    button.set_color(gm.color(0, 0, 0).with_alpha(0.55))
+    button.style.ink = gm.rgb(255, 255, 255)
     button.icon = Some(icon)
 }
 
@@ -31,15 +31,15 @@ ImageViewer {
         hidden = true
         interaction.modal = true
         place.all_sides(0)
-        set_color(color(0, 0, 0).with_alpha(0.88))
+        set_color(gm.color(0, 0, 0).with_alpha(0.88))
         page.place.all_sides(0)
         page.interaction.touch_enabled = true
         page.appearance.clips = true
         page.min_zoom = 1
         position.style = Typography {}
         position.size = 13
-        position.set_text_color(rgb(255, 255, 255))
-        position.set_color(color(0, 0, 0).with_alpha(0.55))
+        position.set_text_color(gm.rgb(255, 255, 255))
+        position.set_color(gm.color(0, 0, 0).with_alpha(0.55))
         position.appearance.radius = 12
     }
 
@@ -68,7 +68,7 @@ ImageViewer {
         position.hidden = pages.count < 2
         position.set_text("{index + 1} / {pages.count}")
         page.zoom = 1
-        page.offset = Point {}
+        page.offset = gm.Point {}
         page.interaction.is_selected = true
         page.photo.set_image(pages[index].clone())
     }
@@ -79,18 +79,18 @@ ImageViewer {
         }
         w = bounds.width
         h = bounds.height
-        iw = F64(pages[index].width)
-        ih = F64(pages[index].height)
-        scale = min(1.0, min(max(1.0, w - 48) / iw, max(1.0, h - 48) / ih))
-        box = rect((w - iw * scale) / 2, (h - ih * scale) / 2, iw * scale, ih * scale)
-        page.photo.place.frame(box.left, box.top, box.width, box.height)
-        page.max_zoom = max(4.0, 2 / scale)
-        page.offset.x = viewer_offset(page.offset.x, page.zoom, box.left, box.width, w)
-        page.offset.y = viewer_offset(page.offset.y, page.zoom, box.top, box.height, h)
-        previous.bounds = rect(12, h / 2 - 22, 44, 44)
-        next.bounds = rect(w - 56, h / 2 - 22, 44, 44)
-        close.bounds = rect(w - 56, 12, 44, 44)
-        position.bounds = rect(w / 2 - 36, 22, 72, 24)
+        iw = F32(pages[index].width)
+        ih = F32(pages[index].height)
+        scale = min(F32(1.0), min(max(F32(1.0), w - 48) / iw, max(F32(1.0), h - 48) / ih))
+        box = gm.rect((w - iw * scale) / 2, (h - ih * scale) / 2, iw * scale, ih * scale)
+        page.photo.place.frame(box.x, box.y, box.width, box.height)
+        page.max_zoom = max(F32(4.0), 2 / scale)
+        page.offset.x = viewer_offset(page.offset.x, page.zoom, box.x, box.width, w)
+        page.offset.y = viewer_offset(page.offset.y, page.zoom, box.y, box.height, h)
+        previous.bounds = gm.rect(12, h / 2 - 22, 44, 44)
+        next.bounds = gm.rect(w - 56, h / 2 - 22, 44, 44)
+        close.bounds = gm.rect(w - 56, 12, 44, 44)
+        position.bounds = gm.rect(w / 2 - 36, 22, 72, 24)
     }
 
     dismiss {
@@ -111,7 +111,7 @@ ImageViewer {
 
     page_pressed { down = interaction.pointer_position.clone() }
 
-    on_photo -> Bool {
+    on_photo {
         point = page.content_point(interaction.pointer_position)
         page.photo.bounds.contains(point.x, point.y)
     }
@@ -128,9 +128,9 @@ ImageViewer {
         }
         if page.zoom > 1.01 {
             page.zoom = 1
-            page.offset = Point {}
+            page.offset = gm.Point {}
         } else {
-            real = F64(pages[index].width) / page.photo.bounds.width
+            real = F32(pages[index].width) / page.photo.bounds.width
             page.zoom_at(interaction.pointer_position, if real >= 1.5 {
                     real
                 } else {
@@ -140,7 +140,7 @@ ImageViewer {
     }
 }
 
-viewer_offset(offset: F64, zoom: F64, start: F64, length: F64, room: F64) -> F64 {
+viewer_offset(offset: F32, zoom: F32, start: F32, length: F32, room: F32) {
     if length * zoom <= room {
         return (room - length * zoom) / 2 - start * zoom
     }

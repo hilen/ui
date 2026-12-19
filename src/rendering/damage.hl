@@ -4,43 +4,35 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_canvas_matches(first: CanvasHandle, second: CanvasHandle) -> Bool
 }
 
-same_rect(a: Frame, b: Frame) -> Bool {
-    a.left == b.left and a.top == b.top and a.width == b.width and a.height == b.height
-}
-
-same_fill(a: Color, b: Color) -> Bool {
-    a.r == b.r and a.g == b.g and a.b == b.b and a.alpha == b.alpha
-}
-
-paint_bounds(node: InspectNode) -> Frame {
+paint_bounds(node: InspectNode) {
     box = node.frame
     shade = node.shadow
     if shade.tint.alpha <= 0 {
         return box
     }
-    x = min(0.0, shade.x - shade.radius)
-    y = min(0.0, shade.y - shade.radius)
-    rect(box.left + x, box.top + y, box.width + max(0.0, shade.x + shade.radius) - x, box.height + max(0.0, shade.y + shade.radius) - y)
+    x = min(F32(0.0), shade.x - shade.radius)
+    y = min(F32(0.0), shade.y - shade.radius)
+    gm.rect(box.x + x, box.y + y, box.width + max(F32(0.0), shade.x + shade.radius) - x, box.height + max(F32(0.0), shade.y + shade.radius) - y)
 }
 
 FrameDamage {
     whole: Bool = false
-    regions: [Frame] = []
+    regions: [gm.Rect] = []
 }
 
 FrameDamage {
-    add(box: Frame) {
-        area = rect(floor(box.left), floor(box.top), ceil(box.right) - floor(box.left), ceil(box.bottom) - floor(box.top))
+    add(box: gm.Rect) {
+        area = gm.rect(floorf(box.x), floorf(box.y), ceilf(box.right) - floorf(box.x), ceilf(box.bottom) - floorf(box.y))
         if area.width <= 0 or area.height <= 0 {
             return
         }
-        i: I64 = 0
+        i = 0
         while i < regions.count {
             other = regions[i]
-            if area.left < other.right and area.right > other.left and area.top < other.bottom and area.bottom > other.top {
-                x = min(area.left, other.left)
-                y = min(area.top, other.top)
-                area = rect(x, y, max(area.right, other.right) - x, max(area.bottom, other.bottom) - y)
+            if area.intersects(other) {
+                x = min(area.x, other.x)
+                y = min(area.y, other.y)
+                area = gm.rect(x, y, max(area.right, other.right) - x, max(area.bottom, other.bottom) - y)
                 regions.remove(i)
                 i = 0
             } else {
@@ -51,7 +43,7 @@ FrameDamage {
     }
 
     compare(old: InspectTree, next: InspectTree) {
-        matched: I64 = 0
+        matched = 0
         for before in old.nodes {
             found = false
             for after in next.nodes {
@@ -65,7 +57,7 @@ FrameDamage {
                 }
                 a = paint_bounds(before)
                 b = paint_bounds(after)
-                if before.hidden != after.hidden or not same_rect(a, b) or not same_rect(before.frame, after.frame) or not same_fill(before.fill, after.fill) or before.radius != after.radius or not same_fill(before.shadow.tint, after.shadow.tint) {
+                if before.hidden != after.hidden or not gm.same_rect(a, b) or not gm.same_rect(before.frame, after.frame) or not gm.same_fill(before.fill, after.fill) or before.radius != after.radius or not gm.same_fill(before.shadow.tint, after.shadow.tint) {
                     if not before.hidden {
                         add(a)
                     }
@@ -100,14 +92,14 @@ RetainedFrame {
 }
 
 retained_frame(width: I32, height: I32, scale: I32) -> Result<RetainedFrame> {
-    canvas = new_canvas(width * scale, height * scale, F64(width), F64(height))?
+    canvas = new_canvas(width * scale, height * scale, F32(width), F32(height))?
     Ok(RetainedFrame { canvas: canvas width: width height: height scale: scale })
 }
 
 RetainedFrame {
     draw(root: T, force: Bool) {
-        w = F64(width)
-        h = F64(height)
+        w = F32(width)
+        h = F32(height)
         layout(root, w, h)
         current = InspectTree { measure_ink: true }
         inspect_nodes(root, current, "", 0, 0, false)
@@ -124,8 +116,8 @@ RetainedFrame {
         } else if not damage.regions.is_empty {
             partial++
             for area in damage.regions {
-                x = max(0.0, area.left)
-                y = max(0.0, area.top)
+                x = max(F32(0.0), area.x)
+                y = max(F32(0.0), area.y)
                 dx = min(w, area.right) - x
                 dy = min(h, area.bottom) - y
                 if dx <= 0 or dy <= 0 {
@@ -141,5 +133,5 @@ RetainedFrame {
         }
     }
 
-    matches(other: Canvas) -> Bool = hl_canvas_matches(canvas.handle, other.handle)
+    matches(other: Canvas) = hl_canvas_matches(canvas.handle, other.handle)
 }

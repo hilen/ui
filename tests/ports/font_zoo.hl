@@ -11,7 +11,7 @@ FontZoo {
     setup {
         for row = 0..10 {
             label = ui.Label {}
-            label.place.frame(6, F64(6 + row * 59), 588, 56)
+            label.place.frame(6, F32(6 + row * 59), 588, 56)
             label.size = 40
             label.style = ui.Typography { alignment: ui.TextAlignment.Left }
             labels.append(label)
@@ -61,7 +61,7 @@ FontZoo {
 
 test font_zoo {
     scene = ui.new_test<FontZoo>("font_zoo", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
     scene.check_pixels(embed_text("probes/font_zoo-01.txt"))?
     scene.root.page_2()

@@ -6,7 +6,7 @@ ButtonPress: ui.View {
 ButtonPress {
     setup {
         button.place.frame(50, 25, 100, 50)
-        button.set_color(ui.color(1, 1, 1))
+        button.set_color(gm.color(1, 1, 1))
         button.size = 32
         button.set_text("Button text")
     }
@@ -16,7 +16,7 @@ ButtonPress {
 
 test button_press {
     scene = ui.new_test<ButtonPress>("button_press", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/button_press-01.txt"))?
     scene.root.taps = 0
     scene.inject_touches(embed_text("touches/button_press-01.txt"))?

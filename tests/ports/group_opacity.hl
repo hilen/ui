@@ -6,18 +6,18 @@ GroupCard: ui.View {
 
 GroupCard {
     setup {
-        set_color(ui.color(1, 1, 1))
-        appearance.border = ui.color(0, 0, 0)
+        set_color(gm.color(1, 1, 1))
+        appearance.border = gm.color(0, 0, 0)
         appearance.border_width = 4
         appearance.radius = 16
         red.place.frame(20, 20, 80, 80)
-        red.set_color(ui.color(1, 0, 0))
+        red.set_color(gm.color(1, 0, 0))
         blue.place.frame(60, 60, 80, 80)
-        blue.set_color(ui.color(0, 0, 231.0 / 255))
+        blue.set_color(gm.color(0, 0, 231.0 / 255))
         title.place.frame(20, 50, 120, 40)
         title.style.alignment = ui.TextAlignment.Center
         title.set_text("group")
-        title.set_text_color(ui.rgb(0, 0, 0))
+        title.set_text_color(gm.rgb(0, 0, 0))
         title.size = 30
     }
 }
@@ -67,7 +67,7 @@ GroupOpacity {
     }
 }
 
-group_error(shot: ui.Canvas, left: I32, top: I32, alpha: F64, inset: I64) -> Result<Text> {
+group_error(shot: ui.Canvas, left: I32, top: I32, alpha: F32, inset: I64) -> Result<Text> {
     back = shot.pixel(10, 10)?
     worst: I32 = 2
     report = ""
@@ -79,7 +79,7 @@ group_error(shot: ui.Canvas, left: I32, top: I32, alpha: F64, inset: I64) -> Res
             b = back.packed
             c = got.packed
             for channel = 0..3 {
-                want = I32(F64(a % 256) * alpha + F64(b % 256) * (1 - alpha) + 0.5)
+                want = I32(F32(a % 256) * alpha + F32(b % 256) * (1 - alpha) + 0.5)
                 miss = c % 256 - want
                 if miss < 0 {
                     miss = -miss
@@ -99,7 +99,7 @@ group_error(shot: ui.Canvas, left: I32, top: I32, alpha: F64, inset: I64) -> Res
 
 test group_opacity {
     scene = ui.new_test<GroupOpacity>("group_opacity", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#ffd24a")?)
+    scene.root.set_color(gm.hex("#ffd24a")?)
     shot = scene.labeled_checkpoint("the right card of the top row fades as one picture, the middle one shows red through blue", -1, -1)?
     report = group_error(shot, 420, 60, 0.5, 0)?
     report += group_error(shot, 20, 320, 1, 0)?

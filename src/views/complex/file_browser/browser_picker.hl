@@ -8,7 +8,7 @@ FilePicker: ModalLayer {
 
 FilePicker {
     pick(source: MemoryFiles, mode: FileMode, title: Text) {
-        present(min(760.0, bounds.width - 32), min(520.0, bounds.height - 32), 0.25, true)
+        present(min(F32(760.0), bounds.width - 32), min(F32(520.0), bounds.height - 32), 0.25, true)
         card.appearance.radius = 10
         card.appearance.border_width = 1
         card.set_theme_border(browser.palette[3])
@@ -19,7 +19,7 @@ FilePicker {
     }
 
     arrange {
-        browser.bounds = rect(card.bounds.left + 1, card.bounds.top + 1, card.bounds.width - 2, card.bounds.height - 2)
+        browser.bounds = gm.rect(card.bounds.x + 1, card.bounds.y + 1, card.bounds.width - 2, card.bounds.height - 2)
         browser.chosen.try_receive {
             Some(paths) {
                 result.send(paths)
@@ -32,7 +32,7 @@ FilePicker {
         }
     }
 
-    take_cancel -> Bool {
+    take_cancel {
         value = cancelled
         cancelled = false
         value

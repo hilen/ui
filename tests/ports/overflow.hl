@@ -1,5 +1,5 @@
 check_row(group: ui.Group, shown: [I64]) -> Result {
-    x = 0.0
+    x: F32 = 0
     for i = 0..group.items.count {
         visible = shown.contains(i)
         if group.items[i].is_hidden == visible {
@@ -15,14 +15,14 @@ check_row(group: ui.Group, shown: [I64]) -> Result {
 
 test row_hides_overflow {
     scene = ui.new_test<GroupPage>("row_hides_overflow", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#F2F4F7")?)
-    scene.root.group.set_color(ui.Color {})
+    scene.root.set_color(gm.hex("#F2F4F7")?)
+    scene.root.group.set_color(gm.Color {})
     scene.root.group.mode = ui.GroupLayout.Row
     scene.root.group.place.frame(20, 40, 440, 30)
     scene.root.group.hide_overflow = true
     scene.root.group.gap = 8
     for tint in ["#E07A5F" "#3D405B" "#81B29A" "#F2CC8F"] {
-        scene.root.group.add(100, 30, ui.hex(tint)?)
+        scene.root.group.add(100, 30, gm.hex(tint)?)
         index = scene.root.group.items.count - 1
         scene.root.group.items[index].appearance.radius = 15
     }

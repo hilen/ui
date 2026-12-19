@@ -5,14 +5,14 @@ LabelPage: ui.View {
 LabelPage {
     setup {
         label.style = ui.Typography {}
-        label.set_color(ui.color(1, 1, 1))
+        label.set_color(gm.color(1, 1, 1))
         label.style.multiline = true
     }
 }
 
 test label_line_height {
     scene = ui.new_test<LabelPage>("label_line_height", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.label.place.frame(20, 20, 280, 200)
     scene.root.label.size = 20
     scene.root.label.set_text("First line\nSecond line\nThird line")
@@ -26,7 +26,7 @@ test label_line_height {
 
 test label_vertical_alignment {
     scene = ui.new_test<LabelPage>("label_vertical_alignment", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.label.place.frame(20, 20, 280, 280)
     scene.root.label.size = 40
     scene.root.label.set_text("Top of the frame\nsecond line")
@@ -89,10 +89,10 @@ LetterSpacing {
 
 test letter_spacing {
     scene = ui.new_test<LetterSpacing>("letter_spacing", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     original = scene.checkpoint(-1, -1)?
-    a = ui.rect(20, 20, 400, 80)
-    b = ui.rect(20, 120, 400, 80)
+    a = gm.rect(20, 20, 400, 80)
+    b = gm.rect(20, 120, 400, 80)
     expect(ui.regions_match(original, a, original, b, 0))
     scene.root.spaced.style.spacing = 5
     spaced = scene.checkpoint(-1, -1)?
@@ -114,20 +114,20 @@ LabelFitText: ui.View {
 
 LabelFitText {
     setup {
-        tag.set_color(ui.color(0, 1, 0))
+        tag.set_color(gm.color(0, 1, 0))
         tag.style = ui.Typography { alignment: ui.TextAlignment.Left }
         tag.set_text("tag")
         tag.size = 40
         tag.place.frame(20, 20, 0, 0)
         tag.place.fit_text()
-        panel.set_color(ui.color(1, 1, 0))
+        panel.set_color(gm.color(1, 1, 0))
         panel.style = ui.Typography { multiline: true }
         panel.set_text("Grumpy wizards make toxic brew for the jovial queen")
         panel.size = 40
         panel.place.frame(20, 120, 0, 0)
         panel.place.right = 20
         panel.place.fit_height = true
-        centered.set_color(ui.color(0, 1, 0))
+        centered.set_color(gm.color(0, 1, 0))
         centered.style = ui.Typography {}
         centered.set_text("mid")
         centered.size = 40
@@ -139,12 +139,12 @@ LabelFitText {
 
 test label_fit_text {
     scene = ui.new_test<LabelFitText>("label_fit_text", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/label_fit_text-01.txt"))?
     tag = scene.root.tag.bounds
     panel = scene.root.panel.bounds
     centered = scene.root.centered.bounds
-    expect(tag.left == 20 and tag.top == 20)
+    expect(tag.x == 20 and tag.y == 20)
     expect(tag.width < 200 and tag.height < 70)
     expect(panel.width == 560)
     expect(centered.center_x > 299 and centered.center_x < 301)

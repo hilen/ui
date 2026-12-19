@@ -29,7 +29,7 @@ VideoPage {
         state.size = 32
     }
 
-    describe -> F64 {
+    describe {
         state.set_text("speed {video.speed}, position {ui.plot_number(video.position, 0.01)} s")
         video.position
     }
@@ -37,7 +37,7 @@ VideoPage {
 
 test video_av1 {
     scene = ui.new_test<VideoPage>("video_av1", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("an AV1 file, decoded by dav1d", true)
     scene.root.video.set_source("tests/ports/video/av1.mp4")?
     scene.host.clock.enter_stepped()
@@ -59,7 +59,7 @@ test video_av1 {
 
 test video_speed {
     scene = ui.new_test<VideoPage>("video_speed", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("a 4 second video at double and half speed", false)
     scene.root.video.set_source("tests/ports/video/colors.mp4")?
     scene.host.clock.enter_stepped()
@@ -92,7 +92,7 @@ PlaybackPage: ui.View {
 
 test video_playback {
     scene = ui.new_test<PlaybackPage>("video_playback", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.video.place.frame(100, 100, 320, 200)
     scene.root.video.appearance.image_mode = ui.ImageMode.Fill
     scene.root.video.set_source("tests/ports/video/colors.mp4")?
@@ -140,15 +140,15 @@ MovieTitles: ui.View {
 
 test video_label_over {
     scene = ui.new_test<MovieTitles>("video_label_over", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.video.place.frame(60, 60, 480, 360)
     scene.root.video.appearance.image_mode = ui.ImageMode.Fill
     scene.root.video.set_source("tests/ports/video/colors.mp4")?
-    scene.root.title.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+    scene.root.title.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
     scene.root.title.size = 48
     scene.root.title.set_text("Title")
     scene.root.title.place.frame(100, 100, 400, 80)
-    scene.root.subtitle.style = ui.Typography { ink: ui.rgb(255, 255, 255) outline: 3 }
+    scene.root.subtitle.style = ui.Typography { ink: gm.rgb(255, 255, 255) outline: 3 }
     scene.root.subtitle.size = 48
     scene.root.subtitle.set_text("Subtitle")
     scene.root.subtitle.place.frame(100, 300, 400, 80)
@@ -170,11 +170,11 @@ HdrPage: ui.View {
 
 test video_hdr {
     scene = ui.new_test<HdrPage>("video_hdr", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     files = ["pq" "hlg" "sdr10"]
     names = ["PQ" "HLG" "10 bit SDR"]
     for i = 0..3 {
-        top = 40 + F64(i) * 150
+        top = 40 + F32(i) * 150
         label = ui.Label { size: 32 style: ui.Typography {} }
         label.set_text(names[i].clone())
         label.place.frame(20, top + 40, 160, 40)

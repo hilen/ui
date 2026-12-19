@@ -6,12 +6,12 @@ Popover: View {
     arrow: DrawingView
     content: Label
     action: Button
-    anchor: Frame = Frame {}
-    frame: Frame = Frame {}
-    requested: Frame = Frame {}
+    anchor: gm.Rect = gm.Rect {}
+    frame: gm.Rect = gm.Rect {}
+    requested: gm.Size = gm.Size {}
     sheet: Bool = false
-    held_y: F64 = 0
-    shift: F64 = 0
+    held_y: F32 = 0
+    shift: F32 = 0
     closing: Bool = false
     closed: I64 = 0
 }
@@ -23,34 +23,34 @@ Popover {
         interaction.touch_enabled = true
         place.all_sides(0)
         panel.interaction.touch_enabled = true
-        panel.set_theme_fill(ThemeColor { light: color(1, 1, 1) dark: color(0.173, 0.173, 0.18) })
-        panel.set_theme_border(ThemeColor { light: color(0.82, 0.82, 0.84) dark: color(0.33, 0.33, 0.35) })
+        panel.set_theme_fill(ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(0.173, 0.173, 0.18) })
+        panel.set_theme_border(ThemeColor { light: gm.color(0.82, 0.82, 0.84) dark: gm.color(0.33, 0.33, 0.35) })
         panel.appearance.border_width = 1
-        panel.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        panel.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         handle.appearance.radius = 2.5
-        handle.set_theme_fill(ThemeColor { light: color(0.78, 0.78, 0.8) dark: color(0.4, 0.4, 0.42) })
+        handle.set_theme_fill(ThemeColor { light: gm.color(0.78, 0.78, 0.8) dark: gm.color(0.4, 0.4, 0.42) })
         action.hidden = true
     }
 
     modal_closed = hidden
 
-    open_at(box: Frame, width: F64, height: F64) {
+    open_at(box: gm.Rect, width: F32, height: F32) {
         anchor = box
-        requested = rect(0, 0, width, height)
+        requested = gm.Size { width: width height: height }
         hidden = false
         closing = false
         shift = 0
         sheet = bounds.width < 600
         if sheet {
             set_theme_fill(ThemeColor {
-                    light: color(0, 0, 0).with_alpha(0.2)
-                    dark: color(0, 0, 0).with_alpha(0.4)
+                    light: gm.color(0, 0, 0).with_alpha(0.2)
+                    dark: gm.color(0, 0, 0).with_alpha(0.4)
             })
             panel.appearance.radius = 0
             panel.appearance.radii = Corners { tl: 10 tr: 10 }
             panel.animate(Property.Y, height + 20, 0, 0.25)
         } else {
-            set_color(Color {})
+            set_color(gm.Color {})
             panel.appearance.radius = 10
             panel.appearance.radii = Corners {}
         }
@@ -108,10 +108,10 @@ Popover {
                 height = bounds.height - 40
             }
             top = bounds.height - height + shift + panel.place.top
-            frame = rect(0, top, bounds.width, height)
+            frame = gm.rect(0, top, bounds.width, height)
             panel.bounds = frame
-            handle.bounds = rect(frame.center_x - 18, top + 7.5, 36, 5)
-            content.bounds = rect(0, top + 20, bounds.width, height - 20)
+            handle.bounds = gm.rect(frame.center_x - 18, top + 7.5, 36, 5)
+            content.bounds = gm.rect(0, top + 20, bounds.width, height - 20)
         } else {
             width = requested.width
             height = requested.height + 8
@@ -126,37 +126,37 @@ Popover {
             y = if below {
                 anchor.bottom + 4
             } else {
-                anchor.top - 4 - height
+                anchor.y - 4 - height
             }
             if y < 0 {
                 y = 0
             }
-            frame = rect(round(x), round(y), width, height)
+            frame = gm.rect(roundf(x), roundf(y), width, height)
             top = if below {
-                frame.top + 8
+                frame.y + 8
             } else {
-                frame.top
+                frame.y
             }
-            panel.bounds = rect(frame.left, top, width, requested.height)
-            tip = if below {
+            panel.bounds = gm.rect(frame.x, top, width, requested.height)
+            tip: F32 = if below {
                 0.0
             } else {
                 9.0
             }
             arrow_y = if below {
-                frame.top
+                frame.y
             } else {
                 frame.bottom - 9
             }
-            arrow.bounds = rect(anchor.center_x - 8, arrow_y, 16, 9)
+            arrow.bounds = gm.rect(anchor.center_x - 8, arrow_y, 16, 9)
             arrow.paths = []
-            arrow.add_path([Point { y: 9 - tip } Point { x: 16 y: 9 - tip } Point { x: 8 y: tip }], panel.appearance.background)
+            arrow.add_path([gm.Point { y: 9 - tip } gm.Point { x: 16 y: 9 - tip } gm.Point { x: 8 y: tip }], panel.appearance.background)
             content.bounds = panel.bounds
         }
         if not action.hidden {
-            content.bounds.top += 12
-            content.bounds.height = 28
-            action.bounds = rect(panel.bounds.center_x - 60, panel.bounds.bottom - 48, 120, 32)
+            content.bounds.origin.y += 12
+            content.bounds.size.height = 28
+            action.bounds = gm.rect(panel.bounds.center_x - 60, panel.bounds.bottom - 48, 120, 32)
         }
     }
 }

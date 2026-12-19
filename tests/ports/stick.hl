@@ -9,7 +9,7 @@ StickImages: ui.View {
 
 test stick_images {
     scene = ui.new_test<StickImages>("stick_images", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.plain_title.style = ui.Typography {}
     scene.root.plain_title.size = 32
     scene.root.plain_title.place.frame(20, 40, 280, 40)
@@ -37,9 +37,9 @@ StickExample: ui.View {
 StickExample {
     setup { stick.place.frame(50, 50, 280, 280) }
 
-    stick_changed(value: ui.Point) {
-        dx += F32(value.x)
-        dy += F32(value.y)
+    stick_changed(value: gm.Point) {
+        dx += value.x
+        dy += value.y
     }
 }
 
@@ -57,14 +57,14 @@ PointExample: ui.View {
 
 test point_test_view {
     scene = ui.new_test<PointExample>("point_test_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.control.place.frame(100, 100, 200, 200)
     scene.root.label.place.frame(195, 545, 400, 50)
-    points: Channel<ui.Point> = Channel.new
+    points: Channel<gm.Point> = Channel.new
     events = points.clone()
     scene.root.control.actions.append(events.send(a))
     scene.inject_touches(embed_text("touches/point_test_view-01.txt"))?
-    total = ui.Point {}
+    total = gm.Point {}
     while true {
         points.try_receive {
             Some(p) {

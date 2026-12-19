@@ -4,15 +4,15 @@ ClippedLine: ui.View {
 
 ClippedLine {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         label.style = ui.Typography { alignment: ui.TextAlignment.Left }
         label.place.frame(12, 0, 2400, 84)
     }
 
-    configure(index: I64, size: F64) {
+    configure(index: I64, size: F32) {
         label.set_text("{index + 1} quick brown fox jumps over the lazy dog")
         label.size = size
-        place.frame(40, F64(15 + 96 * index), 520, 84)
+        place.frame(40, F32(15 + 96 * index), 520, 84)
     }
 }
 
@@ -38,7 +38,7 @@ ClippedTextBatches {
 
 test clipped_text_batches {
     scene = ui.new_test<ClippedTextBatches>("clipped_text_batches", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/clipped_text_batches-01.txt"))?
 }
 
@@ -53,7 +53,7 @@ LabelTab: ui.View {
     roboto: ui.Label
 }
 
-tab_line(label: ui.Label, text: Text, y: F64) {
+tab_line(label: ui.Label, text: Text, y: F32) {
     label.style = ui.Typography { alignment: ui.TextAlignment.Left font: embed_bytes("DroidSansMono.ttf") }
     label.place.frame(20, y, 560, 40)
     label.size = 30
@@ -76,10 +76,10 @@ LabelTab {
 
 test label_tab {
     scene = ui.new_test<LabelTab>("label_tab", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     shot = scene.checkpoint(-1, -1)?
-    expect(ui.regions_match(shot, ui.rect(20, 20, 560, 40), shot, ui.rect(20, 70, 560, 40), 0))
-    expect(ui.regions_match(shot, ui.rect(20, 320, 560, 40), shot, ui.rect(20, 370, 560, 40), 0))
+    expect(ui.regions_match(shot, gm.rect(20, 20, 560, 40), shot, gm.rect(20, 70, 560, 40), 0))
+    expect(ui.regions_match(shot, gm.rect(20, 320, 560, 40), shot, gm.rect(20, 370, 560, 40), 0))
     two = scene.root.two.content_size.width
     three = scene.root.three.content_size.width
     four = scene.root.four.content_size.width

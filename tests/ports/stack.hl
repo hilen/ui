@@ -5,7 +5,7 @@ Card: ui.View {
 
 Card {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         appearance.radius = 10
         geometry.stack = ui.Stack { axis: ui.StackAxis.Vertical gap: 6 padding: 12 }
         title.set_text("Card title")
@@ -34,17 +34,17 @@ StackPage {
         intro.size = 24
         row.gap = 8
         for word in ["Chip" "Another chip" "Third"] {
-            row.add(0, 0, ui.color(207.0 / 255, 227.0 / 255, 1))
+            row.add(0, 0, gm.color(207.0 / 255, 227.0 / 255, 1))
             i = row.items.count - 1
             row.items[i].set_text(word.clone())
             row.items[i].place.fit_text()
             row.items[i].appearance.radius = 8
             row.items[i].style = ui.Typography {}
         }
-        omitted.set_color(ui.color(1, 0, 0))
+        omitted.set_color(gm.color(1, 0, 0))
         omitted.place.height = 200
         omitted.hidden = true
-        bar.set_color(ui.color(45.0 / 255, 108.0 / 255, 223.0 / 255))
+        bar.set_color(gm.color(45.0 / 255, 108.0 / 255, 223.0 / 255))
         bar.place.height = 40
     }
 }
@@ -59,8 +59,8 @@ StackLayout: ui.View {
 
 test stack_layout {
     scene = ui.new_test<StackLayout>("stack_layout", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.scroll.set_color(ui.hex("#f2f4f7")?)
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.scroll.set_color(gm.hex("#f2f4f7")?)
     scene.root.scroll.place.frame(0, 0, 600, 600)
     scene.check_pixels(embed_text("probes/stack_layout-01.txt"))?
     wide = check_stack(scene.root.scroll, 600)?
@@ -72,7 +72,7 @@ test stack_layout {
     scene.capture?
 }
 
-check_stack(scroll: ScrollPage, width: F64) -> Result<F64> {
+check_stack(scroll: ScrollPage, width: F32) -> Result<F32> {
     inner = width - 32
     intro = scroll.page.intro.bounds
     card = scroll.page.card.bounds
@@ -80,28 +80,28 @@ check_stack(scroll: ScrollPage, width: F64) -> Result<F64> {
     bar = scroll.page.bar.bounds
     title = scroll.page.card.title.bounds
     detail = scroll.page.card.detail.bounds
-    if intro.left != 16 or intro.top != 16 or intro.width != inner or intro.height <= 30 {
+    if intro.x != 16 or intro.y != 16 or intro.width != inner or intro.height <= 30 {
         return Err("intro {intro}")
     }
-    if card.top != intro.bottom + 12 or card.width != inner {
+    if card.y != intro.bottom + 12 or card.width != inner {
         return Err("card {card}")
     }
-    if title.left != 12 or title.top != 12 or detail.top != title.bottom + 6 {
+    if title.x != 12 or title.y != 12 or detail.y != title.bottom + 6 {
         return Err("card lines")
     }
     if card.height != detail.bottom + 12 {
         return Err("card height")
     }
-    if row.top != card.bottom + 12 or scroll.page.row.items[0].bounds.left != 0 {
+    if row.y != card.bottom + 12 or scroll.page.row.items[0].bounds.x != 0 {
         return Err("row origin")
     }
-    if scroll.page.row.items[1].bounds.left != scroll.page.row.items[0].bounds.right + 8 {
+    if scroll.page.row.items[1].bounds.x != scroll.page.row.items[0].bounds.right + 8 {
         return Err("chip gap")
     }
     if scroll.page.row.items[0].bounds.width >= scroll.page.row.items[1].bounds.width or row.height != scroll.page.row.items[0].bounds.height {
         return Err("chip size")
     }
-    if bar.top != row.bottom + 12 or bar.height != 40 {
+    if bar.y != row.bottom + 12 or bar.height != 40 {
         return Err("bar {bar}")
     }
     if scroll.page.bounds.height != bar.bottom + 16 {
@@ -115,7 +115,7 @@ check_stack(scroll: ScrollPage, width: F64) -> Result<F64> {
 
 add_words(group: ui.Group, sentence: Text) {
     for word in sentence.words {
-        group.add(0, 0, ui.color(0, 1, 0))
+        group.add(0, 0, gm.color(0, 1, 0))
         index = group.items.count - 1
         group.items[index].size = 32
         group.items[index].style = ui.Typography {}
@@ -125,10 +125,10 @@ add_words(group: ui.Group, sentence: Text) {
 }
 
 check_flow(group: ui.Group) -> Result {
-    if group.items[0].bounds.left != 0 or group.items[0].bounds.top != 0 {
+    if group.items[0].bounds.x != 0 or group.items[0].bounds.y != 0 {
         return Err("word origin")
     }
-    bottom = 0.0
+    bottom: F32 = 0
     rows = 0
     for i = 0..group.items.count {
         box = group.items[i].bounds
@@ -138,12 +138,12 @@ check_flow(group: ui.Group) -> Result {
         if box.bottom > bottom {
             bottom = box.bottom
         }
-        if box.left == 0 {
+        if box.x == 0 {
             rows++
         }
         else {
             previous = group.items[i - 1].bounds
-            if box.top != previous.top or box.left != previous.right + 8 {
+            if box.y != previous.y or box.x != previous.right + 8 {
                 return Err("word spacing")
             }
         }
@@ -156,7 +156,7 @@ check_flow(group: ui.Group) -> Result {
 
 test flow_wrap_text {
     scene = ui.new_test<GroupPage>("flow_wrap_text", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.group.place.width = 400
     scene.root.group.gap = 8
     add_words(scene.root.group, "Grumpy wizards make toxic brew for the jovial queen")

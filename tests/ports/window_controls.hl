@@ -5,7 +5,7 @@ WindowStrip: ui.View {
     marker: ui.Container
 }
 
-move_window_marker(scene: T, x: F64, y: F64) -> Result {
+move_window_marker(scene: T, x: F32, y: F32) -> Result {
     scene.root.marker.hidden = false
     scene.root.marker.place.frame(x + 4, y + 8, 6, 6)
     scene.inject_touches("{I64(x)} {I64(y)} m")?
@@ -14,7 +14,7 @@ move_window_marker(scene: T, x: F64, y: F64) -> Result {
 
 test window_buttons_test {
     scene = ui.new_test<WindowStrip>("window_buttons_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     palette = ui.default_tab_colors?
     scene.root.strip.set_theme_fill(palette.row)
     scene.root.strip.place.frame(20, 20, 560, 40)
@@ -25,7 +25,7 @@ test window_buttons_test {
     scene.root.note.size = 16
     scene.root.note.set_text("strip with the window buttons")
     scene.root.note.place.frame(20, 80, 560, 30)
-    scene.root.marker.set_color(ui.hex("#2a6fdb")?)
+    scene.root.marker.set_color(gm.hex("#2a6fdb")?)
     scene.root.marker.appearance.radius = 3
     scene.root.marker.hidden = true
     scene.next_frame?
@@ -33,11 +33,11 @@ test window_buttons_test {
     scene.check_pixels(embed_text("probes/window_buttons-rest.txt"))?
     box = scene.root.buttons.bounds
     first = scene.root.buttons.minimize.bounds
-    move_window_marker(scene, box.left + first.center_x, box.top + first.center_y)?
+    move_window_marker(scene, box.x + first.center_x, box.y + first.center_y)?
     expect(scene.root.buttons.minimize.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/window_buttons-minimize_lit.txt"))?
     last = scene.root.buttons.close.bounds
-    move_window_marker(scene, box.left + last.center_x, box.top + last.center_y)?
+    move_window_marker(scene, box.x + last.center_x, box.y + last.center_y)?
     expect(scene.root.buttons.close.interaction.hover.inside and not scene.root.buttons.minimize.interaction.hover.inside)
     scene.check_pixels(embed_text("probes/window_buttons-close_red.txt"))?
     move_window_marker(scene, 300, 400)?
@@ -59,7 +59,7 @@ OrientationPage {
 
 test screen_orientation {
     scene = ui.new_test<OrientationPage>("screen_orientation", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.status.set_text("every way")
     scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
     scene.root.status.size = 32
@@ -79,10 +79,10 @@ PlacerPage: ui.View {
 
 test placer_view_test {
     scene = ui.new_test<PlacerPage>("placer_view_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.set_scale(2)?
     scene.root.placer.place.frame(0, 0, 200, 800)
-    scene.root.sample.set_color(ui.color(0, 1, 1))
+    scene.root.sample.set_color(gm.color(0, 1, 1))
     scene.root.sample.place.center(80, 200, 0)
     scene.next_frame?
     tree = ui.inspect_tree(scene.root.sample)

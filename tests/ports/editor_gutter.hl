@@ -13,7 +13,7 @@ GutterPage: ui.View {
 
 GutterPage {
     configure(two: Bool) -> Result {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         editor.place.frame(10, 10, 580, 380)
         editor.set_text(embed_text("editor-scad.txt"))
         editor.colors.append(scad_runs(a))
@@ -32,22 +32,22 @@ GutterPage {
         status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
         status.size = 16
         status.place.frame(10, 400, 580, 190)
-        marker.set_color(ui.hex("#e5484d")?)
+        marker.set_color(gm.hex("#e5484d")?)
         marker.hidden = true
         Ok
     }
 
-    point(line: I64, byte: I64) -> ui.Point {
+    point(line: I64, byte: I64) {
         p = editor.point_of(ui.code_pos(line, byte))
-        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+        gm.Point { x: editor.bounds.x + p.x y: editor.bounds.y + p.y }
     }
 
-    icon_at(index: I64) -> ui.Point {
+    icon_at(index: I64) {
         editor.icon_point(index) {
-            Some(p) ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+            Some(p) gm.Point { x: editor.bounds.x + p.x y: editor.bounds.y + p.y }
             None {
                 expect(false)
-                ui.Point {}
+                gm.Point {}
             }
         }
     }
@@ -65,10 +65,10 @@ GutterPage {
     }
 }
 
-gutter_ink(scene: T, point: ui.Point, green: Bool, visible: Bool) -> Result {
+gutter_ink(scene: T, point: gm.Point, green: Bool, visible: Bool) -> Result {
     shot = scene.render?
-    g: I64 = 0
-    b: I64 = 0
+    g = 0
+    b = 0
     for y = 0..16 {
         for x = 0..16 {
             pixel = shot.pixel(I32(point.x - 8) + I32(x), I32(point.y - 8) + I32(y))?
@@ -137,8 +137,8 @@ test code_editor_gutter_icon {
     gutter_ink(scene, green, true, true)?
     gutter_ink(scene, blue, false, true)?
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
-    scene.root.set_color(ui.color(1, 1, 1))
-    scene.root.status.set_text_color(ui.rgb(0, 0, 0))
+    scene.root.set_color(gm.color(1, 1, 1))
+    scene.root.status.set_text_color(gm.rgb(0, 0, 0))
     scene.root.editor.set_highlight(0, 0)
     scene.root.editor.icons = []
     scene.next_frame?
@@ -157,7 +157,7 @@ test code_editor_gutter_icon {
     gutter_ink(scene, blue, false, false)?
 }
 
-gutter_pointer(scene: T, p: ui.Point, event: Text) -> Result {
+gutter_pointer(scene: T, p: gm.Point, event: Text) -> Result {
     scene.root.marker.hidden = false
     scene.root.marker.place.frame(p.x - 4, p.y + 16, 8, 8)
     scene.inject_touches("{p.x} {p.y} {event}")?

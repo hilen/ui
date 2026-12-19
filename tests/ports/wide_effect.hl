@@ -5,11 +5,11 @@ LabelWideEffect: ui.View {
 
 LabelWideEffect {
     setup {
-        effect_label(outlined, "HI wide", 110, ui.rect(0, 60, 600, 180))
+        effect_label(outlined, "HI wide", 110, gm.rect(0, 60, 600, 180))
         outlined.style.outline = 20
-        outlined.style.outline_color = ui.rgb(255, 0, 0)
-        effect_label(glowing, "HI soft", 110, ui.rect(0, 330, 600, 180))
-        glowing.style.shadow = ui.Shadow { radius: 30 tint: ui.color(0, 0, 0) }
+        outlined.style.outline_color = gm.rgb(255, 0, 0)
+        effect_label(glowing, "HI soft", 110, gm.rect(0, 330, 600, 180))
+        glowing.style.shadow = ui.Shadow { radius: 30 tint: gm.color(0, 0, 0) }
     }
 }
 
@@ -18,7 +18,7 @@ EffectEdges {
     text: I64
 }
 
-far_color(a: ui.Rgb, b: ui.Rgb) -> Bool {
+far_color(a: gm.Rgb, b: gm.Rgb) {
     first = a.packed
     second = b.packed
     for i = 0..3 {
@@ -40,7 +40,7 @@ effect_edges(shot: ui.Canvas, y: I32) -> Result<EffectEdges> {
         if start < 0 and far_color(pixel, back) {
             start = x
         }
-        if not far_color(pixel, ui.rgb(255, 255, 255)) {
+        if not far_color(pixel, gm.rgb(255, 255, 255)) {
             return Ok(EffectEdges { effect: start text: x })
         }
     }
@@ -49,14 +49,14 @@ effect_edges(shot: ui.Canvas, y: I32) -> Result<EffectEdges> {
 
 test label_wide_effect {
     scene = ui.new_test<LabelWideEffect>("label_wide_effect", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#2060c0")?)
+    scene.root.set_color(gm.hex("#2060c0")?)
     shot = scene.labeled_checkpoint("an outline of 20 points and a shadow blurred by 30, none cut at 12", -1, -1)?
     ring = effect_edges(shot, 150)?
     width = ring.text - ring.effect
     expect(width >= 19 and width <= 21)
     for x = (ring.effect + 2)..(ring.text - 2) {
         pixel = shot.pixel(I32(x), 150)?
-        expect(not far_color(pixel, ui.rgb(255, 0, 0)))
+        expect(not far_color(pixel, gm.rgb(255, 0, 0)))
     }
     glow = effect_edges(shot, 420)?
     reach = glow.text - glow.effect

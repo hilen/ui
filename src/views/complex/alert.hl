@@ -1,12 +1,12 @@
 DialogScroll: View {
     label: Label
     bar: Container
-    offset: F64 = 0
+    offset: F32 = 0
 }
 
 DialogScroll {
     arrange {
-        label.bounds.top = -offset
+        label.bounds.origin.y = -offset
         bar.hidden = label.bounds.height <= bounds.height or bounds.height <= 4
         if not bar.hidden {
             track = bounds.height - 4
@@ -18,11 +18,11 @@ DialogScroll {
                 length = track
             }
             y = 2 + (track - length) * offset / (label.bounds.height - bounds.height)
-            bar.bounds = rect(bounds.width - 6, y, 4, length)
+            bar.bounds = gm.rect(bounds.width - 6, y, 4, length)
             bar.appearance.radius = 2
             bar.set_theme_fill(ThemeColor {
-                    light: color(0, 0, 0).with_alpha(0.35)
-                    dark: color(1, 1, 1).with_alpha(0.35)
+                    light: gm.color(0, 0, 0).with_alpha(0.35)
+                    dark: gm.color(1, 1, 1).with_alpha(0.35)
             })
         }
     }
@@ -35,7 +35,7 @@ Alert: View {
     ok_button: Button
     cancel_button: Button
     answer: Bool? = None
-    drag_start: F64 = 0
+    drag_start: F32 = 0
     question: Bool = false
 }
 
@@ -55,9 +55,9 @@ Alert {
         hidden = false
         answer = None
         appearance.radius = 14
-        set_theme_fill(ThemeColor { light: hex("#f9f9f9")? dark: hex("#2c2c2e")? })
+        set_theme_fill(ThemeColor { light: gm.hex("#f9f9f9")? dark: gm.hex("#2c2c2e")? })
         scroll.label.style = Typography { multiline: true }
-        scroll.label.set_theme_ink(ThemeColor { light: hex("#1c1c1e")? dark: hex("#ffffff")? })
+        scroll.label.set_theme_ink(ThemeColor { light: gm.hex("#1c1c1e")? dark: gm.hex("#ffffff")? })
         scroll.label.set_text(message)
         scroll.label.size = if ask {
             17.0
@@ -65,7 +65,7 @@ Alert {
             15.0
         }
         scroll.offset = 0
-        edge = ThemeColor { light: hex("#c6c6c8")? dark: hex("#38383a")? }
+        edge = ThemeColor { light: gm.hex("#c6c6c8")? dark: gm.hex("#38383a")? }
         separator.set_theme_fill(edge)
         separator.place.frame(0, 0, 0, 1)
         separator.place.right = 0
@@ -76,7 +76,7 @@ Alert {
         button_separator.place.bottom = 0
         button_separator.hidden = not ask
         cancel_button.hidden = not ask
-        ink = ThemeColor { light: hex("#007aff")? dark: hex("#0a84ff")? }
+        ink = ThemeColor { light: gm.hex("#007aff")? dark: gm.hex("#0a84ff")? }
         dialog_button(ok_button, "OK", ink)
         if ask {
             dialog_button(cancel_button, "No", ink)
@@ -88,7 +88,7 @@ Alert {
         Ok
     }
 
-    fit(height: F64) {
+    fit(height: F32) {
         full = scroll.label.size_for_width(230).height
         if full < 22 {
             full = 22
@@ -103,7 +103,7 @@ Alert {
         if shown < 22 {
             shown = 22
         }
-        scroll.bounds = rect(20, 20, 230, shown)
+        scroll.bounds = gm.rect(20, 20, 230, shown)
         scroll.place.frame(20, 20, 230, shown)
         scroll.interaction.touch_enabled = full > shown
         scroll.label.place.frame(0, 0, 230, full)

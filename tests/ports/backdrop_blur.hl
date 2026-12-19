@@ -13,9 +13,9 @@ BackdropBlurTest: ui.View {
 
 BackdropBlurTest {
     setup {
-        white.set_color(ui.color(1, 1, 1))
+        white.set_color(gm.color(1, 1, 1))
         white.place.frame(0, 0, 200, 600)
-        red.set_color(ui.color(1, 0, 0))
+        red.set_color(gm.color(1, 0, 0))
         red.place.frame(200, 0, 120, 600)
         photo.place.frame(340, 40, 220, 160)
         covered.style = ui.Typography {}
@@ -27,7 +27,7 @@ BackdropBlurTest {
         text.size = 40
         text.place.frame(220, 480, 360, 60)
         header.appearance.blur_radius = 25
-        header.set_color(ui.color(1, 1, 1).with_alpha(0.25))
+        header.set_color(gm.color(1, 1, 1).with_alpha(0.25))
         header.appearance.radius = 20
         header.place.frame(12, 12, 0, 160)
         header.place.right = 12
@@ -41,7 +41,7 @@ BackdropBlurTest {
 
 test backdrop_blur_test {
     scene = ui.new_test<BackdropBlurTest>("backdrop_blur_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 48
     scene.root.photo.set_image(ui.image(embed_bytes("cat.png"))?)
     scene.check_pixels(embed_text("probes/backdrop_blur_test-01.txt"))?

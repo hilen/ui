@@ -9,13 +9,13 @@ HoverTest: ui.View {
 HoverTest {
     setup {
         first.place.frame(20, 20, 100, 100)
-        first.set_color(ui.color(0, 0, 231.0 / 255))
+        first.set_color(gm.color(0, 0, 231.0 / 255))
         first.interaction.hover.enabled = true
         second.place.frame(140, 20, 100, 100)
-        second.set_color(ui.color(1, 0, 0))
+        second.set_color(gm.color(1, 0, 0))
         second.interaction.hover.enabled = true
         top.place.frame(40, 40, 60, 60)
-        top.set_color(ui.color(1, 1, 0))
+        top.set_color(gm.color(1, 1, 0))
         top.interaction.hover.enabled = true
         ghost.place.frame(20, 300, 100, 100)
         ghost.hidden = true
@@ -25,9 +25,9 @@ HoverTest {
     first_hovered(entered: Bool) {
         log.append("first {entered}")
         if entered {
-            first.set_color(ui.color(0, 1, 0))
+            first.set_color(gm.color(0, 1, 0))
         } else {
-            first.set_color(ui.color(0, 0, 231.0 / 255))
+            first.set_color(gm.color(0, 0, 231.0 / 255))
         }
     }
 
@@ -40,7 +40,7 @@ HoverTest {
 
 test hover_test {
     scene = ui.new_test<HoverTest>("hover_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.clear_hover_state()
     scene.root.log = []
     scene.inject_touches(embed_text("touches/hover_test-05.txt"))?
@@ -76,10 +76,10 @@ HoverCursor: ui.View {
 
 HoverCursor {
     setup {
-        handle.set_color(ui.color(0, 0, 231.0 / 255))
+        handle.set_color(gm.color(0, 0, 231.0 / 255))
         handle.place.frame(20, 20, 20, 200)
         handle.interaction.hover.set_cursor(ui.Cursor.Column)
-        plain.set_color(ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
+        plain.set_color(gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
         plain.place.frame(100, 20, 100, 200)
         plain.interaction.hover.enabled = true
     }
@@ -112,7 +112,7 @@ HoverHost {
     build_row(name: Text) {
         row = ui.Container {}
         row.place.all_sides(0)
-        row.set_color(ui.color(0, 0, 231.0 / 255))
+        row.set_color(gm.color(0, 0, 231.0 / 255))
         row.interaction.hover.enabled = true
         row.identify(name)
         rows.append(row)
@@ -121,9 +121,9 @@ HoverHost {
     rows_hovered(index: I64, entered: Bool) {
         log.append("{rows[index].identity.view_label} {entered}")
         if entered {
-            rows[index].set_color(ui.color(0, 1, 0))
+            rows[index].set_color(gm.color(0, 1, 0))
         } else {
-            rows[index].set_color(ui.color(0, 0, 231.0 / 255))
+            rows[index].set_color(gm.color(0, 0, 231.0 / 255))
         }
     }
 }

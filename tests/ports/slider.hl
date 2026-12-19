@@ -8,15 +8,15 @@ SliderExample: ui.View {
 
 SliderExample {
     setup {
-        control.set_color(ui.color(1, 1, 1))
+        control.set_color(gm.color(1, 1, 1))
         control.place.center(50, 400, 0)
         label.place.frame(135, 275, 100, 50)
-        label.set_color(ui.color(1, 1, 1))
+        label.set_color(gm.color(1, 1, 1))
         label.style = ui.Typography {}
         label.size = 32
     }
 
-    control_changed(number: F64) {
+    control_changed(number: F32) {
         cents = I64(abs(number) * 100 + 0.5)
         sign = if number < 0 {
             "-"
@@ -28,16 +28,16 @@ SliderExample {
 
     add_ticks {
         for i = -5..6 {
-            control.set_value(F64(i))
+            control.set_value(F32(i))
             tick = ui.Label {}
             tick.style = ui.Typography {}
             tick.size = 32
             tick.set_text("{i}")
-            tick.set_color(ui.color(1, 1, 1))
+            tick.set_color(gm.color(1, 1, 1))
             if control.horizontal {
                 tick.place.frame(control.indicator_position + 85, 240, 30, 20)
             } else {
-                tick.place.frame(340, round(control.indicator_position + 90), 50, 20)
+                tick.place.frame(340, F32(round(control.indicator_position + 90)), 50, 20)
             }
             ticks.append(tick)
         }
@@ -71,9 +71,9 @@ SliderDrag {
     setup {
         control.horizontal = true
         control.place.center(400, 50, 0)
-        control.set_color(ui.color(1, 1, 1))
+        control.set_color(gm.color(1, 1, 1))
         status.place.frame(100, 355, 400, 40)
-        status.set_color(ui.color(1, 1, 1))
+        status.set_color(gm.color(1, 1, 1))
         status.size = 18
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
     }
@@ -90,7 +90,7 @@ SliderDrag {
         refresh()
     }
 
-    control_changed(number: F64) {
+    control_changed(number: F32) {
         changes++
         refresh()
     }
@@ -98,7 +98,7 @@ SliderDrag {
 
 test slider_drag {
     scene = ui.new_test<SliderDrag>("slider_drag", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     expect(scene.root.began == 0 and scene.root.ended == 0)
     expect(not scene.root.control.dragging)
     before = scene.root.changes
@@ -117,7 +117,7 @@ test slider_drag {
 
 test slider {
     scene = ui.new_test<SliderExample>("slider", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches(embed_text("touches/slider-01.txt"))?
     expect(abs(scene.root.control.value - (0.75)) < 0.00000011920929)
     expect(scene.root.label.title == "0.75")
@@ -145,7 +145,7 @@ test slider {
 
 test slider_horizontal {
     scene = ui.new_test<SliderExample>("slider_horizontal", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.control.horizontal = true
     scene.root.control.place.center(400, 50, 0)
     scene.root.label.place.frame(250, 365, 100, 50)
@@ -174,7 +174,7 @@ test slider_horizontal {
 
 test slider_sizing {
     scene = ui.new_test<SliderSizing>("slider_sizing", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/slider_sizing-01.txt"))?
     scene.root.horizontal.track_thickness = 16
     scene.root.vertical.track_thickness = 16
@@ -196,14 +196,14 @@ test slider_sizing {
 
 test slider_thumb_inside {
     scene = ui.new_test<SliderExample>("slider_thumb_inside", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.control.horizontal = true
     scene.root.control.place.center(400, 28, 0)
     scene.root.control.thumb_inside = true
     scene.root.control.track_thickness = 28
     scene.root.control.thumb_radius = 10
     scene.root.control.thumb.set_shadow(ui.Shadow {})
-    scene.root.control.set_color(ui.Color {})
+    scene.root.control.set_color(gm.Color {})
     scene.root.label.hidden = true
     scene.next_frame?
     scene.inject_touches("207 300 b\n207 300 e")?

@@ -9,7 +9,7 @@ SyntaxLinesExample: ui.View {
 }
 
 SyntaxLinesExample {
-    prepare(text: Text, h: F64) -> Result {
+    prepare(text: Text, h: F32) -> Result {
         set_theme_fill(ui.theme_pair("#ffffff", "#14171c")?)
         status.set_text(text)
         status.set_theme_ink(markdown.ink)
@@ -20,7 +20,7 @@ SyntaxLinesExample {
         Ok
     }
 
-    caption(text: Text, y: F64) {
+    caption(text: Text, y: F32) {
         label = ui.Label { size: 13 }
         label.set_text(text)
         label.set_theme_ink(markdown.dim)
@@ -28,7 +28,7 @@ SyntaxLinesExample {
         captions.append(label)
     }
 
-    small(text: Text, x: F64, y: F64, w: F64, fill: ui.ThemeColor) -> ui.Label {
+    small(text: Text, x: F32, y: F32, w: F32, fill: ui.ThemeColor) {
         label = ui.Label { size: 13 }
         label.set_text(text)
         label.set_theme_ink(markdown.ink)
@@ -38,25 +38,25 @@ SyntaxLinesExample {
         label
     }
 
-    code(text: Text, runs: [ui.TextColor], x: F64, y: F64, fill: ui.ThemeColor) {
+    code(text: Text, runs: [ui.TextColor], x: F32, y: F32, fill: ui.ThemeColor) {
         label = small(text, x, y, 624 - x, fill)
         label.set_colors(runs)
         rows.append(label)
     }
 
-    block(language: Text, source: Text, y: F64) {
+    block(language: Text, source: Text, y: F32) {
         markdown.set_text("```{language}\n{source}\n```\n")
         h = markdown.height_for_width(608)
         markdown.place.frame(16, y, 608, h)
     }
 
-    counts -> [I64] {
+    counts {
         values: [I64] = []
         for label in rows { values.append(label.style.runs.count) }
         values
     }
 
-    diff_rows(top: F64, carry: Bool) -> Result {
+    diff_rows(top: F32, carry: Bool) -> Result {
         old = ui.code_highlighter("src/sum.rs", true)?
         new = ui.code_highlighter("src/sum.rs", true)?
         removed = ui.theme_pair("#fde8e8", "#3a1b1b")?
@@ -98,7 +98,7 @@ SyntaxLinesExample {
         Ok
     }
 
-    file_row(name: Text, text: Text, y: F64) -> Result {
+    file_row(name: Text, text: Text, y: F32) -> Result {
         label = small(name.clone(), 16, y, 130, ui.theme_pair("#ffffff", "#14171c")?)
         label.set_theme_ink(markdown.dim)
         marks.append(label)
@@ -115,7 +115,7 @@ test math_highlighter_lines {
     scene.root.caption("a file of Math, 1 label per line, the language comes from the file name", 62)
     scene.root.caption("the same code as a block of MarkdownView named math, the same colors", 190)
     parser = ui.code_highlighter("examples/area.math", true)?
-    y: F64 = 84
+    y: F32 = 84
     for line in embed_text("math_highlighter_lines.txt").lines {
         runs = parser.runs(line)
         scene.root.code(line.clone(), runs, 16, y, scene.root.markdown.code_fill)
@@ -125,7 +125,7 @@ test math_highlighter_lines {
     scene.probe_count = 120
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
     light = scene.root.counts
-    expected: [I64] = [1 4 6 3 8]
+    expected = [1 4 6 3 8]
     expect(light.count == 5)
     for i = 0..5 { expect(light[i] == expected[i]) }
     scene.check_pixels(embed_text("probes/math_highlighter_lines-01.txt"))?

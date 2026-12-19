@@ -21,7 +21,7 @@ ClipboardTest {
 
 test clipboard_test {
     scene = ui.new_test<ClipboardTest>("clipboard_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.copy_text("probe")
     expect(scene.root.clipboard_text == "probe")
     scene.capture?

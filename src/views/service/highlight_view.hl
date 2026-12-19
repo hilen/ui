@@ -7,7 +7,7 @@ HighlightView: View {
 
 HighlightView {
     setup {
-        appearance.border = color(0, 0, 0)
+        appearance.border = gm.color(0, 0, 0)
         appearance.border_width = 1
         top.place.frame(0, 0, 150, 40)
         bottom.place.frame(0, 110, 150, 40)
@@ -15,7 +15,7 @@ HighlightView {
         right.place.frame(110, 0, 40, 150)
     }
 
-    highlight(point: Point, expected: Color, actual: Color) {
+    highlight(point: gm.Point, expected: gm.Color, actual: gm.Color) {
         place.frame(point.x - 75, point.y - 75, 150, 150)
         top.set_color(expected)
         bottom.set_color(expected)

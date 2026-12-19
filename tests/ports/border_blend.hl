@@ -14,41 +14,41 @@ BorderBlend: ui.View {
 
 BorderCase {
     title: Text
-    bg: ui.Color
-    fill: ui.Color
-    edge: ui.Color
-    ink: ui.Rgb
+    bg: gm.Color
+    fill: gm.Color
+    edge: gm.Color
+    ink: gm.Rgb
 }
 
-border_label(panel: BorderRow, title: Text, ink: ui.Rgb, size: F64, frame: ui.Frame) -> Result {
+border_label(panel: BorderRow, title: Text, ink: gm.Rgb, size: F32, frame: gm.Rect) -> Result {
     label = ui.create<ui.Label>()?
     label.style.alignment = ui.TextAlignment.Center
     label.set_text(title)
     label.set_text_color(ink)
     label.size = size
-    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    label.place.frame(frame.x, frame.y, frame.width, frame.height)
     panel.labels.append(label)
     Ok
 }
 
-place_tile(tile: T, edge: ui.Color, x: F64, y: F64) {
+place_tile(tile: T, edge: gm.Color, x: F32, y: F32) {
     tile.appearance.border = edge
     tile.appearance.border_width = 1
     tile.appearance.radius = 10
     tile.place.frame(x, y, 110, 45)
 }
 
-build_border_row(panel: BorderRow, style: BorderCase, y: F64) -> Result {
+build_border_row(panel: BorderRow, style: BorderCase, y: F32) -> Result {
     panel.place.frame(0, y, 600, 190)
     panel.set_color(style.bg)
-    border_label(panel, style.title, style.ink, 18, ui.rect(20, 8, 400, 24))?
+    border_label(panel, style.title, style.ink, 18, gm.rect(20, 8, 400, 24))?
     names = ["rect" "gradient" "image" "blur"]
     for column = 0..4 {
-        left = 40 + F64(column) * 140
-        border_label(panel, names[column].clone(), style.ink, 14, ui.rect(left, 40, 110, 20))?
+        left = 40 + F32(column) * 140
+        border_label(panel, names[column].clone(), style.ink, 14, gm.rect(left, 40, 110, 20))?
         for half = 0..2 {
-            x = left + F64(half) * 0.5
-            top = 70 + F64(half) * 55.5
+            x = left + F32(half) * 0.5
+            top = 70 + F32(half) * 55.5
             if column == 0 {
                 tile = ui.create<ui.Container>()?
                 tile.set_color(style.fill)
@@ -83,9 +83,9 @@ build_border_row(panel: BorderRow, style: BorderCase, y: F64) -> Result {
     Ok
 }
 
-over_channel(top: F64, alpha: F64, base: F64) -> F64 = (top * alpha + base * (1 - alpha)) * 255
+over_channel(top: F32, alpha: F32, base: F32) = (top * alpha + base * (1 - alpha)) * 255
 
-channel_miss(value: U8, bg: F64, edge: F64, ea: F64, fill: F64, fa: F64) -> F64 {
+channel_miss(value: U8, bg: F32, edge: F32, ea: F32, fill: F32, fa: F32) {
     low = bg * 255
     high = low
     for mix in [over_channel(edge, ea, bg) over_channel(fill, fa, bg)] {
@@ -96,10 +96,10 @@ channel_miss(value: U8, bg: F64, edge: F64, ea: F64, fill: F64, fa: F64) -> F64 
             high = mix
         }
     }
-    if F64(value) < low {
-        return low - F64(value)
+    if F32(value) < low {
+        return low - F32(value)
     }
-    F64(value) - high
+    F32(value) - high
 }
 
 check_border_row(shot: ui.Canvas, style: BorderCase, top: I64) -> Result<Text> {
@@ -136,31 +136,31 @@ check_border_row(shot: ui.Canvas, style: BorderCase, top: I64) -> Result<Text> {
 
 test border_blend {
     scene = ui.new_test<BorderBlend>("border_blend", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 320
-    white = ui.color(1, 1, 1)
-    dark_ink = ui.rgb(51, 51, 51)
+    white = gm.color(1, 1, 1)
+    dark_ink = gm.rgb(51, 51, 51)
     clear = BorderCase {
         title: "clear fill, solid border"
-        bg: ui.hex("#ededed")?
-        fill: ui.Color {}
-        edge: ui.hex("#e0e0e6")?
+        bg: gm.hex("#ededed")?
+        fill: gm.Color {}
+        edge: gm.hex("#e0e0e6")?
         ink: dark_ink
     }
-    brown = ui.hex("#14110d")?
+    brown = gm.hex("#14110d")?
     light = BorderCase {
         title: "light card, faint dark border"
-        bg: ui.hex("#f6f4f1")?
+        bg: gm.hex("#f6f4f1")?
         fill: white
         edge: brown.with_alpha(0.12)
         ink: dark_ink
     }
     dark = BorderCase {
         title: "dark card, faint light border"
-        bg: ui.hex("#131211")?
-        fill: ui.hex("#201e1c")?
+        bg: gm.hex("#131211")?
+        fill: gm.hex("#201e1c")?
         edge: white.with_alpha(0.09)
-        ink: ui.rgb(221, 221, 221)
+        ink: gm.rgb(221, 221, 221)
     }
     build_border_row(scene.root.clear_fill, clear.clone(), 0)?
     build_border_row(scene.root.light_card, light.clone(), 200)?

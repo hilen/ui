@@ -20,12 +20,12 @@ test frame_stepped_animation {
     scene.host.clock.enter_stepped()
     scene.root.square.animate(ui.Property.Y, 0, 300, 0.5)
     scene.step_frames(15)?
-    mid = scene.root.square.bounds.top
+    mid = scene.root.square.bounds.y
     expect(mid > 149.5 and mid < 150.5)
     expect(scene.root.finishes == 0)
     scene.step_frames(16)?
     expect(scene.root.finishes == 1)
-    expect(scene.root.square.bounds.top > 270)
+    expect(scene.root.square.bounds.y > 270)
     scene.host.clock.exit_stepped()
 }
 
@@ -33,7 +33,7 @@ AnimationEndsAtEnd: ui.View {
     line: ui.Container
     square: ui.Container
     note: ui.Label
-    at_finish: F64 = -1
+    at_finish: F32 = -1
 }
 
 AnimationEndsAtEnd {
@@ -51,15 +51,15 @@ AnimationEndsAtEnd {
 
 test animation_ends_at_end {
     scene = ui.new_test<AnimationEndsAtEnd>("animation_ends_at_end", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.line.set_color(ui.hex("#2f9e44")?)
-    scene.root.square.set_color(ui.hex("#1971c2")?)
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.line.set_color(gm.hex("#2f9e44")?)
+    scene.root.square.set_color(gm.hex("#1971c2")?)
     scene.host.clock.enter_stepped()
     scene.root.square.animate(ui.Property.Y, 0, 200, 0.26)
     scene.step_frames(14)?
-    expect(scene.root.square.bounds.top < 200)
+    expect(scene.root.square.bounds.y < 200)
     scene.step_frames(2)?
-    end = scene.root.square.bounds.top
+    end = scene.root.square.bounds.y
     expect(end > 199.99 and end < 200.01)
     finish = scene.root.at_finish
     expect(finish != -1)
@@ -74,7 +74,7 @@ test animation_drives_frames {
     expect(ui.continuous(scene.root))
     scene.run_until_idle(10)?
     expect(scene.root.finishes == 1)
-    expect(scene.root.square.bounds.top > 60)
+    expect(scene.root.square.bounds.y > 60)
 }
 
 test animation_from_finish {
@@ -84,5 +84,5 @@ test animation_from_finish {
     scene.root.square.animate(ui.Property.Y, 20, 60, 0.15)
     scene.run_until_idle(10)?
     expect(scene.root.finishes == 2)
-    expect(scene.root.square.bounds.left > 70)
+    expect(scene.root.square.bounds.x > 70)
 }

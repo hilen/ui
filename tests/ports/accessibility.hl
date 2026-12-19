@@ -45,9 +45,9 @@ AccessibilityTree {
 
 test accessibility_tree {
     scene = ui.new_test<AccessibilityTree>("accessibility_tree", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.close.symbol = Some(ui.image(embed_bytes("bin.svg"))?)
-    scene.root.card.set_color(ui.hex("#ddeeff")?)
+    scene.root.card.set_color(gm.hex("#ddeeff")?)
     for i = 0..3 { scene.next_frame? }
     tree = ui.Accessibility {}
     tree.collect(scene.root)

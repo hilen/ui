@@ -1,16 +1,16 @@
-chart_ink(dark: Bool) -> Rgb = if dark {
-    rgb(242, 242, 244)
+chart_ink(dark: Bool) = if dark {
+    gm.rgb(242, 242, 244)
 } else {
-    rgb(28, 28, 30)
+    gm.rgb(28, 28, 30)
 }
 
-chart_label(text: Text, frame: Frame, size: F64, align: TextAlignment, ink: Rgb) -> Label {
+chart_label(text: Text, frame: gm.Rect, size: F32, align: TextAlignment, ink: gm.Rgb) {
     label = Label { bounds: frame size: size style: Typography { alignment: align inset: 0 ink: ink } }
     label.set_text(text)
     label
 }
 
-chart_value(number: F64, formats: [F64 -> Text]) -> Text {
+chart_value(number: F32, formats: [F32 -> Text]) {
     for format in formats { return format(number) }
     "{number}"
 }

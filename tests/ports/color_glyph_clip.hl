@@ -11,38 +11,38 @@ ColorGlyphClip: ui.View {
     cut_left: ui.Label
 }
 
-clip_caption(label: ui.Label, text: Text, x: F64, y: F64, w: F64) {
+clip_caption(label: ui.Label, text: Text, x: F32, y: F32, w: F32) {
     label.style = ui.Typography { multiline: true top: true alignment: ui.TextAlignment.Left }
     label.set_text(text)
     label.size = 13
     label.place.frame(x, y, w, 34)
 }
 
-clip_text(label: ui.Label, text: Text, frame: ui.Frame) {
+clip_text(label: ui.Label, text: Text, frame: gm.Rect) {
     fallback_line(label, text, 32, frame)
-    label.set_color(ui.color(232.0 / 255, 240.0 / 255, 254.0 / 255))
+    label.set_color(gm.color(232.0 / 255, 240.0 / 255, 254.0 / 255))
 }
 
 ColorGlyphClip {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         clip_caption(fits_caption, "fits, nothing is cut", 20, 10, 560)
-        clip_text(fits, "fits 🚀 🎉 🔥", ui.rect(20, 34, 560, 50))
+        clip_text(fits, "fits 🚀 🎉 🔥", gm.rect(20, 34, 560, 50))
         fits.style.alignment = ui.TextAlignment.Left
         clip_caption(cut_bottom_caption, "cut at the bottom\nline 2 is cut in half, line 3 is not drawn", 20, 100, 270)
         lines = "line 1 🚀\nline 2 🎉\nline 3 🔥"
-        clip_text(cut_bottom, lines.clone(), ui.rect(20, 190, 250, 56))
+        clip_text(cut_bottom, lines.clone(), gm.rect(20, 190, 250, 56))
         cut_bottom.style.multiline = true
         cut_bottom.style.alignment = ui.TextAlignment.Left
         cut_bottom.style.top = true
         clip_caption(cut_both_caption, "cut at the top and the bottom\nline 2 is whole, lines 1 and 3 are cut", 330, 100, 270)
-        clip_text(cut_both, lines, ui.rect(330, 190, 250, 56))
+        clip_text(cut_both, lines, gm.rect(330, 190, 250, 56))
         cut_both.style.multiline = true
         clip_caption(cut_right_caption, "cut at the right\nthe cut goes through an emoji", 20, 350, 270)
-        clip_text(cut_right, "wide 🚀🎉🔥🚀🎉🔥", ui.rect(20, 400, 200, 50))
+        clip_text(cut_right, "wide 🚀🎉🔥🚀🎉🔥", gm.rect(20, 400, 200, 50))
         cut_right.style.alignment = ui.TextAlignment.Left
         clip_caption(cut_left_caption, "cut at the left\nthe cut goes through an emoji", 380, 350, 210)
-        clip_text(cut_left, "🚀🎉🔥🚀🎉🔥 wide", ui.rect(380, 400, 200, 50))
+        clip_text(cut_left, "🚀🎉🔥🚀🎉🔥 wide", gm.rect(380, 400, 200, 50))
         cut_left.style.alignment = ui.TextAlignment.Right
     }
 }

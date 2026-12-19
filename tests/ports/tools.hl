@@ -1,6 +1,6 @@
 import std.math
 
-toolbar_status(label: ui.Label, text: Text, width: F64, top: F64) -> Result {
+toolbar_status(label: ui.Label, text: Text, width: F32, top: F32) -> Result {
     label.style = ui.Typography {}
     label.size = 16
     label.set_theme_ink(ui.theme_pair("#1c1c1e", "#f2f2f4")?)
@@ -9,7 +9,7 @@ toolbar_status(label: ui.Label, text: Text, width: F64, top: F64) -> Result {
     Ok
 }
 
-tool(button: ui.ToolButton, image: ui.Image, title: Text, left: F64, top: F64) {
+tool(button: ui.ToolButton, image: ui.Image, title: Text, left: F32, top: F32) {
     button.symbol = Some(image)
     button.label.set_text(title)
     button.place.frame(left, top, 0, 32)
@@ -26,9 +26,9 @@ Toolbar: ui.View {
 
 Toolbar {
     arrange {
-        save.bounds.left = labels.bounds.left + labels.fit_width + 8
-        export_mesh.bounds.left = save.bounds.left + save.fit_width + 8
-        export_stl.bounds.left = export_mesh.bounds.left + export_mesh.fit_width + 8
+        save.bounds.origin.x = labels.bounds.x + labels.fit_width + 8
+        export_mesh.bounds.origin.x = save.bounds.x + save.fit_width + 8
+        export_stl.bounds.origin.x = export_mesh.bounds.x + export_mesh.fit_width + 8
     }
 
     show_status {
@@ -56,7 +56,7 @@ Toolbar {
     }
 }
 
-tool_event(box: ui.Frame, phase: Text) -> Text = "{box.right - 4} {box.top + 6} {phase}"
+tool_event(box: gm.Rect, phase: Text) = "{box.right - 4} {box.y + 6} {phase}"
 
 test tool_button_test {
     scene = ui.new_test<Toolbar>("tool_button_test", 600, 120, 1)?
@@ -70,8 +70,8 @@ test tool_button_test {
     toolbar_status(scene.root.status, "", 600, 72)?
     scene.root.show_status()
     scene.next_frame?
-    expect(scene.root.save.bounds.left >= scene.root.labels.bounds.right + 7.9)
-    expect(scene.root.export_mesh.bounds.left >= scene.root.save.bounds.right + 7.9)
+    expect(scene.root.save.bounds.x >= scene.root.labels.bounds.right + 7.9)
+    expect(scene.root.export_mesh.bounds.x >= scene.root.save.bounds.right + 7.9)
     expect(scene.root.export_mesh.bounds.width > scene.root.save.bounds.width)
     expect(scene.root.export_stl.bounds.right < 600)
     scene.check_pixels(embed_text("probes/tool_button_test-01.txt"))?
@@ -142,11 +142,11 @@ test tool_button_picture_test {
     scene.check_pixels(embed_text("probes/tool_button_picture_test-03.txt"))?
 }
 
-green_pixels(canvas: ui.Canvas, top: I64) -> I64 {
-    count: I64 = 0
+green_pixels(canvas: ui.Canvas, top: I64) {
+    count = 0
     for y = 0..16 {
         for x = 0..16 {
-            pixel = ui.unpack_color(ui.hl_canvas_rgb(canvas.handle, I32(22 + x), I32(top + 8 + y)))
+            pixel = gm.unpack_color(ui.hl_canvas_rgb(canvas.handle, I32(22 + x), I32(top + 8 + y)))
             if I64(pixel.green) > I64(pixel.red) + 40 and I64(pixel.green) > I64(pixel.blue) + 40 {
                 count++
             }
@@ -197,7 +197,7 @@ test tool_button_icon_tint_test {
     check_icon_tint(scene, false)?
 }
 
-tool_tab(button: ui.ToolButton, text: Text, x: F64) -> Result {
+tool_tab(button: ui.ToolButton, text: Text, x: F32) -> Result {
     tool(button, ui.image(embed_bytes("tool_button_bytes.svg"))?, text, x, 56)
     button.label.size = 16
     button.label.style.font = embed_bytes("Roboto.ttf")
@@ -227,7 +227,7 @@ test tool_button_look {
     scene.inject_touches("390 110 m")?
     scene.next_frame?
     expect(scene.root.first.on and not scene.root.second.on)
-    expect(scene.root.first.appearance.background.bytes.packed == ui.rgb(255, 255, 255).packed)
+    expect(scene.root.first.appearance.background.bytes.packed == gm.rgb(255, 255, 255).packed)
     expect(abs(scene.root.first.bounds.width - scene.root.first.fit_width) < 0.01)
     scene.check_pixels(embed_text("probes/tool_button_look-01.txt"))?
     x = scene.root.second.bounds.center_x
@@ -235,11 +235,11 @@ test tool_button_look {
     scene.inject_touches("{x} {y} m")?
     scene.next_frame?
     expect(scene.root.second.interaction.hover.inside)
-    expect(scene.root.second.appearance.background.bytes.packed == ui.rgb(230, 232, 236).packed)
+    expect(scene.root.second.appearance.background.bytes.packed == gm.rgb(230, 232, 236).packed)
     scene.check_pixels(embed_text("probes/tool_button_look-02.txt"))?
     scene.inject_touches("{x} {y} b")?
     scene.next_frame?
-    expect(scene.root.second.appearance.background.bytes.packed == ui.rgb(217, 220, 226).packed)
+    expect(scene.root.second.appearance.background.bytes.packed == gm.rgb(217, 220, 226).packed)
     scene.inject_touches("{x} {y} e\n390 110 m")?
     scene.next_frame?
     expect(scene.root.second.on and not scene.root.first.on)
@@ -255,7 +255,7 @@ ToolColumn: ui.View {
 ToolColumn {
     check_rows(cut: Bool) {
         expect(abs(short.label.bounds.width - short.label.content_size.width) < 0.5)
-        expect(abs(short.label.bounds.left - long.label.bounds.left) < 0.01)
+        expect(abs(short.label.bounds.x - long.label.bounds.x) < 0.01)
         shown = long.label.display_text(long.label.bounds.width)
         if cut {
             expect(shown.ends_with("…") and shown.size < long.label.title.size)
@@ -311,7 +311,7 @@ ToolRows: ui.View {
     marker: ui.Container
 }
 
-tool_row(button: ui.ToolButton, text: Text, top: F64) -> Result {
+tool_row(button: ui.ToolButton, text: Text, top: F32) -> Result {
     tool(button, ui.image(embed_bytes("tool_tag.svg"))?, text, 20, top)
     button.fills_width = true
     button.place.width = 300
@@ -321,10 +321,10 @@ tool_row(button: ui.ToolButton, text: Text, top: F64) -> Result {
 
 test tool_button_fill {
     scene = ui.new_test<ToolRows>("tool_button_fill", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("rows fill the gray column")
     scene.root.title.place.frame(10, 10, 580, 40)
-    scene.root.column.set_color(ui.hex("#d0d4da")?)
+    scene.root.column.set_color(gm.hex("#d0d4da")?)
     scene.root.column.place.frame(20, 70, 300, 148)
     tool_row(scene.root.home, "Home", 78)?
     tool_row(scene.root.open, "Open row", 122)?
@@ -336,8 +336,8 @@ test tool_button_fill {
     scene.root.note.size = 16
     scene.root.note.place.frame(360, 130, 260, 30)
     scene.root.marker.place.frame(292, 174, 16, 16)
-    scene.root.marker.set_color(ui.color(0, 0, 0))
-    scene.root.marker.appearance.border = ui.color(1, 1, 1)
+    scene.root.marker.set_color(gm.color(0, 0, 0))
+    scene.root.marker.appearance.border = gm.color(1, 1, 1)
     scene.root.marker.appearance.border_width = 3
     scene.clear_hover_state()
     scene.next_frame?
@@ -361,7 +361,7 @@ HoverTools: ui.View {
     marker: ui.Container
 }
 
-tool_caption(label: ui.Label, text: Text, y: F64, ink: ui.ThemeColor) {
+tool_caption(label: ui.Label, text: Text, y: F32, ink: ui.ThemeColor) {
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
     label.set_text(text)
     label.set_theme_ink(ink)
@@ -369,7 +369,7 @@ tool_caption(label: ui.Label, text: Text, y: F64, ink: ui.ThemeColor) {
     label.place.frame(16, y, 368, 22)
 }
 
-hover_tool(scene: T, box: ui.Frame, message: Text) -> Result {
+hover_tool(scene: T, box: gm.Rect, message: Text) -> Result {
     x = box.center_x
     y = box.center_y
     scene.root.marker.place.frame(x - 4, y - 4, 8, 8)

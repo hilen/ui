@@ -11,21 +11,21 @@ LabelSoftShadow: ui.View {
 LabelSoftShadow {
     setup {
         split_backdrop(light, dark, 520)
-        effect_label(thin_outline, "outline of 2 points", 40, ui.rect(0, 30, 600, 60))
-        effect_label(wide_outline, "outline of 6 points", 40, ui.rect(0, 130, 600, 60))
-        effect_label(hard_shadow, "hard shadow, no blur", 40, ui.rect(0, 230, 600, 60))
-        effect_label(soft_shadow, "soft shadow, blur 4", 40, ui.rect(0, 330, 600, 60))
-        effect_label(glow, "blue glow, blur 6", 40, ui.rect(0, 430, 600, 60))
+        effect_label(thin_outline, "outline of 2 points", 40, gm.rect(0, 30, 600, 60))
+        effect_label(wide_outline, "outline of 6 points", 40, gm.rect(0, 130, 600, 60))
+        effect_label(hard_shadow, "hard shadow, no blur", 40, gm.rect(0, 230, 600, 60))
+        effect_label(soft_shadow, "soft shadow, blur 4", 40, gm.rect(0, 330, 600, 60))
+        effect_label(glow, "blue glow, blur 6", 40, gm.rect(0, 430, 600, 60))
         thin_outline.style.outline = 2
         wide_outline.style.outline = 6
-        hard_shadow.style.shadow = ui.Shadow { x: 3 y: 3 tint: ui.color(0, 0, 0) }
-        soft_shadow.style.shadow = ui.Shadow { x: 3 y: 3 radius: 4 tint: ui.color(0, 0, 0) }
-        glow.style.shadow = ui.Shadow { radius: 6 tint: ui.color(0.2, 0.6, 1) }
+        hard_shadow.style.shadow = ui.Shadow { x: 3 y: 3 tint: gm.color(0, 0, 0) }
+        soft_shadow.style.shadow = ui.Shadow { x: 3 y: 3 radius: 4 tint: gm.color(0, 0, 0) }
+        glow.style.shadow = ui.Shadow { radius: 6 tint: gm.color(0.2, 0.6, 1) }
     }
 }
 
 test label_soft_shadow {
     scene = ui.new_test<LabelSoftShadow>("label_soft_shadow", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/label_soft_shadow-01.txt"))?
 }

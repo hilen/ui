@@ -20,7 +20,7 @@ RootLayoutView {
                 continue
             }
             marker = ui.Container {}
-            marker.set_color(ui.color(0, 218.0 / 255, 1))
+            marker.set_color(gm.color(0, 218.0 / 255, 1))
             marker.place.width = 80
             marker.place.height = 80
             if i % 3 == 1 {

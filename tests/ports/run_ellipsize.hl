@@ -9,8 +9,8 @@ LabelRunEllipsize: ui.View {
     bold: ui.Label
 }
 
-bold_title(label: ui.Label, y: F64, as_run: Bool) {
-    label.set_color(ui.color(1, 1, 1))
+bold_title(label: ui.Label, y: F32, as_run: Bool) {
+    label.set_color(gm.color(1, 1, 1))
     label.size = 20
     label.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 }
     label.set_text("Wednesday, November 4, 2026")
@@ -20,13 +20,13 @@ bold_title(label: ui.Label, y: F64, as_run: Bool) {
         label.style.font = embed_bytes("Roboto.ttf")
         label.style.weight = 700
     }
-    label.place.frame(20, y, ceil(label.size_for_width(1000).width), 32)
+    label.place.frame(20, y, F32(ceil(label.size_for_width(1000).width)), 32)
 }
 
-bold_caption(label: ui.Label, text: Text, y: F64) {
+bold_caption(label: ui.Label, text: Text, y: F32) {
     label.set_text(text)
     label.size = 14
-    label.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 ink: ui.rgb(255, 255, 255) }
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left inset: 0 ink: gm.rgb(255, 255, 255) }
     label.place.frame(20, y, 400, 22)
 }
 
@@ -45,7 +45,7 @@ LabelRunEllipsize {
 
 test label_run_ellipsize {
     scene = ui.new_test<LabelRunEllipsize>("label_run_ellipsize", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     runs = scene.root.runs.size_for_width(1000).width
     bold = scene.root.bold.size_for_width(1000).width
     expect(abs(runs - bold) <= 1)

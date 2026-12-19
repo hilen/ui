@@ -16,7 +16,7 @@ InspectKeys {
         field.place.frame(20, 20, 300, 40)
     }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         if action == "plain" {
             plain++
         }
@@ -29,16 +29,16 @@ InspectKeys {
         false
     }
 
-    counts(p: I64, c: I64, e: I64) -> Bool = plain == p and cmd == c and enter == e
+    counts(p: I64, c: I64, e: I64) = plain == p and cmd == c and enter == e
 }
 
-send_inspect(scene: T, command: ui.InspectInput) -> Result<Text> {
+send_inspect(scene: T, command: ui.InspectInput) {
     ui.inspect_input(scene.root, scene.pointer, command)
 }
 
 test inspect_keys {
     scene = ui.new_test<InspectKeys>("inspect_keys", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     held = ui.Modifiers { meta: true }
     free = ui.Modifiers {}
@@ -83,12 +83,12 @@ InspectTapModifiers {
 
     button_secondary { secondary++ }
 
-    counts(p: I64, c: I64, s: I64) -> Bool = plain == p and cmd == c and secondary == s
+    counts(p: I64, c: I64, s: I64) = plain == p and cmd == c and secondary == s
 }
 
 test inspect_tap_modifiers {
     scene = ui.styled_test<InspectTapModifiers>("inspect_tap_modifiers", 600, 600, 1, ui.Styles { buttons: Some(ui.ButtonStyle {}) })?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     free = ui.Modifiers {}
     expect(send_inspect(scene, ui.InspectInput.Tap("button" free false false))? == "")
@@ -116,15 +116,15 @@ InspectTapCovered {
     setup {
         target.set_text("target")
         target.size = 24
-        target.set_color(ui.color(0.2, 0.4, 1))
+        target.set_color(gm.color(0.2, 0.4, 1))
         target.place.frame(40, 60, 300, 120)
         cover.set_text("cover")
         cover.size = 24
-        cover.set_color(ui.color(0.9, 0.2, 0.2))
+        cover.set_color(gm.color(0.9, 0.2, 0.2))
         cover.place.frame(140, 90, 300, 60)
         free.set_text("free")
         free.size = 24
-        free.set_color(ui.color(0.2, 0.7, 0.3))
+        free.set_color(gm.color(0.2, 0.7, 0.3))
         free.place.frame(40, 240, 300, 80)
         counts.size = 24
         counts.place.frame(40, 380, 520, 50)
@@ -142,7 +142,7 @@ InspectTapCovered {
 
 test inspect_tap_covered {
     scene = ui.new_test<InspectTapCovered>("inspect_tap_covered", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.capture?
     send_inspect(scene, ui.InspectInput.Tap("target" ui.Modifiers {} false false)) {
         Err(error) { expect(error.contains("InspectTapCovered.cover") and error.contains("--force")) }
@@ -166,7 +166,7 @@ InspectParsing: ui.View {
 test inspect_parsing {
     scene = ui.new_test<InspectParsing>("inspect_parsing", 600, 600, 1)?
     scene.root.button.place.frame(20, 20, 100, 100)
-    scene.root.button.set_color(ui.color(0, 0, 231.0 / 255))
+    scene.root.button.set_color(gm.color(0, 0, 231.0 / 255))
     scene.capture?
     tree = ui.inspect_tree(scene.root)
     encoded = json(tree)
@@ -216,7 +216,7 @@ InspectHover {
 
 test inspect_hover {
     scene = ui.styled_test<InspectHover>("inspect_hover", 600, 600, 1, ui.Styles { buttons: Some(ui.ButtonStyle {}) })?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     cleared = send_inspect(scene, ui.InspectInput.Hover("" 0))?
     scene.root.enters = 0
@@ -276,7 +276,7 @@ InspectToolButton: ui.View {
 
 test inspect_tool_button {
     scene = ui.new_test<InspectToolButton>("inspect_tool_button", 600, 600, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.tool.label.set_text("Bed layout")
     scene.root.tool.symbol = Some(ui.image(embed_bytes("plus.svg"))?)
     scene.root.tool.place.frame(40, 40, 200, 40)

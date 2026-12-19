@@ -16,11 +16,11 @@ append_scroll_rows(scroll: ui.ScrollView, count: I64) {
         row.style = ui.Typography {}
         row.set_text("row {i}")
         if i % 2 == 0 {
-            row.set_color(ui.color(0.87, 0.91, 0.94))
+            row.set_color(gm.color(0.87, 0.91, 0.94))
         } else {
-            row.set_color(ui.color(0.76, 0.82, 0.88))
+            row.set_color(gm.color(0.76, 0.82, 0.88))
         }
-        row.place.frame(0, F64(i) * 40, 0, 40)
+        row.place.frame(0, F32(i) * 40, 0, 40)
         row.place.right = 0
         scroll.content.labels.append(row)
     }
@@ -39,14 +39,14 @@ ScrollKeepsEnd {
         plain_title.style = ui.Typography {}
         plain_title.size = 16
         plain_title.set_text("a plain scroll view")
-        kept.set_color(ui.color(0.35, 0.38, 0.42))
+        kept.set_color(gm.color(0.35, 0.38, 0.42))
         kept.keeps_end = true
-        plain.set_color(ui.color(0.35, 0.38, 0.42))
+        plain.set_color(gm.color(0.35, 0.38, 0.42))
         resize_both(480)
         add_rows(20)
     }
 
-    resize_both(height: F64) {
+    resize_both(height: F32) {
         kept.place.frame(20, 80, 270, height)
         plain.place.frame(310, 80, 270, height)
     }
@@ -56,7 +56,7 @@ ScrollKeepsEnd {
         append_scroll_rows(plain, count)
     }
 
-    check_end(distance: F64) {
+    check_end(distance: F32) {
         expect(abs(kept.content.bounds.bottom - kept.bounds.height) < 0.5)
         expect(abs(plain.content.bounds.bottom - plain.bounds.height - distance) < 0.5)
     }
@@ -64,7 +64,7 @@ ScrollKeepsEnd {
 
 test scroll_keeps_end {
     scene = ui.new_test<ScrollKeepsEnd>("scroll_keeps_end", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 64
     scene.host.clock.enter_stepped()
     scene.step_frames(2)?

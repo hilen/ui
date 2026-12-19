@@ -4,8 +4,8 @@ WindowState {
     debug_frames: Bool = false
     theme_mode: ThemeMode = System
     system_dark: Bool = false
-    clear_light: Color = Color {}
-    clear_dark: Color = Color {}
+    clear_light: gm.Color = gm.Color {}
+    clear_dark: gm.Color = gm.Color {}
     mouse: MouseState = MouseState {}
     modifiers: Modifiers = Modifiers {}
     clipboard: TextClipboard = TextClipboard {}

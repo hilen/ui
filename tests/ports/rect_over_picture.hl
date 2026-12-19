@@ -6,18 +6,18 @@ RectOverPicture: ui.View {
     shapes: [ui.Container] = []
 }
 
-picture_title(page: RectOverPicture, text: Text, size: F64, frame: ui.Frame) -> Result {
+picture_title(page: RectOverPicture, text: Text, size: F32, frame: gm.Rect) -> Result {
     label = ui.create<ui.Label>()?
-    label.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(51, 51, 51) }
+    label.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(51, 51, 51) }
     label.set_text(text)
     label.size = size
-    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+    label.place.frame(frame.x, frame.y, frame.width, frame.height)
     page.labels.append(label)
     Ok
 }
 
-add_picture(page: RectOverPicture, column: I64, x: F64, y: F64) -> Result {
-    tint = ui.hex("#101014")?
+add_picture(page: RectOverPicture, column: I64, x: F32, y: F32) -> Result {
+    tint = gm.hex("#101014")?
     if column == 0 {
         photo = ui.create<ui.ImageView>()?
         pixels: [U8] = []
@@ -37,7 +37,7 @@ add_picture(page: RectOverPicture, column: I64, x: F64, y: F64) -> Result {
         page.ramps.append(ramp)
     } else {
         path = ui.create<ui.DrawingView>()?
-        path.add_path([ui.Point {} ui.Point { x: 150 } ui.Point { x: 150 y: 150 } ui.Point { y: 150 }], tint)
+        path.add_path([gm.Point {} gm.Point { x: 150 } gm.Point { x: 150 y: 150 } gm.Point { y: 150 }], tint)
         path.place.frame(x, y, 150, 150)
         page.paths.append(path)
     }
@@ -51,8 +51,8 @@ picture_edge(shot: ui.Canvas, x: I64, y: I64, half: I64, name: Text) -> Result<T
         for px = (x - 2)..(x + 63 + half) {
             got = shot.pixel(I32(px), I32(py))?
             pixel = got.packed
-            low = ui.rgb(16, 16, 20).packed
-            high = ui.rgb(47, 168, 102).packed
+            low = gm.rgb(16, 16, 20).packed
+            high = gm.rgb(47, 168, 102).packed
             for channel = 0..3 {
                 below = low % 256 - pixel % 256
                 above = pixel % 256 - high % 256
@@ -73,21 +73,21 @@ picture_edge(shot: ui.Canvas, x: I64, y: I64, half: I64, name: Text) -> Result<T
 
 test rect_over_picture {
     scene = ui.new_test<RectOverPicture>("rect_over_picture", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#f1f4f9")?)
+    scene.root.set_color(gm.hex("#f1f4f9")?)
     scene.probe_count = 320
     titles = ["a round shape" "a square shape, half a pixel off the grid"]
     shapes = ["circle" "square"]
     pictures = ["image" "gradient" "path"]
     for row = 0..2 {
-        y = 70 + F64(row) * 250
-        picture_title(scene.root, titles[row].clone(), 16, ui.rect(30, y - 52, 540, 22))?
+        y = 70 + F32(row) * 250
+        picture_title(scene.root, titles[row].clone(), 16, gm.rect(30, y - 52, 540, 22))?
         for col = 0..3 {
-            x = 30 + F64(col) * 190
-            picture_title(scene.root, "{shapes[row]} over {pictures[col]}", 14, ui.rect(x, y - 26, 180, 20))?
+            x = 30 + F32(col) * 190
+            picture_title(scene.root, "{shapes[row]} over {pictures[col]}", 14, gm.rect(x, y - 26, 180, 20))?
             add_picture(scene.root, col, x, y)?
             front = ui.create<ui.Container>()?
-            front.set_color(ui.hex("#2fa866")?)
-            inset = 45 + F64(row) * 0.5
+            front.set_color(gm.hex("#2fa866")?)
+            inset = 45 + F32(row) * 0.5
             front.place.frame(x + inset, y + inset, 60, 60)
             if row == 0 {
                 front.appearance.radius = 30

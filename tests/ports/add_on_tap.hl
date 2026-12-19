@@ -14,17 +14,17 @@ SomeView {
         table.place.frame(0, 0, 400, 400)
         rows: [ui.TableRow] = []
         for i = 0..2 {
-            rows.append(ui.TableRow { height: 50 title: "{i}" size: 32 background: ui.color(1, 1, 1) })
+            rows.append(ui.TableRow { height: 50 title: "{i}" size: 32 background: gm.color(1, 1, 1) })
         }
         table.reload(rows)
         label.style = ui.Typography {}
         label.size = 32
-        label.set_color(ui.color(0, 1, 0))
+        label.set_color(gm.color(0, 1, 0))
         label.set_text("Hello")
         label.place.frame(390, 10, 200, 200)
         image.place.frame(10, 290, 200, 200)
         square.place.frame(390, 290, 200, 200)
-        square.set_color(ui.color(0, 1, 1))
+        square.set_color(gm.color(0, 1, 1))
     }
 }
 
@@ -39,7 +39,7 @@ AddOnTap {
     setup {
         button.set_text("A")
         button.size = 32
-        button.set_color(ui.color(1, 1, 1))
+        button.set_color(gm.color(1, 1, 1))
         button.place.frame(0, 0, 50, 50)
     }
 
@@ -56,7 +56,7 @@ AddOnTap {
 
 test add_on_tap {
     scene = ui.new_test<AddOnTap>("add_on_tap", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.plus = Some(ui.image(embed_bytes("plus.png"))?)
     before = ui.subviews(scene.root)
     expect(before.count == 1 and before[0] == "AddOnTap.button: Button")

@@ -67,7 +67,7 @@ test empty_view_has_no_handlers_or_effects {
     }
     expect(not view.has_taps)
     view.on_tap(true)
-    expect(view.fire_tap(ui.Point {}))
+    expect(view.fire_tap(gm.Point {}))
     view.disable_touch()
     expect(not view.has_taps)
 }

@@ -49,7 +49,7 @@ field_command(scene: T, key: Text) {
 
 test multiline_text_field {
     scene = ui.new_test<MultilineTextField>("multiline_text_field", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/multiline_text_field-01.txt"))?
     scene.inject_touches("200 200 b\n200 200 e")?
     expect(scene.root.field.interaction.is_selected and scene.root.field.is_placeholding)

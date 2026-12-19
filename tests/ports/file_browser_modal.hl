@@ -8,7 +8,7 @@ PickerPage {
     setup {
         open_button.set_text("Pick a folder")
         open_button.size = 16
-        open_button.set_color(ui.color(217.0 / 255, 230.0 / 255, 1))
+        open_button.set_color(gm.color(217.0 / 255, 230.0 / 255, 1))
         open_button.appearance.radius = 6
         open_button.place.frame(20, 4, 160, 30)
         status.set_text("no dialog was open yet")
@@ -42,15 +42,15 @@ open_picker(scene: T) -> Result {
     scene.next_frame
 }
 
-picker_tap(scene: T, box: ui.Frame) -> Result {
-    x = scene.root.picker.browser.bounds.left + box.center_x
-    y = scene.root.picker.browser.bounds.top + box.center_y
+picker_tap(scene: T, box: gm.Rect) {
+    x = scene.root.picker.browser.bounds.x + box.center_x
+    y = scene.root.picker.browser.bounds.y + box.center_y
     browser_tap(scene, x, y)
 }
 
 test file_browser_modal {
     scene = ui.new_test<PickerPage>("file_browser_modal", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.next_frame?
     open_picker(scene)?

@@ -58,7 +58,7 @@ wait_for_subtitle(scene: T, wanted: Text) -> Result {
 
 test video_tracks {
     scene = ui.new_test<TrackPage>("video_tracks", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.video.set_source("tests/ports/video/tracks.mkv")?
     scene.next_frame?
     expect(scene.root.video.state == ui.VideoState.Paused)

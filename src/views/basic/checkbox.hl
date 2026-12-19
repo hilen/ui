@@ -8,14 +8,14 @@ CheckBox: View {
     on: Bool = false
     checked_mark: Bool = false
     colors: CheckColors = CheckColors {
-        fill: ThemeColor { light: color(1, 1, 1) dark: color(39.0 / 255, 53.0 / 255, 73.0 / 255) }
-        edge: ThemeColor { light: color(199.0 / 255, 199.0 / 255, 204.0 / 255) dark: color(70.0 / 255, 78.0 / 255, 97.0 / 255) }
-        mark: ThemeColor { light: color(10.0 / 255, 132.0 / 255, 1) dark: color(88.0 / 255, 148.0 / 255, 242.0 / 255) }
+        fill: ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(39.0 / 255, 53.0 / 255, 73.0 / 255) }
+        edge: ThemeColor { light: gm.color(199.0 / 255, 199.0 / 255, 204.0 / 255) dark: gm.color(70.0 / 255, 78.0 / 255, 97.0 / 255) }
+        mark: ThemeColor { light: gm.color(10.0 / 255, 132.0 / 255, 1) dark: gm.color(88.0 / 255, 148.0 / 255, 242.0 / 255) }
     }
     disabled_colors: CheckColors = CheckColors {
-        fill: ThemeColor { light: color(242.0 / 255, 242.0 / 255, 244.0 / 255) dark: color(42.0 / 255, 42.0 / 255, 46.0 / 255) }
-        edge: ThemeColor { light: color(209.0 / 255, 209.0 / 255, 214.0 / 255) dark: color(72.0 / 255, 72.0 / 255, 78.0 / 255) }
-        mark: ThemeColor { light: color(180.0 / 255, 180.0 / 255, 188.0 / 255) dark: color(92.0 / 255, 92.0 / 255, 100.0 / 255) }
+        fill: ThemeColor { light: gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255) dark: gm.color(42.0 / 255, 42.0 / 255, 46.0 / 255) }
+        edge: ThemeColor { light: gm.color(209.0 / 255, 209.0 / 255, 214.0 / 255) dark: gm.color(72.0 / 255, 72.0 / 255, 78.0 / 255) }
+        mark: ThemeColor { light: gm.color(180.0 / 255, 180.0 / 255, 188.0 / 255) dark: gm.color(92.0 / 255, 92.0 / 255, 100.0 / 255) }
     }
     dot: Container
     check: ImageView
@@ -28,7 +28,7 @@ CheckBox {
         appearance.radius = 10
         dot.appearance.radius = 4
         dot.appearance.border_width = 1.3
-        dot.appearance.border = color(231.0 / 255, 231.0 / 255, 231.0 / 255)
+        dot.appearance.border = gm.color(231.0 / 255, 231.0 / 255, 231.0 / 255)
         set_on(false)
     }
 
@@ -62,7 +62,7 @@ CheckBox {
         refresh()
     }
 
-    toggle_on_tap -> Bool {
+    toggle_on_tap {
         set_on(not on)
         on
     }
@@ -89,7 +89,7 @@ CheckBox {
         }
         d = side * 0.42
         c = side * 0.6
-        dot.bounds = rect((bounds.width - d) / 2, (bounds.height - d) / 2, d, d)
-        check.bounds = rect((bounds.width - c) / 2, (bounds.height - c) / 2, c, c)
+        dot.bounds = gm.rect((bounds.width - d) / 2, (bounds.height - d) / 2, d, d)
+        check.bounds = gm.rect((bounds.width - c) / 2, (bounds.height - c) / 2, c, c)
     }
 }

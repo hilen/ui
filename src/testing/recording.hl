@@ -1,6 +1,6 @@
 import std.system
 
-test_mode(key: Text) -> Bool = env(key) {
+test_mode(key: Text) = env(key) {
     Some(value) value == "1"
     None false
 }
@@ -8,14 +8,12 @@ test_mode(key: Text) -> Bool = env(key) {
 Probe {
     x: I32
     y: I32
-    color: Rgb
+    color: gm.Rgb
 }
 
-probe(x: I32, y: I32, r: U8, g: U8, b: U8) -> Probe = Probe { x: x y: y color: rgb(r, g, b) }
+probe(x: I32, y: I32, r: U8, g: U8, b: U8) = Probe { x: x y: y color: gm.rgb(r, g, b) }
 
-unpack_color(value: I32) -> Rgb = rgb(U8(value / 65536), U8(value / 256 % 256), U8(value % 256))
-
-record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) -> [Probe] {
+record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) {
     points: [Probe] = []
     scores: [I32] = []
     for row = 0..I64(height) {
@@ -43,7 +41,7 @@ record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) -
             if score == 0 and width > 2 and height > 2 {
                 continue
             }
-            sample = Probe { x: x y: y color: unpack_color(value) }
+            sample = Probe { x: x y: y color: gm.unpack_color(value) }
             if slot == points.count {
                 if points.count < limit {
                     points.append(sample)
@@ -56,7 +54,7 @@ record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) -
         }
     }
     if points.is_empty {
-        points.append(Probe { x: 0 y: 0 color: unpack_color(hl_canvas_rgb(canvas.handle, 0, 0)) })
+        points.append(Probe { x: 0 y: 0 color: gm.unpack_color(hl_canvas_rgb(canvas.handle, 0, 0)) })
     }
     points
 }
@@ -93,7 +91,7 @@ read_probes(data: Text) -> Result<[Probe]> {
                 None { return Err("invalid coordinate {line}") }
             }
         }
-        tint = hex(parts[3])?
+        tint = gm.hex(parts[3])?
         points.append(probe(numbers[0], numbers[1], U8(tint.r * 255 + 0.5), U8(tint.g * 255 + 0.5), U8(tint.b * 255 + 0.5)))
     }
     Ok(points)

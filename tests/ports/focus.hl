@@ -10,24 +10,24 @@ FieldsInOrder: ui.View {
 
 test tab_focus {
     scene = ui.new_test<FieldsInOrder>("tab_focus", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.invisible.hidden = true
     scene.root.invisible.place.frame(320, 520, 260, 36)
     scene.root.button.set_text("Not a field")
     scene.root.button.size = 32
-    scene.root.button.set_color(ui.color(1, 1, 1))
+    scene.root.button.set_color(gm.color(1, 1, 1))
     scene.root.button.place.frame(20, 520, 260, 36)
     for i = 0..20 {
         field = ui.create<ui.TextField>()?
         field.label.style.alignment = ui.TextAlignment.Center
         field.label.size = 32
         field.placeholder = "Field {i + 1}"
-        x = if i < 10 {
+        x: F32 = if i < 10 {
             20.0
         } else {
             320.0
         }
-        field.place.frame(x, 20 + 48 * F64(i % 10), 260, 36)
+        field.place.frame(x, 20 + 48 * F32(i % 10), 260, 36)
         if i < 10 {
             scene.root.fields.append(field)
         } else {
@@ -75,23 +75,23 @@ FocusPage {
         state.set_text("ring: none")
     }
 
-    add_button(name: Text, box: ui.Frame, size: F64) {
+    add_button(name: Text, box: gm.Rect, size: F32) {
         button = ui.Button {}
         button.set_text(name.clone())
         button.size = size
-        button.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        button.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         button.appearance.radius = 10
-        button.place.frame(box.left, box.top, box.width, box.height)
+        button.place.frame(box.x, box.y, box.width, box.height)
         queue = taps.clone()
         button.on_tap(queue.send(name.clone()))
         buttons.append(button)
         ring.frames.append(box)
     }
 
-    focus_input(key: Text, reverse: Bool) -> Bool {
+    focus_input(key: Text, reverse: Bool) {
         if key == "Enter" and not ring.hidden {
             index = ring.index
-            return buttons[index].fire_tap(ui.Point {})
+            return buttons[index].fire_tap(gm.Point {})
         }
         ring.move_key(key, reverse)
     }
@@ -120,16 +120,16 @@ focus_press(scene: T, key: Text, index: I64) -> Result {
 
 test key_focus {
     scene = ui.new_test<FocusPage>("key_focus", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("arrows move the ring, Enter taps")
-    scene.root.background_area.set_color(ui.hex("#eef1f5")?)
+    scene.root.background_area.set_color(gm.hex("#eef1f5")?)
     scene.root.background_area.place.frame(0, 60, 600, 480)
     scene.root.background_area.interaction.touch_enabled = true
     for i = 0..6 {
-        scene.root.add_button("{i + 1}", ui.rect(40 + F64(i % 3) * 180, 120 + F64(i / 3) * 110, 140, 70), 24)
+        scene.root.add_button("{i + 1}", gm.rect(40 + F32(i % 3) * 180, 120 + F32(i / 3) * 110, 140, 70), 24)
     }
-    scene.root.add_button("far, up goes to 1", ui.rect(330, 440, 230, 70), 18)
-    scene.root.buttons[6].set_color(ui.hex("#f0d060")?)
+    scene.root.add_button("far, up goes to 1", gm.rect(330, 440, 230, 70), 18)
+    scene.root.buttons[6].set_color(gm.hex("#f0d060")?)
     scene.root.ring.overrides.append(ui.FocusNeighbor { source: 6 key: "ArrowUp" target: 0 })
     expect(scene.root.ring.hidden)
     focus_press(scene, "ArrowRight", 0)?
@@ -161,10 +161,10 @@ test key_focus {
 
 test key_focus_pointer {
     scene = ui.new_test<FocusPage>("key_focus_pointer", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("a moved pointer costs no key")
     for i = 0..3 {
-        scene.root.add_button("{i + 1}", ui.rect(40 + F64(i) * 180, 200, 140, 70), 24)
+        scene.root.add_button("{i + 1}", gm.rect(40 + F32(i) * 180, 200, 140, 70), 24)
     }
     focus_press(scene, "ArrowRight", 0)?
     scene.capture?
@@ -190,14 +190,14 @@ test key_focus_pointer {
 
 test key_focus_tab {
     scene = ui.new_test<FocusPage>("key_focus_tab", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("Tab goes on in reading order")
-    scene.root.add_button("a", ui.rect(40, 100, 150, 40), 22)
-    scene.root.add_button("b", ui.rect(220, 90, 150, 70), 22)
-    scene.root.add_button("c", ui.rect(400, 110, 150, 50), 22)
-    scene.root.add_button("wide", ui.rect(40, 220, 510, 60), 22)
-    scene.root.add_button("e", ui.rect(40, 320, 240, 60), 22)
-    scene.root.add_button("f", ui.rect(310, 320, 240, 60), 22)
+    scene.root.add_button("a", gm.rect(40, 100, 150, 40), 22)
+    scene.root.add_button("b", gm.rect(220, 90, 150, 70), 22)
+    scene.root.add_button("c", gm.rect(400, 110, 150, 50), 22)
+    scene.root.add_button("wide", gm.rect(40, 220, 510, 60), 22)
+    scene.root.add_button("e", gm.rect(40, 320, 240, 60), 22)
+    scene.root.add_button("f", gm.rect(310, 320, 240, 60), 22)
     for i = 0..6 {
         focus_press(scene, "Tab", i)?
         scene.capture?
@@ -236,9 +236,9 @@ FocusRows {
         data: [ui.TableRow] = []
         for i = 0..count {
             tint = if i % 2 == 0 {
-                ui.hex("#e3e8ef")?
+                gm.hex("#e3e8ef")?
             } else {
-                ui.hex("#f4f6f9")?
+                gm.hex("#f4f6f9")?
             }
             data.append(ui.TableRow { title: "row {i + 1}" height: 60 size: 22 background: tint })
         }
@@ -254,7 +254,7 @@ FocusRows {
 
     table_secondary { held_row = table.index_at(interaction.pointer_position) }
 
-    focus_input(key: Text, reverse: Bool) -> Bool {
+    focus_input(key: Text, reverse: Bool) {
         if key == "Enter" and not ring.hidden {
             box = ring.frames[ring.index]
             return ui.activate_focus(self, box, false)
@@ -264,7 +264,7 @@ FocusRows {
             ring.frames.append(button.bounds)
         }
         for i = 0..table.rows.count {
-            ring.frames.append(ui.rect(table.bounds.left, table.bounds.top + table.offset + table.starts[i], table.bounds.width, table.rows[i].height))
+            ring.frames.append(gm.rect(table.bounds.x, table.bounds.y + table.offset + table.starts[i], table.bounds.width, table.rows[i].height))
         }
         if not ring.move_key(key, reverse) {
             return false
@@ -274,10 +274,10 @@ FocusRows {
             before = table.offset
             if target.bottom > table.bounds.bottom {
                 table.scroll(table.bounds.bottom - target.bottom - 12)
-            } else if target.top < table.bounds.top {
-                table.scroll(table.bounds.top - target.top + 12)
+            } else if target.y < table.bounds.y {
+                table.scroll(table.bounds.y - target.y + 12)
             }
-            ring.frames[ring.index].top += table.offset - before
+            ring.frames[ring.index].origin.y += table.offset - before
             index = ring.index
             ring.focus(index)
         }
@@ -287,7 +287,7 @@ FocusRows {
 
 test key_focus_table {
     scene = ui.new_test<FocusRows>("key_focus_table", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("down walks past the shown rows")
     scene.root.build_rows(30)?
     scene.next_frame?
@@ -314,7 +314,7 @@ test key_focus_table {
     scene.capture?
 }
 
-hold_enter(scene: T, duration: F64, repeats: I64) -> Result {
+hold_enter(scene: T, duration: F64, repeats: I64) {
     time = scene.host.clock.seconds
     scene.root.ring.key_down(time)
     for i = 0..repeats {
@@ -328,13 +328,13 @@ hold_enter(scene: T, duration: F64, repeats: I64) -> Result {
 
 test key_focus_long_press {
     scene = ui.new_test<FocusRows>("key_focus_long_press", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("Enter held is a long press")
     scene.root.button.hidden = false
     scene.root.button.set_text("tap or hold")
     scene.root.button.size = 22
     scene.root.button.appearance.radius = 10
-    scene.root.button.set_color(ui.hex("#cfd8e3")?)
+    scene.root.button.set_color(gm.hex("#cfd8e3")?)
     scene.root.button.place.frame(60, 60, 480, 60)
     scene.root.table.place.frame(60, 140, 480, 390)
     scene.root.build_rows(5)?
@@ -374,12 +374,12 @@ FocusModal {
     setup {
         open.set_text("Open the modal")
         open.place.frame(40, 60, 240, 60)
-        open.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        open.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         open.size = 20
         open.appearance.radius = 10
         other.set_text("under the modal")
         other.place.frame(320, 60, 240, 60)
-        other.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        other.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         other.size = 20
         other.appearance.radius = 10
     }
@@ -395,7 +395,7 @@ FocusModal {
 
     other_tapped { result = "other" }
 
-    focus_input(key: Text, reverse: Bool) -> Bool {
+    focus_input(key: Text, reverse: Bool) {
         if form.hidden {
             ring.frames = [open.bounds other.bounds]
         }
@@ -418,7 +418,7 @@ FocusModal {
 
 test key_focus_modal {
     scene = ui.new_test<FocusModal>("key_focus_modal", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     scene.inject_key("ArrowRight")
     expect(scene.root.ring.index == 0)

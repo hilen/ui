@@ -1,11 +1,11 @@
 Slider: View {
     horizontal: Bool = false
     thumb_inside: Bool = false
-    thumb_radius: F64 = 14
-    track_thickness: F64 = 8
-    minimum: F64 = 0
-    maximum: F64 = 1
-    fraction: F64 = 0
+    thumb_radius: F32 = 14
+    track_thickness: F32 = 8
+    minimum: F32 = 0
+    maximum: F32 = 1
+    fraction: F32 = 0
     dragging: Bool = false
     track: Container
     fill: Container
@@ -15,20 +15,20 @@ Slider: View {
 Slider {
     setup {
         interaction.touch_enabled = true
-        track.set_color(color(209.0 / 255, 209.0 / 255, 214.0 / 255))
-        fill.set_color(color(10.0 / 255, 132.0 / 255, 1))
-        thumb.set_color(color(1, 1, 1))
-        thumb.set_shadow(Shadow { y: 3 radius: 8 tint: color(0, 0, 0).with_alpha(0.35) })
+        track.set_color(gm.color(209.0 / 255, 209.0 / 255, 214.0 / 255))
+        fill.set_color(gm.color(10.0 / 255, 132.0 / 255, 1))
+        thumb.set_color(gm.color(1, 1, 1))
+        thumb.set_shadow(Shadow { y: 3 radius: 8 tint: gm.color(0, 0, 0).with_alpha(0.35) })
     }
 
-    set_range(low: F64, high: F64) {
+    set_range(low: F32, high: F32) {
         minimum = low
         maximum = high
     }
 
     value = minimum + fraction * (maximum - minimum)
 
-    set_value(number: F64) {
+    set_value(number: F32) {
         if maximum == minimum {
             fraction = 0
         } else {
@@ -36,7 +36,7 @@ Slider {
         }
     }
 
-    set_fraction(number: F64) {
+    set_fraction(number: F32) {
         fraction = number
         if fraction < 0 {
             fraction = 0
@@ -70,7 +70,7 @@ Slider {
         inset + travel * (1 - fraction)
     }
 
-    drag_value(point: Point) -> F64 {
+    drag_value(point: gm.Point) {
         dragging = true
         if travel > 0 {
             if horizontal {
@@ -88,7 +88,7 @@ Slider {
         track.appearance.radius = t / 2
         fill.appearance.radius = t / 2
         thumb.appearance.radius = r
-        start = if thumb_inside {
+        start: F32 = if thumb_inside {
             0.0
         } else {
             inset
@@ -97,14 +97,14 @@ Slider {
         filled = travel * fraction + 2 * (inset - start)
         if horizontal {
             y = (bounds.height - t) / 2
-            track.bounds = rect(start, y, span, t)
-            fill.bounds = rect(start, y, filled, t)
-            thumb.bounds = rect(indicator_position - r, bounds.height / 2 - r, 2 * r, 2 * r)
+            track.bounds = gm.rect(start, y, span, t)
+            fill.bounds = gm.rect(start, y, filled, t)
+            thumb.bounds = gm.rect(indicator_position - r, bounds.height / 2 - r, 2 * r, 2 * r)
         } else {
             x = (bounds.width - t) / 2
-            track.bounds = rect(x, start, t, span)
-            fill.bounds = rect(x, start + span - filled, t, filled)
-            thumb.bounds = rect(bounds.width / 2 - r, indicator_position - r, 2 * r, 2 * r)
+            track.bounds = gm.rect(x, start, t, span)
+            fill.bounds = gm.rect(x, start + span - filled, t, filled)
+            thumb.bounds = gm.rect(bounds.width / 2 - r, indicator_position - r, 2 * r, 2 * r)
         }
     }
 }

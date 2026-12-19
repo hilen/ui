@@ -3,7 +3,7 @@ import std.math
 CodeEditor {
     can_scroll = extent > bounds.height or widest + start_x + padding > bounds.width
 
-    wheel_by(dx: F64, dy: F64) {
+    wheel_by(dx: F32, dy: F32) {
         reveal = false
         load_top = -1
         offset = scroll_offset(offset + dy, extent, bounds.height)
@@ -19,7 +19,7 @@ CodeEditor {
         reveal = false
     }
 
-    line_y(index: I64) -> F64 = search.height + offset + line_top(index)
+    line_y(index: I64) = search.height + offset + line_top(index)
 
     show_cursor {
         pos = cursor
@@ -56,21 +56,21 @@ CodeEditor {
         }
         for number in numbers { largest = max(number, largest) }
         digits_count = max(2, "{largest}".size)
-        gutter = F64(digits_count + 2) * cell
+        gutter = F32(digits_count + 2) * cell
         if keep_icons or not icons.is_empty {
-            gutter = ceil(16 + F64(digits_count) * cell + icon_side + 8)
+            gutter = ceilf(16 + F32(digits_count) * cell + icon_side + 8)
         }
         start_x = gutter + padding
         if measured_version != version {
-            widest = F64(buffer.info(15, 0) + 2) * cell
+            widest = F32(buffer.info(15, 0) + 2) * cell
             for item in inlays {
-                widest = max(widest, F64(shown_line(item.line).size + 2) * cell)
+                widest = max(widest, F32(shown_line(item.line).size + 2) * cell)
             }
             measured_version = version
         }
         layout_marks()
-        search.bounds = rect(0, 0, bounds.width, search.height)
-        gutter_fill.bounds = rect(0, 0, gutter, bounds.height)
+        search.bounds = gm.rect(0, 0, bounds.width, search.height)
+        gutter_fill.bounds = gm.rect(0, 0, gutter, bounds.height)
         if load_top >= 0 {
             offset = -line_top(load_top)
             load_top = -1
@@ -84,7 +84,7 @@ CodeEditor {
         bars = []
         caret_line.hidden = true
         pos = cursor
-        used: I64 = 0
+        used = 0
         for i = first..last {
             if used == rows.count {
                 rows.append(Label {})
@@ -117,11 +117,11 @@ CodeEditor {
                     bar = Container {}
                     bar.set_dark(dark_theme)
                     bar.set_theme_fill(span.tint)
-                    bar.bounds = rect(left, y + pitch - 3, max(cell, right - left), 2)
+                    bar.bounds = gm.rect(left, y + pitch - 3, max(cell, right - left), 2)
                     bars.append(bar)
                 }
             }
-            rows[used].bounds = rect(x - 16, y, widest + 16, pitch)
+            rows[used].bounds = gm.rect(x - 16, y, widest + 16, pitch)
             digits[used].style = measure.style.clone()
             digits[used].style.grid = false
             digits[used].size = size
@@ -139,7 +139,7 @@ CodeEditor {
                 } else {
                     "{number}"
             })
-            digits[used].bounds = rect(0, y, F64(digits_count + 1) * cell + 16, pitch)
+            digits[used].bounds = gm.rect(0, y, F32(digits_count + 1) * cell + 16, pitch)
             a = buffer.info(12, i)
             selections[used].hidden = a < 0
             if a >= 0 {
@@ -148,12 +148,12 @@ CodeEditor {
                 if buffer.info(14, i) == 1 {
                     right += cell
                 }
-                selections[used].set_color(color(0.2, 0.5, 1).with_alpha(0.35))
-                selections[used].bounds = rect(left, y, right - left, pitch)
+                selections[used].set_color(gm.color(0.2, 0.5, 1).with_alpha(0.35))
+                selections[used].bounds = gm.rect(left, y, right - left, pitch)
             }
             if interaction.is_selected and i == pos.line {
                 caret_line.hidden = false
-                caret_line.bounds = rect(x + x_for(i, pos.byte) - 1, y + 1, 2, pitch - 2)
+                caret_line.bounds = gm.rect(x + x_for(i, pos.byte) - 1, y + 1, 2, pitch - 2)
             }
             used++
         }
@@ -169,18 +169,18 @@ CodeEditor {
         layout_floats()
         width = widest + start_x + padding
         height = extent
-        viewport = rect(0, 0, bounds.width, bounds.height - search.height)
+        viewport = gm.rect(0, 0, bounds.width, bounds.height - search.height)
         position_scroll_bar(scroll_bar, viewport, height - search.height, offset, false, width > bounds.width)
-        scroll_bar.bounds.top += search.height
+        scroll_bar.bounds.origin.y += search.height
         position_scroll_bar(horizontal, bounds, width, offset_x, true, height > bounds.height)
     }
 }
 
 CodeEditor {
-    set_scroll_top(top: F64) {
+    set_scroll_top(top: F32) {
         load_top = -1
         reveal = false
-        offset = -max(0.0, top)
+        offset = -max(F32(0.0), top)
         if bounds.height > 0 and pitch > 0 {
             offset = scroll_offset(offset, extent, bounds.height)
         }

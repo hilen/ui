@@ -22,7 +22,7 @@ TextFieldTakenKeys: ui.View {
     endings: Channel<Text> = Channel.new
 }
 
-taken_field(field: ui.TextField, top: F64, height: F64) {
+taken_field(field: ui.TextField, top: F32, height: F32) {
     field.label.size = 20
     field.place.frame(20, top, 560, height)
 }
@@ -33,7 +33,7 @@ TextFieldTakenKeys {
         title.place.height = 24
         for word in ["/help" "/clear" "/model"] {
             row = ui.Label {}
-            field_title(row, word.clone(), 36 + F64(rows.count) * 30)
+            field_title(row, word.clone(), 36 + F32(rows.count) * 30)
             row.place.height = 28
             rows.append(row)
         }
@@ -67,7 +67,7 @@ TextFieldTakenKeys {
         show()
     }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         escapes++
         true
     }
@@ -133,9 +133,9 @@ TextFieldTakenKeys {
         for i = 0..rows.count {
             rows[i].hidden = owner.is_empty
             rows[i].set_color(if i == marked {
-                    ui.color(34.0 / 255, 140.0 / 255, 219.0 / 255)
+                    gm.color(34.0 / 255, 140.0 / 255, 219.0 / 255)
                 } else {
-                    ui.color(221.0 / 255, 227.0 / 255, 232.0 / 255)
+                    gm.color(221.0 / 255, 227.0 / 255, 232.0 / 255)
             })
         }
         picks = picked.join(", ")
@@ -146,7 +146,7 @@ TextFieldTakenKeys {
 
 test text_field_taken_keys {
     scene = ui.new_test<TextFieldTakenKeys>("text_field_taken_keys", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 44
     ui.select_view(scene.root, "chat")
     scene.type_text("one")

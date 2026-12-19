@@ -17,13 +17,13 @@ TouchHighPriority {
         list.place.frame(40, 40, 520, 480)
         plain.set_text("plain")
         plain.size = 20
-        plain.set_color(ui.color(0.9, 0.3, 0.3))
+        plain.set_color(gm.color(0.9, 0.3, 0.3))
         plain.place.frame(400, 170, 140, 40)
         normal = names.clone()
         plain.on_tap(normal.send("plain"))
         high.set_text("high")
         high.size = 20
-        high.set_color(ui.color(0.3, 0.5, 1))
+        high.set_color(gm.color(0.3, 0.5, 1))
         high.place.frame(400, 290, 140, 40)
         high.interaction.high_priority = true
         priority = names.clone()
@@ -39,13 +39,13 @@ TouchHighPriority {
             name = "row {i + 1}"
             row.set_text(name.clone())
             row.size = 20
-            shade = if i % 2 == 0 {
+            shade: F32 = if i % 2 == 0 {
                 231.0 / 255
             } else {
                 188.0 / 255
             }
-            row.set_color(ui.color(shade, shade, shade))
-            row.place.frame(0, F64(i) * 60, 520, 60)
+            row.set_color(gm.color(shade, shade, shade))
+            row.place.frame(0, F32(i) * 60, 520, 60)
             channel = names.clone()
             row.on_tap(channel.send(name.clone()))
             list.children.append(row)
@@ -61,7 +61,7 @@ TouchHighPriority {
 
 test touch_high_priority {
     scene = ui.new_test<TouchHighPriority>("touch_high_priority", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.add_rows()
     scene.capture?
     scene.inject_touches("470 310 b\n470 310 e")?

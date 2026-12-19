@@ -6,8 +6,8 @@ TabBar: View {
     labels: [Label] = []
     icons: [ImageView] = []
     picked: I64 = -1
-    normal: ThemeColor = fixed_color(Color {})
-    selected: ThemeColor = fixed_color(Color {})
+    normal: ThemeColor = fixed_color(gm.Color {})
+    selected: ThemeColor = fixed_color(gm.Color {})
 }
 
 TabBar {
@@ -15,7 +15,7 @@ TabBar {
         interaction.touch_enabled = true
         set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
         line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
-        normal = fixed_color(hex("#8e8e93")?)
+        normal = fixed_color(gm.hex("#8e8e93")?)
         selected = theme_pair("#007aff", "#0a84ff")?
         Ok
     }
@@ -30,21 +30,21 @@ TabBar {
     }
 
     arrange {
-        line.bounds = rect(0, 0, bounds.width, 1)
+        line.bounds = gm.rect(0, 0, bounds.width, 1)
         if labels.is_empty {
             return
         }
-        w = bounds.width / F64(labels.count)
+        w = bounds.width / F32(labels.count)
         for i = 0..labels.count {
-            x = w * F64(i)
+            x = w * F32(i)
             ink = if i == picked {
                 selected
             } else {
                 normal
             }
-            labels[i].bounds = rect(x, 33, w, 12)
+            labels[i].bounds = gm.rect(x, 33, w, 12)
             labels[i].set_theme_ink(ink)
-            icons[i].bounds = rect(x + (w - 25) / 2, 6, 25, 25)
+            icons[i].bounds = gm.rect(x + (w - 25) / 2, 6, 25, 25)
             icons[i].set_icon_tint(ink)
         }
     }
@@ -55,7 +55,7 @@ TabShell: View {
     bar: TabBar
     build: [I64 -> NavigationPage] = []
     changed: Channel<I64> = Channel.new
-    bottom_inset: F64 = 0
+    bottom_inset: F32 = 0
 }
 
 TabShell {
@@ -74,13 +74,13 @@ TabShell {
 
     bar_tapped {
         if bar.bounds.width > 0 and interaction.pointer_position.y < 49 {
-            select(I64(floor(interaction.pointer_position.x * F64(bar.labels.count) / bar.bounds.width)))
+            select(I64(floorf(interaction.pointer_position.x * F32(bar.labels.count) / bar.bounds.width)))
         }
     }
 
     arrange {
-        height = max(0.0, bounds.height - 49 - bottom_inset)
-        navigation.bounds = rect(0, 0, bounds.width, height)
-        bar.bounds = rect(0, height, bounds.width, 49 + bottom_inset)
+        height = max(F32(0.0), bounds.height - 49 - bottom_inset)
+        navigation.bounds = gm.rect(0, 0, bounds.width, height)
+        bar.bounds = gm.rect(0, height, bounds.width, 49 + bottom_inset)
     }
 }

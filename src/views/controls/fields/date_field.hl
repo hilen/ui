@@ -65,7 +65,7 @@ CalendarPanel {
         interaction.high_priority = true
         appearance.radius = 8
         appearance.border_width = 1
-        set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         month.style = Typography {}
         month.size = 15
     }
@@ -99,7 +99,7 @@ CalendarPanel {
         Ok
     }
 
-    clamp_date(date: Time) -> Time {
+    clamp_date(date: Time) {
         low = first.value_or(date)
         high = last.value_or(date)
         if date.days < low.days {
@@ -133,16 +133,16 @@ CalendarPanel {
 
     arrange {
         width = bounds.width
-        previous.bounds = rect(4, 4, previous.fit_width, 32)
-        next.bounds = rect(width - 4 - next.fit_width, 4, next.fit_width, 32)
-        month.bounds = rect(90, 0, width - 180, 40)
+        previous.bounds = gm.rect(4, 4, previous.fit_width, 32)
+        next.bounds = gm.rect(width - 4 - next.fit_width, 4, next.fit_width, 32)
+        month.bounds = gm.rect(90, 0, width - 180, 40)
         names = ["January" "February" "March" "April" "May" "June" "July" "August" "September" "October" "November" "December"]
         month.set_text("{names[shown.month - 1]} {shown.year}")
         for i = 0..weekdays.count {
-            weekdays[i].bounds = rect(width * F64(i) / 7, 40, width / 7, 24)
+            weekdays[i].bounds = gm.rect(width * F32(i) / 7, 40, width / 7, 24)
         }
         lead = time(shown.year, shown.month, 1, 12, 0, 0).weekday - 1
-        w = floor(width / 7)
+        w = floorf(width / 7)
         for i = 0..days.count {
             slot = lead + i
             date = time(shown.year, shown.month, i + 1, 12, 0, 0)
@@ -152,7 +152,7 @@ CalendarPanel {
                 None false
             }
             days[i].enabled = clamp_date(date).days == date.days
-            days[i].bounds = rect(F64(slot % 7) * w, 64 + F64(slot / 7) * 36, w, days[i].place.height)
+            days[i].bounds = gm.rect(F32(slot % 7) * w, 64 + F32(slot / 7) * 36, w, days[i].place.height)
         }
     }
 }
@@ -161,14 +161,14 @@ DateField: View {
     field: TextField
     button: ToolButton
     calendar: CalendarPanel
-    parent_height: F64 = 0
+    parent_height: F32 = 0
     format: Text = "%Y-%m-%d"
     value: Text = ""
     changes: Channel<Text> = Channel.new
     editing: Bool = false
     invalid: Bool = false
-    edge: ThemeColor = fixed_color(Color {})
-    error_edge: ThemeColor = fixed_color(Color {})
+    edge: ThemeColor = fixed_color(gm.Color {})
+    error_edge: ThemeColor = fixed_color(gm.Color {})
 }
 
 DateField {
@@ -185,7 +185,7 @@ DateField {
         place.height = 36
     }
 
-    configure(style: DateStyle) -> Result {
+    configure(style: DateStyle) {
         date_box(field, style, "YYYY-MM-DD")
         edge = style.edge
         error_edge = style.invalid
@@ -270,15 +270,15 @@ DateField {
 
     arrange {
         w = button.fit_width
-        button.bounds = rect(bounds.width - w, 2, w, 32)
-        field.bounds = rect(0, 0, bounds.width - w - 4, 36)
+        button.bounds = gm.rect(bounds.width - w, 2, w, 32)
+        field.bounds = gm.rect(0, 0, bounds.width - w - 4, 36)
         below = parent_height - bounds.bottom - 4
-        above = bounds.top - 4
+        above = bounds.y - 4
         y = if below >= 280 or below >= above {
             bounds.height + 4
         } else {
             -284.0
         }
-        calendar.bounds = rect(0, y, max(bounds.width, 300.0), 280)
+        calendar.bounds = gm.rect(0, y, max(bounds.width, 300.0), 280)
     }
 }

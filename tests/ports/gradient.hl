@@ -17,9 +17,9 @@ GradientPage: ui.View {
     radial_corner: ui.Container
 }
 
-gradient_label(label: ui.Label, y: F64) {
+gradient_label(label: ui.Label, y: F32) {
     label.style = ui.Typography {}
-    label.set_color(ui.color(0, 0, 0))
+    label.set_color(gm.color(0, 0, 0))
     label.place.frame(20, y, 560, 66)
     label.set_text("Gradient")
     label.size = 52
@@ -27,23 +27,23 @@ gradient_label(label: ui.Label, y: F64) {
 
 GradientPage {
     setup {
-        red = ui.color(1, 0, 0)
-        blue = ui.color(0, 0, 231.0 / 255)
-        green = ui.color(0, 1, 0)
-        purple = ui.color(1, 0, 1)
-        white = ui.color(1, 1, 1)
+        red = gm.color(1, 0, 0)
+        blue = gm.color(0, 0, 231.0 / 255)
+        green = gm.color(0, 1, 0)
+        purple = gm.color(1, 0, 1)
+        white = gm.color(1, 1, 1)
         gradient_label(plain_text, 20)
         gradient_label(equal_text, 94)
         gradient_label(ramp_text, 168)
-        plain_text.set_text_color(ui.rgb(255, 0, 0))
+        plain_text.set_text_color(gm.rgb(255, 0, 0))
         equal_text.set_text_gradient(red, red)
         ramp_text.set_text_gradient(red, blue)
         grad_1.set_gradient(ui.Gradient { start: red end: green })
         grad_1.place.frame(20, 254, 70, 70)
-        grad_2.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: purple })
+        grad_2.set_gradient(ui.Gradient { start: gm.color(0, 1, 1) end: purple })
         grad_2.appearance.radius = 20
         grad_2.place.frame(0, 254, 70, 70)
-        grad_3.set_gradient(ui.Gradient { start: white end: ui.color(0, 0, 0) })
+        grad_3.set_gradient(ui.Gradient { start: white end: gm.color(0, 0, 0) })
         grad_3.appearance.radius = 16
         grad_3.place.frame(0, 254, 120, 70)
         angled.set_gradient(ui.Gradient { start: red end: blue angle: 135 })
@@ -59,9 +59,9 @@ GradientPage {
         button_container.button.size = 32
         button_container.button.set_gradient(ui.Gradient { start: white end: red })
         button_container.button.appearance.radius = 24
-        radial_top.set_gradient(ui.Gradient { start: purple end: ui.Color {} radial: true y: 0 stop: 0.6 })
-        radial_center.set_gradient(ui.Gradient { start: purple end: ui.Color {} radial: true stop: 0.6 })
-        radial_corner.set_gradient(ui.Gradient { start: purple end: ui.Color {} radial: true x: 0 y: 1 stop: 0.6 })
+        radial_top.set_gradient(ui.Gradient { start: purple end: gm.Color {} radial: true y: 0 stop: 0.6 })
+        radial_center.set_gradient(ui.Gradient { start: purple end: gm.Color {} radial: true stop: 0.6 })
+        radial_corner.set_gradient(ui.Gradient { start: purple end: gm.Color {} radial: true x: 0 y: 1 stop: 0.6 })
         radial_top.place.frame(20, 424, 170, 170)
         radial_center.place.frame(0, 424, 170, 170)
         radial_corner.place.frame(0, 424, 170, 170)
@@ -77,7 +77,7 @@ GradientPage {
 }
 
 channel_balance(shot: ui.Canvas, y: I32) -> Result<I64> {
-    sum: I64 = 0
+    sum = 0
     for row = 0..33 {
         for x = 20..580 {
             pixel = shot.pixel(I32(x), y + I32(row))?
@@ -89,11 +89,11 @@ channel_balance(shot: ui.Canvas, y: I32) -> Result<I64> {
 
 test gradient {
     scene = ui.new_test<GradientPage>("gradient", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
-    plain = ui.rect(20, 20, 560, 66)
-    equal = ui.rect(20, 94, 560, 66)
-    ramp = ui.rect(20, 168, 560, 66)
+    plain = gm.rect(20, 20, 560, 66)
+    equal = gm.rect(20, 94, 560, 66)
+    ramp = gm.rect(20, 168, 560, 66)
     shot = scene.render?
     expect(ui.regions_match(shot, equal, shot, plain, 0))
     expect(not ui.regions_match(shot, ramp, shot, plain, 0))
@@ -101,10 +101,10 @@ test gradient {
     bottom = channel_balance(shot, 201)?
     expect(top > 0)
     expect(bottom < 0)
-    scene.root.ramp_text.set_text_color(ui.rgb(255, 0, 0))
+    scene.root.ramp_text.set_text_color(gm.rgb(255, 0, 0))
     flat = scene.render?
     expect(ui.regions_match(flat, ramp, flat, plain, 0))
-    scene.root.ramp_text.set_text_gradient(ui.color(1, 0, 0), ui.color(0, 0, 231.0 / 255))
+    scene.root.ramp_text.set_text_gradient(gm.color(1, 0, 0), gm.color(0, 0, 231.0 / 255))
     frame = scene.render?
     band = frame.pixel(243, 374)?
     inside = frame.pixel(300, 374)?

@@ -1,4 +1,4 @@
-create<T> -> Result<T> = build_view<T>(Styles {}, Weak.empty)
+create<T> = build_view<T>(Styles {}, Weak.empty)
 
 create_styled<T>(styles: Styles) -> Result<T> {
     owner = Heap.new(WindowState {})

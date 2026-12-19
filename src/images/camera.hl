@@ -40,8 +40,8 @@ Camera {
             Some(frame) {
                 w = frame.width
                 h = frame.height
-                canvas = new_canvas(w, h, F64(w), F64(h))?
-                draw_image(canvas, frame, F64(w), F64(h), ImageMode.Fill, false, false)
+                canvas = new_canvas(w, h, F32(w), F32(h))?
+                draw_image(canvas, frame, F32(w), F32(h), ImageMode.Fill, false, false)
                 hl_canvas_jpeg(canvas.handle) {
                     Some(data) {
                         bytes: [U8] = []
@@ -71,7 +71,7 @@ CameraView {
         appearance.image_mode = ImageMode.AspectFit
     }
 
-    wants_frames -> Bool = camera {
+    wants_frames = camera {
         Some(device) device.latest.alive and device.latest.number != shown_frame
         None false
     }

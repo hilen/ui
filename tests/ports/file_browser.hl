@@ -1,7 +1,7 @@
 import std.math
 import std.text
 
-sample_files -> ui.MemoryFiles {
+sample_files {
     disk = ui.MemoryFiles { root: "Disk" }
     disk.add("Documents/report.pdf", 1240000, 0, "")
     disk.add("Documents/notes.txt", 2100, 0, "")
@@ -102,7 +102,7 @@ BrowserStatus {
     }
 }
 
-browser_tap(scene: T, x: F64, y: F64) -> Result {
+browser_tap(scene: T, x: F32, y: F32) -> Result {
     px = I64(round(x))
     py = I64(round(y))
     scene.inject_touches("{px} {py} b\n{px} {py} e")?
@@ -122,7 +122,7 @@ browser_row(scene: T, name: Text) -> Result {
 
 test file_browser_select {
     scene = ui.new_test<BrowserStatus>("file_browser_select", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.next_frame?
     browser_row(scene, "main.rs")?
@@ -156,14 +156,14 @@ test file_browser_select {
 browser_sort(scene: T, column: I64) -> Result {
     header = scene.root.browser.headers[column]
     area = scene.root.browser.rows_box
-    browser_tap(scene, area.left + header.center_x, area.top - 13)?
+    browser_tap(scene, area.x + header.center_x, area.y - 13)?
     scene.root.show_sort()
     Ok
 }
 
 test file_browser_sort {
     scene = ui.new_test<BrowserStatus>("file_browser_sort", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.sidebar_hidden = true
     scene.root.show_sort()
@@ -216,26 +216,26 @@ browser_double(scene: T, name: Text) -> Result {
     index = scene.root.browser.lookup(name)
     expect(index >= 0 and scene.root.browser.row_box(index).width > 0)
     box = scene.root.browser.row_box(index)
-    x = I64(round(box.center_x + scene.root.browser.bounds.left))
-    y = I64(round(box.center_y + scene.root.browser.bounds.top))
+    x = I64(round(box.center_x + scene.root.browser.bounds.x))
+    y = I64(round(box.center_y + scene.root.browser.bounds.y))
     scene.inject_touches("{x} {y} b\n{x} {y} e\n{x} {y} b\n{x} {y} e")?
     scene.next_frame
 }
 
-browser_box(scene: T, box: ui.Frame) -> Result {
-    x = box.center_x + scene.root.browser.bounds.left
-    y = box.center_y + scene.root.browser.bounds.top
+browser_box(scene: T, box: gm.Rect) {
+    x = box.center_x + scene.root.browser.bounds.x
+    y = box.center_y + scene.root.browser.bounds.y
     browser_tap(scene, x, y)
 }
 
-browser_control(scene: T, index: I64) -> Result {
+browser_control(scene: T, index: I64) {
     box = scene.root.browser.controls[index]
     browser_box(scene, box)
 }
 
 test file_browser_navigate {
     scene = ui.new_test<BrowserStatus>("file_browser_navigate", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.show_path()
     scene.next_frame?
@@ -281,7 +281,7 @@ test file_browser_navigate {
 
 test file_browser_loading {
     scene = ui.new_test<BrowserStatus>("file_browser_loading", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     disk = sample_files
     disk.holding = true
@@ -319,7 +319,7 @@ test file_browser_loading {
 
 test file_browser_search {
     scene = ui.new_test<BrowserStatus>("file_browser_search", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 40, 600, 520)
     scene.root.show_count()
@@ -379,7 +379,7 @@ test file_browser_grid {
 
 test file_browser_keys {
     scene = ui.new_test<BrowserStatus>("file_browser_keys", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.next_frame?
     scene.inject_key("ArrowDown")
@@ -440,7 +440,7 @@ test file_browser_keys {
 
 test file_browser_dark {
     scene = ui.new_test<BrowserStatus>("file_browser_dark", 600, 600, 1)?
-    scene.clear_color = ui.hex("#101012")?
+    scene.clear_color = gm.hex("#101012")?
     scene.host.clock.enter_stepped()
     scene.root.status.hidden = true
     scene.root.browser.place.frame(0, 0, 600, 600)
@@ -470,7 +470,7 @@ BrowserStatus {
 
 test file_browser_pick {
     scene = ui.new_test<BrowserStatus>("file_browser_pick", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.set_mode(ui.FileMode.PickFolder)
     scene.root.status.set_text("nothing chosen yet")
@@ -519,7 +519,7 @@ test file_browser_pick {
 
 test file_browser_narrow {
     scene = ui.new_test<BrowserStatus>("file_browser_narrow", 360, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 0, 360, 560)
     scene.root.status.place.frame(12, 560, 336, 40)
@@ -541,7 +541,7 @@ test file_browser_narrow {
 
 browser_type_path(scene: T, value: Text) -> Result {
     bar = scene.root.browser.path_box
-    y = bar.center_y + scene.root.browser.bounds.top
+    y = bar.center_y + scene.root.browser.bounds.y
     browser_tap(scene, bar.right - 8, y)?
     expect(scene.root.browser.editing_path)
     scene.type_text(value)
@@ -554,7 +554,7 @@ browser_type_path(scene: T, value: Text) -> Result {
 
 test file_browser_path {
     scene = ui.new_test<BrowserStatus>("file_browser_path", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 40, 600, 520)
     scene.root.browser.open("Disk/Projects/engine/source/views/buttons")

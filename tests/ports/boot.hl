@@ -12,12 +12,12 @@ BootPanel: ui.View {
 BootPanel {
     setup {
         spinner.place.center(200, 200, 0)
-        spinner.dot_color = ui.color(0.24, 0.62, 1)
+        spinner.dot_color = gm.color(0.24, 0.62, 1)
         label.place.center(200, 40, -140)
-        label.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(107, 117, 133) }
+        label.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(107, 117, 133) }
         label.size = 32
         label.set_text("Loading...")
-        progress.fill.set_color(ui.color(0.13, 0.55, 0.98))
+        progress.fill.set_color(gm.color(0.13, 0.55, 0.98))
         progress.place.frame(0, 0, 0, 4)
         progress.place.right = 0
         progress.place.bottom = 0
@@ -32,18 +32,18 @@ BootHome: ui.View {
 
 BootHome {
     setup {
-        bar.set_color(ui.color(1, 1, 1))
+        bar.set_color(gm.color(1, 1, 1))
         bar.place.frame(0, 0, 0, 56)
         bar.place.right = 0
-        menu.set_color(ui.color(0.13, 0.55, 0.98))
+        menu.set_color(gm.color(0.13, 0.55, 0.98))
         menu.appearance.radius = 10
-        menu.style.ink = ui.rgb(255, 255, 255)
+        menu.style.ink = gm.rgb(255, 255, 255)
         menu.size = 14
         menu.set_text("Menu")
         menu.place.frame(12, 12, 70, 32)
         title.set_text("Home")
         title.size = 20
-        title.style = ui.Typography { alignment: ui.TextAlignment.Left font: embed_bytes("RussoOne-Regular.ttf") ink: ui.rgb(26, 31, 43) }
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left font: embed_bytes("RussoOne-Regular.ttf") ink: gm.rgb(26, 31, 43) }
         title.place.frame(96, 13, 492, 30)
     }
 }
@@ -57,7 +57,7 @@ LoadingPage: ui.View {
 
 test loading_view {
     scene = ui.new_test<LoadingPage>("loading_view", 600, 600, 1)?
-    scene.clear_color = ui.color(0.96, 0.97, 0.99)
+    scene.clear_color = gm.color(0.96, 0.97, 0.99)
     panel = ui.create<BootPanel>()?
     panel.place.all_sides(0)
     old = panel.identity.weak
@@ -129,7 +129,7 @@ RequestPage {
         button.place.frame(50, 50, 100, 100)
         button.size = 32
         button.set_text("Send")
-        button.set_color(ui.color(1, 1, 1))
+        button.set_color(gm.color(1, 1, 1))
         label.place.frame(200, 50, 100, 100)
         label.size = 32
         label.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -161,7 +161,7 @@ RequestPage {
 
 test rest_request {
     scene = ui.new_test<RequestPage>("rest_request", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     if scene.visible or ui.test_mode("UI_PORT_NETWORK") {
         scene.inject_touches("111 63 b\n111 63 e")?
         scene.run_until_idle(20)?
@@ -245,7 +245,7 @@ TitleBarPage {
 
 test own_title_bar {
     scene = ui.new_test<TitleBarPage>("own_title_bar", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     colors = ui.default_tab_colors?
     scene.root.strip.set_theme_fill(colors.row)
     scene.root.buttons.configure(colors)?

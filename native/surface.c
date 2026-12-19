@@ -25,7 +25,7 @@ static Vertex project(Scene *s,V p) {
     return (Vertex){(P){s->w*.5f,s->h*.5f}+offset*(s->h*.8660254f*inv),inv,p};
 }
 
-HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,double x,double y,double z,int64_t count,bool dark) {
+HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,float x,float y,float z,int64_t count,bool dark) {
     if(w<1 || h<1 || w>8192 || h>8192 || count<0 || count>INT32_MAX) return NULL;
     Scene *s=calloc(1,sizeof *s);
     if(!s) return NULL;
@@ -43,7 +43,7 @@ HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,double x,double y,double z,i
     return s;
 }
 
-void hl_surface_vertex(HlSurfaceScene handle,int64_t i,double x,double y,double z,double nx,double ny,double nz,double r,double g,double b) {
+void hl_surface_vertex(HlSurfaceScene handle,int64_t i,float x,float y,float z,float nx,float ny,float nz,float r,float g,float b) {
     Scene *s=handle;
     if((size_t)i>=s->count) return;
     Vertex v=project(s,(V){x,y,z});

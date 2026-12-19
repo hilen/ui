@@ -8,20 +8,20 @@ LabelEffectMadeAgain: ui.View {
 
 LabelEffectMadeAgain {
     setup {
-        set_color(ui.color(0.15, 0.1, 0.05))
-        effect_label(outlined, "Reset progress", 70, ui.rect(20, 20, 560, 110))
+        set_color(gm.color(0.15, 0.1, 0.05))
+        effect_label(outlined, "Reset progress", 70, gm.rect(20, 20, 560, 110))
         outlined.style.outline = 4
-        outlined.style.outline_color = ui.color(0.9, 0.3, 0).bytes
-        effect_label(glowing, "Custom", 70, ui.rect(20, 140, 560, 110))
-        glowing.style.shadow = ui.Shadow { radius: 10 tint: ui.color(1, 0.8, 0.2) }
-        effect_label(shadowed, "Settings", 70, ui.rect(20, 260, 560, 110))
-        shadowed.style.shadow = ui.Shadow { x: 4 y: 4 radius: 6 tint: ui.color(0.1, 0.6, 1) }
+        outlined.style.outline_color = gm.color(0.9, 0.3, 0).bytes
+        effect_label(glowing, "Custom", 70, gm.rect(20, 140, 560, 110))
+        glowing.style.shadow = ui.Shadow { radius: 10 tint: gm.color(1, 0.8, 0.2) }
+        effect_label(shadowed, "Settings", 70, gm.rect(20, 260, 560, 110))
+        shadowed.style.shadow = ui.Shadow { x: 4 y: 4 radius: 6 tint: gm.color(0.1, 0.6, 1) }
         for i = 0..6 {
             picture_view = ui.ImageView {}
-            picture_view.place.frame(F64(20 + i * 95), 400, 85, 85)
+            picture_view.place.frame(F32(20 + i * 95), 400, 85, 85)
             pictures.append(picture_view)
         }
-        effect_label(note, "the first look", 22, ui.rect(20, 510, 560, 60))
+        effect_label(note, "the first look", 22, gm.rect(20, 510, 560, 60))
     }
 
     hide_texts(value: Bool) {
@@ -31,7 +31,7 @@ LabelEffectMadeAgain {
     }
 }
 
-striped_image(index: I64) -> Result<ui.Image> {
+striped_image(index: I64) {
     side = 24 + index * 20
     pixels: [U8] = []
     for y = 0..side {

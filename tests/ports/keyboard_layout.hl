@@ -23,16 +23,16 @@ KeyboardShift {
     update { keyboard.advance(frame_seconds) }
 
     arrange {
-        title.bounds.top = title.place.top - keyboard.shift
-        middle.bounds.top = middle.place.top - keyboard.shift
-        hint.bounds.top = hint.place.top - keyboard.shift
-        field.bounds.top = field.place.top - keyboard.shift
+        title.bounds.origin.y = title.place.top - keyboard.shift
+        middle.bounds.origin.y = middle.place.top - keyboard.shift
+        hint.bounds.origin.y = hint.place.top - keyboard.shift
+        field.bounds.origin.y = field.place.top - keyboard.shift
     }
 }
 
 test screen_keyboard_shift {
     scene = ui.new_test<KeyboardShift>("screen_keyboard_shift", 600, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.inject_touches("300 925 b\n300 925 e")?
     expect(scene.root.field.interaction.is_selected)
@@ -43,7 +43,7 @@ test screen_keyboard_shift {
     expect(top < 950)
     expect(abs(top - scene.root.field.bounds.bottom - 8) < 1)
     expect(abs(shift - (958 - top)) < 1)
-    expect(abs(scene.root.title.bounds.top - (20 - shift)) < 1)
+    expect(abs(scene.root.title.bounds.y - (20 - shift)) < 1)
     scene.capture?
     scene.inject_touches("300 420 b\n300 420 e")?
     expect(not scene.root.field.interaction.is_selected)
@@ -65,12 +65,12 @@ KeyboardScroll {
 
 test screen_keyboard_scroll {
     scene = ui.new_test<KeyboardScroll>("screen_keyboard_scroll", 600, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     field_title(scene.root.title, "a form that scrolls, tap here to end", 70)
     scene.root.scroll.place.frame(0, 120, 600, 880)
     for i = 0..30 {
-        y = F64(i) * 60
+        y = F32(i) * 60
         if i == 13 {
             field = ui.create<ui.TextField>()?
             field.label.style.alignment = ui.TextAlignment.Center
@@ -79,7 +79,7 @@ test screen_keyboard_scroll {
             field.place.frame(20, y, 560, 50)
             scene.root.scroll.content.fields.append(field)
         } else {
-            label = stack_label("row {i}", 18, ui.rgb(0, 0, 0), 20, y, 560, 50)
+            label = stack_label("row {i}", 18, gm.rgb(0, 0, 0), 20, y, 560, 50)
             scene.root.scroll.content.labels.append(label)
         }
     }
@@ -90,7 +90,7 @@ test screen_keyboard_scroll {
     scene.step_frames(16)?
     top = scene.root.keyboard.top
     scrolled = scene.root.scroll.offset
-    bottom = scene.root.scroll.bounds.top + scene.root.scroll.content.bounds.top + frame.bottom
+    bottom = scene.root.scroll.bounds.y + scene.root.scroll.content.bounds.y + frame.bottom
     expect(abs(top - bottom - 8) < 1)
     expect(scene.root.keyboard.shift == 0)
     expect(abs(scrolled + 958 - top) < 1)
@@ -111,7 +111,7 @@ ComposePage: ui.View {
     table: ui.TableView
     keyboard: ui.ScreenKeyboard = ui.ScreenKeyboard {}
     heights: I64 = 0
-    last_height: F64 = 0
+    last_height: F32 = 0
 }
 
 ComposePage {
@@ -124,15 +124,15 @@ ComposePage {
         chat.style = ui.Typography {}
         chat.size = 18
         chat.set_text("the chat ends above the box")
-        chat.set_color(ui.color(230.0 / 255, 236.0 / 255, 240.0 / 255))
+        chat.set_color(gm.color(230.0 / 255, 236.0 / 255, 240.0 / 255))
         table.hidden = true
     }
 
     update { keyboard.advance(frame_seconds) }
 
     arrange {
-        compose.bounds.top = keyboard.anchor(bounds.height, 20) - compose.bounds.height
-        chat.bounds = ui.rect(20, 60, bounds.width - 40, compose.bounds.top - 80)
+        compose.bounds.origin.y = keyboard.anchor(bounds.height, 20) - compose.bounds.height
+        chat.bounds = gm.rect(20, 60, bounds.width - 40, compose.bounds.y - 80)
         table.bounds = chat.bounds
         if table.bounds.height != last_height {
             last_height = table.bounds.height
@@ -144,7 +144,7 @@ ComposePage {
 test screen_keyboard_compose {
     scene = ui.new_test<ComposePage>("screen_keyboard_compose", 600, 1000, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.next_frame?
     expect(scene.root.compose.bounds.bottom == 980)
     scene.inject_touches("300 955 b\n300 955 e")?
@@ -153,7 +153,7 @@ test screen_keyboard_compose {
     scene.step_frames(16)?
     expect(scene.root.compose.bounds.bottom == scene.root.keyboard.top - 20)
     expect(scene.root.keyboard.shift == 0)
-    expect(scene.root.chat.bounds.top == 60 and scene.root.chat.bounds.bottom == scene.root.keyboard.top - 90)
+    expect(scene.root.chat.bounds.y == 60 and scene.root.chat.bounds.bottom == scene.root.keyboard.top - 90)
     scene.capture?
     scene.inject_touches("300 300 b\n300 300 e")?
     expect(not scene.root.compose.interaction.is_selected)
@@ -163,7 +163,7 @@ test screen_keyboard_compose {
     scene.check_pixels(embed_text("probes/screen_keyboard_compose-01.txt"))?
 }
 
-move_chat_keyboard(scene: T, show: Bool, keep: Bool, offset: F64) -> Result {
+move_chat_keyboard(scene: T, show: Bool, keep: Bool, offset: F32) -> Result {
     if show {
         scene.inject_touches("300 955 b\n300 955 e")?
         expect(scene.root.compose.interaction.is_selected)
@@ -188,12 +188,12 @@ move_chat_keyboard(scene: T, show: Bool, keep: Bool, offset: F64) -> Result {
 test screen_keyboard_keeps_end {
     scene = ui.new_test<ComposePage>("screen_keyboard_keeps_end", 600, 1000, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("a chat that keeps its end")
     scene.root.chat.hidden = true
     scene.root.table.hidden = false
     scene.root.table.keeps_end = true
-    scene.root.table.set_color(ui.color(70.0 / 255, 78.0 / 255, 88.0 / 255))
+    scene.root.table.set_color(gm.color(70.0 / 255, 78.0 / 255, 88.0 / 255))
     data: [ui.TableRow] = []
     for i = 0..40 {
         title = if i == 39 {
@@ -202,9 +202,9 @@ test screen_keyboard_keeps_end {
             "message {i}"
         }
         tint = if i % 2 == 0 {
-            ui.color(0.87, 0.91, 0.94)
+            gm.color(0.87, 0.91, 0.94)
         } else {
-            ui.color(0.76, 0.82, 0.88)
+            gm.color(0.76, 0.82, 0.88)
         }
         data.append(ui.TableRow { height: 50 title: title size: 18 background: tint })
     }
@@ -232,7 +232,7 @@ test screen_keyboard_keeps_end {
 test screen_keyboard_first_letter {
     scene = ui.new_test<ComposePage>("screen_keyboard_first_letter", 600, 1000, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("the first letter in a compose box")
     scene.root.title.place.top = 47
     scene.root.compose.label.style.alignment = ui.TextAlignment.Left
@@ -244,7 +244,7 @@ test screen_keyboard_first_letter {
     place = scene.root.compose.bounds.bottom
     expect(place == scene.root.keyboard.top - 20)
     scene.capture?
-    moves: Atomic<I64> = Atomic.new(0)
+    moves = Atomic.new(0)
     count = moves.clone()
     scene.root.keyboard.changed.append(count.add(1) >= 0)
     for i = 0..5 {
@@ -290,7 +290,7 @@ KeyboardButtons {
         compose.label.style.multiline = true
         compose.placeholder = "message"
         compose.label.size = 24
-        green = ui.color(170.0 / 255, 215.0 / 255, 170.0 / 255)
+        green = gm.color(170.0 / 255, 215.0 / 255, 170.0 / 255)
         keeps.set_text("button, keeps")
         keeps.size = 18
         keeps.set_color(green)
@@ -302,11 +302,11 @@ KeyboardButtons {
         keep_view.interaction.keeps_selection = true
         ends.set_text("button, ends")
         ends.size = 18
-        ends.set_color(ui.color(235.0 / 255, 180.0 / 255, 170.0 / 255))
+        ends.set_color(gm.color(235.0 / 255, 180.0 / 255, 170.0 / 255))
         ends.place.frame(20, 134, 180, 44)
         chat.set_text("the chat ends above the row")
         chat.size = 18
-        chat.set_color(ui.color(230.0 / 255, 236.0 / 255, 240.0 / 255))
+        chat.set_color(gm.color(230.0 / 255, 236.0 / 255, 240.0 / 255))
     }
 
     keeps_tapped { keeps_taps++ }
@@ -319,17 +319,17 @@ KeyboardButtons {
 
     arrange {
         y = keyboard.anchor(bounds.height, 80) - 44
-        compose.bounds = ui.rect(20, keyboard.anchor(bounds.height, 20) - 50, 560, 50)
-        keeps.bounds = ui.rect(20, y, 180, 44)
-        keep_view.bounds = ui.rect(210, y, 180, 44)
-        chat.bounds = ui.rect(20, 198, 560, y - 218)
+        compose.bounds = gm.rect(20, keyboard.anchor(bounds.height, 20) - 50, 560, 50)
+        keeps.bounds = gm.rect(20, y, 180, 44)
+        keep_view.bounds = gm.rect(210, y, 180, 44)
+        chat.bounds = gm.rect(20, 198, 560, y - 218)
     }
 }
 
 test screen_keyboard_kept_by_tap {
     scene = ui.new_test<KeyboardButtons>("screen_keyboard_kept_by_tap", 600, 1000, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches("300 955 b\n300 955 e")?
     expect(scene.root.compose.interaction.is_selected)
     scene.root.keyboard.show(1000, 814, 0, scene.host.clock.seconds)
@@ -337,7 +337,7 @@ test screen_keyboard_kept_by_tap {
     expect(scene.root.compose.bounds.bottom == scene.root.keyboard.top - 20)
     scene.type_text("Hello")
     expect(scene.root.compose.text == "Hello")
-    moves: Atomic<I64> = Atomic.new(0)
+    moves = Atomic.new(0)
     count = moves.clone()
     scene.root.keyboard.changed.append(count.add(1) >= 0)
     scene.capture?
@@ -388,7 +388,7 @@ KeyPad {
         field_title(typed_line, "", 73)
         field_title(counts, "", 99)
         field_title(status, "", 125)
-        green = ui.color(170.0 / 255, 215.0 / 255, 170.0 / 255)
+        green = gm.color(170.0 / 255, 215.0 / 255, 170.0 / 255)
         key.set_text("key, keeps")
         key.size = 18
         key.set_color(green)
@@ -399,12 +399,12 @@ KeyPad {
         hide.interaction.keeps_selection = true
         other.set_text("button, takes")
         other.size = 18
-        other.set_color(ui.color(235.0 / 255, 180.0 / 255, 170.0 / 255))
+        other.set_color(gm.color(235.0 / 255, 180.0 / 255, 170.0 / 255))
         field.label.size = 18
         field.placeholder = "plain field"
         pad.set_text("pad, reads the keys itself")
         pad.size = 18
-        pad.set_color(ui.color(230.0 / 255, 236.0 / 255, 240.0 / 255))
+        pad.set_color(gm.color(230.0 / 255, 236.0 / 255, 240.0 / 255))
     }
 
     key_tapped { key_taps++ }
@@ -448,18 +448,18 @@ KeyPad {
 
     arrange {
         y = keyboard.anchor(bounds.height, 20) - 44
-        key.bounds = ui.rect(20, y, 180, 44)
-        hide.bounds = ui.rect(210, y, 180, 44)
-        other.bounds = ui.rect(20, 160 - keyboard.shift, 180, 44)
-        field.bounds = ui.rect(410, bounds.height - 64 - keyboard.shift, 170, 44)
-        pad.bounds = ui.rect(20, 224 - keyboard.shift, 560, y - 244)
+        key.bounds = gm.rect(20, y, 180, 44)
+        hide.bounds = gm.rect(210, y, 180, 44)
+        other.bounds = gm.rect(20, 160 - keyboard.shift, 180, 44)
+        field.bounds = gm.rect(410, bounds.height - 64 - keyboard.shift, 170, 44)
+        pad.bounds = gm.rect(20, 224 - keyboard.shift, 560, y - 244)
     }
 }
 
 test screen_keyboard_keys {
     scene = ui.new_test<KeyPad>("screen_keyboard_keys", 600, 1000, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.capture?
     expect(scene.send_tap(495, 958)?)
     scene.step_frames(16)?

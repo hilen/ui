@@ -4,29 +4,17 @@ import std.thread
 
 import C "hilen_ui" <hilen_ui.h> {
     hl_defer_failure -> Bool
-    hl_canvas_clear(canvas: CanvasHandle, w: F64, h: F64)
+    hl_canvas_clear(canvas: CanvasHandle, w: F32, h: F32)
     hl_preview_error -> CText
     hl_preview_probe(x: I32, y: I32, color: I32) -> Bool
-    hl_preview(canvas: CanvasHandle, test_name: Text, w: I32, h: I32, x: F64, y: F64, pause: Bool) -> Bool
+    hl_preview(canvas: CanvasHandle, test_name: Text, w: I32, h: I32, x: F32, y: F32, pause: Bool) -> Bool
     hl_canvas_rgb(canvas: CanvasHandle, x: I32, y: I32) -> I32
     hl_canvas_stability(canvas: CanvasHandle, x: I32, y: I32) -> I32
     hl_color_difference(a: I32, b: I32) -> I32
     hl_canvas_png(canvas: CanvasHandle, path: Text, x: I32, y: I32) -> Bool
 }
 
-Rgb {
-    red: U8
-    green: U8
-    blue: U8
-}
-
-rgb(r: U8, g: U8, b: U8) -> Rgb = Rgb { red: r green: g blue: b }
-
-Rgb {
-    packed -> I32 = I32(red) * 65536 + I32(green) * 256 + I32(blue)
-}
-
-valid_test_size(w: I32, h: I32, scale: I32) -> Bool {
+valid_test_size(w: I32, h: I32, scale: I32) {
     scale > 0 and w > 0 and h > 0 and w <= 2147483647 / scale and h <= 2147483647 / scale
 }
 
@@ -41,8 +29,8 @@ Test {
     width: I32
     height: I32
     scale: I32
-    zoom: F64 = 1
-    clear_color: Color = Color {}
+    zoom: F32 = 1
+    clear_color: gm.Color = gm.Color {}
     visible: Bool
     recording: Bool
     shots: Text
@@ -54,7 +42,7 @@ Test {
     host: Heap<WindowState>
 }
 
-new_test<T>(name: Text, width: I32, height: I32, scale: I32) -> Result<Test<T>> {
+new_test<T>(name: Text, width: I32, height: I32, scale: I32) {
     styled_test<T>(name, width, height, scale, Styles {})
 }
 
@@ -94,7 +82,7 @@ styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) 
 Test {
     clear_hover_state { clear_hover(root, pointer) }
 
-    cursor -> Cursor {
+    cursor {
         refresh_hover(root, pointer, false)
         pointer.hit.cursor
     }
@@ -108,7 +96,7 @@ Test {
         advance_frame(root)
         process_pending(root, pointer, host.clock.seconds)
         if not pointer.hit.path.is_empty {
-            layout(root, F64(width) / zoom, F64(height) / zoom)
+            layout(root, F32(width) / zoom, F32(height) / zoom)
             refresh_hover(root, pointer, false)
         }
         canvas = render?
@@ -157,7 +145,7 @@ Test {
         Ok
     }
 
-    set_zoom(value: F64) -> Result {
+    set_zoom(value: F32) -> Result {
         if value <= 0 {
             return Err("zoom must be positive")
         }
@@ -197,7 +185,7 @@ Test {
             if parts.count == 4 {
                 events = read_touches("{parts[0]} {parts[1]} {parts[2]}")?
                 time = input_time
-                dispatch_contact(root, contacts, parts[3], events[0], F64(width) / zoom, F64(height) / zoom, time)
+                dispatch_contact(root, contacts, parts[3], events[0], F32(width) / zoom, F32(height) / zoom, time)
                 events[0] {
                     End(x y) { show(x, y)? }
                     _ {}
@@ -212,7 +200,7 @@ Test {
     inject(events: [Touch]) -> Result {
         for event in events {
             time = input_time
-            dispatch_touch(root, pointer, event, F64(width) / zoom, F64(height) / zoom, time)
+            dispatch_touch(root, pointer, event, F32(width) / zoom, F32(height) / zoom, time)
             event {
                 End(x y) { show(x, y)? }
                 _ {}
@@ -221,35 +209,35 @@ Test {
         Ok
     }
 
-    send_tap(x: F64, y: F64) -> Result<Bool> {
+    send_tap(x: F32, y: F32) {
         send_click(x, y, MouseButton.Left)
     }
 
-    input_time -> F64 = if host.clock.stepped {
+    input_time = if host.clock.stepped {
         host.clock.seconds
     } else {
         monotonic
     }
 
-    send_click(x: F64, y: F64, button: MouseButton) -> Result<Bool> {
+    send_click(x: F32, y: F32, button: MouseButton) -> Result<Bool> {
         time = input_time
-        handled = click(root, pointer, x, y, F64(width) / zoom, F64(height) / zoom, button, time)
+        handled = click(root, pointer, x, y, F32(width) / zoom, F32(height) / zoom, button, time)
         show(x, y)?
         Ok(handled)
     }
 
-    show(x: F64, y: F64) -> Result {
+    show(x: F32, y: F32) -> Result {
         if not visible {
             return Ok
         }
         canvas = render?
-        if not hl_preview(canvas.handle, window_title, screen_width, screen_height, x * zoom * F64(scale), y * zoom * F64(scale), false) {
+        if not hl_preview(canvas.handle, window_title, screen_width, screen_height, x * zoom * F32(scale), y * zoom * F32(scale), false) {
             return Err(hl_preview_error)
         }
         Ok
     }
 
-    shot_path -> Text {
+    shot_path {
         number = if checks < 10 {
             "0{checks}"
         } else {
@@ -258,13 +246,13 @@ Test {
         join_path(shots, "{name}-{number}.png")
     }
 
-    checkpoint(x: F64, y: F64) -> Result<Canvas> = labeled_checkpoint(window_title, x, y)
+    checkpoint(x: F32, y: F32) = labeled_checkpoint(window_title, x, y)
 
-    labeled_checkpoint(label: Text, x: F64, y: F64) -> Result<Canvas> {
+    labeled_checkpoint(label: Text, x: F32, y: F32) {
         checked_frame(label, x, y, [], 1)
     }
 
-    checked_frame(label: Text, x: F64, y: F64, points: [Probe], factor: I32) -> Result<Canvas> {
+    checked_frame(label: Text, x: F32, y: F32, points: [Probe], factor: I32) -> Result<Canvas> {
         canvas = render?
         checks++
         if not shots.is_empty {
@@ -287,16 +275,16 @@ Test {
     }
 
     render -> Result<Canvas> {
-        canvas = new_canvas(width * scale, height * scale, F64(width) / zoom, F64(height) / zoom)?
+        canvas = new_canvas(width * scale, height * scale, F32(width) / zoom, F32(height) / zoom)?
         canvas.outside = clear_color
         if transparent {
-            hl_canvas_clear(canvas.handle, F64(width) / zoom, F64(height) / zoom)
+            hl_canvas_clear(canvas.handle, F32(width) / zoom, F32(height) / zoom)
         }
         if clear_color.alpha > 0 {
-            canvas.fill(F64(width) / zoom, F64(height) / zoom, clear_color)
+            canvas.fill(F32(width) / zoom, F32(height) / zoom, clear_color)
         }
-        for i = 0..levels.count { levels[i].draw(canvas, F64(width) / zoom, F64(height) / zoom) }
-        paint(root, canvas, F64(width) / zoom, F64(height) / zoom)
+        for i = 0..levels.count { levels[i].draw(canvas, F32(width) / zoom, F32(height) / zoom) }
+        paint(root, canvas, F32(width) / zoom, F32(height) / zoom)
         Ok(canvas)
     }
 
@@ -310,7 +298,7 @@ Test {
 
     failure(canvas: Canvas, x: I32, y: I32, reason: Text) -> Result {
         if not shots.is_empty and defer_failures {
-            tree = view_tree(root, F64(width) / zoom, F64(height) / zoom, "")
+            tree = view_tree(root, F32(width) / zoom, F32(height) / zoom, "")
             eprint("{name} check {checks} at {scale}x: {reason}\n{shot_path}\n{tree}")
             if not hl_defer_failure {
                 return Err("cannot defer test failure")
@@ -327,11 +315,11 @@ Test {
         } else {
             "cannot save {path}"
         }
-        tree = view_tree(root, F64(width) / zoom, F64(height) / zoom, "")
+        tree = view_tree(root, F32(width) / zoom, F32(height) / zoom, "")
         Err("{name} {width}x{height} at {scale}x: {reason}\nFailure screenshot at {image}\nView tree\n{tree}")
     }
 
-    check_color(x: I32, y: I32, expected: Rgb, tolerance: I32) -> Result {
+    check_color(x: I32, y: I32, expected: gm.Rgb, tolerance: I32) -> Result {
         point = Probe { x: x y: y color: expected }
         canvas = checked_frame(window_title, -1, -1, [point], scale)?
         compare_color(canvas, x, y, expected, tolerance)
@@ -358,7 +346,7 @@ Test {
             difference = hl_color_difference(actual, point.color.packed)
             if difference > 45 {
                 expected = point.color.hex_text
-                found = unpack_color(actual).hex_text
+                found = gm.unpack_color(actual).hex_text
                 line = "{padded_coordinate(x)} {padded_coordinate(y)} - {expected} -> {found}"
                 if not shots.is_empty and defer_failures {
                     failure(canvas, x, y, line)?
@@ -370,7 +358,7 @@ Test {
                     if not hl_canvas_png(canvas.handle, path, x, y) {
                         return Err("cannot save {path}")
                     }
-                    tree = view_tree(root, F64(width) / zoom, F64(height) / zoom, "")
+                    tree = view_tree(root, F32(width) / zoom, F32(height) / zoom, "")
                     reason = "\n        Test: {name} has failed.\n        Color diff is too big: {difference}. Max: 45. Position: Point \{ x: {x}.0, y: {y}.0 }.\n        Expected: {expected}, got: {found}.\n        {line}"
                     return Err("{reason}\nFailure screenshot: {path}\nView tree\n{tree}")
                 }
@@ -398,7 +386,7 @@ Test {
         Ok
     }
 
-    compare_color(canvas: Canvas, x: I32, y: I32, expected: Rgb, tolerance: I32) -> Result {
+    compare_color(canvas: Canvas, x: I32, y: I32, expected: gm.Rgb, tolerance: I32) -> Result {
         if x < 0 or y < 0 or x >= width or y >= height {
             return failure(canvas, -1, -1, "point {x},{y} outside canvas")
         }
@@ -407,13 +395,13 @@ Test {
         actual = hl_canvas_rgb(canvas.handle, px, py)
         difference = hl_color_difference(actual, expected.packed)
         if difference > tolerance {
-            found = unpack_color(actual)
+            found = gm.unpack_color(actual)
             return failure(canvas, px, py, "at {x},{y} expected {expected}, got {found}, difference {difference}, tolerance {tolerance}")
         }
         Ok
     }
 
-    check_region(x: I32, y: I32, w: I32, h: I32, expected: Rgb, tolerance: I32) -> Result {
+    check_region(x: I32, y: I32, w: I32, h: I32, expected: gm.Rgb, tolerance: I32) -> Result {
         canvas = checkpoint(-1, -1)?
         if x < 0 or y < 0 or w <= 0 or h <= 0 or x > width - w or y > height - h {
             return failure(canvas, -1, -1, "invalid region {x},{y} {w}x{h}")
@@ -449,7 +437,7 @@ Test {
     }
 }
 
-view_tree(view: T, w: F64, h: F64, indent: Text) -> Text {
+view_tree(view: T, w: F32, h: F32, indent: Text) {
     tree = ""
     T.type {
         Struct(info) {
@@ -468,7 +456,7 @@ view_tree(view: T, w: F64, h: F64, indent: Text) -> Text {
                         child.method("view_frame") {
                             Some(_) {
                                 box = field.get(view).bounds
-                                tree += "{indent}  {field.name} at {box.left},{box.top} "
+                                tree += "{indent}  {field.name} at {box.x},{box.y} "
                                 tree += view_tree(field.get(view), box.width, box.height, indent + "  ")
                             }
                             None {}
@@ -483,20 +471,20 @@ view_tree(view: T, w: F64, h: F64, indent: Text) -> Text {
     tree
 }
 
-padded_coordinate(value: I32) -> Text {
+padded_coordinate(value: I32) {
     digits = "{value}"
     while digits.size < 4 { digits = " " + digits }
     digits
 }
 
-regions_match(first: Canvas, a: Frame, second: Canvas, b: Frame, gap: I32) -> Bool {
+regions_match(first: Canvas, a: gm.Rect, second: Canvas, b: gm.Rect, gap: I32) {
     if a.width != b.width or a.height != b.height {
         return false
     }
     for y = 0..I64(a.height) {
         for x = 0..I64(a.width) {
-            left = hl_canvas_rgb(first.handle, I32(a.left) + I32(x), I32(a.top) + I32(y))
-            right = hl_canvas_rgb(second.handle, I32(b.left) + I32(x), I32(b.top) + I32(y))
+            left = hl_canvas_rgb(first.handle, I32(a.x) + I32(x), I32(a.y) + I32(y))
+            right = hl_canvas_rgb(second.handle, I32(b.x) + I32(x), I32(b.y) + I32(y))
             if left < 0 or right < 0 {
                 return false
             }
@@ -520,31 +508,31 @@ regions_match(first: Canvas, a: Frame, second: Canvas, b: Frame, gap: I32) -> Bo
 }
 
 Canvas {
-    pixel(x: I32, y: I32) -> Result<Rgb> {
+    pixel(x: I32, y: I32) -> Result<gm.Rgb> {
         value = hl_canvas_rgb(handle, x, y)
         if value < 0 {
             return Err("pixel outside canvas at {x},{y}")
         }
-        Ok(unpack_color(value))
+        Ok(gm.unpack_color(value))
     }
 }
 
 Test {
-    inject_wheel(dx: F64, dy: F64) {
-        layout(root, F64(width) / zoom, F64(height) / zoom)
+    inject_wheel(dx: F32, dy: F32) {
+        layout(root, F32(width) / zoom, F32(height) / zoom)
         wheel(root, pointer, dx, dy);
     }
 
-    inject_trackpad(pixels: F64, ended: Bool) {
+    inject_trackpad(pixels: F32, ended: Bool) {
         if not ended {
-            inject_wheel(0, pixels / F64(scale))
+            inject_wheel(0, pixels / F32(scale))
         }
     }
 }
 
 Test {
     type_text(text: Text) {
-        i: I64 = 0
+        i = 0
         while i < text.size {
             end = next_boundary(text, i)
             inject_key(text.part(i, end - 1))
@@ -554,7 +542,7 @@ Test {
 }
 
 Test {
-    window_title -> Text = custom_title.value_or(name)
+    window_title = custom_title.value_or(name)
 
     set_title(text: Text) { custom_title = Some(text) }
 }

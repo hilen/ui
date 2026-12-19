@@ -38,7 +38,7 @@ HeadlessWindows {
         Ok(serial)
     }
 
-    list -> [WindowInfo] {
+    list {
         entries: [WindowInfo] = []
         for i = 0..windows.count {
             entries.append(WindowInfo { number: numbers[i] title: windows[i].window_title width: windows[i].width height: windows[i].height })
@@ -55,7 +55,7 @@ HeadlessWindows {
         Err("No window {number}")
     }
 
-    ready(number: I64) -> Bool {
+    ready(number: I64) {
         for i = 0..numbers.count {
             if numbers[i] == number {
                 return windows[i].root.bounds.width > 0
@@ -97,9 +97,9 @@ HeadlessWindows {
 }
 
 Test {
-    clear_test_canvas -> Result {
+    clear_test_canvas {
         resize(screen_width / scale, screen_height / scale)
     }
 
-    safe_area -> Frame = rect(0, 0, F64(width) / zoom, F64(height) / zoom)
+    safe_area = gm.rect(0, 0, F32(width) / zoom, F32(height) / zoom)
 }

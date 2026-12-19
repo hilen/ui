@@ -7,10 +7,10 @@ ButtonTitleSize: ui.View {
     blank: ui.Button
 }
 
-fit_button(button: ui.Button, x: F64) -> F64 {
+fit_button(button: ui.Button, x: F32) {
     size = button.content_size
-    width = ceil(size.width + 32)
-    height = ceil(size.height + 16)
+    width = F32(ceil(size.width + 32))
+    height = F32(ceil(size.height + 16))
     button.place.frame(x, 40, width, height)
     x + width + 12
 }
@@ -28,10 +28,10 @@ check_fitted(button: ui.Button) -> Result {
 
 ButtonTitleSize {
     setup {
-        short.set_color(ui.color(1, 1, 1))
-        medium.set_color(ui.color(1, 1, 1))
-        long.set_color(ui.color(1, 1, 1))
-        blank.set_color(ui.color(1, 1, 1))
+        short.set_color(gm.color(1, 1, 1))
+        medium.set_color(gm.color(1, 1, 1))
+        long.set_color(gm.color(1, 1, 1))
+        blank.set_color(gm.color(1, 1, 1))
         short.size = 24
         medium.size = 24
         long.size = 24
@@ -53,7 +53,7 @@ ButtonTitleSize {
         check_fitted(short)?
         check_fitted(medium)?
         check_fitted(long)?
-        if short.bounds.right >= medium.bounds.left or medium.bounds.right >= long.bounds.left {
+        if short.bounds.right >= medium.bounds.x or medium.bounds.right >= long.bounds.x {
             return Err("the fitted buttons overlap")
         }
         Ok
@@ -62,7 +62,7 @@ ButtonTitleSize {
 
 test button_title_size {
     scene = ui.new_test<ButtonTitleSize>("button_title_size", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     ui.layout(scene.root, 600, 600)
     scene.root.check_row?
     expect(scene.root.short.bounds.width < scene.root.medium.bounds.width)

@@ -3,32 +3,32 @@ MovableView: View {
     content: Container
     corner: DrawingView
     corner_color: ThemeColor = ThemeColor {
-        light: Color { r: 0.26667 g: 0.26667 b: 0.26667 alpha: 1 }
-        dark: Color { r: 0.60392 g: 0.60392 b: 0.62745 alpha: 1 }
+        light: gm.Color { r: 0.26667 g: 0.26667 b: 0.26667 alpha: 1 }
+        dark: gm.Color { r: 0.60392 g: 0.60392 b: 0.62745 alpha: 1 }
     }
-    origin: Point = Point {}
+    origin: gm.Point = gm.Point {}
 }
 
 MovableView {
     setup {
         title.style = Typography {}
-        title.set_theme_fill(ThemeColor { light: color(1, 1, 1) dark: color(42.0 / 255, 45.0 / 255, 51.0 / 255) })
-        title.set_theme_ink(ThemeColor { light: color(0, 0, 0) dark: color(242.0 / 255, 242.0 / 255, 244.0 / 255) })
+        title.set_theme_fill(ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(42.0 / 255, 45.0 / 255, 51.0 / 255) })
+        title.set_theme_ink(ThemeColor { light: gm.color(0, 0, 0) dark: gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255) })
         title.interaction.touch_enabled = true
         corner.interaction.touch_enabled = true
-        corner.add_path([Point { x: 28 } Point { x: 28 y: 28 } Point { y: 28 }], corner_color.light)
+        corner.add_path([gm.Point { x: 28 } gm.Point { x: 28 y: 28 } gm.Point { y: 28 }], corner_color.light)
     }
 
     arrange {
-        title.bounds = rect(0, 0, bounds.width, 40)
-        content.bounds = rect(0, 40, bounds.width, bounds.height - 40)
-        corner.bounds = rect(bounds.width - 28, bounds.height - 28, 28, 28)
+        title.bounds = gm.rect(0, 0, bounds.width, 40)
+        content.bounds = gm.rect(0, 40, bounds.width, bounds.height - 40)
+        corner.bounds = gm.rect(bounds.width - 28, bounds.height - 28, 28, 28)
         corner.paths[0].tint = corner_color.resolve(dark_theme)
     }
 
     start_drag {
         place = Placement {}
-        place.frame(bounds.left, bounds.top, bounds.width, bounds.height)
+        place.frame(bounds.x, bounds.y, bounds.width, bounds.height)
         origin = interaction.pointer_position.clone()
     }
 
@@ -37,8 +37,8 @@ MovableView {
     corner_pressed { start_drag() }
 
     title_moved {
-        place.left = bounds.left + interaction.pointer_position.x - origin.x
-        place.top = bounds.top + interaction.pointer_position.y - origin.y
+        place.left = bounds.x + interaction.pointer_position.x - origin.x
+        place.top = bounds.y + interaction.pointer_position.y - origin.y
     }
 
     corner_moved {

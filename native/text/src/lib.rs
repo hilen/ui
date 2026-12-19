@@ -349,11 +349,11 @@ fn layout(text: &str, data: &[u8], style: &Style, surface: Option<&Surface>) -> 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn hl_typeset(
     text: *const c_char, bytes: *const u8, count: usize, style: &Style, surface: *const Surface, metric: i32,
-) -> f64 {
+) -> f32 {
     let data = if count == 0 { REGULAR } else { unsafe { from_raw_parts(bytes, count) } };
     let Ok(value) = unsafe { CStr::from_ptr(text) }.to_str() else { return -1.0 };
     let Some(metrics) = layout(value, data, style, unsafe { surface.as_ref() }) else {
         return -1.0;
     };
-    f64::from(metrics.get(metric as usize).copied().unwrap_or(-1.0))
+    metrics.get(metric as usize).copied().unwrap_or(-1.0)
 }

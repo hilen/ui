@@ -1,6 +1,6 @@
 test corner_radius {
     scene = ui.new_test<OutlinedShapes>("corner_radius", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 96
     scene.root.square.appearance.radius = 50
     scene.root.image.set_image(ui.image(embed_bytes("cat.png"))?)

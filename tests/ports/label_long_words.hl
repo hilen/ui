@@ -9,34 +9,34 @@ LongWords: ui.View {
     code: ui.MarkdownView
 }
 
-long_caption(label: ui.Label, text: Text, x: F64, y: F64) {
+long_caption(label: ui.Label, text: Text, x: F32, y: F32) {
     markdown_caption(label, text, x, y, 592)
     label.place.frame(x, y, 592, 36)
 }
 
-long_word(label: ui.Label, box: ui.Container, x: F64) -> Result {
+long_word(label: ui.Label, box: ui.Container, x: F32) -> Result {
     label.set_text(embed_text("label_long_words-word.txt"))
-    label.set_text_color(ui.rgb(0, 0, 0))
+    label.set_text_color(gm.rgb(0, 0, 0))
     label.style.top = true
     label.style.multiline = true
     label.size = 16
     h = label.size_for_width(260).height
     label.place.frame(x, 56, 260, h)
-    box.set_color(ui.hex("#e8f0fe")?)
+    box.set_color(gm.hex("#e8f0fe")?)
     box.place.frame(x, 56, 260, h)
     Ok
 }
 
 test label_long_words {
     scene = ui.new_test<LongWords>("label_long_words", 640, 300, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     long_caption(scene.root.first, "default label\nthe word is cut at the edge of the blue box", 24, 12)
     long_caption(scene.root.second, "breaks long words\nthe word wraps inside the box", 356, 12)
     long_caption(scene.root.third, "markdown code block, the log line wraps", 24, 166)
     scene.root.breaks.style.break_words = true
     long_word(scene.root.plain, scene.root.left, 24)?
     long_word(scene.root.breaks, scene.root.right, 356)?
-    scene.root.code.set_text_color(ui.color(0, 0, 0))
+    scene.root.code.set_text_color(gm.color(0, 0, 0))
     scene.root.code.set_text(embed_text("label_long_words-code.txt"))
     h = scene.root.code.height_for_width(592)
     scene.root.code.place.frame(24, 190, 592, h)

@@ -10,13 +10,13 @@ ScriptWrap: ui.View {
 script_row(label: ui.Label, text: Text, data: [U8]) {
     label.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true top: true }
     label.set_text(text)
-    label.set_color(ui.color(1, 1, 1))
+    label.set_color(gm.color(1, 1, 1))
     label.size = 20
     label.set_font_runs([ui.FontRun { start: 0 end: label.title.size font: data }])
 }
 
 ScriptWrap {
-    resize_labels(width: F64) {
+    resize_labels(width: F32) {
         japanese.place.frame(20, 20, width, 180)
         thai.place.frame(20, 220, width, 180)
         korean.place.frame(20, 420, width, 180)
@@ -32,7 +32,7 @@ ScriptWrap {
         script_row(korean, "한국어 문장도 단어 단위로 줄이 바뀝니다.", kr.clone())
         intro = "Wraps to its width. "
         mixed.set_text("{intro}{japanese.title}{thai.title} {korean.title}")
-        mixed.set_color(ui.color(1, 1, 1))
+        mixed.set_color(gm.color(1, 1, 1))
         mixed.size = 20
         mixed.style = ui.Typography { multiline: true top: true }
         a = intro.size
@@ -48,7 +48,7 @@ ScriptWrap {
     }
 }
 
-check_script_lines(label: ui.Label, name: Text, width: F64) -> Result {
+check_script_lines(label: ui.Label, name: Text, width: F32) -> Result {
     count = label.style.line_count(label.title, width, label.size)
     if count <= 1 {
         return Err("{name} did not wrap, {count} line")
@@ -69,7 +69,7 @@ check_script_lines(label: ui.Label, name: Text, width: F64) -> Result {
 
 test script_wrap {
     scene = ui.new_test<ScriptWrap>("script_wrap", 640, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.load_scripts?
     scene.probe_count = 160
     blocks = [
@@ -85,7 +85,7 @@ test script_wrap {
         embed_text("probes/script_wrap-10.txt")
     ]
     for i = 0..10 {
-        width = F64(120 + i * 20)
+        width = F32(120 + i * 20)
         scene.root.resize_labels(width)
         scene.next_frame?
         scene.next_frame?

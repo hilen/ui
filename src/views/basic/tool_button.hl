@@ -5,25 +5,25 @@ ToolButton: View {
     icon: ImageView
     symbol: Image? = None
     avatar: Image? = None
-    icon_size: F64 = 16
+    icon_size: F32 = 16
     on: Bool = false
     pressed: Bool = false
     fills_width: Bool = false
     centered: Bool = false
-    tint: ThemeColor = fixed_color(Color {})
-    on_tint: ThemeColor = fixed_color(Color {})
-    disabled_tint: ThemeColor = fixed_color(Color {})
+    tint: ThemeColor = fixed_color(gm.Color {})
+    on_tint: ThemeColor = fixed_color(gm.Color {})
+    disabled_tint: ThemeColor = fixed_color(gm.Color {})
     icon_tint: ThemeColor? = None
-    hover_color: ThemeColor = fixed_color(Color {})
-    pressed_color: ThemeColor = fixed_color(Color {})
+    hover_color: ThemeColor = fixed_color(gm.Color {})
+    pressed_color: ThemeColor = fixed_color(gm.Color {})
     on_color: ThemeColor? = None
     on_hover_color: ThemeColor? = None
-    default_on: ThemeColor = fixed_color(Color {})
-    default_on_hover: ThemeColor = fixed_color(Color {})
+    default_on: ThemeColor = fixed_color(gm.Color {})
+    default_on_hover: ThemeColor = fixed_color(gm.Color {})
 }
 
 theme_pair(light: Text, dark: Text) -> Result<ThemeColor> {
-    Ok(ThemeColor { light: hex(light)? dark: hex(dark)? })
+    Ok(ThemeColor { light: gm.hex(light)? dark: gm.hex(dark)? })
 }
 
 ToolButton {
@@ -47,9 +47,9 @@ ToolButton {
         Ok
     }
 
-    fill -> Color {
+    fill {
         if not enabled {
-            return Color {}
+            return gm.Color {}
         }
         if pressed {
             return pressed_color.resolve(dark_theme)
@@ -63,10 +63,10 @@ ToolButton {
         if interaction.hover.inside {
             return hover_color.resolve(dark_theme)
         }
-        Color {}
+        gm.Color {}
     }
 
-    icon_width -> F64 = avatar {
+    icon_width = avatar {
         Some(_) (24 + icon_size) / 2
         None symbol {
             Some(_) icon_size
@@ -74,7 +74,7 @@ ToolButton {
         }
     }
 
-    gap = if icon_width > 0 and not label.title.is_empty {
+    gap -> F32 = if icon_width > 0 and not label.title.is_empty {
         6.0
     } else {
         0.0
@@ -106,7 +106,7 @@ ToolButton {
         }
         width = label.content_size.width
         if not fills_width and not centered {
-            bounds.width = fit_width
+            bounds.size.width = fit_width
         }
         left = if centered {
             (bounds.width - fit_width) / 2 + 10
@@ -115,15 +115,15 @@ ToolButton {
         }
         x = left + icon_width + gap
         if fills_width and not centered {
-            width = max(0.0, min(width, bounds.width - x - 10))
+            width = max(F32(0.0), min(width, bounds.width - x - 10))
         }
-        label.bounds = rect(x, 0, width, bounds.height)
+        label.bounds = gm.rect(x, 0, width, bounds.height)
         icon.hidden = icon_width == 0
         avatar {
             Some(photo) {
                 icon.appearance.radius = 12
                 icon.set_image(photo.clone())
-                icon.bounds = rect(left - (24 - icon_size) / 2, (bounds.height - 24) / 2, 24, 24)
+                icon.bounds = gm.rect(left - (24 - icon_size) / 2, (bounds.height - 24) / 2, 24, 24)
             }
             None {
                 icon.appearance.radius = 0
@@ -135,7 +135,7 @@ ToolButton {
                             ink
                         }
                         icon.set_icon(image.clone(), color_pair)
-                        icon.bounds = rect(left, (bounds.height - icon_size) / 2, icon_size, icon_size)
+                        icon.bounds = gm.rect(left, (bounds.height - icon_size) / 2, icon_size, icon_size)
                     }
                     None {}
                 }
@@ -143,7 +143,7 @@ ToolButton {
         }
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began or action == PointerAction.Moved {
             pressed = point.x >= 0 and point.x < bounds.width and point.y >= 0 and point.y < bounds.height
         } else if action == PointerAction.Ended {

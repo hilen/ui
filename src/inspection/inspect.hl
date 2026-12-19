@@ -4,28 +4,28 @@ import std.text
 InspectNode {
     path: Text
     kind: Text
-    frame: Frame
+    frame: gm.Rect
     hidden: Bool
     enabled: Bool
     text: Text
-    fill: Color
+    fill: gm.Color
     shadow: Shadow
-    radius: F64
-    ink_box: Frame
+    radius: F32
+    ink_box: gm.Rect
     placement: PlacementInfo
 }
 
 PlacementInfo {
-    left: F64
-    top: F64
-    width: F64
-    height: F64
-    right: F64
-    bottom: F64
+    left: F32
+    top: F32
+    width: F32
+    height: F32
+    right: F32
+    bottom: F32
     center_x: Bool
     center_y: Bool
-    max_width: F64
-    max_height: F64
+    max_width: F32
+    max_height: F32
 }
 
 InspectTree {
@@ -34,7 +34,7 @@ InspectTree {
 }
 
 InspectTree {
-    target(path: Text) -> Result<Frame> {
+    target(path: Text) -> Result<gm.Rect> {
         for node in nodes {
             if node.path != path {
                 continue
@@ -52,12 +52,12 @@ InspectTree {
     }
 }
 
-inspect_nodes(view: T, tree: InspectTree, path: Text, x: F64, y: F64, hidden: Bool) -> Void {
+inspect_nodes(view: T, tree: InspectTree, path: Text, x: F32, y: F32, hidden: Bool) {
     T.type {
         Struct(info) {
             box = view.bounds
-            box.left += x
-            box.top += y
+            box.origin.x += x
+            box.origin.y += y
             text = ""
             if T.type == Label.type {
                 text = view.title.clone()
@@ -76,7 +76,7 @@ inspect_nodes(view: T, tree: InspectTree, path: Text, x: F64, y: F64, hidden: Bo
             if T.type == Label.type {
                 if tree.measure_ink and view.style.centered and not view.style.multiline {
                     ink = view.content_size
-                    ink_box = rect(box.center_x - ink.width / 2 - 3, box.center_y - ink.height / 2 - 2, ink.width + 6, ink.height + 4)
+                    ink_box = gm.rect(box.center_x - ink.width / 2 - 3, box.center_y - ink.height / 2 - 2, ink.width + 6, ink.height + 4)
                 }
             }
             tree.nodes.append(InspectNode {
@@ -89,7 +89,7 @@ inspect_nodes(view: T, tree: InspectTree, path: Text, x: F64, y: F64, hidden: Bo
                         center_x: view.place.center_x center_y: view.place.center_y
                     }
             })
-            visit_children(view, tree, InspectParent { path: path x: box.left y: box.top hidden: off })
+            visit_children(view, tree, InspectParent { path: path x: box.x y: box.y hidden: off })
         }
         _ {}
     }
@@ -97,13 +97,13 @@ inspect_nodes(view: T, tree: InspectTree, path: Text, x: F64, y: F64, hidden: Bo
 
 InspectParent {
     path: Text
-    x: F64
-    y: F64
+    x: F32
+    y: F32
     hidden: Bool
 }
 
 InspectTree {
-    visit_child(child: T, name: Text, index: I64, parent: InspectParent) -> Void {
+    visit_child(child: T, name: Text, index: I64, parent: InspectParent) {
         part = child_name(name, index)
         path = if parent.path.is_empty {
             part
@@ -114,7 +114,7 @@ InspectTree {
     }
 }
 
-inspect_tree(view: T) -> InspectTree {
+inspect_tree(view: T) {
     tree = InspectTree {}
     inspect_nodes(view, tree, "", 0, 0, false)
     tree
@@ -171,7 +171,7 @@ inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> 
             } else {
                 tree = inspect_tree(view)
                 box = tree.target(path)?
-                pointer.position = Point { x: box.center_x y: box.center_y }
+                pointer.position = gm.Point { x: box.center_x y: box.center_y }
                 refresh_hover(view, pointer, true)
             }
             if wait_ms > 0 {
@@ -200,7 +200,7 @@ LayoutRuleCell {
         value.place.frame(53, 10, 88, 30)
         value.digits_only = true
         value.label.size = 20
-        value.ink = fixed_color(color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+        value.ink = fixed_color(gm.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
         value.set_theme_fill(check.colors.fill)
         check.place.frame(149, 11, 28, 28)
         check.set_on(true)
@@ -213,9 +213,9 @@ PlacerView: ScrollView {
 }
 
 PlacerView {
-    add_rule(name: Text, offset: F64) -> Result {
+    add_rule(name: Text, offset: F32) -> Result {
         row = create<LayoutRuleCell>()?
-        row.place.frame(0, F64(rules.count) * 50, bounds.width, 50)
+        row.place.frame(0, F32(rules.count) * 50, bounds.width, 50)
         row.anchor.set_text(name)
         row.value.set_text("{I64(offset)}")
         rules.append(row)
@@ -258,14 +258,14 @@ PlacerView {
             add_rule("Max H", p.max_height)?
         }
         inspected = Some(node)
-        requested_height = F64(rules.count) * 50
+        requested_height = F32(rules.count) * 50
         Ok
     }
 
     after_layout {
         for i = 0..rules.count {
-            rules[i].bounds.top = F64(i) * 50 + offset
-            rules[i].bounds.width = bounds.width
+            rules[i].bounds.origin.y = F32(i) * 50 + offset
+            rules[i].bounds.size.width = bounds.width
         }
     }
 }

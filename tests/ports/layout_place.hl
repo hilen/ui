@@ -44,8 +44,8 @@ LayoutPlace {
         right_s_center.set_text("ri_s_ct")
         right_s_center.place.frame(0, 0, 15, 15)
         center.place.center(15, 15, 0)
-        top.set_color(ui.color(1, 203.0 / 255, 0))
-        bottom.set_color(ui.color(0, 1, 0))
+        top.set_color(gm.color(1, 203.0 / 255, 0))
+        bottom.set_color(gm.color(0, 1, 0))
         top.place.center_x = true
         top.place.top = 80
         bottom.place.center_x = true
@@ -58,13 +58,13 @@ LayoutPlace {
 
     arrange {
         top_center.bounds.between(top.bounds, center.bounds)
-        top_s_center.bounds.between_edge(top.bounds, bounds, ui.Edge.Top)
+        top_s_center.bounds.between_edge(top.bounds, bounds, gm.Edge.Top)
         bottom_center.bounds.between(bottom.bounds, center.bounds)
-        bottom_s_center.bounds.between_edge(bottom.bounds, bounds, ui.Edge.Bottom)
+        bottom_s_center.bounds.between_edge(bottom.bounds, bounds, gm.Edge.Bottom)
         left_center.bounds.between(left.bounds, center.bounds)
-        left_s_center.bounds.between_edge(left.bounds, bounds, ui.Edge.Left)
+        left_s_center.bounds.between_edge(left.bounds, bounds, gm.Edge.Left)
         right_center.bounds.between(right.bounds, center.bounds)
-        right_s_center.bounds.between_edge(right.bounds, bounds, ui.Edge.Right)
+        right_s_center.bounds.between_edge(right.bounds, bounds, gm.Edge.Right)
     }
 
     center_tapped { events += "|{center.title}" }

@@ -1,10 +1,10 @@
-child_name(name: Text, index: I64) -> Text = if index < 0 {
+child_name(name: Text, index: I64) = if index < 0 {
     name.clone()
 } else {
     "{name}[{index}]"
 }
 
-visit_children<T, U, V>(view: T, visitor: U, context: V) -> Void {
+visit_children<T, U, V>(view: T, visitor: U, context: V) {
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -48,18 +48,18 @@ ChildNames {
     }
 }
 
-subviews(view: T) -> [Text] {
+subviews(view: T) {
     list = ChildNames {}
     visit_children(view, list, "")
     list.names
 }
 
-add_subview<T, U>(parent: T, child: U) -> I64 {
+add_subview<T, U>(parent: T, child: U) {
     child.identity.owner = None
     child.identity.window = parent.identity.window.clone()
     index = parent.children.count
     if not child.geometry.custom_z {
-        child.geometry.z_position = F64(F32(parent.geometry.z_position) - F32(0.00001) - F32(index) * F32(0.0000002))
+        child.geometry.z_position = parent.geometry.z_position - 0.00001 - F32(index) * 0.0000002
     }
     parent.children.append(child)
     index

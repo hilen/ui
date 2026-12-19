@@ -32,7 +32,7 @@ test date_field_float_test {
     scene.root.below.set_theme_fill(green)
     scene.root.below.appearance.radius = 8
     scene.root.below.place.frame(20, 110, 420, 120)
-    scene.root.caption = stack_label("view below the field", 16, ui.rgb(255, 255, 255), 260, 120, 170, 24)
+    scene.root.caption = stack_label("view below the field", 16, gm.rgb(255, 255, 255), 260, 120, 170, 24)
     scene.root.caption.set_theme_fill(green)
     scene.root.date.set_open(true)
     scene.next_frame?
@@ -80,8 +80,8 @@ tap_calendar_day(scene: T, day: I64) -> Result {
     anchor = scene.root.date.bounds
     calendar = scene.root.date.calendar.bounds
     cell = scene.root.date.calendar.days[day - 1].bounds
-    x = anchor.left + calendar.left + cell.center_x
-    y = anchor.top + calendar.top + cell.center_y
+    x = anchor.x + calendar.x + cell.center_x
+    y = anchor.y + calendar.y + cell.center_y
     expect(scene.send_tap(x, y)?)
     scene.next_frame
 }

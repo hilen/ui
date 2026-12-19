@@ -24,18 +24,18 @@ ImageViewIcon {
     }
 
     arrange {
-        theme_label.bounds.top = theme_icon_view.bounds.top
-        fixed_label.bounds.top = fixed_icon.bounds.top
+        theme_label.bounds.origin.y = theme_icon_view.bounds.y
+        fixed_label.bounds.origin.y = fixed_icon.bounds.y
     }
 }
 
 test image_view_icon {
     scene = ui.new_test<ImageViewIcon>("image_view_icon", 440, 144, 1)?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
-    scene.root.panel.set_theme_fill(ui.ThemeColor { light: ui.hex("#F4F4F6")? dark: ui.hex("#27272A")? })
-    ink = ui.ThemeColor { light: ui.hex("#1C1C1E")? dark: ui.hex("#F2F2F4")? }
-    icon = ui.ThemeColor { light: ui.hex("#0A6CFF")? dark: ui.hex("#FFB020")? }
-    fixed = ui.hex("#D02020")?
+    scene.root.panel.set_theme_fill(ui.ThemeColor { light: gm.hex("#F4F4F6")? dark: gm.hex("#27272A")? })
+    ink = ui.ThemeColor { light: gm.hex("#1C1C1E")? dark: gm.hex("#F2F2F4")? }
+    icon = ui.ThemeColor { light: gm.hex("#0A6CFF")? dark: gm.hex("#FFB020")? }
+    fixed = gm.hex("#D02020")?
     scene.root.theme_icon_view.set_icon(ui.image(embed_bytes("tool_save.svg"))?, icon)
     scene.root.fixed_icon.set_icon(ui.image(embed_bytes("tool_tag.svg"))?, ui.ThemeColor { light: fixed dark: fixed })
     scene.root.theme_label.set_theme_ink(ink)

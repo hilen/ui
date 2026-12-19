@@ -5,7 +5,7 @@ DrawingPaths: ui.View {
     dot: ui.Container
 }
 
-zigzag(dx: F64) -> ui.VectorPath {
+zigzag(dx: F32) {
     path = ui.VectorPath {}
     path.move_to(20 + dx, 80)
     path.line_to(70 + dx, 25)
@@ -14,12 +14,12 @@ zigzag(dx: F64) -> ui.VectorPath {
     path
 }
 
-drawing_star(x: F64) -> ui.VectorPath {
+drawing_star(x: F32) {
     path = ui.VectorPath {}
     for i = 0..5 {
-        angle = (F64(i) * 144 - 90) * 3.141592653589793 / 180
-        px = x + 70 * cos(angle)
-        py = 290 + 70 * sin(angle)
+        angle = (F32(i) * 144 - 90) * 3.141592653589793 / 180
+        px = x + 70 * F32(cos(angle))
+        py = 290 + 70 * F32(sin(angle))
         if i == 0 {
             path.move_to(px, py)
         }
@@ -33,44 +33,44 @@ drawing_star(x: F64) -> ui.VectorPath {
 
 DrawingPaths {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         drawing.place.all_sides(0)
-        black = ui.color(0, 0, 0)
-        green = ui.color(0, 1, 0)
-        drawing.add_stroke(zigzag(0), ui.color(0, 0, 231.0 / 255), ui.StrokeStyle { width: 10 })
-        drawing.add_stroke(zigzag(200), ui.color(1, 0, 0), ui.StrokeStyle { width: 10 cap: 1 join: 1 })
+        black = gm.color(0, 0, 0)
+        green = gm.color(0, 1, 0)
+        drawing.add_stroke(zigzag(0), gm.color(0, 0, 231.0 / 255), ui.StrokeStyle { width: 10 })
+        drawing.add_stroke(zigzag(200), gm.color(1, 0, 0), ui.StrokeStyle { width: 10 cap: 1 join: 1 })
         drawing.add_stroke(zigzag(400), black, ui.StrokeStyle { width: 10 cap: 2 join: 2 })
         curve = ui.VectorPath {}
         curve.move_to(20, 140)
         curve.cubic_to(110, 80, 200, 200, 290, 140)
-        drawing.add_stroke(curve, ui.color(1, 0, 1), ui.StrokeStyle { width: 6 cap: 1 })
+        drawing.add_stroke(curve, gm.color(1, 0, 1), ui.StrokeStyle { width: 6 cap: 1 })
         spiral = ui.VectorPath {}
         spiral.move_to(455, 145)
         for i = 1..97 {
-            fraction = F64(i) / 96
+            fraction = F32(i) / 96
             angle = fraction * 3 * 6.283185307179586
             r = 5 + fraction * 42
-            spiral.line_to(450 + r * cos(angle), 145 + r * sin(angle))
+            spiral.line_to(450 + r * F32(cos(angle)), 145 + r * F32(sin(angle)))
         }
-        drawing.add_stroke(spiral, ui.color(0, 218.0 / 255, 1), ui.StrokeStyle { width: 3 join: 1 })
-        drawing.add_fill(drawing_star(90), ui.color(1, 203.0 / 255, 0), false)
-        drawing.add_fill(drawing_star(240), ui.color(0, 1, 1), true)
+        drawing.add_stroke(spiral, gm.color(0, 218.0 / 255, 1), ui.StrokeStyle { width: 3 join: 1 })
+        drawing.add_fill(drawing_star(90), gm.color(1, 203.0 / 255, 0), false)
+        drawing.add_fill(drawing_star(240), gm.color(0, 1, 1), true)
         donut = ui.VectorPath {}
         donut.circle(390, 290, 60)
         donut.circle(390, 290, 28)
-        drawing.add_fill(donut, ui.color(218.0 / 255, 170.0 / 255, 124.0 / 255), true)
+        drawing.add_fill(donut, gm.color(218.0 / 255, 170.0 / 255, 124.0 / 255), true)
         blob = ui.VectorPath {}
         blob.move_to(530, 225)
         blob.cubic_to(585, 235, 592, 300, 555, 340)
         blob.cubic_to(525, 370, 472, 348, 474, 300)
         blob.cubic_to(476, 258, 490, 218, 530, 225)
         blob.close()
-        drawing.add_fill(blob.clone(), ui.color(1, 1, 0), false)
+        drawing.add_fill(blob.clone(), gm.color(1, 1, 0), false)
         drawing.add_stroke(blob, black, ui.StrokeStyle { width: 3 join: 1 })
         graph = ui.VectorPath {}
-        values: [F64] = [30 150 55 170 20 120 80 185 40 95 25 160 70 180 35 140 90 175 15 110 60 165 45 130 85 178 50 155 118]
+        values: [F32] = [30 150 55 170 20 120 80 185 40 95 25 160 70 180 35 140 90 175 15 110 60 165 45 130 85 178 50 155 118]
         graph.move_to(20, 575 - values[0])
-        for i = 1..values.count { graph.line_to(20 + F64(i) * 20, 575 - values[i]) }
+        for i = 1..values.count { graph.line_to(20 + F32(i) * 20, 575 - values[i]) }
         area = graph.clone()
         area.line_to(580, 575)
         area.line_to(20, 575)

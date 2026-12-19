@@ -13,7 +13,7 @@ LabelStrikethrough {
         struck.set_font_runs([ui.FontRun { start: 5 end: 9 struck: true }])
         font_line(colored, "kept gone kept", 160, 50)
         colored.set_font_runs([ui.FontRun { start: 5 end: 9 struck: true }])
-        colored.set_colors([ui.text_color(5, 9, ui.rgb(255, 0, 0))])
+        colored.set_colors([ui.text_color(5, 9, gm.rgb(255, 0, 0))])
         font_line(wrapped, "This offer ended last week and the price below is no longer the right one.", 230, 120)
         wrapped.style.multiline = true
         wrapped.set_font_runs([
@@ -25,7 +25,7 @@ LabelStrikethrough {
     }
 }
 
-has_line(shot: ui.Canvas, y: I64, color: ui.Rgb) -> Result<Bool> {
+has_line(shot: ui.Canvas, y: I64, color: gm.Rgb) -> Result<Bool> {
     for row = y..(y + 50) {
         count = 0
         for x = 20..580 {
@@ -45,11 +45,11 @@ has_line(shot: ui.Canvas, y: I64, color: ui.Rgb) -> Result<Bool> {
 
 test label_strikethrough {
     scene = ui.new_test<LabelStrikethrough>("label_strikethrough", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 400
     shot = scene.render?
-    black = ui.rgb(0, 0, 0)
-    red = ui.rgb(255, 0, 0)
+    black = gm.rgb(0, 0, 0)
+    red = gm.rgb(255, 0, 0)
     expect(not has_line(shot, 20, black)?)
     expect(has_line(shot, 90, black)?)
     expect(has_line(shot, 160, red)?)
@@ -57,5 +57,5 @@ test label_strikethrough {
     scene.check_pixels(embed_text("probes/label_strikethrough-01.txt"))?
     scene.root.struck.style.fonts = []
     cleared = scene.render?
-    expect(ui.regions_match(cleared, ui.rect(20, 20, 560, 50), cleared, ui.rect(20, 90, 560, 50), 0))
+    expect(ui.regions_match(cleared, gm.rect(20, 20, 560, 50), cleared, gm.rect(20, 90, 560, 50), 0))
 }

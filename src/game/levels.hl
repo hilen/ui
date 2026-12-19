@@ -1,22 +1,22 @@
 import C "hilen_ui" <hilen_ui.h> {
-    hl_canvas_repeat(canvas: CanvasHandle, image: ImageHandle, w: F64, h: F64, period: F64)
+    hl_canvas_repeat(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, period: F32)
 }
 
 LevelSprite {
-    position: Point = Point {}
-    velocity: Point = Point {}
-    extent: Point
+    position: gm.Point = gm.Point {}
+    velocity: gm.Point = gm.Point {}
+    extent: gm.Point
     texture: Image
 }
 
 Level {
     sky: Image
     objects: [LevelSprite] = []
-    scale: F64 = 1
+    scale: F32 = 1
 }
 
 Level {
-    draw(canvas: Canvas, width: F64, height: F64) {
+    draw(canvas: Canvas, width: F32, height: F32) {
         units = 10 * scale
         hl_canvas_repeat(canvas.handle, sky.handle, width, height, 200 * units)
         for i = 0..objects.count {

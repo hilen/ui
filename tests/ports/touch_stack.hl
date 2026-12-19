@@ -5,14 +5,14 @@ TouchStackTestView: ui.View {
     scrim: ui.ScrimView
 }
 
-only_root(view: TouchStackTestView) -> Bool {
+only_root(view: TouchStackTestView) {
     layers = ui.touch_layers(view)
     layers.count == 1 and layers[0].count == 1 and layers[0][0] == "Layer: Root view"
 }
 
 test touch_stack_test_view {
     scene = ui.new_test<TouchStackTestView>("touch_stack_test_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     expect(only_root(scene.root))
     button = ui.create<ui.Button>()?
     button.identify("Button")

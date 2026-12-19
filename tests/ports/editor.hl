@@ -11,8 +11,8 @@ EditorPage: ui.View {
 }
 
 EditorPage {
-    prepare(source: Text, top: F64, height: F64) {
-        set_color(ui.color(1, 1, 1))
+    prepare(source: Text, top: F32, height: F32) {
+        set_color(gm.color(1, 1, 1))
         editor.place.frame(10, top, 580, height)
         editor.set_text(source)
         count = changes.clone()
@@ -22,9 +22,9 @@ EditorPage {
         status.place.frame(10, top + height + 10, 580, 580 - top - height)
     }
 
-    point(line: I64, byte: I64) -> ui.Point {
+    point(line: I64, byte: I64) {
         p = editor.point_of(ui.code_pos(line, byte))
-        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+        gm.Point { x: editor.bounds.x + p.x y: editor.bounds.y + p.y }
     }
 
     show(step: Text) {
@@ -34,7 +34,7 @@ EditorPage {
         status.set_text("{step}\n{quoted}")
     }
 
-    at(line: I64, byte: I64) -> Bool = editor.cursor.line == line and editor.cursor.byte == byte
+    at(line: I64, byte: I64) = editor.cursor.line == line and editor.cursor.byte == byte
 }
 
 editor_click(scene: T, line: I64, byte: I64) -> Result {
@@ -190,7 +190,7 @@ EarlyEditors: ui.View {
     right: ui.CodeEditor
 }
 
-early_text(first: Text) -> Text {
+early_text(first: Text) {
     text = ""
     for i = 1..201 { text += "{first} {i}\n" }
     text
@@ -198,7 +198,7 @@ early_text(first: Text) -> Text {
 
 test code_editor_scroll_before_layout {
     scene = ui.new_test<EarlyEditors>("code_editor_scroll_before_layout", 600, 600, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.left_name.set_text("scrolled when made")
     scene.root.right_name.set_text("scrolled, then a new text")
     scene.root.left_name.size = 14
@@ -313,7 +313,7 @@ test code_editor_joined_undo {
 
 EditorFollow: ui.View {
     pair: EarlyEditors
-    tops: Channel<F64> = Channel.new
+    tops: Channel<F32> = Channel.new
     told: I64 = 0
 }
 
@@ -334,7 +334,7 @@ EditorFollow {
 test code_editor_scroll_place {
     scene = ui.new_test<EditorFollow>("code_editor_scroll_place", 600, 600, 1)?
     scene.root.pair.place.all_sides(0)
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.pair.left_name.set_text("left, the wheel scrolls it")
     scene.root.pair.right_name.set_text("right, it follows")
     scene.root.pair.left_name.size = 14

@@ -9,7 +9,7 @@ PiecesPage: ui.View {
     states: [ui.VideoState] = []
 }
 
-movie_note(label: ui.Label, y: F64, text: Text) {
+movie_note(label: ui.Label, y: F32, text: Text) {
     label.place.frame(20, y, 560, 30)
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
     label.size = 18
@@ -35,7 +35,7 @@ PiecesPage {
     }
 }
 
-ramp_piece(clip: ui.VideoClip, first: I64, end: I64) -> ui.VideoPiece {
+ramp_piece(clip: ui.VideoClip, first: I64, end: I64) {
     ui.VideoPiece { clip: clip.clone() start: F64(first) / 30 end: F64(end) / 30 }
 }
 
@@ -66,7 +66,7 @@ check_cut(scene: T, title: Text, wanted: I64) -> Result {
 
 test video_pieces {
     scene = ui.new_test<PiecesPage>("video_pieces", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     ramp = ui.open_video("tests/ports/video/ramp_silent.mp4")?
     colors = ui.open_video("tests/ports/video/colors.mp4")?
     blue = ui.VideoPiece { clip: colors start: 2 end: 2.5 }
@@ -79,7 +79,7 @@ test video_pieces {
     finished = scene.root.video.finishes.clone()
     scene.root.video.seek_to(0.25 / 30)
     scene.root.video.play()
-    frames: [I64] = [10 11 12 13 14 15 50 51 52 53 54 55]
+    frames = [10 11 12 13 14 15 50 51 52 53 54 55]
     for step = 1..23 {
         scene.step_frames(1)?
         expect(shown_movie_frame(scene)? == frames[(step + 1) / 2])
@@ -174,7 +174,7 @@ wait_piece(scene: T, target: F64, finish: Bool) -> Result {
 
 test video_pieces_sound {
     scene = ui.new_test<PiecesPage>("video_pieces_sound", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("a list of pieces with sound, muted")
     scene.root.list.set_text("ramp 0 to 14, ramp 40 to 54, silent green, ramp 15 to 29")
     scene.root.status.set_text("state: none yet")

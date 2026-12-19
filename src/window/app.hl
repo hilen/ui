@@ -3,23 +3,23 @@ import std.thread
 
 import C "hilen_ui" <hilen_ui.h> {
     CanvasHandle = HlCanvas
-    hl_canvas_new(width: I32, height: I32, w: F64, h: F64) -> CanvasHandle?
+    hl_canvas_new(width: I32, height: I32, w: F32, h: F32) -> CanvasHandle?
     hl_canvas_drop CanvasHandle
-    hl_canvas_clip(handle: CanvasHandle, x: F64, y: F64, w: F64, h: F64)
-    hl_canvas_translate(handle: CanvasHandle, x: F64, y: F64)
-    hl_canvas_shape(handle: CanvasHandle, w: F64, h: F64, tl: F64, tr: F64, bl: F64, br: F64, border: F64, r: F64, g: F64, b: F64, alpha: F64)
-    hl_canvas_gradient(handle: CanvasHandle, w: F64, h: F64, r: F64, g: F64, b: F64, a: F64, r2: F64, g2: F64, b2: F64, a2: F64, angle: F64, radial: Bool, x: F64, y: F64, stop: F64)
-    hl_canvas_opacity(handle: CanvasHandle, opacity: F64, group: Bool)
+    hl_canvas_clip(handle: CanvasHandle, x: F32, y: F32, w: F32, h: F32)
+    hl_canvas_translate(handle: CanvasHandle, x: F32, y: F32)
+    hl_canvas_shape(handle: CanvasHandle, w: F32, h: F32, tl: F32, tr: F32, bl: F32, br: F32, border: F32, r: F32, g: F32, b: F32, alpha: F32)
+    hl_canvas_gradient(handle: CanvasHandle, w: F32, h: F32, r: F32, g: F32, b: F32, a: F32, r2: F32, g2: F32, b2: F32, a2: F32, angle: F32, radial: Bool, x: F32, y: F32, stop: F32)
+    hl_canvas_opacity(handle: CanvasHandle, opacity: F32, group: Bool)
     hl_canvas_end_group CanvasHandle
-    hl_canvas_vertex(handle: CanvasHandle, x: F64, y: F64, first: Bool)
-    hl_canvas_polygon(handle: CanvasHandle, r: F64, g: F64, b: F64, alpha: F64)
-    hl_exclude_shadow(handle: CanvasHandle, x: F64, y: F64, w: F64, h: F64, radius: F64, blur: F64, alpha: F64)
-    hl_canvas_shadow(handle: CanvasHandle, w: F64, h: F64, radius: F64, x: F64, y: F64, blur: F64, r: F64, g: F64, b: F64, alpha: F64)
-    hl_canvas_blur(handle: CanvasHandle, radius: F64)
-    hl_canvas_blur_in_frame(handle: CanvasHandle, radius: F64, r: F64, g: F64, b: F64)
+    hl_canvas_vertex(handle: CanvasHandle, x: F32, y: F32, first: Bool)
+    hl_canvas_polygon(handle: CanvasHandle, r: F32, g: F32, b: F32, alpha: F32)
+    hl_exclude_shadow(handle: CanvasHandle, x: F32, y: F32, w: F32, h: F32, radius: F32, blur: F32, alpha: F32)
+    hl_canvas_shadow(handle: CanvasHandle, w: F32, h: F32, radius: F32, x: F32, y: F32, blur: F32, r: F32, g: F32, b: F32, alpha: F32)
+    hl_canvas_blur(handle: CanvasHandle, radius: F32)
+    hl_canvas_blur_in_frame(handle: CanvasHandle, radius: F32, r: F32, g: F32, b: F32)
     hl_canvas_restore CanvasHandle
-    hl_canvas_fill(handle: CanvasHandle, w: F64, h: F64, red: F64, green: F64, blue: F64, alpha: F64, precise: Bool)
-    hl_canvas_text(handle: CanvasHandle, value: Text, size: F64, w: F64, h: F64, button: Bool)
+    hl_canvas_fill(handle: CanvasHandle, w: F32, h: F32, red: F32, green: F32, blue: F32, alpha: F32, precise: Bool)
+    hl_canvas_text(handle: CanvasHandle, value: Text, size: F32, w: F32, h: F32, button: Bool)
     hl_canvas_present(handle: CanvasHandle, surface: gpu.SurfaceHandle) -> I32
     hl_gpu_error -> CText
 }
@@ -27,31 +27,31 @@ import C "hilen_ui" <hilen_ui.h> {
 Canvas {
     handle: CanvasHandle
     frame: I64 = 0
-    opacity: F64 = 1
+    opacity: F32 = 1
     masked: Bool = false
-    text_cover: Frame = Frame {}
-    cover_radius: F64 = 0
+    text_cover: gm.Rect = gm.Rect {}
+    cover_radius: F32 = 0
     cover_shadow: Shadow = Shadow {}
-    outside: Color = Color {}
+    outside: gm.Color = gm.Color {}
     debug_frames: Bool = false
 }
 
 Canvas {
-    fill(w: F64, h: F64, tint: Color) {
+    fill(w: F32, h: F32, tint: gm.Color) {
         hl_canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, not masked)
     }
 
-    text(value: Text, size: F64, w: F64, h: F64, button: Bool) { hl_canvas_text(handle, value, size, w, h, button) }
+    text(value: Text, size: F32, w: F32, h: F32, button: Bool) { hl_canvas_text(handle, value, size, w, h, button) }
 
-    clip(x: F64, y: F64, w: F64, h: F64) { hl_canvas_clip(handle, x, y, w, h) }
+    clip(x: F32, y: F32, w: F32, h: F32) { hl_canvas_clip(handle, x, y, w, h) }
 
-    translate(x: F64, y: F64) { hl_canvas_translate(handle, x, y) }
+    translate(x: F32, y: F32) { hl_canvas_translate(handle, x, y) }
 
-    shape(w: F64, h: F64, corners: Corners, width: F64, border: Color) {
+    shape(w: F32, h: F32, corners: Corners, width: F32, border: gm.Color) {
         hl_canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
     }
 
-    ramp(w: F64, h: F64, gradient: Gradient) {
+    ramp(w: F32, h: F32, gradient: Gradient) {
         start = gradient.start
         end = gradient.end
         hl_canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
@@ -81,12 +81,12 @@ Canvas {
         hl_canvas_polygon(handle, tint.r, tint.g, tint.b, tint.alpha)
     }
 
-    shadow(w: F64, h: F64, radius: F64, shade: Shadow, alpha: F64) {
+    shadow(w: F32, h: F32, radius: F32, shade: Shadow, alpha: F32) {
         tint = shade.tint
         hl_canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
     }
 
-    blur(radius: F64) {
+    blur(radius: F32) {
         if outside.alpha > 0 {
             hl_canvas_blur_in_frame(handle, radius, outside.r, outside.g, outside.b)
         } else {
@@ -94,7 +94,7 @@ Canvas {
         }
     }
 
-    fade(alpha: F64, group: Bool) { hl_canvas_opacity(handle, alpha, group) }
+    fade(alpha: F32, group: Bool) { hl_canvas_opacity(handle, alpha, group) }
 
     end_group { hl_canvas_end_group(handle) }
 
@@ -111,7 +111,7 @@ Canvas {
     drop { hl_canvas_drop(handle) }
 }
 
-paint(view: T, canvas: Canvas, w: F64, h: F64) {
+paint(view: T, canvas: Canvas, w: F32, h: F32) {
     view.ensure_window()
     clear = if view.dark_theme {
         view.identity.window.clear_dark
@@ -127,7 +127,7 @@ paint(view: T, canvas: Canvas, w: F64, h: F64) {
     }
     canvas.debug_frames = view.identity.window.debug_frames
     layout(view, w, h)
-    canvas.text_cover = Frame {}
+    canvas.text_cover = gm.Rect {}
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -155,7 +155,7 @@ paint(view: T, canvas: Canvas, w: F64, h: F64) {
     }
 }
 
-draw_view(view: T, canvas: Canvas, w: F64, h: F64) -> Void {
+draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
     if view.hidden {
         return
     }
@@ -248,7 +248,7 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) -> Void {
                 cover = canvas.text_cover
                 if cover.width > 0 {
                     shadow = canvas.cover_shadow
-                    hl_exclude_shadow(canvas.handle, cover.left + shadow.x, cover.top + shadow.y, cover.width, cover.height, canvas.cover_radius, shadow.radius, shadow.tint.alpha)
+                    hl_exclude_shadow(canvas.handle, cover.x + shadow.x, cover.y + shadow.y, cover.width, cover.height, canvas.cover_radius, shadow.radius, shadow.tint.alpha)
                 }
                 view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
                 if cover.width > 0 {
@@ -281,7 +281,7 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) -> Void {
             }
             if canvas.debug_frames {
                 canvas.translate(0, 0)
-                canvas.shape(w, h, Corners {}, 2, color(0, 1, 1))
+                canvas.shape(w, h, Corners {}, 2, gm.color(0, 1, 1))
                 canvas.restore()
             }
             if group {
@@ -295,7 +295,7 @@ draw_view(view: T, canvas: Canvas, w: F64, h: F64) -> Void {
 }
 
 Canvas {
-    visit_child(child: T, name: Text, index: I64, deferred: Text) -> Void {
+    visit_child(child: T, name: Text, index: I64, deferred: Text) {
         if T.type == EditorFloat.type and index < 0 {
             return
         }
@@ -306,35 +306,35 @@ Canvas {
     }
 }
 
-draw_child(view: T, canvas: Canvas) -> Void {
+draw_child(view: T, canvas: Canvas) {
     box = view.bounds
     if view.hidden or box.width <= 0 or box.height <= 0 {
         return
     }
     if view.shadow.tint.alpha > 0 and view.appearance.opacity > 0 and not view.appearance.clips_shadow {
-        canvas.translate(box.left, box.top)
+        canvas.translate(box.x, box.y)
         canvas.shadow(box.width, box.height, view.appearance.radius, view.shadow, view.appearance.opacity)
         canvas.restore()
     }
     if (view.appearance.clips or T.type == CodeEditor.type) and view.appearance.radius <= 0 {
-        canvas.clip(box.left, box.top, box.width, box.height)
+        canvas.clip(box.x, box.y, box.width, box.height)
     }
     else {
-        canvas.translate(box.left, box.top)
+        canvas.translate(box.x, box.y)
     }
     cover = canvas.text_cover
     if T.type == ContextMenu.type or T.type == TableView.type or T.type == DiffPanel.type or T.type == CodeEditor.type {
-        canvas.text_cover = Frame {}
+        canvas.text_cover = gm.Rect {}
     } else if cover.width > 0 {
-        canvas.text_cover.left = cover.left - box.left
-        canvas.text_cover.top = cover.top - box.top
+        canvas.text_cover.origin.x = cover.x - box.x
+        canvas.text_cover.origin.y = cover.y - box.y
     }
     draw_view(view, canvas, box.width, box.height)
     canvas.text_cover = cover
     canvas.restore()
     if T.type == CodeEditor.type {
         if not view.floating.hidden {
-            canvas.translate(box.left, box.top)
+            canvas.translate(box.x, box.y)
             draw_child(view.floating, canvas)
             canvas.restore()
         }
@@ -342,8 +342,8 @@ draw_child(view: T, canvas: Canvas) -> Void {
 }
 
 redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
-    w = F64(screen.width)
-    h = F64(screen.height)
+    w = F32(screen.width)
+    h = F32(screen.height)
     if w <= 0 or h <= 0 {
         return Ok(false)
     }
@@ -352,7 +352,7 @@ redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
     canvas.present(surface)
 }
 
-new_canvas(width: I32, height: I32, w: F64, h: F64) -> Result<Canvas> {
+new_canvas(width: I32, height: I32, w: F32, h: F32) -> Result<Canvas> {
     hl_canvas_new(width, height, w, h) {
         Some(handle) Ok(Canvas { handle: handle })
         None Err("cannot allocate drawing canvas")
@@ -388,7 +388,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
         if event == window.Event.Redraw or event == window.Event.Resized {
             dirty = true
         }
-        if events.pump(root, pointer, F64(screen.width), F64(screen.height))? {
+        if events.pump(root, pointer, F32(screen.width), F32(screen.height))? {
             dirty = true
         }
         if process_pending(root, pointer, monotonic) {
@@ -397,7 +397,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
         if not host.paused and (dirty or continuous(root)) {
             advance_frame(root)
             if not pointer.hit.path.is_empty {
-                layout(root, F64(screen.width), F64(screen.height))
+                layout(root, F32(screen.width), F32(screen.height))
                 refresh_hover(root, pointer, false)
             }
             events.sync_mouse(host.mouse)?

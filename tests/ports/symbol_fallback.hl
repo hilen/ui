@@ -6,15 +6,15 @@ SymbolFallback: ui.View {
 
 SymbolFallback {
     setup {
-        fallback_line(stars, "Rated ★★★☆☆ ✓ ✗", 44, ui.rect(20, 20, 560, 90))
-        fallback_line(arrows, "Keys ← ↑ → ↓ ⌘ ⏎", 44, ui.rect(20, 130, 560, 90))
-        fallback_line(shapes, "Status ● ○ ▲ ⚠ ♥", 44, ui.rect(20, 240, 560, 90))
+        fallback_line(stars, "Rated ★★★☆☆ ✓ ✗", 44, gm.rect(20, 20, 560, 90))
+        fallback_line(arrows, "Keys ← ↑ → ↓ ⌘ ⏎", 44, gm.rect(20, 130, 560, 90))
+        fallback_line(shapes, "Status ● ○ ▲ ⚠ ♥", 44, gm.rect(20, 240, 560, 90))
     }
 }
 
 test symbol_fallback {
     scene = ui.new_test<SymbolFallback>("symbol_fallback", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 48
     scene.check_pixels(embed_text("probes/symbol_fallback-01.txt"))?
     held = scene.labeled_checkpoint("stars, checks, arrows, keys and shapes drawn, no empty boxes", -1, -1)?

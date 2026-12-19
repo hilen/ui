@@ -20,7 +20,7 @@ Canvas {
         None Err("cannot encode image")
     }
 
-    alpha_at(x: I32, y: I32) -> I32 = hl_canvas_alpha(handle, x, y)
+    alpha_at(x: I32, y: I32) = hl_canvas_alpha(handle, x, y)
 }
 
 CropShape {
@@ -32,11 +32,11 @@ ImageCropView: View {
     photo: ImageView
     mask: DrawingView
     shape: CropShape = Circle
-    zoom: F64 = 1
-    image_width: F64 = 0
-    image_height: F64 = 0
-    center: Point = Point {}
-    previous: Point = Point {}
+    zoom: F32 = 1
+    image_width: F32 = 0
+    image_height: F32 = 0
+    center: gm.Point = gm.Point {}
+    previous: gm.Point = gm.Point {}
     dragging: Bool = false
 }
 
@@ -49,9 +49,9 @@ ImageCropView {
 
     set_photo(bytes: [U8]) -> Result {
         value = image(bytes)?
-        image_width = F64(value.width)
-        image_height = F64(value.height)
-        center = Point { x: image_width / 2 y: image_height / 2 }
+        image_width = F32(value.width)
+        image_height = F32(value.height)
+        center = gm.Point { x: image_width / 2 y: image_height / 2 }
         zoom = 1
         photo.set_image(value)
         Ok
@@ -61,13 +61,13 @@ ImageCropView {
 
     can_scroll = has_photo
 
-    side = max(1.0, min(bounds.width, bounds.height) - 40)
+    side = max(F32(1.0), min(bounds.width, bounds.height) - 40)
 
     cut_width = min(image_width, image_height) / zoom
 
     scale = side / cut_width
 
-    cut = rect(center.x - cut_width / 2, center.y - cut_width / 2, cut_width, cut_width)
+    cut = gm.rect(center.x - cut_width / 2, center.y - cut_width / 2, cut_width, cut_width)
 
     clamp_center {
         half = cut_width / 2
@@ -75,7 +75,7 @@ ImageCropView {
         center.y = min(image_height - half, max(half, center.y))
     }
 
-    pan(dx: F64, dy: F64) {
+    pan(dx: F32, dy: F32) {
         if not has_photo {
             return
         }
@@ -84,28 +84,28 @@ ImageCropView {
         clamp_center()
     }
 
-    zoom_gesture(point: Point, amount: F64, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
         if not has_photo {
             return
         }
         factor = if pinch {
             amount
         } else {
-            exp(amount * 0.002)
+            expf(amount * 0.002)
         }
         old = scale
-        zoom = max(1.0, min(5.0, zoom * factor))
+        zoom = max(F32(1.0), min(F32(5.0), zoom * factor))
         center.x += (point.x - bounds.width / 2) * (1 / old - 1 / scale)
         center.y += (point.y - bounds.height / 2) * (1 / old - 1 / scale)
         clamp_center()
     }
 
-    set_zoom(value: F64) {
-        zoom = min(5.0, max(1.0, value))
+    set_zoom(value: F32) {
+        zoom = min(F32(5.0), max(F32(1.0), value))
         clamp_center()
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             dragging = true
         }
@@ -118,7 +118,7 @@ ImageCropView {
         }
     }
 
-    edit_key(key: Text, held: Modifiers) -> Bool {
+    edit_key(key: Text, held: Modifiers) {
         if key == "ArrowRight" {
             pan(10, 0)
         }
@@ -152,7 +152,7 @@ ImageCropView {
         }
         x = bounds.width / 2
         y = bounds.height / 2
-        photo.bounds = rect(x - center.x * scale, y - center.y * scale, image_width * scale, image_height * scale)
+        photo.bounds = gm.rect(x - center.x * scale, y - center.y * scale, image_width * scale, image_height * scale)
         around = VectorPath {}
         around.rectangle(0, 0, bounds.width, bounds.height)
         edge = VectorPath {}
@@ -165,8 +165,8 @@ ImageCropView {
             edge.rectangle(x - r, y - r, side, side)
         }
         mask.paths = []
-        mask.add_fill(around, color(0, 0, 0).with_alpha(0.55), true)
-        mask.add_stroke(edge, color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if interaction.is_selected {
+        mask.add_fill(around, gm.color(0, 0, 0).with_alpha(0.55), true)
+        mask.add_stroke(edge, gm.color(1, 1, 1).with_alpha(0.9), StrokeStyle { width: if interaction.is_selected {
                     3.0
                 } else {
                     1.5
@@ -179,7 +179,7 @@ ImageCropView {
         }
         box = cut
         canvas = new_canvas(size, size, box.width, box.height)?
-        canvas.translate(-box.left, -box.top)
+        canvas.translate(-box.x, -box.y)
         photo.appearance.picture {
             Some(value) draw_image(canvas, value, image_width, image_height, ImageMode.Fill, false, false)
             None { return Err("no image") }

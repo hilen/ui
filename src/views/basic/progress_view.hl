@@ -3,7 +3,7 @@ import std.file
 
 AssetBatch {
     paths: [Text]
-    progress: Channel<F64> = Channel.new
+    progress: Channel<F32> = Channel.new
 }
 
 LoadedAsset {
@@ -16,16 +16,16 @@ load_batch(batch: AssetBatch) -> Result<[LoadedAsset]> {
     for path in batch.paths {
         bytes = read_bytes(path)?
         loaded.append(LoadedAsset { name: path.clone() bytes: bytes })
-        batch.progress.send(F64(loaded.count) / F64(batch.paths.count))
+        batch.progress.send(F32(loaded.count) / F32(batch.paths.count))
     }
     Ok(loaded)
 }
 
 ProgressView: View {
     fill: Container
-    value: F64 = 0
+    value: F32 = 0
 }
 
 ProgressView {
-    arrange { fill.bounds = rect(0, 0, bounds.width * value, bounds.height) }
+    arrange { fill.bounds = gm.rect(0, 0, bounds.width * value, bounds.height) }
 }

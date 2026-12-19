@@ -21,7 +21,7 @@ Panel {
 test preview_probes {
     prepare_preview()
     scene = ui.new_test<ui.Container>("preview_probes", 320, 240, 2)?
-    scene.root.set_color(ui.hex("#112233")?)
+    scene.root.set_color(gm.hex("#112233")?)
     before = ui.render_frame
     inspect_step(false)
     scene.check_pixels("40 40 - #122334\n100 40 - #112233")?
@@ -41,7 +41,7 @@ test control_advances_preview {
     expect(scene.send_tap(160, 120)?)
     expect(scene.root.taps == 1)
     step()
-    scene.check_color(160, 120, ui.rgb(79, 64, 209), 4)?
+    scene.check_color(160, 120, gm.rgb(79, 64, 209), 4)?
     expect(consumed_step)
     scene.resize(420, 300)?
     step()
@@ -66,7 +66,7 @@ InputPanel {
         interaction.add_key("b", ui.Shortcut.Command, "bold")
     }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         log += action
         false
     }

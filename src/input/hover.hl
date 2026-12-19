@@ -22,12 +22,12 @@ Hover {
 
 HoverHit {
     tip: Text = ""
-    frame: Frame = Frame {}
+    frame: gm.Rect = gm.Rect {}
     path: Text = ""
     cursor: Cursor = Arrow
 }
 
-hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
+hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
     found = HoverHit {}
     inside = view.bounds.contains(point.x, point.y)
     if view.hidden or (view.appearance.clips and not inside) {
@@ -37,9 +37,9 @@ hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
         found.path = path.clone()
         found.cursor = view.interaction.hover.cursor
         found.tip = view.identity.tooltip.clone()
-        found.frame = rect(0, 0, view.bounds.width, view.bounds.height)
+        found.frame = gm.rect(0, 0, view.bounds.width, view.bounds.height)
     }
-    local = Point { x: point.x - view.bounds.left y: point.y - view.bounds.top }
+    local = gm.Point { x: point.x - view.bounds.x y: point.y - view.bounds.y }
     if T.type == CodeEditor.type {
         view.resting.point = local
     }
@@ -89,12 +89,12 @@ hover_at(view: T, layer: Text, point: Point, path: Text) -> HoverHit {
         }
         _ {}
     }
-    found.frame.left += view.bounds.left
-    found.frame.top += view.bounds.top
+    found.frame.origin.x += view.bounds.x
+    found.frame.origin.y += view.bounds.y
     found
 }
 
-apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
+apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
     if T.type == RingChart.type and entering {
         next = if selected == path {
             view.hit(view.pointer)
@@ -165,7 +165,7 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
 }
 
 clear_hover(view: T, pointer: Pointer) {
-    hint_for(view, HoverHit {}, Point {}, false)
+    hint_for(view, HoverHit {}, gm.Point {}, false)
     apply_hover(view, "", "", false)
     pointer.hit = HoverHit { cursor: pointer.locked_cursor.value_or(Cursor.Arrow) }
 }
@@ -187,20 +187,20 @@ refresh_hover(view: T, pointer: Pointer, moved: Bool) {
 MouseState {
     hidden: Bool = false
     captured: Bool = false
-    motion: Point = Point {}
+    motion: gm.Point = gm.Point {}
 }
 
 MouseState {
-    move_by(dx: F64, dy: F64) {
+    move_by(dx: F32, dy: F32) {
         if captured {
             motion.x += dx
             motion.y += dy
         }
     }
 
-    take_motion -> Point {
+    take_motion {
         delta = motion
-        motion = Point {}
+        motion = gm.Point {}
         delta
     }
 }
@@ -211,7 +211,7 @@ capture_mouse(view: T, active: Bool) {
         return
     }
     view.identity.window.mouse.captured = active
-    view.identity.window.mouse.motion = Point {}
+    view.identity.window.mouse.motion = gm.Point {}
     T.type {
         Struct(info) {
             info.method("capture_changed") {

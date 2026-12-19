@@ -7,7 +7,7 @@ FocusNeighbor {
 }
 
 KeyFocus: View {
-    frames: [Frame] = []
+    frames: [gm.Rect] = []
     overrides: [FocusNeighbor] = []
     index: I64 = -1
     resume: Bool = false
@@ -18,7 +18,7 @@ KeyFocus {
     setup {
         hidden = true
         appearance.border_width = 3
-        appearance.border = color(0.23, 0.56, 1)
+        appearance.border = gm.color(0.23, 0.56, 1)
         appearance.radius = 12
     }
 
@@ -40,10 +40,10 @@ KeyFocus {
         hidden = false
         resume = false
         box = frames[target]
-        place.frame(box.left - 6, box.top - 6, box.width + 12, box.height + 12)
+        place.frame(box.x - 6, box.y - 6, box.width + 12, box.height + 12)
     }
 
-    move_key(key: Text, reverse: Bool) -> Bool {
+    move_key(key: Text, reverse: Bool) {
         if frames.is_empty {
             return false
         }
@@ -55,7 +55,7 @@ KeyFocus {
                         0
                 })
             } else {
-                delta: I64 = if reverse {
+                delta = if reverse {
                     -1
                 } else {
                     1
@@ -96,7 +96,7 @@ KeyFocus {
     }
 }
 
-focus_distance(origin: Frame, target: Frame, key: Text) -> F64 {
+focus_distance(origin: gm.Rect, target: gm.Rect, key: Text) -> F32 {
     side = key == "ArrowLeft" or key == "ArrowRight"
     reverse = key == "ArrowLeft" or key == "ArrowUp"
     dx = target.center_x - origin.center_x
@@ -132,10 +132,10 @@ focus_distance(origin: Frame, target: Frame, key: Text) -> F64 {
     if along <= 0 or along + b / 2 <= a / 2 {
         return -1
     }
-    max(0.0, along - (a + b) / 2) + 4 * max(0.0, across - width / 2) + across * 0.01
+    max(F32(0.0), along - (a + b) / 2) + 4 * max(F32(0.0), across - width / 2) + across * 0.01
 }
 
-focus_pointer(view: T, point: Point, pressed: Bool) {
+focus_pointer(view: T, point: gm.Point, pressed: Bool) {
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -153,7 +153,7 @@ focus_pointer(view: T, point: Point, pressed: Bool) {
     }
 }
 
-focus_key(view: T, key: Text, reverse: Bool) -> Bool {
+focus_key(view: T, key: Text, reverse: Bool) {
     T.type {
         Struct(info) {
             info.method("focus_input") {
@@ -166,7 +166,7 @@ focus_key(view: T, key: Text, reverse: Bool) -> Bool {
     false
 }
 
-activate_focus(view: T, area: Frame, secondary: Bool) -> Bool {
+activate_focus(view: T, area: gm.Rect, secondary: Bool) {
     layer = active_layer(view, Pointer {})
     x = area.center_x
     y = area.center_y
@@ -187,7 +187,7 @@ KeyFocus {
         }
     }
 
-    key_up(time: F64) -> Bool {
+    key_up(time: F64) {
         start = held_since.value_or(time)
         held_since = None
         time - start >= 0.5

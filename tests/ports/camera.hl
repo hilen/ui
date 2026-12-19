@@ -13,7 +13,7 @@ FakeCamera {
         Ok(ui.Camera { latest: feed.weak })
     }
 
-    show(colors: [ui.Rgb]) -> Result {
+    show(colors: [gm.Rgb]) {
         pixels: [U8] = []
         for y = 0..48 {
             for x = 0..64 {
@@ -46,7 +46,7 @@ CameraPage {
         title.size = 32
         title.set_text("camera view of a fake camera")
         title.place.frame(20, 20, 560, 40)
-        preview.set_color(ui.color(30.0 / 255, 30.0 / 255, 30.0 / 255))
+        preview.set_color(gm.color(30.0 / 255, 30.0 / 255, 30.0 / 255))
         preview.place.frame(140, 100, 320, 240)
         status.style = ui.Typography {}
         status.size = 32
@@ -56,15 +56,15 @@ CameraPage {
 }
 
 test camera_view_test {
-    red = ui.rgb(220, 40, 40)
-    green = ui.rgb(40, 180, 60)
-    blue = ui.rgb(40, 70, 220)
-    yellow = ui.rgb(240, 210, 40)
+    red = gm.rgb(220, 40, 40)
+    green = gm.rgb(40, 180, 60)
+    blue = gm.rgb(40, 70, 220)
+    yellow = gm.rgb(240, 210, 40)
     source = FakeCamera {}
     source.install()
     source.show([red green blue yellow])?
     scene = ui.new_test<CameraPage>("camera_view_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     expect(not source.devices.is_empty)
     name = source.devices[0].clone()
     camera = source.open(name)?

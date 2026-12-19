@@ -1,20 +1,20 @@
 import std.text
 
-demo_ink -> ui.Rgb = ui.rgb(26, 31, 43)
+demo_ink = gm.rgb(26, 31, 43)
 
-demo_muted -> ui.Rgb = ui.rgb(107, 117, 133)
+demo_muted = gm.rgb(107, 117, 133)
 
-demo_border -> ui.Color = ui.color(0.86, 0.89, 0.93)
+demo_border = gm.color(0.86, 0.89, 0.93)
 
-demo_alt -> ui.Color = ui.color(0.92, 0.94, 0.97)
+demo_alt = gm.color(0.92, 0.94, 0.97)
 
-demo_accent -> ui.Color = ui.color(0.13, 0.55, 0.98)
+demo_accent = gm.color(0.13, 0.55, 0.98)
 
-demo_ramp -> ui.Gradient = ui.Gradient { start: ui.color(0.13, 0.80, 0.98) end: ui.color(0.55, 0.36, 0.96) }
+demo_ramp = ui.Gradient { start: gm.color(0.13, 0.80, 0.98) end: gm.color(0.55, 0.36, 0.96) }
 
-demo_label(text: Text, size: F64, ink: ui.Rgb, box: ui.Frame) -> ui.Label {
+demo_label(text: Text, size: F32, ink: gm.Rgb, box: gm.Rect) {
     label = ui.Label { size: size style: ui.Typography { alignment: ui.TextAlignment.Left ink: ink } }
-    label.place.frame(box.left, box.top, box.width, box.height)
+    label.place.frame(box.x, box.y, box.width, box.height)
     label.set_text(text)
     label
 }
@@ -27,13 +27,13 @@ PanelHeader: ui.View {
 
 PanelHeader {
     configure(kind: Text, text: Text) {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         accent.set_gradient(demo_ramp)
         accent.place.frame(0, 0, 0, 4)
         accent.place.right = 0
-        eyebrow = demo_label(kind, 10, demo_accent.bytes, ui.rect(16, 14, 0, 16))
+        eyebrow = demo_label(kind, 10, demo_accent.bytes, gm.rect(16, 14, 0, 16))
         eyebrow.place.right = 16
-        title = demo_label(text, 20, demo_ink, ui.rect(16, 31, 0, 28))
+        title = demo_label(text, 20, demo_ink, gm.rect(16, 31, 0, 28))
         title.style.font = embed_bytes("RussoOne-Regular.ttf")
         title.place.right = 16
         place.frame(0, 0, 0, 92)
@@ -48,33 +48,33 @@ MessageRow: ui.View {
     number: ui.Label
 }
 
-message_row(index: I64, text: Text, recycled: Bool) -> MessageRow {
+message_row(index: I64, text: Text, recycled: Bool) {
     row = MessageRow { accent: ui.Container {} title: ui.Label {} detail: ui.Label {} number: ui.Label {} appearance: ui.ViewAppearance { radius: 12 border: demo_border border_width: 1 } }
     row.set_color(if recycled and index % 2 == 1 {
             demo_alt
         } else {
-            ui.color(1, 1, 1)
+            gm.color(1, 1, 1)
     })
     row.accent.hidden = not recycled
     row.accent.set_gradient(demo_ramp)
     row.accent.place.frame(0, 0, 4.8, 56)
     fields = text.split("|")
-    left = if recycled {
+    left: F32 = if recycled {
         16.0
     } else {
         68.0
     }
-    right = if recycled {
+    right: F32 = if recycled {
         116.0
     } else {
         12.0
     }
-    row.title = demo_label(fields[0].clone(), 14, demo_ink, ui.rect(left, 6, 0, 22))
+    row.title = demo_label(fields[0].clone(), 14, demo_ink, gm.rect(left, 6, 0, 22))
     row.title.place.right = right
-    row.detail = demo_label(fields[1].clone(), 11, demo_muted, ui.rect(left, 32, 0, 18))
+    row.detail = demo_label(fields[1].clone(), 11, demo_muted, gm.rect(left, 32, 0, 18))
     row.detail.place.right = right
     value = "{index + 1}"
-    digits: I64 = if recycled {
+    digits = if recycled {
         7
     } else {
         3
@@ -83,7 +83,7 @@ message_row(index: I64, text: Text, recycled: Bool) -> MessageRow {
     if recycled {
         value = "#" + value
     }
-    row.number = demo_label(value, 11, ui.rgb(255, 255, 255), ui.rect(12, 13, if recycled {
+    row.number = demo_label(value, 11, gm.rgb(255, 255, 255), gm.rect(12, 13, if recycled {
                 92
             } else {
                 44
@@ -104,8 +104,8 @@ ManualPanel: ui.ScrollView {
 
 ManualPanel {
     after_layout {
-        heading.bounds.top = offset
-        for i = 0..messages.count { messages[i].bounds.top = messages[i].place.top + offset }
+        heading.bounds.origin.y = offset
+        for i = 0..messages.count { messages[i].bounds.origin.y = messages[i].place.top + offset }
     }
 }
 
@@ -117,7 +117,7 @@ RecyclingPanel: ui.TableView {
 
 RecyclingPanel {
     after_layout {
-        heading.bounds.top = offset
+        heading.bounds.origin.y = offset
         messages = []
         for i = 0..indices.count {
             index = indices[i]
@@ -129,7 +129,7 @@ RecyclingPanel {
     }
 }
 
-demo_empty_row(index: I64) -> ui.TableRow = ui.TableRow { height: 56 }
+demo_empty_row(index: I64) = ui.TableRow { height: 56 }
 
 ScrollTables: ui.View {
     scroll: ManualPanel
@@ -140,7 +140,7 @@ ScrollTables: ui.View {
 
 ScrollTables {
     setup {
-        shadow_style = ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) }
+        shadow_style = ui.Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) }
         scroll.set_color(demo_alt)
         scroll.appearance.border_behind_children = true
         table.appearance.border_behind_children = true
@@ -151,7 +151,7 @@ ScrollTables {
         rows = embed_text("demo-rows.txt").lines
         for i = 0..200 {
             message = message_row(i, rows[i].clone(), false)
-            message.place.frame(10, 102 + 64 * F64(i), 0, 56)
+            message.place.frame(10, 102 + 64 * F32(i), 0, 56)
             message.place.right = 10
             scroll.messages.append(message)
         }
@@ -167,10 +167,10 @@ ScrollTables {
         table.heading.configure("TABLEVIEW", "10 million messages")
         table.data = rows.slice(200, 399).clone()
         table.set_source(10000000, 56, demo_empty_row(a))
-        heading = demo_label("Scrolling", 28, demo_ink, ui.rect(28, 22, 0, 34))
+        heading = demo_label("Scrolling", 28, demo_ink, gm.rect(28, 22, 0, 34))
         heading.style.font = embed_bytes("RussoOne-Regular.ttf")
         heading.place.right = 20
-        detail = demo_label("A plain ScrollView next to a TableView that recycles its rows.", 14, demo_muted, ui.rect(28, 56, 0, 20))
+        detail = demo_label("A plain ScrollView next to a TableView that recycles its rows.", 14, demo_muted, gm.rect(28, 56, 0, 20))
         detail.place.right = 20
     }
 
@@ -178,18 +178,18 @@ ScrollTables {
         w = bounds.width
         h = bounds.height
         if w < 560 {
-            scroll.bounds = ui.rect(12, 88, w - 24, h * 0.42)
-            table.bounds = ui.rect(12, scroll.bounds.bottom + 12, w - 24, h - scroll.bounds.bottom - 24)
+            scroll.bounds = gm.rect(12, 88, w - 24, h * 0.42)
+            table.bounds = gm.rect(12, scroll.bounds.bottom + 12, w - 24, h - scroll.bounds.bottom - 24)
         } else {
-            scroll.bounds = ui.rect(28, 88, w * 0.45, h - 108)
-            table.bounds = ui.rect(w * 0.55 - 28, 88, w * 0.45, h - 108)
+            scroll.bounds = gm.rect(28, 88, w * 0.45, h - 108)
+            table.bounds = gm.rect(w * 0.55 - 28, 88, w * 0.45, h - 108)
         }
     }
 }
 
 test text_corruption {
     scene = ui.new_test<ScrollTables>("text_corruption", 640, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
     scene.probe_count = 1280
     scene.set_scale(2)?

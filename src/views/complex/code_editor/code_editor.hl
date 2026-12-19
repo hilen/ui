@@ -17,7 +17,7 @@ CodePos {
     byte: I64 = 0
 }
 
-code_pos(line: I64, byte: I64) -> CodePos = CodePos { line: line byte: byte }
+code_pos(line: I64, byte: I64) = CodePos { line: line byte: byte }
 
 EditorBuffer {
     handle: EditorHandle = hl_editor_new
@@ -26,9 +26,9 @@ EditorBuffer {
 EditorBuffer {
     drop { hl_editor_drop(handle) }
 
-    info(key: I32, line: I64) -> I64 = hl_editor_info(handle, key, line)
+    info(key: I32, line: I64) = hl_editor_info(handle, key, line)
 
-    read(index: I64) -> Text {
+    read(index: I64) {
         value: Text = hl_editor_text(handle, index)
         value.clone()
     }
@@ -55,8 +55,8 @@ CodeEditor: View {
     resume_after: Text = ""
     colors: [Text -> [TextColor]] = []
     decor: [CodeLineStyle] = []
-    scrolled: [F64 -> Bool] = []
-    told_top: F64 = 0
+    scrolled: [F32 -> Bool] = []
+    told_top: F32 = 0
     grounds_in_gutter: Bool = false
     inlays: [CodeInlay] = []
     marks: [EditorMark] = []
@@ -64,12 +64,12 @@ CodeEditor: View {
     lit_from: I64 = 0
     lit_to: I64 = 0
     numbers: [I64] = []
-    size: F64 = 14
-    spacing: F64 = 4
-    padding: F64 = 8
-    offset: F64 = 0
-    offset_x: F64 = 0
-    widest: F64 = 0
+    size: F32 = 14
+    spacing: F32 = 4
+    padding: F32 = 8
+    offset: F32 = 0
+    offset_x: F32 = 0
+    widest: F32 = 0
     grounds: [Container] = []
     selections: [Container] = []
     rows: [Label] = []
@@ -86,16 +86,16 @@ CodeEditor: View {
     keep_icons: Bool = false
     icon_events: [I64 -> Bool] = []
     floating: EditorFloat
-    parent: Frame = Frame {}
+    parent: gm.Rect = gm.Rect {}
     marked: [I64 -> Bool] = []
     picked: [I64 -> Bool] = []
     search: FindBar
     scroll_bar: Container
     horizontal: Container
     palette: [ThemeColor] = []
-    cell: F64 = 0
-    pitch: F64 = 0
-    start_x: F64 = 0
+    cell: F32 = 0
+    pitch: F32 = 0
+    start_x: F32 = 0
     first: I64 = 0
     dragging: Bool = false
     presses: [CodePress -> Bool] = []
@@ -149,7 +149,7 @@ CodeEditor {
 
     selected_text = buffer.read(-2)
 
-    line(index: I64) -> Text = buffer.read(index)
+    line(index: I64) = buffer.read(index)
 
     line_count = buffer.info(0, 0)
 
@@ -206,7 +206,7 @@ CodeEditor {
         decor[index].colors = runs
     }
 
-    runs(index: I64) -> [TextColor] {
+    runs(index: I64) {
         if index < decor.count and not decor[index].colors.is_empty {
             return decor[index].colors.clone()
         }
@@ -302,8 +302,8 @@ CodeEditor {
             "joined"
         }
         apply_edit(action, value, a, b, joined)
-        if F64(b.line) * pitch <= -offset {
-            offset = offset - F64(line_count - old_count) * pitch
+        if F32(b.line) * pitch <= -offset {
+            offset = offset - F32(line_count - old_count) * pitch
         }
         reveal = false
     }
@@ -328,27 +328,27 @@ CodeEditor {
         editing = active or not resume_after.is_empty
     }
 
-    x_for(index: I64, byte: I64) -> F64 {
+    x_for(index: I64, byte: I64) {
         value = shown_line(index)
         at = shown_byte(index, byte, 0)
         measure.style.metric(value, 0, size, 5, at)
     }
 
-    point_of(pos: CodePos) -> Point {
-        Point { x: start_x + offset_x + x_for(pos.line, pos.byte) y: line_y(pos.line) + pitch / 2 }
+    point_of(pos: CodePos) {
+        gm.Point { x: start_x + offset_x + x_for(pos.line, pos.byte) y: line_y(pos.line) + pitch / 2 }
     }
 
-    position(point: Point) -> CodePos {
+    position(point: gm.Point) {
         index = max(0, min(line_count - 1, line_at(point.y - offset - search.height)))
         value = shown_line(index)
         byte = nearest_byte(value, measure.style, widest + 16, size, 0, point.x - start_x - offset_x)
         code_pos(index, original_byte(index, byte, false))
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if not floating.list.hidden and floating.list.bounds.contains(point.x, point.y) {
             if action == PointerAction.Tap {
-                row = floating.list.top + I64((point.y - floating.list.bounds.top) / 24)
+                row = floating.list.top + I64((point.y - floating.list.bounds.y) / 24)
                 pick_completion(row)
             }
             return

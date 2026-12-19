@@ -1,15 +1,15 @@
 PositionView: View {
     dot: Container
     label: Label
-    origin: Point = Point {}
-    position: Point = Point {}
+    origin: gm.Point = gm.Point {}
+    position: gm.Point = gm.Point {}
 }
 
 PositionView {
     setup {
         appearance.clips = false
         place.frame(0, 0, 250, 50)
-        dot.set_color(color(0, 0, 0))
+        dot.set_color(gm.color(0, 0, 0))
         dot.place.frame(-5, -5, 10, 10)
         label.style = Typography {}
         label.set_text("Move me")
@@ -20,9 +20,9 @@ PositionView {
     label_pressed { origin = interaction.pointer_position.clone() }
 
     label_moved {
-        x = bounds.left + interaction.pointer_position.x - origin.x
-        y = bounds.top + interaction.pointer_position.y - origin.y
-        position = Point { x: x y: y }
+        x = bounds.x + interaction.pointer_position.x - origin.x
+        y = bounds.y + interaction.pointer_position.y - origin.y
+        position = gm.Point { x: x y: y }
         place.left = x
         place.top = y
         label.set_text("{I64(x)} - {I64(y)}")

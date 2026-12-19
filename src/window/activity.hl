@@ -18,7 +18,7 @@ keep_awake -> Result<Heap<DisplayRequest>> {
     Ok(Heap.new(DisplayRequest {}))
 }
 
-screen_awake -> Bool = hl_screen_awake
+screen_awake = hl_screen_awake
 
 ActivityChange {
     Focused(Bool)

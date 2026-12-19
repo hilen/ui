@@ -6,8 +6,8 @@ EditorPage {
         editor.colors.append(scad_runs(a))
     }
 
-    bar_point(box: ui.Frame) -> ui.Point {
-        ui.Point { x: editor.bounds.left + box.center_x y: editor.bounds.top + box.center_y }
+    bar_point(box: gm.Rect) {
+        gm.Point { x: editor.bounds.x + box.center_x y: editor.bounds.y + box.center_y }
     }
 }
 
@@ -15,7 +15,7 @@ check_match(item: ui.CodeMatch, row: I64, first: I64, last: I64) {
     expect(item.line == row and item.start == first and item.end == last)
 }
 
-editor_status(scene: T, message: Text) -> Result {
+editor_status(scene: T, message: Text) {
     scene.root.status.set_text(message)
     scene.capture
 }
@@ -87,7 +87,7 @@ test code_editor_find {
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
 }
 
-editor_at_match(scene: T, index: I64, message: Text) -> Result {
+editor_at_match(scene: T, index: I64, message: Text) {
     expect(scene.root.editor.match_count == 4 and scene.root.editor.current_match == index)
     line = 7 + 30 * index
     check_match(scene.root.editor.match_at(index), line, 4, 10)

@@ -21,7 +21,7 @@ WindowPage {
     configure(second: Bool) {
         secondary = second
         if second {
-            set_color(ui.color(1, 1, 1))
+            set_color(gm.color(1, 1, 1))
         }
         title.set_text(if second {
                 "second window"
@@ -29,20 +29,20 @@ WindowPage {
                 "main window"
         })
         target.set_color(if second {
-                ui.color(1, 0, 0)
+                gm.color(1, 0, 0)
             } else {
-                ui.color(0, 0, 231.0 / 255)
+                gm.color(0, 0, 231.0 / 255)
         })
     }
 
     target_tapped {
         taps++
         if secondary {
-            target.set_color(ui.color(1, 1, 0))
+            target.set_color(gm.color(1, 1, 0))
         }
     }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         if action == "count" {
             shortcuts++
         }
@@ -52,7 +52,7 @@ WindowPage {
 
 test second_window {
     hosts = ui.headless_windows<WindowPage>("second_window", 600, 600)?
-    hosts.windows[0].clear_color = ui.hex("#597c95")?
+    hosts.windows[0].clear_color = gm.hex("#597c95")?
     hosts.windows[0].root.configure(false)
     number = hosts.open("Second window", 400, 300)?
     i = hosts.slot(number)?
@@ -69,8 +69,8 @@ test second_window {
     expect(hosts.windows[0].root.shortcuts == 1 and hosts.windows[i].root.shortcuts == 1)
     shot = hosts.screenshot(number)?
     scale = hosts.windows[i].scale
-    expect(ui.hl_canvas_rgb(shot.handle, 150 * scale, 100 * scale) == ui.rgb(255, 255, 0).packed)
-    expect(ui.hl_canvas_rgb(shot.handle, 300 * scale, 250 * scale) == ui.rgb(255, 255, 255).packed)
+    expect(ui.hl_canvas_rgb(shot.handle, 150 * scale, 100 * scale) == gm.rgb(255, 255, 0).packed)
+    expect(ui.hl_canvas_rgb(shot.handle, 300 * scale, 250 * scale) == gm.rgb(255, 255, 255).packed)
     hosts.windows[i].capture?
     hosts.windows[0].check_pixels(embed_text("probes/second_window-01.txt"))?
     content = hosts.windows[i].root.identity.weak
@@ -98,7 +98,7 @@ test tooltip_second_window {
     number = hosts.open("Tooltip window", 400, 300)?
     i = hosts.slot(number)?
     expect(hosts.ready(number))
-    hosts.windows[i].root.target.set_color(ui.hex("#0000e7")?)
+    hosts.windows[i].root.target.set_color(gm.hex("#0000e7")?)
     hosts.windows[i].root.target.place.frame(50, 50, 100, 60)
     hosts.windows[i].root.target.set_tooltip("In the second window")
     hosts.windows[i].host.clock.enter_stepped()
@@ -115,7 +115,7 @@ test window_size {
     scene = ui.new_test<ui.Container>("window_size", 600, 600, 1)?
     scene.clear_test_canvas?
     canvas = scene.render?
-    expect(abs(F64(canvas.pixel_width) - 1200) <= 1 and abs(F64(canvas.pixel_height) - 1000) <= 1)
+    expect(abs(F32(canvas.pixel_width) - 1200) <= 1 and abs(F32(canvas.pixel_height) - 1000) <= 1)
 }
 
 FocusRingPage: ui.View {
@@ -125,11 +125,11 @@ FocusRingPage: ui.View {
 
 test focus_ring_place {
     scene = ui.new_test<FocusRingPage>("focus_ring_place", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.button.set_text("under the ring")
     scene.root.button.size = 28
-    scene.root.button.style.ink = ui.rgb(255, 255, 255)
-    scene.root.button.set_color(ui.hex("#0000e7")?)
+    scene.root.button.style.ink = gm.rgb(255, 255, 255)
+    scene.root.button.set_color(gm.hex("#0000e7")?)
     scene.root.button.place.center(360, 80, 0)
     scene.clear_test_canvas?
     scene.next_frame?
@@ -141,10 +141,10 @@ test focus_ring_place {
     expect(not scene.root.ring.hidden)
     button = scene.root.button.bounds
     ring = scene.root.ring.bounds
-    off = abs(ring.left - (button.left - 6)) + abs(ring.top - (button.top - 6)) + abs(ring.width - (button.width + 12)) + abs(ring.height - (button.height + 12))
+    off = abs(ring.x - (button.x - 6)) + abs(ring.y - (button.y - 6)) + abs(ring.width - (button.width + 12)) + abs(ring.height - (button.height + 12))
     expect(off <= 0.5)
     safe = scene.safe_area
-    expect(safe.left >= 0 and safe.top >= 0 and safe.right <= scene.root.bounds.width + 0.5 and safe.bottom <= scene.root.bounds.height + 0.5)
+    expect(safe.x >= 0 and safe.y >= 0 and safe.right <= scene.root.bounds.width + 0.5 and safe.bottom <= scene.root.bounds.height + 0.5)
     scene.capture?
     scene.root.ring.hidden = true
 }
@@ -157,34 +157,34 @@ FitScreen: ui.View {
 
 FitScreen {
     setup {
-        top.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        top.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         top.set_text("top bar, t(0)")
         top.size = 28
-        top.set_color(ui.color(0, 0, 231.0 / 255))
+        top.set_color(gm.color(0, 0, 231.0 / 255))
         top.place.frame(0, 0, 0, 60)
         top.place.right = 0
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
         status.set_text("on the canvas")
         status.size = 28
         status.place.center(560, 60, 0)
-        bottom.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(255, 255, 255) }
+        bottom.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         bottom.set_text("bottom bar, b(0)")
         bottom.size = 28
-        bottom.set_color(ui.color(1, 0, 0))
+        bottom.set_color(gm.color(1, 0, 0))
         bottom.place.frame(0, 0, 0, 60)
         bottom.place.right = 0
         bottom.place.bottom = 0
     }
 
-    fits(screen: ui.Frame) {
-        expect(top.bounds.top + bounds.top >= 0 and bounds.left >= 0)
-        expect(bottom.bounds.bottom + bounds.top <= screen.height + 0.5 and bounds.right <= screen.width + 0.5)
+    fits(screen: gm.Rect) {
+        expect(top.bounds.y + bounds.y >= 0 and bounds.x >= 0)
+        expect(bottom.bounds.bottom + bounds.y <= screen.height + 0.5 and bounds.right <= screen.width + 0.5)
     }
 }
 
 test app_views_fit_screen {
     scene = ui.new_test<FitScreen>("app_views_fit_screen", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.clear_test_canvas?
     scene.root.status.set_text("whole screen")
     scene.next_frame?

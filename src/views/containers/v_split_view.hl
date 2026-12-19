@@ -4,31 +4,31 @@ VSplitView: View {
     top: SplitPanel
     bottom: SplitPanel
     handle: SplitHandle
-    top_min: F64 = 0
-    bottom_min: F64 = 0
-    bottom_height: F64 = 0
-    drag_start: F64 = 0
-    resized: [F64 -> Bool] = []
+    top_min: F32 = 0
+    bottom_min: F32 = 0
+    bottom_height: F32 = 0
+    drag_start: F32 = 0
+    resized: [F32 -> Bool] = []
 }
 
 VSplitView {
     setup { handle.lay_flat() }
 
     arrange {
-        h = if bottom.hidden {
+        h: F32 = if bottom.hidden {
             0.0
         } else {
-            min(bottom_height, max(0.0, bounds.height - top_min))
+            min(bottom_height, max(F32(0.0), bounds.height - top_min))
         }
-        top.bounds = rect(0, 0, bounds.width, bounds.height - h)
-        bottom.bounds = rect(0, bounds.height - h, bounds.width, h)
+        top.bounds = gm.rect(0, 0, bounds.width, bounds.height - h)
+        bottom.bounds = gm.rect(0, bounds.height - h, bounds.width, h)
         handle.hidden = bottom.hidden
-        handle.bounds = rect(0, bounds.height - h - 5, bounds.width, 10)
+        handle.bounds = gm.rect(0, bounds.height - h - 5, bounds.width, 10)
     }
 
     handle_drag_began { drag_start = bottom.bounds.height }
 
-    handle_changed(delta: F64) {
+    handle_changed(delta: F32) {
         bottom_height = max(bottom_min, min(bounds.height - top_min, drag_start - delta))
     }
 

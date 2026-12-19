@@ -12,7 +12,7 @@ TableKeepsEnd: ui.View {
     plain_misses: I64 = 0
 }
 
-end_row(index: I64, grown: Bool) -> ui.TableRow {
+end_row(index: I64, grown: Bool) {
     ui.TableRow {
         height: if grown {
             100.0
@@ -26,14 +26,14 @@ end_row(index: I64, grown: Bool) -> ui.TableRow {
         }
         size: 18
         background: if index % 2 == 0 {
-            ui.color(0.87, 0.91, 0.94)
+            gm.color(0.87, 0.91, 0.94)
         } else {
-            ui.color(0.76, 0.82, 0.88)
+            gm.color(0.76, 0.82, 0.88)
         }
     }
 }
 
-below_end(table: ui.TableView) -> F64 = table.extent + table.offset - table.bounds.height
+below_end(table: ui.TableView) = table.extent + table.offset - table.bounds.height
 
 TableKeepsEnd {
     setup {
@@ -48,8 +48,8 @@ TableKeepsEnd {
         plain_title.set_text("a plain table")
         plain_title.size = 16
         plain_title.place.frame(310, 44, 270, 24)
-        kept.set_color(ui.color(0.35, 0.38, 0.42))
-        plain.set_color(ui.color(0.35, 0.38, 0.42))
+        kept.set_color(gm.color(0.35, 0.38, 0.42))
+        plain.set_color(gm.color(0.35, 0.38, 0.42))
         kept.keeps_end = true
         resize_tables(480)
         add_rows(30)
@@ -65,7 +65,7 @@ TableKeepsEnd {
         plain.append_rows(data)
     }
 
-    resize_tables(height: F64) {
+    resize_tables(height: F32) {
         kept.place.frame(20, 80, 270, height)
         plain.place.frame(310, 80, 270, height)
     }
@@ -79,7 +79,7 @@ TableKeepsEnd {
         }
     }
 
-    check_end(under: F64) {
+    check_end(under: F32) {
         expect(abs(below_end(kept)) < 0.5)
         expect(abs(below_end(plain) - under) < 0.5)
         expect(kept_misses == 0)
@@ -88,7 +88,7 @@ TableKeepsEnd {
 
 test table_keeps_end {
     scene = ui.new_test<TableKeepsEnd>("table_keeps_end", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 64
     scene.next_frame?
     expect(scene.root.plain.bounds.height > 0)

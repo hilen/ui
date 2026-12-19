@@ -36,7 +36,7 @@ HlBatch hl_batch_new(int64_t count) {
     return batch;
 }
 
-void hl_batch_rect(HlBatch handle,int64_t index,double x,double y,double w,double h,double r,double g,double b) {
+void hl_batch_rect(HlBatch handle,int64_t index,float x,float y,float w,float h,float r,float g,float b) {
     Batch *batch=handle;
     if((size_t)index>=batch->count) return;
     batch->rects[index]=(RectInstance){.position={x,y},.size={w,h},.color={r,g,b,1},.border={0,0,0,1},.depth=.1f,.scale=1};
@@ -135,7 +135,7 @@ static bool draw(Batch *batch, CGContextRef ctx,int count,simd_float2 *points,si
     return true;
 }
 
-bool hl_batch_finish(HlBatch handle,HlCanvas ctx,int32_t count,bool triangle,double ax,double ay,double bx,double by,double cx,double cy,double r,double g,double b) {
+bool hl_batch_finish(HlBatch handle,HlCanvas ctx,int32_t count,bool triangle,float ax,float ay,float bx,float by,float cx,float cy,float r,float g,float b) {
     @autoreleasepool {
         simd_float2 points[]={{ax,ay},{bx,by},{cx,cy}};
         bool ok=draw(handle,ctx,count,points,(simd_float4){r,g,b,1},triangle);

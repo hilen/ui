@@ -1,10 +1,10 @@
 NumberStyle {
     up: Text
     down: Text
-    ink: Rgb
-    size: F64
+    ink: gm.Rgb
+    size: F32
     ramp: Gradient
-    radius: F64
+    radius: F32
 }
 
 NumberView: View {
@@ -36,7 +36,7 @@ NumberView {
         down.style = Typography {}
         shown.style = Typography { alignment: TextAlignment.Left inset: 12 }
         shown.hidden = true
-        separator.set_color(color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+        separator.set_color(gm.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
     }
 
     apply_style(style: NumberStyle) {
@@ -56,8 +56,8 @@ NumberView {
         Ok
     }
 
-    set_bevel(light: Color, dark: Color) {
-        mid = color((light.r + dark.r) / 2, (light.g + dark.g) / 2, (light.b + dark.b) / 2)
+    set_bevel(light: gm.Color, dark: gm.Color) {
+        mid = gm.color((light.r + dark.r) / 2, (light.g + dark.g) / 2, (light.b + dark.b) / 2)
         up.set_gradient(Gradient { start: light end: mid })
         down.set_gradient(Gradient { start: mid end: dark })
     }
@@ -82,7 +82,7 @@ NumberView {
         }
     }
 
-    toggle_on_tap -> F64 {
+    toggle_on_tap {
         if interaction.pointer_position.y < bounds.height / 2 {
             set_value(value + step)
         } else {
@@ -99,9 +99,9 @@ NumberView {
         }
         x = bounds.width - width
         half = bounds.height / 2
-        up.bounds = rect(x, 0, width, half)
-        down.bounds = rect(x, half, width, half)
-        separator.bounds = rect(x + width * 0.125, half - 1, width * 0.75, 2)
-        shown.bounds = rect(0, 0, x, bounds.height)
+        up.bounds = gm.rect(x, 0, width, half)
+        down.bounds = gm.rect(x, half, width, half)
+        separator.bounds = gm.rect(x + width * 0.125, half - 1, width * 0.75, 2)
+        shown.bounds = gm.rect(0, 0, x, bounds.height)
     }
 }

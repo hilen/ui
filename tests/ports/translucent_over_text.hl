@@ -13,21 +13,21 @@ TranslucentOverText {
         covered.style.alignment = ui.TextAlignment.Center
         caption.style.alignment = ui.TextAlignment.Center
         open.set_text("open")
-        open.set_color(ui.color(1, 0, 0))
-        open.set_text_color(ui.rgb(255, 255, 255))
+        open.set_color(gm.color(1, 0, 0))
+        open.set_text_color(gm.rgb(255, 255, 255))
         open.size = 40
         open.place.frame(40, 100, 220, 120)
         covered.set_text("covered")
-        covered.set_color(ui.color(1, 0, 0))
-        covered.set_text_color(ui.rgb(255, 255, 255))
+        covered.set_color(gm.color(1, 0, 0))
+        covered.set_text_color(gm.rgb(255, 255, 255))
         covered.size = 40
         covered.place.frame(340, 100, 220, 120)
         open_cat.place.frame(40, 250, 220, 220)
         covered_cat.place.frame(340, 250, 220, 220)
-        overlay.set_color(ui.color(0, 0, 0).with_alpha(0.4))
+        overlay.set_color(gm.color(0, 0, 0).with_alpha(0.4))
         overlay.place.right_half()
         caption.set_text("40% black overlay")
-        caption.set_text_color(ui.rgb(255, 255, 255))
+        caption.set_text_color(gm.rgb(255, 255, 255))
         caption.size = 24
         caption.place.frame(300, 0, 300, 60)
         caption.place.bottom = 40
@@ -36,7 +36,7 @@ TranslucentOverText {
 
 test translucent_over_text {
     scene = ui.new_test<TranslucentOverText>("translucent_over_text", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
     cat = ui.image(embed_bytes("cat.png"))?
     scene.root.open_cat.set_image(cat.clone())

@@ -14,22 +14,22 @@ HintPage {
 test tooltip_hover {
     scene = ui.new_test<HintPage>("tooltip_hover", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
-    blue = ui.hex("#0000e7")?
+    blue = gm.hex("#0000e7")?
     scene.root.first.set_color(blue)
     scene.root.first.place.frame(20, 20, 120, 60)
     scene.root.first.set_tooltip("Full sha 2894b7b7")
-    scene.root.plain.set_color(ui.color(0, 1, 0))
+    scene.root.plain.set_color(gm.color(0, 1, 0))
     scene.root.plain.place.frame(160, 20, 120, 60)
-    scene.root.rich.set_color(ui.hex("#ffcb00")?)
+    scene.root.rich.set_color(gm.hex("#ffcb00")?)
     scene.root.rich.place.frame(20, 120, 120, 60)
     scene.root.rich.set_tooltip("author")
     scene.root.tip.custom_text = "author"
-    scene.root.tip.custom_size = ui.rect(0, 0, 200, 60)
-    name = stack_label("Vladas", 14, ui.rgb(0, 0, 0), 8, 4, 184, 24)
+    scene.root.tip.custom_size = gm.Size { width: 200 height: 60 }
+    name = stack_label("Vladas", 14, gm.rgb(0, 0, 0), 8, 4, 184, 24)
     name.style.alignment = ui.TextAlignment.Center
-    mail = stack_label("v@example.com", 12, ui.rgb(0, 0, 0), 8, 30, 184, 24)
+    mail = stack_label("v@example.com", 12, gm.rgb(0, 0, 0), 8, 30, 184, 24)
     mail.style.alignment = ui.TextAlignment.Center
     scene.root.tip.lines = [name mail]
     scene.root.corner.set_color(blue)
@@ -41,7 +41,7 @@ test tooltip_hover {
     expect(not scene.root.tip.shown)
     scene.step_frames(32)?
     expect(scene.root.tip.shown)
-    expect(scene.root.tip.bubble.bounds.left == 72 and scene.root.tip.bubble.bounds.top == 68)
+    expect(scene.root.tip.bubble.bounds.x == 72 and scene.root.tip.bubble.bounds.y == 68)
     scene.check_pixels(embed_text("probes/tooltip_hover-01.txt"))?
     scene.inject_touches("220 50 m")?
     expect(not scene.root.tip.shown)
@@ -72,12 +72,12 @@ test tooltip_hover {
 test tooltip_long_press {
     scene = ui.new_test<HintPage>("tooltip_long_press", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
-    scene.root.first.set_color(ui.hex("#0000e7")?)
+    scene.root.first.set_color(gm.hex("#0000e7")?)
     scene.root.first.place.frame(20, 20, 120, 60)
     scene.root.first.set_tooltip("Held for a while")
-    scene.root.plain.set_color(ui.color(0, 1, 0))
+    scene.root.plain.set_color(gm.color(0, 1, 0))
     scene.root.plain.place.frame(20, 120, 120, 60)
     scene.root.plain.set_tooltip("Never shown by a hold")
     scene.root.plain.interaction.touch_enabled = true
@@ -85,7 +85,7 @@ test tooltip_long_press {
     scene.step_frames(32)?
     scene.inject_touches("60 50 e")?
     expect(scene.root.tip.shown)
-    expect(scene.root.tip.bubble.bounds.left == 72 and scene.root.tip.bubble.bounds.top == 68)
+    expect(scene.root.tip.bubble.bounds.x == 72 and scene.root.tip.bubble.bounds.y == 68)
     scene.check_pixels(embed_text("probes/tooltip_long_press-01.txt"))?
     scene.inject_touches("300 300 b\n300 300 e")?
     expect(not scene.root.tip.shown)
@@ -103,8 +103,8 @@ HintBounds: ui.View {
 }
 
 HintBounds {
-    add(name: Text, message: Text, tint: ui.Color, box: ui.Frame) {
-        label = stack_label(name, 14, ui.rgb(32, 35, 42), box.left, box.top, box.width, box.height)
+    add(name: Text, message: Text, tint: gm.Color, box: gm.Rect) {
+        label = stack_label(name, 14, gm.rgb(32, 35, 42), box.x, box.y, box.width, box.height)
         label.style.alignment = ui.TextAlignment.Center
         label.set_color(tint)
         label.set_tooltip(message)
@@ -113,7 +113,7 @@ HintBounds {
 }
 
 rest_hint(scene: T, x: I64, y: I64, message: Text) -> Result {
-    scene.root.marker.place.frame(F64(x) - 4, F64(y) - 4, 8, 8)
+    scene.root.marker.place.frame(F32(x) - 4, F32(y) - 4, 8, 8)
     scene.root.marker.hidden = false
     scene.root.status.set_text(message)
     scene.inject_touches("{x} {y} m")?
@@ -123,31 +123,31 @@ rest_hint(scene: T, x: I64, y: I64, message: Text) -> Result {
 test tooltip_above_view {
     scene = ui.new_test<HintBounds>("tooltip_above_view", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.root.set_color(ui.hex("#f4f5f7")?)
-    tool_caption(scene.root.status, "pointer away", 8, ui.fixed_color(ui.hex("#20232a")?))
+    scene.root.set_color(gm.hex("#f4f5f7")?)
+    tool_caption(scene.root.status, "pointer away", 8, ui.fixed_color(gm.hex("#20232a")?))
     scene.root.status.place.width = 380
-    scene.root.add("room below", "Under the pointer", ui.hex("#cfd8e3")?, ui.rect(16, 50, 180, 50))
-    scene.root.add("tall view", "Above the tall view", ui.hex("#f0d060")?, ui.rect(16, 340, 180, 260))
-    scene.root.add("full height", "No room above either", ui.hex("#b8e0c0")?, ui.rect(420, 0, 90, 600))
-    scene.root.add("corner", "Settings", ui.hex("#e8c0d0")?, ui.rect(540, 576, 60, 24))
-    scene.root.marker.set_color(ui.hex("#e11d48")?)
+    scene.root.add("room below", "Under the pointer", gm.hex("#cfd8e3")?, gm.rect(16, 50, 180, 50))
+    scene.root.add("tall view", "Above the tall view", gm.hex("#f0d060")?, gm.rect(16, 340, 180, 260))
+    scene.root.add("full height", "No room above either", gm.hex("#b8e0c0")?, gm.rect(420, 0, 90, 600))
+    scene.root.add("corner", "Settings", gm.hex("#e8c0d0")?, gm.rect(540, 576, 60, 24))
+    scene.root.marker.set_color(gm.hex("#e11d48")?)
     scene.root.marker.appearance.radius = 4
     scene.root.marker.hidden = true
     scene.clear_hover_state()
     scene.inject_touches("300 200 m")?
     expect(not scene.root.tip.shown)
     rest_hint(scene, 106, 75, "room below, the tooltip is under the pointer")?
-    expect(scene.root.tip.bubble.bounds.left == 118 and scene.root.tip.bubble.bounds.top == 93)
+    expect(scene.root.tip.bubble.bounds.x == 118 and scene.root.tip.bubble.bounds.y == 93)
     scene.check_pixels(embed_text("probes/tooltip_above_view-01.txt"))?
     rest_hint(scene, 570, 588, "corner, the tooltip is above the box")?
-    expect(scene.root.tip.bubble.bounds.right == 600 and scene.root.tip.bubble.bounds.top == 544)
-    expect(scene.root.tip.bubble.bounds.bottom <= scene.root.labels[3].bounds.top)
+    expect(scene.root.tip.bubble.bounds.right == 600 and scene.root.tip.bubble.bounds.y == 544)
+    expect(scene.root.tip.bubble.bounds.bottom <= scene.root.labels[3].bounds.y)
     scene.check_pixels(embed_text("probes/tooltip_above_view-02.txt"))?
     rest_hint(scene, 106, 580, "tall view, the tooltip is above its top edge")?
-    expect(scene.root.tip.bubble.bounds.left == 118 and scene.root.tip.bubble.bounds.top == 308)
+    expect(scene.root.tip.bubble.bounds.x == 118 and scene.root.tip.bubble.bounds.y == 308)
     scene.check_pixels(embed_text("probes/tooltip_above_view-03.txt"))?
     rest_hint(scene, 465, 580, "full height, no room above, the tooltip is at the top")?
-    expect(scene.root.tip.bubble.bounds.right == 600 and scene.root.tip.bubble.bounds.top == 0)
+    expect(scene.root.tip.bubble.bounds.right == 600 and scene.root.tip.bubble.bounds.y == 0)
     scene.check_pixels(embed_text("probes/tooltip_above_view-04.txt"))?
     scene.root.marker.hidden = true
     scene.root.status.set_text("pointer away")
@@ -170,17 +170,17 @@ HiddenTooltip: ui.View {
 test tooltip_hidden {
     scene = ui.new_test<HiddenTooltip>("tooltip_hidden", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.behind.set_color(ui.color(0, 1, 0))
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.behind.set_color(gm.color(0, 1, 0))
     scene.root.behind.place.frame(20, 20, 400, 300)
     scene.root.behind.set_tooltip("Behind")
-    scene.root.behind_name = stack_label("green: behind", 16, ui.rgb(0, 0, 0), 20, 330, 300, 30)
+    scene.root.behind_name = stack_label("green: behind", 16, gm.rgb(0, 0, 0), 20, 330, 300, 30)
     scene.root.panel.place.frame(60, 60, 200, 160)
-    scene.root.panel.set_color(ui.hex("#0000e7")?)
+    scene.root.panel.set_color(gm.hex("#0000e7")?)
     scene.root.panel.row.place.frame(20, 20, 160, 40)
-    scene.root.panel.row.set_color(ui.hex("#ffcb00")?)
+    scene.root.panel.row.set_color(gm.hex("#ffcb00")?)
     scene.root.panel.row.set_tooltip("Row")
-    scene.root.row_name = stack_label("orange: row in blue panel", 16, ui.rgb(0, 0, 0), 20, 370, 300, 30)
+    scene.root.row_name = stack_label("orange: row in blue panel", 16, gm.rgb(0, 0, 0), 20, 370, 300, 30)
     scene.clear_hover_state()
     scene.inject_touches("150 100 m")?
     scene.step_frames(32)?
@@ -208,9 +208,9 @@ HoverScroll {
     arrange {
         for i = 0..scroll.content.labels.count {
             if scroll.content.labels[i].interaction.hover.inside {
-                scroll.content.labels[i].set_color(ui.color(0, 1, 0))
+                scroll.content.labels[i].set_color(gm.color(0, 1, 0))
             } else {
-                scroll.content.labels[i].set_color(ui.color(0, 0, 231.0 / 255))
+                scroll.content.labels[i].set_color(gm.color(0, 0, 231.0 / 255))
             }
         }
     }
@@ -219,17 +219,17 @@ HoverScroll {
 test hover_scroll {
     scene = ui.new_test<HoverScroll>("hover_scroll", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.scroll.set_color(ui.hex("#bcbcbc")?)
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.scroll.set_color(gm.hex("#bcbcbc")?)
     scene.root.scroll.place.frame(20, 20, 560, 240)
     for i = 0..6 {
-        label = stack_label("row {i + 1}", 20, ui.rgb(255, 255, 255), 0, F64(i) * 80, 560, 76)
+        label = stack_label("row {i + 1}", 20, gm.rgb(255, 255, 255), 0, F32(i) * 80, 560, 76)
         label.set_tooltip("tooltip of row {i + 1}")
         scene.root.scroll.content.labels.append(label)
     }
     scene.root.marker.place.frame(140, 50, 20, 20)
-    scene.root.marker.set_color(ui.color(0, 0, 0))
-    scene.root.marker.appearance.border = ui.color(1, 1, 1)
+    scene.root.marker.set_color(gm.color(0, 0, 0))
+    scene.root.marker.appearance.border = gm.color(1, 1, 1)
     scene.root.marker.appearance.border_width = 3
     scene.clear_hover_state()
     scene.inject_touches("150 60 m")?
@@ -262,13 +262,13 @@ RingTips {
         title.place.frame(10, 10, 580, 40)
         date.size = 18
         date.appearance.radius = 10
-        date.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        date.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         date.interaction.touch_enabled = true
         state.set_text("no tooltip")
         state.place.frame(10, 550, 580, 40)
     }
 
-    focus_input(key: Text, reverse: Bool) -> Bool {
+    focus_input(key: Text, reverse: Bool) {
         ring.frames = [date.bounds]
         if not plain.hidden {
             ring.frames.append(plain.bounds)
@@ -288,7 +288,7 @@ RingTips {
 test key_focus_tooltip {
     scene = ui.new_test<RingTips>("key_focus_tooltip", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("the ring shows the tooltip of its view")
     scene.root.date.set_text("3 hours ago, has a tooltip")
     scene.root.date.place.frame(40, 120, 240, 60)
@@ -296,14 +296,14 @@ test key_focus_tooltip {
     scene.root.plain.set_text("no tooltip")
     scene.root.plain.size = 18
     scene.root.plain.appearance.radius = 10
-    scene.root.plain.set_color(ui.hex("#f0d060")?)
+    scene.root.plain.set_color(gm.hex("#f0d060")?)
     scene.root.plain.place.frame(320, 120, 240, 60)
     scene.next_frame?
     scene.inject_key("ArrowRight")
     expect(scene.root.ring.index == 0 and not scene.root.tip.shown)
     scene.step_frames(32)?
     expect(scene.root.tip.shown)
-    expect(scene.root.tip.bubble.bounds.left == 40 and scene.root.tip.bubble.bounds.top == 188)
+    expect(scene.root.tip.bubble.bounds.x == 40 and scene.root.tip.bubble.bounds.y == 188)
     scene.capture?
     scene.inject_key("ArrowRight")
     expect(not scene.root.tip.shown)
@@ -323,7 +323,7 @@ test key_focus_tooltip {
 test key_focus_tooltip_above {
     scene = ui.new_test<RingTips>("key_focus_tooltip_above", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.set_text("no room below, the tooltip goes above")
     scene.root.state.place.top = 60
     scene.root.plain.hidden = true
@@ -336,6 +336,6 @@ test key_focus_tooltip_above {
     scene.step_frames(32)?
     expect(scene.root.tip.shown)
     scene.root.state.set_text("tooltip shown above")
-    expect(scene.root.tip.bubble.bounds.left == 40 and scene.root.tip.bubble.bounds.bottom == 512)
+    expect(scene.root.tip.bubble.bounds.x == 40 and scene.root.tip.bubble.bounds.bottom == 512)
     scene.capture?
 }

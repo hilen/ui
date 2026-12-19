@@ -8,16 +8,16 @@ LabelEffectOverNewImage: ui.View {
     note: ui.Label
 }
 
-glow_column(title: ui.Label, picture: ui.ImageView, text: ui.Label, x: F64, name: Text) {
+glow_column(title: ui.Label, picture: ui.ImageView, text: ui.Label, x: F32, name: Text) {
     title.place.frame(x, 30, 270, 40)
     title.style = ui.Typography {}
     title.set_text(name)
     title.size = 22
     picture.place.frame(x, 80, 270, 180)
-    picture.appearance.border = ui.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
+    picture.appearance.border = gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
     picture.appearance.border_width = 2
-    effect_label(text, "glow", 90, ui.rect(x, 80, 270, 180))
-    text.style.shadow = ui.Shadow { radius: 10 tint: ui.color(0.1, 0.3, 1) }
+    effect_label(text, "glow", 90, gm.rect(x, 80, 270, 180))
+    text.style.shadow = ui.Shadow { radius: 10 tint: gm.color(0.1, 0.3, 1) }
 }
 
 LabelEffectOverNewImage {
@@ -31,7 +31,7 @@ LabelEffectOverNewImage {
     }
 }
 
-orange_image -> Result<ui.Image> {
+orange_image {
     pixels: [U8] = []
     for i = 0..64 {
         pixels.append(255)
@@ -44,7 +44,7 @@ orange_image -> Result<ui.Image> {
 
 test label_effect_over_new_image {
     scene = ui.new_test<LabelEffectOverNewImage>("label_effect_over_new_image", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.early.set_image(orange_image?)
     held = scene.labeled_checkpoint("left has its picture, the right box is still empty", -1, -1)?
     scene.root.late.set_image(orange_image?)

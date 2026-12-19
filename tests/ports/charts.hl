@@ -6,26 +6,26 @@ Charts: ui.View {
     heat: ui.HeatGrid
 }
 
-chart_day(minute: F64) -> Text = "day {I64(floor(minute / 1440)) + 1}"
+chart_day(minute: F32) = "day {I64(floor(minute / 1440)) + 1}"
 
-chart_hours(value: F64) -> Text {
+chart_hours(value: F32) {
     tenths = I64(round(value * 10))
     "{tenths / 10}.{tenths % 10} h"
 }
 
 test charts {
     scene = ui.new_test<Charts>("charts", 600, 600, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.line.place.frame(10, 10, 580, 220)
-    readings: [ui.Point] = []
+    readings: [gm.Point] = []
     for minute = 0..20000 {
-        t = F64(minute)
-        value = 21.0 + 3.0 * sin(t / 1440 * 6.283185307179586) + sin(t / 37) * 0.4
-        readings.append(ui.Point { x: t y: value })
+        t = F32(minute)
+        value: F32 = 21.0 + 3.0 * F32(sin(t / 1440 * 6.283185307179586)) + F32(sin(t / 37)) * 0.4
+        readings.append(gm.Point { x: t y: value })
     }
-    scene.root.line.bands = [ui.ChartBand { low: 19 high: 24 tint: ui.hex("#e3f6e8")? }]
-    scene.root.line.series = [ui.ChartSeries { points: readings tint: ui.hex("#0a84ff")? }]
-    scene.root.line.markers = [ui.ChartMarker { x: 9000 tint: ui.hex("#ff3b30")? }]
+    scene.root.line.bands = [ui.ChartBand { low: 19 high: 24 tint: gm.hex("#e3f6e8")? }]
+    scene.root.line.series = [ui.ChartSeries { points: readings tint: gm.hex("#0a84ff")? }]
+    scene.root.line.markers = [ui.ChartMarker { x: 9000 tint: gm.hex("#ff3b30")? }]
     scene.root.line.x_formats.append(chart_day(a))
     scene.root.bars.place.frame(10, 250, 580, 0)
     scene.root.bars.values = [

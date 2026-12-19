@@ -7,7 +7,7 @@ ReportKey {
     at_ms: I64
 }
 
-report_preview(keys: [ReportKey]) -> Text {
+report_preview(keys: [ReportKey]) {
     if keys.is_empty {
         return "No recent key presses"
     }
@@ -52,8 +52,8 @@ default_report_style -> Result<ReportStyle> {
             panel: theme_pair("#ececef", "#2a2e35")?
             line: theme_pair("#e0e2e6", "#343941")?
             selected: theme_pair("#e6edfa", "#3a4250")?
-            accent: fixed_color(hex("#3c78f0")?)
-            accent_text: fixed_color(color(1, 1, 1))
+            accent: fixed_color(gm.hex("#3c78f0")?)
+            accent_text: fixed_color(gm.color(1, 1, 1))
     })
 }
 
@@ -70,7 +70,7 @@ ReportResult {
     Sent(ReportData)
 }
 
-report_label(label: Label, title: Text, size: F64, tint: ThemeColor) {
+report_label(label: Label, title: Text, size: F32, tint: ThemeColor) {
     label.set_text(title)
     label.size = size
     label.style = Typography { alignment: Left theme_ink: Some(tint) }
@@ -146,7 +146,7 @@ ReportForm {
 
     description_count = description.text.trim.characters.count
 
-    valid -> Bool {
+    valid {
         parts = email.text.trim.split("@")
         parts.count >= 2 and not parts[0].is_empty and parts[1].contains(".") and description_count >= 5
     }
@@ -207,7 +207,7 @@ BugReport {
         cancel.plain = true
         cancel.size = 15
         cancel.style = Typography { theme_ink: Some(style.muted) }
-        cancel.set_color(Color {})
+        cancel.set_color(gm.Color {})
         hidden = false
         Ok
     }
@@ -215,15 +215,15 @@ BugReport {
     arrange {
         w = bounds.width
         h = bounds.height
-        title.bounds = rect(24, 14, 140, 20)
-        hint.bounds = rect(174, 14, 160, 20)
-        close.bounds = rect(w - 44, 10, 28, 28)
-        top_line.bounds = rect(0, 48, w, 1)
-        bottom_line.bounds = rect(0, h - 57, w, 1)
-        send.bounds = rect(w - 130, h - 46, 120, 36)
-        cancel.bounds = rect(w - 232, h - 46, 90, 36)
+        title.bounds = gm.rect(24, 14, 140, 20)
+        hint.bounds = gm.rect(174, 14, 160, 20)
+        close.bounds = gm.rect(w - 44, 10, 28, 28)
+        top_line.bounds = gm.rect(0, 48, w, 1)
+        bottom_line.bounds = gm.rect(0, h - 57, w, 1)
+        send.bounds = gm.rect(w - 130, h - 46, 120, 36)
+        cancel.bounds = gm.rect(w - 232, h - 46, 90, 36)
         send.set_enabled(form.valid)
-        form.bounds = rect(0, 49, w, h - 106)
+        form.bounds = gm.rect(0, 49, w, h - 106)
         y = form.offset
         form.email_label.place.frame(24, y + 16, 300, 16)
         form.email.place.frame(24, y + 38, w - 48, 36)
@@ -238,7 +238,7 @@ BugReport {
         form.keys_note.place.frame(24, y + 456, w - 48, 28)
         form.keys_panel.place.frame(24, y + 490, w - 48, 110)
         if not form.keys_panel.content.labels.is_empty {
-            form.keys_panel.content.labels[0].place.frame(10, 8, w - 68, 16 * F64(max(1, recent_keys.count)))
+            form.keys_panel.content.labels[0].place.frame(10, 8, w - 68, 16 * F32(max(1, recent_keys.count)))
         }
         form.sysinfo.place.frame(24, y + 614, 300, 14)
     }

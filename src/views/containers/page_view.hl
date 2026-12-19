@@ -12,6 +12,11 @@ PageTurn {
     completed: Bool
 }
 
+PageSample {
+    position: F32
+    time: F64
+}
+
 PageView: View {
     pages: [Page] = []
     sources: [I64 -> Page] = []
@@ -22,21 +27,21 @@ PageView: View {
     count: I64 = 0
     current: I64 = 0
     first: I64 = 0
-    offset: F64 = 0
-    spacing: F64 = 0
+    offset: F32 = 0
+    spacing: F32 = 0
     pressed: Bool = false
     moving: Bool = false
     gliding: Bool = false
     wheeling: Bool = false
     announced: Bool = false
     vertical: Bool = false
-    start: Point = Point {}
-    previous_x: F64 = 0
-    raw: F64 = 0
-    samples: [Point] = []
+    start: gm.Point = gm.Point {}
+    previous_x: F32 = 0
+    raw: F32 = 0
+    samples: [PageSample] = []
     glide_time: F64 = 0
-    glide_from: F64 = 0
-    glide_to: F64 = 0
+    glide_from: F32 = 0
+    glide_to: F32 = 0
     last_wheel: F64 = 0
 }
 
@@ -57,8 +62,8 @@ PageView {
 
     arrange {
         for i = 0..pages.count {
-            x = offset + F64(pages[i].slot) * step
-            pages[i].bounds = rect(x, 0, bounds.width, bounds.height)
+            x = offset + F32(pages[i].slot) * step
+            pages[i].bounds = gm.rect(x, 0, bounds.width, bounds.height)
         }
     }
 
@@ -113,7 +118,7 @@ PageView {
         add(index, 0)
     }
 
-    neighbor(slot: I64) -> I64 {
+    neighbor(slot: I64) {
         for page in pages {
             if page.slot == slot {
                 return page.index
@@ -122,10 +127,10 @@ PageView {
         0
     }
 
-    shift(value: F64) {
+    shift(value: F32) {
         offset = value
         while step > 0 and offset != 0 {
-            slot: I64 = if offset < 0 {
+            slot = if offset < 0 {
                 1
             } else {
                 -1
@@ -135,7 +140,7 @@ PageView {
                 index = current + slot
                 if index < 1 or index > count {
                     pull = abs(offset)
-                    offset = -F64(slot) * (1 - 1 / (pull * 0.55 / step + 1)) * step
+                    offset = -F32(slot) * (1 - 1 / (pull * 0.55 / step + 1)) * step
                     return
                 }
                 add(index, slot)
@@ -147,11 +152,11 @@ PageView {
             for i = 0..pages.count {
                 pages[i].slot = pages[i].slot - slot
             }
-            distance = F64(slot) * step
+            distance = F32(slot) * step
             offset += distance
             raw += distance
             for i = 0..samples.count {
-                samples[i].x += distance
+                samples[i].position += distance
             }
             glide_from += distance
             glide_to += distance
@@ -168,7 +173,7 @@ PageView {
         }
         first = current
         drop_others(false)
-        slot: I64 = if forward {
+        slot = if forward {
             1
         } else {
             -1
@@ -180,7 +185,7 @@ PageView {
     glide(slot: I64) {
         glide_time = frame_seconds
         glide_from = offset
-        glide_to = -F64(slot) * step
+        glide_to = -F32(slot) * step
         gliding = true
     }
 
@@ -202,10 +207,10 @@ PageView {
             release(last_wheel)
         }
         if gliding {
-            time = frame_seconds - glide_time
-            damped = 16.5 * sqrt(1 - 0.9 * 0.9)
-            fade = exp(-14.85 * time)
-            delta = fade * (glide_from - glide_to) * (cos(damped * time) + 14.85 / damped * sin(damped * time))
+            time = F32(frame_seconds - glide_time)
+            damped: F32 = 16.5 * sqrtf(1 - 0.9 * 0.9)
+            fade = expf(-14.85 * time)
+            delta = fade * (glide_from - glide_to) * (cosf(damped * time) + 14.85 / damped * sinf(damped * time))
             if abs(delta) < 0.5 or time >= 2 {
                 shift(glide_to)
                 finish()
@@ -224,22 +229,22 @@ PageView {
         samples = []
     }
 
-    follow(dx: F64) {
+    follow(dx: F32) {
         raw += dx
-        samples.append(Point { x: raw y: frame_seconds })
-        while samples.count > 1 and frame_seconds - samples[0].y > 0.0501 {
+        samples.append(PageSample { position: raw time: frame_seconds })
+        while samples.count > 1 and frame_seconds - samples[0].time > 0.0501 {
             samples.remove(0)
         }
         shift(raw)
     }
 
     release(time: F64) {
-        speed = 0.0
+        speed: F32 = 0.0
         if samples.count > 1 {
             last = samples[samples.count - 1]
-            duration = last.y - samples[0].y
-            if time - last.y <= 0.05 and duration > 0 {
-                speed = (last.x - samples[0].x) / duration
+            duration = last.time - samples[0].time
+            if time - last.time <= 0.05 and duration > 0 {
+                speed = (last.position - samples[0].position) / F32(duration)
             }
         }
         if speed <= -300 and offset < 0 and neighbor(1) != 0 {
@@ -251,7 +256,7 @@ PageView {
         }
     }
 
-    wheel_by(dx: F64, dy: F64) {
+    wheel_by(dx: F32, dy: F32) {
         if abs(dx) <= abs(dy) {
             return
         }
@@ -263,7 +268,7 @@ PageView {
         follow(dx)
     }
 
-    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+    scroll_gesture(action: PointerAction, point: gm.Point) {
         if current == 0 {
             return false
         }

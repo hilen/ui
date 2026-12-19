@@ -8,9 +8,9 @@ FormLayer: ui.ModalLayer {
 }
 
 FormLayer {
-    open_form(message: Text, width: F64, height: F64, can_cancel: Bool) {
+    open_form(message: Text, width: F32, height: F32, can_cancel: Bool) {
         present(width, height, 0.3, can_cancel)
-        card.set_color(ui.color(1, 1, 1))
+        card.set_color(gm.color(1, 1, 1))
         card.appearance.radius = 12
         title.style = ui.Typography { alignment: ui.TextAlignment.Left }
         title.set_text(message)
@@ -38,11 +38,11 @@ FormLayer {
 
     arrange {
         box = card.bounds
-        title.bounds = ui.rect(box.left + 10, box.top + 10, box.width - 20, 40)
-        name.bounds = ui.rect(box.left + 10, box.top + 70, box.width - 20, 44)
-        cancel.bounds = ui.rect(box.left + 10, box.bottom - 50, 120, 40)
-        save.bounds = ui.rect(box.right - 130, box.bottom - 50, 120, 40)
-        list.bounds = ui.rect(box.left + 10, box.top + 10, box.width - 20, box.height - 20)
+        title.bounds = gm.rect(box.x + 10, box.y + 10, box.width - 20, 40)
+        name.bounds = gm.rect(box.x + 10, box.y + 70, box.width - 20, 44)
+        cancel.bounds = gm.rect(box.x + 10, box.bottom - 50, 120, 40)
+        save.bounds = gm.rect(box.right - 130, box.bottom - 50, 120, 40)
+        list.bounds = gm.rect(box.x + 10, box.y + 10, box.width - 20, box.height - 20)
     }
 }
 
@@ -79,7 +79,7 @@ ModalInput {
 
 test modal_escape {
     scene = ui.new_test<ModalInput>("modal_escape", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.form.show_buttons()
     scene.capture?
     scene.inject_key("Escape")
@@ -100,7 +100,7 @@ test modal_escape {
     expect(scene.root.form.hidden)
     scene.capture?
     scene.root.form.open_form("no cancel, Escape does nothing", 360, 120, false)
-    scene.root.form.card.set_color(ui.hex("#f0d060")?)
+    scene.root.form.card.set_color(gm.hex("#f0d060")?)
     scene.inject_key("Escape")
     expect(not scene.root.form.hidden)
     scene.capture?
@@ -109,7 +109,7 @@ test modal_escape {
 
 test modal_escape_text_field {
     scene = ui.new_test<ModalInput>("modal_escape_text_field", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.form.open_form("form with a text field", 320, 160, true)
     scene.root.form.name.hidden = false
     ui.select_view(scene.root, "form.name")
@@ -129,7 +129,7 @@ test modal_escape_text_field {
 test modal_outside {
     scene = ui.new_test<ModalInput>("modal_outside", 600, 600, 1)?
     scene.root.page.set_text("the page behind the modal")
-    scene.root.page.set_color(ui.color(1, 1, 1))
+    scene.root.page.set_color(gm.color(1, 1, 1))
     scene.root.page.place.all_sides(0)
     scene.root.form.open_form("a press outside closes it", 320, 200, true)
     scene.inject_touches("300 380 m\n300 380 b\n300 380 e")?
@@ -169,14 +169,14 @@ KeyBindingUnderModal: ui.View {
 
 KeyBindingUnderModal {
     setup {
-        screen.set_color(ui.color(0.85, 0.92, 1))
+        screen.set_color(gm.color(0.85, 0.92, 1))
         screen.place.all_sides(0)
         title.set_text("a screen, Escape leaves it")
         title.size = 26
         title.place.frame(20, 20, 560, 60)
         counts.size = 26
-        counts.set_text_color(ui.rgb(255, 255, 255))
-        counts.set_color(ui.color(0.1, 0.2, 0.4))
+        counts.set_text_color(gm.rgb(255, 255, 255))
+        counts.set_color(gm.color(0.1, 0.2, 0.4))
         counts.place.frame(20, 520, 560, 60)
         show_counts()
         interaction.add_key("Escape", ui.Shortcut.Plain, "leave")
@@ -185,7 +185,7 @@ KeyBindingUnderModal {
 
     show_counts { counts.set_text("screen left: {left}, g key: {global}") }
 
-    key_action(action: Text) -> Bool {
+    key_action(action: Text) {
         if action == "leave" {
             left++
         } else if action == "global" {

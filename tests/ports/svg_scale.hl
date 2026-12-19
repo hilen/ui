@@ -13,13 +13,13 @@ SvgScale {
 
     arrange {
         medium.bounds.below(big.bounds, 20)
-        small.bounds.top = big.bounds.bottom + 20
+        small.bounds.origin.y = big.bounds.bottom + 20
     }
 }
 
 test svg_scale {
     scene = ui.new_test<SvgScale>("svg_scale", 640, 1000, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     bin = ui.image(embed_bytes("bin.svg"))?
     scene.root.big.set_image(bin.clone())
     scene.root.medium.set_image(bin.clone())

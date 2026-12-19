@@ -1,104 +1,49 @@
 ViewGeometry {
     stack: Stack = Stack {}
-    content_height: F64 = 0
-    measured: Frame = Frame {}
-    z_position: F64 = 0.5
+    content_height: F32 = 0
+    measured: gm.Size = gm.Size {}
+    z_position: F32 = 0.5
     custom_z: Bool = false
 }
 
 View {
-    set_bounds(box: Frame) { bounds = box }
+    set_bounds(box: gm.Rect) { bounds = box }
 
-    size_updated -> Bool {
+    size_updated {
         if geometry.measured.width == bounds.width and geometry.measured.height == bounds.height {
             return false
         }
-        geometry.measured = bounds
+        geometry.measured = bounds.size
         true
     }
 
-    set_z_position(value: F64) {
+    set_z_position(value: F32) {
         geometry.z_position = value
         geometry.custom_z = true
     }
 }
 
-Frame {
-    left: F64 = 0
-    top: F64 = 0
-    width: F64 = 0
-    height: F64 = 0
-}
-
-rect(x: F64, y: F64, w: F64, h: F64) -> Frame = Frame { left: x top: y width: w height: h }
-
-Frame {
-    right = left + width
-
-    bottom = top + height
-
-    center_x = left + width / 2
-
-    center_y = top + height / 2
-
-    contains(x: F64, y: F64) -> Bool {
-        x >= left and y >= top and x < right and y < bottom
-    }
-
-    at_right(base: Frame, gap: F64) {
-        left = base.right + gap
-        top = base.top
-        if width == 0 {
-            width = base.width
-        }
-        if height == 0 {
-            height = base.height
-        }
-    }
-
-    below(base: Frame, gap: F64) {
-        left = base.left
-        top = base.bottom + gap
-        if width == 0 {
-            width = base.width
-        }
-        if height == 0 {
-            height = base.height
-        }
-    }
-
-    between(first: Frame, second: Frame) {
-        left = (first.center_x + second.center_x - width) / 2
-        top = (first.center_y + second.center_y - height) / 2
-    }
-
-    between_vertical(first: Frame, second: Frame, gap: F64) {
-        top = first.bottom + gap
-        height = second.top - gap - top
-    }
-}
-
 LayoutRule {
-    resolve: (F64, F64) -> Frame
+    resolve: (F32, F32) -> gm.Rect
 }
 
 Placement {
-    left: F64 = 0
-    top: F64 = 0
-    width: F64 = 0
-    height: F64 = 0
-    right: F64 = -1
-    bottom: F64 = -1
-    min_width: F64 = 0
-    min_height: F64 = 0
-    max_width: F64 = 0
-    max_height: F64 = 0
+    left: F32 = 0
+    top: F32 = 0
+    width: F32 = 0
+    height: F32 = 0
+    right: F32 = -1
+    bottom: F32 = -1
+    min_width: F32 = 0
+    min_height: F32 = 0
+    max_width: F32 = 0
+    max_height: F32 = 0
     center_x: Bool = false
     center_y: Bool = false
-    fraction_x: F64 = 0
-    fraction_y: F64 = 0
-    fraction_w: F64 = 0
-    fraction_h: F64 = 0
+    fraction_x: F32 = 0
+    fraction_y: F32 = 0
+    fraction_w: F32 = 0
+    fraction_h: F32 = 0
     fit_width: Bool = false
     fit_height: Bool = false
     custom: LayoutRule? = None
@@ -107,7 +52,7 @@ Placement {
 Placement {
     clear { self = Placement {} }
 
-    frame(x: F64, y: F64, w: F64, h: F64) {
+    frame(x: F32, y: F32, w: F32, h: F32) {
         clear()
         left = x
         top = y
@@ -115,19 +60,19 @@ Placement {
         height = h
     }
 
-    center(w: F64, h: F64, offset: F64) {
+    center(w: F32, h: F32, offset: F32) {
         frame(0, offset, w, h)
         center_x = true
         center_y = true
     }
 
-    all_sides(margin: F64) {
+    all_sides(margin: F32) {
         frame(margin, margin, 0, 0)
         right = margin
         bottom = margin
     }
 
-    relative(x: F64, y: F64, w: F64, h: F64) {
+    relative(x: F32, y: F32, w: F32, h: F32) {
         clear()
         fraction_x = x
         fraction_y = y
@@ -139,13 +84,13 @@ Placement {
 
     right_half { relative(0.5, 0, 0.5, 1) }
 
-    set_custom(rule: (F64, F64) -> Frame) {
+    set_custom(rule: (F32, F32) -> gm.Rect) {
         custom = Some(LayoutRule { resolve: rule })
     }
 
     fit_text { fit_width = true fit_height = true }
 
-    resolve(w: F64, h: F64) -> Frame {
+    resolve(w: F32, h: F32) {
         custom {
             Some(rule) {
                 resolve_box = rule.resolve.clone()
@@ -153,54 +98,54 @@ Placement {
             }
             None {}
         }
-        box = rect(left + fraction_x * w, top + fraction_y * h, width + fraction_w * w, height + fraction_h * h)
+        box = gm.rect(left + fraction_x * w, top + fraction_y * h, width + fraction_w * w, height + fraction_h * h)
         if right >= 0 {
             if width > 0 {
-                box.left = w - width - right
+                box.origin.x = w - width - right
             }
             else {
-                box.width = w - box.left - right
+                box.size.width = w - box.x - right
             }
         }
         if bottom >= 0 {
             if height > 0 {
-                box.top = h - height - bottom
+                box.origin.y = h - height - bottom
             }
             else {
-                box.height = h - box.top - bottom
+                box.size.height = h - box.y - bottom
             }
         }
         if box.width < min_width {
-            box.width = min_width
+            box.size.width = min_width
         }
         if box.height < min_height {
-            box.height = min_height
+            box.size.height = min_height
         }
         if max_width > 0 and box.width > max_width {
-            box.width = max_width
+            box.size.width = max_width
         }
         if max_height > 0 and box.height > max_height {
-            box.height = max_height
+            box.size.height = max_height
         }
         if center_x {
-            box.left = (w - box.width) / 2 + left
+            box.origin.x = (w - box.width) / 2 + left
             if right >= 0 {
-                box.left = box.left - right
+                box.origin.x = box.x - right
             }
         }
         if center_y {
-            box.top = (h - box.height) / 2 + top
+            box.origin.y = (h - box.height) / 2 + top
             if bottom >= 0 {
-                box.top = box.top - bottom
+                box.origin.y = box.y - bottom
             }
         }
         box
     }
 }
 
-layout(view: T, w: F64, h: F64) {
+layout(view: T, w: F32, h: F32) {
     view.ensure_window()
-    view.set_bounds(rect(0, 0, w, h))
+    view.set_bounds(gm.rect(0, 0, w, h))
     arrange_children(view)
 }
 
@@ -210,7 +155,7 @@ ResolveChildren {
 }
 
 ResolveChildren {
-    visit_child(child: T, name: Text, index: I64, parent: Frame) -> Void {
+    visit_child(child: T, name: Text, index: I64, parent: gm.Rect) {
         child.identity.window = host.clone()
         child.set_dark(dark)
         resolve_child(child, parent)
@@ -218,14 +163,14 @@ ResolveChildren {
 }
 
 StackChildren {
-    width: F64
-    cursor: F64
-    bottom: F64 = 0
+    width: F32
+    cursor: F32
+    bottom: F32 = 0
     first: Bool = true
 }
 
 StackChildren {
-    visit_child(child: T, name: Text, index: I64, stack: Stack) -> Void {
+    visit_child(child: T, name: Text, index: I64, stack: Stack) {
         if index >= 0 {
             arrange_children(child)
         } else if not child.hidden {
@@ -246,7 +191,7 @@ StackChildren {
     }
 }
 
-arrange_children(view: T) -> Void {
+arrange_children(view: T) {
     T.type {
         Struct(info) {
             resolve = ResolveChildren { host: view.identity.window.clone() dark: view.dark_theme }
@@ -261,7 +206,7 @@ arrange_children(view: T) -> Void {
             visit_children(view, children, parent_stack)
             view.geometry.content_height = children.bottom
             if view.geometry.stack.axis != StackAxis.Free {
-                view.bounds.height = children.bottom + view.geometry.stack.padding
+                view.bounds.size.height = children.bottom + view.geometry.stack.padding
             }
             info.method("after_layout") {
                 Some(method) method.call(view)
@@ -280,26 +225,6 @@ arrange_children(view: T) -> Void {
     }
 }
 
-Edge {
-    Left
-    Right
-    Top
-    Bottom
-}
-
-Frame {
-    between_edge(base: Frame, parent: Frame, edge: Edge) {
-        left = base.center_x - width / 2
-        top = base.center_y - height / 2
-        edge {
-            Left { left = (base.left - width) / 2 }
-            Right { left = (parent.width + base.right - width) / 2 }
-            Top { top = (base.top - height) / 2 }
-            Bottom { top = (parent.height + base.bottom - height) / 2 }
-        }
-    }
-}
-
 StackAxis {
     Free
     Horizontal
@@ -308,11 +233,11 @@ StackAxis {
 
 Stack {
     axis: StackAxis = Free
-    padding: F64 = 0
-    gap: F64 = 0
+    padding: F32 = 0
+    gap: F32 = 0
 }
 
-resolve_child(child: T, parent: Frame) {
+resolve_child(child: T, parent: gm.Rect) {
     if T.type == CodeEditor.type {
         child.parent = parent
     }
@@ -324,40 +249,40 @@ resolve_child(child: T, parent: Frame) {
         if child.place.fit_width or child.place.fit_height {
             fit = child.size_for_width(box.width)
             if child.place.fit_width {
-                box.width = fit.width
+                box.size.width = fit.width
             }
             if child.place.fit_height {
-                box.height = fit.height
+                box.size.height = fit.height
             }
             if child.place.center_x {
-                box.left = (parent.width - box.width) / 2 + child.place.left
+                box.origin.x = (parent.width - box.width) / 2 + child.place.left
             }
             if child.place.center_y {
-                box.top = (parent.height - box.height) / 2 + child.place.top
+                box.origin.y = (parent.height - box.height) / 2 + child.place.top
             }
         }
     }
     child.set_bounds(box)
 }
 
-stack_child(child: T, stack: Stack, width: F64, cursor: F64) -> Void {
+stack_child(child: T, stack: Stack, width: F32, cursor: F32) {
     if stack.axis == StackAxis.Vertical {
-        child.bounds.left = stack.padding
-        child.bounds.top = cursor
-        child.bounds.width = width - 2 * stack.padding
+        child.bounds.origin.x = stack.padding
+        child.bounds.origin.y = cursor
+        child.bounds.size.width = width - 2 * stack.padding
         if T.type == Label.type {
             if child.place.height == 0 {
-                child.bounds.height = child.size_for_width(child.bounds.width).height
+                child.bounds.size.height = child.size_for_width(child.bounds.width).height
             }
         }
     } else if stack.axis == StackAxis.Horizontal {
         if T.type == Label.type {
             if child.place.width == 0 and child.place.height == 0 {
-                child.set_bounds(child.size_for_width(1000000))
+                child.bounds.size = child.size_for_width(1000000)
             }
         }
-        child.bounds.left = cursor
-        child.bounds.top = stack.padding
+        child.bounds.origin.x = cursor
+        child.bounds.origin.y = stack.padding
     }
     arrange_children(child)
 }

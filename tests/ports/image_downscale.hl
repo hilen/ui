@@ -13,13 +13,13 @@ ImageDownscale {
 
     arrange {
         small.bounds.below(large.bounds, 20)
-        tiny.bounds.top = large.bounds.bottom + 20
+        tiny.bounds.origin.y = large.bounds.bottom + 20
     }
 }
 
 test image_downscale {
     scene = ui.new_test<ImageDownscale>("image_downscale", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     gear = ui.image(embed_bytes("settings.svg"))?
     scene.root.large.set_image(gear.clone())
     scene.root.small.set_image(gear.clone())

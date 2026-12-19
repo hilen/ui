@@ -18,9 +18,9 @@ WindowControl: View {
     icon: ImageView
     normal: Image? = None
     alternate: Image? = None
-    tint: ThemeColor = fixed_color(color(0, 0, 0))
-    highlight: ThemeColor = fixed_color(Color {})
-    highlighted_icon: ThemeColor = fixed_color(Color {})
+    tint: ThemeColor = fixed_color(gm.color(0, 0, 0))
+    highlight: ThemeColor = fixed_color(gm.Color {})
+    highlighted_icon: ThemeColor = fixed_color(gm.Color {})
     restored: Bool = false
 }
 
@@ -35,7 +35,7 @@ WindowControl {
         appearance.background = if interaction.hover.inside {
             highlight.resolve(dark_theme)
         } else {
-            Color {}
+            gm.Color {}
         }
         icon.appearance.picture = if restored {
             alternate.clone()
@@ -68,18 +68,18 @@ WindowButtons {
         close.tint = palette.text
         minimize.highlighted_icon = palette.text
         maximize.highlighted_icon = palette.text
-        close.highlighted_icon = fixed_color(color(1, 1, 1))
+        close.highlighted_icon = fixed_color(gm.color(1, 1, 1))
         minimize.highlight = palette.hover
         maximize.highlight = palette.hover
-        close.highlight = fixed_color(hex("#e81123")?)
+        close.highlight = fixed_color(gm.hex("#e81123")?)
         Ok
     }
 
     arrange {
         width = bounds.width / 3
-        minimize.bounds = rect(0, 0, width, bounds.height)
-        maximize.bounds = rect(width, 0, width, bounds.height)
-        close.bounds = rect(width * 2, 0, width, bounds.height)
+        minimize.bounds = gm.rect(0, 0, width, bounds.height)
+        maximize.bounds = gm.rect(width, 0, width, bounds.height)
+        close.bounds = gm.rect(width * 2, 0, width, bounds.height)
     }
 
     minimize_tapped { for action in actions { action(WindowAction.Minimize) } }

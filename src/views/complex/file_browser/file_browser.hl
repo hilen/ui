@@ -29,7 +29,7 @@ FileBrowser: View {
     selected: [Text] = []
     anchor: I64 = -1
     current: I64 = -1
-    offset: F64 = 0
+    offset: F32 = 0
     prefix: Text = ""
     typed_at: F64 = -1
     last_tap: F64 = -1
@@ -37,7 +37,7 @@ FileBrowser: View {
     request: I64 = 0
     loading: Bool = false
     status: Text = ""
-    path_box: Frame = Frame {}
+    path_box: gm.Rect = gm.Rect {}
     submitted: Channel<Text> = Channel.new
     editing_path: Bool = false
     paths: Channel<Text> = Channel.new
@@ -58,13 +58,13 @@ FileBrowser: View {
     bar: Container
     query: TextField
     path_field: TextField
-    controls: [Frame] = []
+    controls: [gm.Rect] = []
     crumbs: [Text] = []
     crumb_paths: [Text] = []
-    crumb_boxes: [Frame] = []
-    headers: [Frame] = []
-    place_boxes: [Frame] = []
-    rows_box: Frame = Frame {}
+    crumb_boxes: [gm.Rect] = []
+    headers: [gm.Rect] = []
+    place_boxes: [gm.Rect] = []
+    rows_box: gm.Rect = gm.Rect {}
     columns: I64 = 1
 }
 
@@ -89,7 +89,7 @@ FileBrowser {
 
     multi = mode == FileMode.Browse or mode == FileMode.PickFiles
 
-    lookup(name: Text) -> I64 {
+    lookup(name: Text) {
         for i = 0..entries.count {
             if entries[i].name == name {
                 return i
@@ -98,13 +98,13 @@ FileBrowser {
         -1
     }
 
-    entry_names -> [Text] {
+    entry_names {
         values: [Text] = []
         for entry in entries { values.append(entry.name.clone()) }
         values
     }
 
-    selection -> [Text] {
+    selection {
         result: [Text] = []
         for entry in entries {
             if has_file_name(selected, entry.name) {
@@ -114,7 +114,7 @@ FileBrowser {
         result
     }
 
-    choice -> [Text] {
+    choice {
         result: [Text] = []
         for entry in entries {
             if has_file_name(selected, entry.name) and entry.folder == (mode == FileMode.PickFolder) {
@@ -127,7 +127,7 @@ FileBrowser {
         result
     }
 
-    choice_text -> Text {
+    choice_text {
         picked = choice
         if picked.is_empty {
             return ""
@@ -361,7 +361,7 @@ FileTile: View {
 FileBrowser {
     scroll_to(index: I64) {
         row = index / columns
-        top = F64(row) * pitch + offset
+        top = F32(row) * pitch + offset
         bottom = top + if grid {
             92.0
         } else {
@@ -370,13 +370,13 @@ FileBrowser {
         if top < 0 {
             offset = offset - top
         } else if bottom > rows_box.height {
-            offset = min(0.0, offset - (bottom - rows_box.height))
+            offset = min(F32(0.0), offset - (bottom - rows_box.height))
         }
     }
 }
 
 FileBrowser {
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action != PointerAction.Tap {
             return
         }
@@ -432,10 +432,10 @@ FileBrowser {
             path_field.selection_changed(true)
             return
         }
-        if point.y >= rows_box.top - 26 and point.y < rows_box.top and not grid {
+        if point.y >= rows_box.y - 26 and point.y < rows_box.y and not grid {
             sort_keys = [FileSort.Name FileSort.Size FileSort.Kind FileSort.Modified]
             for i = 0..headers.count {
-                if headers[i].contains(point.x - rows_box.left, point.y - rows_box.top + 26) {
+                if headers[i].contains(point.x - rows_box.x, point.y - rows_box.y + 26) {
                     sort(sort_keys[i])
                     return
                 }
@@ -444,9 +444,9 @@ FileBrowser {
         if not rows_box.contains(point.x, point.y) {
             return
         }
-        index: I64 = -1
+        index = -1
         for tile in viewport.tiles {
-            if tile.bounds.contains(point.x - rows_box.left, point.y - rows_box.top) {
+            if tile.bounds.contains(point.x - rows_box.x, point.y - rows_box.y) {
                 index = tile.number
                 break
             }
@@ -473,31 +473,31 @@ FileBrowser {
 }
 
 FileBrowser {
-    row_box(index: I64) -> Frame {
+    row_box(index: I64) {
         for tile in viewport.tiles {
             if tile.number == index {
                 box = tile.bounds
-                return rect(box.left + rows_box.left, box.top + rows_box.top, box.width, box.height)
+                return gm.rect(box.x + rows_box.x, box.y + rows_box.y, box.width, box.height)
             }
         }
-        Frame {}
+        gm.Rect {}
     }
 
-    pitch = if grid {
+    pitch -> F32 = if grid {
         96.0
     } else {
         30.0
     }
 
-    list_height = F64((entries.count + columns - 1) / columns) * pitch + 8
+    list_height = F32((entries.count + columns - 1) / columns) * pitch + 8
 
     can_scroll = list_height > rows_box.height
 
-    wheel_by(dx: F64, dy: F64) {
+    wheel_by(dx: F32, dy: F32) {
         offset = scroll_offset(offset + dy, list_height, rows_box.height)
     }
 
-    visible_entry(name: Text) -> Bool {
+    visible_entry(name: Text) {
         for tile in viewport.tiles {
             if entries[tile.number].name == name {
                 return true
@@ -506,7 +506,7 @@ FileBrowser {
         false
     }
 
-    edit_key(key: Text, held: Modifiers) -> Bool {
+    edit_key(key: Text, held: Modifiers) {
         if key == "ArrowLeft" or key == "ArrowRight" {
             if not grid {
                 interaction.is_selected = false
@@ -533,7 +533,7 @@ FileBrowser {
         if entries.is_empty {
             return false
         }
-        delta: I64 = 0
+        delta = 0
         if key == "ArrowDown" {
             delta = columns
         }

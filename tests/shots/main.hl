@@ -13,10 +13,10 @@ test shots_keep_failures_and_later_frames {
     folder = "target/shot-test"
     if ui.test_mode("SHOT_TEST_CHILD") {
         scene = ui.new_test<Panel>("panel", 320, 240, 1)?
-        scene.check_color(160, 120, ui.rgb(0, 0, 0), 0)?
+        scene.check_color(160, 120, gm.rgb(0, 0, 0), 0)?
         scene.resize(420, 300)?
         scene.check_colors([ui.probe(210, 150, 0, 0, 0)], 0)?
-        scene.check_region(170, 140, 10, 10, ui.rgb(79, 64, 209), 4)?
+        scene.check_region(170, 140, 10, 10, gm.rgb(79, 64, 209), 4)?
     } else {
         for number in ["01" "02" "03"] {
             path = "{folder}/panel-{number}.png"

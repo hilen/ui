@@ -118,7 +118,7 @@ FrameInspector {
         stop
     }
 
-    pause(scene: T) -> I64 {
+    pause(scene: T) {
         scene.host.paused = true
         scene.host.clock.enter_stepped()
         scene.host.clock.frames

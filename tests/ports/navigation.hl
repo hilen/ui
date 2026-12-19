@@ -12,7 +12,7 @@ NavigationExample: ui.View {
     second_keys: Channel<Text> = Channel.new
 }
 
-nav_title(text: Text, tint: ui.Color) -> ui.Label {
+nav_title(text: Text, tint: gm.Color) {
     title = ui.Label {}
     title.style = ui.Typography {}
     title.set_color(tint)
@@ -23,11 +23,11 @@ nav_title(text: Text, tint: ui.Color) -> ui.Label {
     title
 }
 
-nav_button(text: Text, queue: Channel<Text>) -> ui.Button {
+nav_button(text: Text, queue: Channel<Text>) {
     button = ui.Button {}
     button.set_text(text.clone())
     button.size = 32
-    button.set_color(ui.color(0.95, 0.95, 0.95))
+    button.set_color(gm.color(0.95, 0.95, 0.95))
     button.place.center(220, 64, 0)
     button.on_tap(queue.send(text.clone()))
     button
@@ -38,8 +38,8 @@ NavigationExample {
 
     start {
         first = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
-        first.set_color(ui.color(0.85, 0.3, 0.3))
-        first.labels.append(nav_title("first page", ui.color(0.95, 0.75, 0.75)))
+        first.set_color(gm.color(0.85, 0.3, 0.3))
+        first.labels.append(nav_title("first page", gm.color(0.95, 0.75, 0.75)))
         first.buttons.append(nav_button("push second", commands.clone()))
         returns = returned.clone()
         first.return_actions.append(returns.add(1) >= 0)
@@ -50,12 +50,12 @@ NavigationExample {
 
     second {
         page = ui.NavigationPage { back: ui.Button { interaction: ui.ViewInteraction { high_priority: true touch_enabled: true } } back_label: ui.Label {} }
-        page.set_color(ui.color(0.30, 0.45, 0.85))
-        page.labels.append(nav_title("second page", ui.color(0.75, 0.82, 0.95)))
+        page.set_color(gm.color(0.30, 0.45, 0.85))
+        page.labels.append(nav_title("second page", gm.color(0.75, 0.82, 0.95)))
         edge = ui.Button {}
         edge.size = 32
         edge.set_text("edge button")
-        edge.set_color(ui.color(1, 0.9, 0.5))
+        edge.set_color(gm.color(1, 0.9, 0.5))
         edge.place.frame(0, 0, 200, 100)
         edge.place.center_y = true
         count = taps.clone()
@@ -66,12 +66,12 @@ NavigationExample {
         push.place.bottom = 40
         page.buttons.append(push)
         page.back.place.frame(420, 100, 160, 60)
-        page.back.set_color(ui.color(0.2, 0.2, 0.2))
+        page.back.set_color(gm.color(0.2, 0.2, 0.2))
         page.back.appearance.radius = 12
         page.back_label.place.frame(420, 100, 160, 60)
         page.back_label.set_text("back button")
-        page.back_label.style = ui.Typography { ink: ui.rgb(242, 242, 242) }
-        page.back_label.set_color(ui.color(0.2, 0.2, 0.2))
+        page.back_label.style = ui.Typography { ink: gm.rgb(242, 242, 242) }
+        page.back_label.set_color(gm.color(0.2, 0.2, 0.2))
         page.back_label.size = 20
         pops = popped.clone()
         living = alive.clone()
@@ -85,8 +85,8 @@ NavigationExample {
     third {
         built++
         page = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
-        page.set_color(ui.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
-        page.labels.append(nav_title("third page", ui.color(0.75, 0.92, 0.78)))
+        page.set_color(gm.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
+        page.labels.append(nav_title("third page", gm.color(0.75, 0.92, 0.78)))
         nav.push(page)
     }
 
@@ -121,7 +121,7 @@ push_second(scene: T) -> Result {
     nav_settle(scene, 2)
 }
 
-nav_drag(y: I64, start: I64, end: I64, step: I64, lift: Bool) -> Text {
+nav_drag(y: I64, start: I64, end: I64, step: I64, lift: Bool) {
     x = start
     touches = "{x} {y} b\n"
     while x < end {
@@ -156,7 +156,7 @@ test navigation_swipe {
     expect(scene.root.built == 1)
     scene.inject_touches(nav_drag(300, 10, 160, 5, false))?
     scene.next_frame?
-    expect(scene.root.nav.pages[2].bounds.left == 150)
+    expect(scene.root.nav.pages[2].bounds.x == 150)
     scene.check_pixels(embed_text("probes/navigation_swipe-02.txt"))?
     scene.inject_touches("160 300 e")?
     nav_settle(scene, 3)?
@@ -211,18 +211,18 @@ test navigation_escape {
     scene = ui.new_test<NavigationExample>("navigation_escape", 600, 600, 1)?
     scene.host.clock.enter_stepped()
     scene.root.start()
-    scene.root.nav.pages[0].set_color(ui.hex("#27ae60")?)
+    scene.root.nav.pages[0].set_color(gm.hex("#27ae60")?)
     scene.root.nav.pages[0].labels[0].set_text("home")
     scene.root.nav.pages[0].buttons[0].set_text("Push")
-    scene.root.nav.pages[0].buttons[0].set_color(ui.hex("#f1c40f")?)
+    scene.root.nav.pages[0].buttons[0].set_color(gm.hex("#f1c40f")?)
     scene.inject_key("Escape")
     scene.next_frame?
     expect(scene.root.nav.depth == 1)
     push_second(scene)?
     expect(scene.root.nav.pages[0].hidden)
-    scene.root.nav.pages[1].set_color(ui.hex("#2c3e50")?)
+    scene.root.nav.pages[1].set_color(gm.hex("#2c3e50")?)
     scene.root.nav.pages[1].labels[0].set_text("pushed, Escape goes back")
-    scene.root.nav.pages[1].labels[0].set_text_color(ui.rgb(255, 255, 255))
+    scene.root.nav.pages[1].labels[0].set_text_color(gm.rgb(255, 255, 255))
     scene.root.nav.pages[1].buttons = []
     scene.capture?
     scene.inject_key("Escape")
@@ -261,8 +261,8 @@ test navigation_back_over_content_test {
     scene = ui.new_test<NavigationExample>("navigation_back_over_content_test", 600, 600, 1)?
     scene.host.clock.enter_stepped()
     first = ui.create<ui.NavigationPage>()?
-    first.set_color(ui.hex("#f7f7fa")?)
-    title = nav_title("first page", ui.Color {})
+    first.set_color(gm.hex("#f7f7fa")?)
+    title = nav_title("first page", gm.Color {})
     title.place.center(400, 40, 0)
     first.labels.append(title)
     scene.root.nav.push(first)
@@ -270,14 +270,14 @@ test navigation_back_over_content_test {
     page = ui.create<ui.NavigationPage>()?
     page.back.hidden = false
     page.back.interaction.touch_enabled = true
-    page.back.set_color(ui.hex("#4361ee")?)
-    page.back.style.ink = ui.rgb(255, 255, 255)
+    page.back.set_color(gm.hex("#4361ee")?)
+    page.back.style.ink = gm.rgb(255, 255, 255)
     page.back.size = 16
     page.back.appearance.radius = 8
     page.back.set_text("Back button")
     page.back.place.frame(20, 60, 180, 44)
     content = ui.Button {}
-    content.set_color(ui.hex("#d7f0e3")?)
+    content.set_color(gm.hex("#d7f0e3")?)
     content.set_text("content button, added after Back")
     content.place.all_sides(0)
     counter = scene.root.taps.clone()
@@ -298,13 +298,13 @@ test navigation_back_over_content_test {
 test present_test_view {
     scene = ui.new_test<NavigationExample>("present_test_view", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.nav.push(ui.create<ui.NavigationPage>()?)
     scene.check_pixels(embed_text("probes/present_test_view-01.txt"))?
     before = ui.touch_layers(scene.root)
     expect(before.count == 1 and before[0].count == 1 and before[0][0] == "Layer: Root view")
     page = ui.create<ui.NavigationPage>()?
-    page.set_color(ui.color(1, 0, 0))
+    page.set_color(gm.color(1, 0, 0))
     scene.root.nav.present(page)
     nav_settle(scene, 2)?
     scene.check_pixels(embed_text("probes/present_test_view-02.txt"))?
@@ -319,7 +319,7 @@ NavigationRich: ui.View {
     error: Text = ""
 }
 
-stack_label(text: Text, size: F64, tint: ui.Rgb, x: F64, y: F64, width: F64, height: F64) -> ui.Label {
+stack_label(text: Text, size: F32, tint: gm.Rgb, x: F32, y: F32, width: F32, height: F32) {
     label = ui.Label {}
     label.set_text_color(tint)
     label.set_text(text)
@@ -331,32 +331,32 @@ stack_label(text: Text, size: F64, tint: ui.Rgb, x: F64, y: F64, width: F64, hei
 NavigationRich {
     open(pushed: Bool) -> Result {
         page = ui.create<ui.NavigationPage>()?
-        white = ui.rgb(255, 255, 255)
+        white = gm.rgb(255, 255, 255)
         icon = ui.ImageView {}
         icon.place.center(160, 160, 0)
         if pushed {
-            page.set_color(ui.hex("#2c3e50")?)
+            page.set_color(gm.hex("#2c3e50")?)
             page.labels.append(stack_label("Pushed", 40, white, 120, 24, 360, 56))
             page.labels.append(stack_label("Tap back to pop", 20, white, 120, 92, 360, 56))
             icon.set_image(ui.image(embed_bytes("arrow.png"))?)
             back = nav_button("Back", moves.clone())
-            back.set_color(ui.hex("#e74c3c")?)
+            back.set_color(gm.hex("#e74c3c")?)
             back.place.frame(190, 456, 220, 64)
             page.buttons.append(back)
             page.labels.append(stack_label("stack depth two", 18, white, 24, 536, 160, 40))
         } else {
-            page.set_color(ui.hex("#27ae60")?)
+            page.set_color(gm.hex("#27ae60")?)
             page.labels.append(stack_label("Home", 40, white, 120, 24, 360, 56))
-            page.labels.append(stack_label("Navigation stack test", 20, ui.rgb(0, 0, 0), 120, 92, 360, 56))
+            page.labels.append(stack_label("Navigation stack test", 20, gm.rgb(0, 0, 0), 120, 92, 360, 56))
             icon.set_image(ui.image(embed_bytes("folder.png"))?)
             push = nav_button("Push", moves.clone())
-            push.set_color(ui.hex("#f1c40f")?)
+            push.set_color(gm.hex("#f1c40f")?)
             push.place.frame(190, 456, 220, 64)
             page.buttons.append(push)
             menu = ui.Button {}
             menu.set_text("Menu")
             menu.size = 32
-            menu.set_color(ui.color(1, 1, 1))
+            menu.set_color(gm.color(1, 1, 1))
             menu.place.frame(24, 532, 120, 44)
             page.buttons.append(menu)
         }
@@ -397,6 +397,6 @@ test navigation_rich {
     nav_settle(scene, 1)?
     scene.check_pixels(embed_text("probes/navigation_rich-01.txt"))?
     restored = scene.render?
-    area = ui.rect(0, 0, 600, 600)
+    area = gm.rect(0, 0, 600, 600)
     expect(ui.regions_match(home, area, restored, area, 0))
 }

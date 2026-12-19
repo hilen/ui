@@ -1,4 +1,4 @@
-same_color(a: ui.Color, b: ui.Color) -> Bool {
+same_color(a: gm.Color, b: gm.Color) {
     a.r == b.r and a.g == b.g and a.b == b.b and a.alpha == b.alpha
 }
 
@@ -14,7 +14,7 @@ ThemeSwitch {
     setup {
         themed.appearance.border_width = 10
         themed.place.frame(20, 20, 200, 200)
-        plain.set_color(ui.color(1, 0, 0))
+        plain.set_color(gm.color(1, 0, 0))
         plain.place.frame(240, 20, 100, 100)
         label.set_text("Theme")
         label.size = 32
@@ -26,11 +26,11 @@ ThemeSwitch {
 
 test theme_switch {
     scene = ui.new_test<ThemeSwitch>("theme_switch", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    white = ui.color(1, 1, 1)
-    bg = ui.ThemeColor { light: white dark: ui.hex("#7c7c7c")? }
-    edge = ui.ThemeColor { light: ui.color(0, 0, 231.0 / 255) dark: ui.color(1, 1, 0) }
-    ink = ui.ThemeColor { light: ui.color(0, 0, 0) dark: white }
+    scene.clear_color = gm.hex("#597c95")?
+    white = gm.color(1, 1, 1)
+    bg = ui.ThemeColor { light: white dark: gm.hex("#7c7c7c")? }
+    edge = ui.ThemeColor { light: gm.color(0, 0, 231.0 / 255) dark: gm.color(1, 1, 0) }
+    ink = ui.ThemeColor { light: gm.color(0, 0, 0) dark: white }
     scene.root.themed.set_theme_fill(bg)
     scene.root.themed.set_theme_border(edge)
     scene.root.label.set_theme_fill(bg)
@@ -45,7 +45,7 @@ test theme_switch {
     expect(same_color(scene.root.themed.appearance.background, white))
     expect(same_color(scene.root.themed.appearance.border, edge.light))
     expect(scene.root.label.style.resolved_ink(scene.root.label.dark_theme).packed == 0)
-    expect(same_color(scene.root.plain.appearance.background, ui.color(1, 0, 0)))
+    expect(same_color(scene.root.plain.appearance.background, gm.color(1, 0, 0)))
     ui.set_system_dark(scene.root, true)
     scene.next_frame?
     scene.check_pixels(embed_text("probes/theme_switch-02.txt"))?
@@ -53,7 +53,7 @@ test theme_switch {
     expect(same_color(scene.root.themed.appearance.background, bg.dark))
     expect(same_color(scene.root.themed.appearance.border, edge.dark))
     expect(scene.root.label.style.resolved_ink(scene.root.label.dark_theme).packed == 16777215)
-    expect(same_color(scene.root.plain.appearance.background, ui.color(1, 0, 0)))
+    expect(same_color(scene.root.plain.appearance.background, gm.color(1, 0, 0)))
     expect(scene.root.switches.count == 1 and scene.root.switches[0])
     added = ui.create<ui.Container>()?
     added.set_theme_fill(bg)

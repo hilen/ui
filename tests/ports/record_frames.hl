@@ -3,26 +3,26 @@ import std.json
 import std.system
 import std.thread
 
-rainbow(way: F64) -> ui.Color {
-    sixth = (way - floor(way)) * 6
-    rise = sixth - floor(sixth)
+rainbow(way: F32) {
+    sixth = (way - F32(floor(way))) * 6
+    rise = sixth - F32(floor(sixth))
     fall = 1 - rise
     if sixth < 1 {
-        return ui.color(1, rise, 0)
+        return gm.color(1, rise, 0)
     }
     if sixth < 2 {
-        return ui.color(fall, 1, 0)
+        return gm.color(fall, 1, 0)
     }
     if sixth < 3 {
-        return ui.color(0, 1, rise)
+        return gm.color(0, 1, rise)
     }
     if sixth < 4 {
-        return ui.color(0, fall, 1)
+        return gm.color(0, fall, 1)
     }
     if sixth < 5 {
-        return ui.color(rise, 0, 1)
+        return gm.color(rise, 0, 1)
     }
-    ui.color(1, 0, fall)
+    gm.color(1, 0, fall)
 }
 
 SlidePage: ui.View {
@@ -40,7 +40,7 @@ SlidePage {
         short = brief
         card.place.frame(20, 120, 120, 120)
         card.appearance.radius = 28
-        card.set_shadow(ui.Shadow { y: 14 radius: 24 tint: ui.color(0, 0, 0).with_alpha(0.55) })
+        card.set_shadow(ui.Shadow { y: 14 radius: 24 tint: gm.color(0, 0, 0).with_alpha(0.55) })
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
         status.size = 32
         button.hidden = not brief
@@ -48,7 +48,7 @@ SlidePage {
         percent.hidden = not brief
         if brief {
             button.place.frame(20, 20, 200, 60)
-            button.set_color(ui.color(1, 1, 1))
+            button.set_color(gm.color(1, 1, 1))
             button.size = 32
             button.set_text("Tap me")
             trail.appearance.radius = 6
@@ -82,7 +82,7 @@ SlidePage {
     card_finished { arrived = true }
 
     arrange {
-        way = (card.bounds.left - 20) / if short {
+        way: F32 = (card.bounds.x - 20) / if short {
             300.0
         } else {
             400.0
@@ -90,18 +90,18 @@ SlidePage {
         if short {
             top = rainbow(way)
             card.set_gradient(ui.Gradient { start: top end: rainbow(way + 0.15) })
-            trail.bounds = ui.rect(20, 270, card.bounds.left - 20 + 120, 12)
+            trail.bounds = gm.rect(20, 270, card.bounds.x - 20 + 120, 12)
             trail.set_gradient(ui.Gradient { start: rainbow(way + 0.5) end: top })
             percent.set_text("{I64(round(way * 100))} % of the way")
         } else {
-            card.set_color(ui.color(1, way, 0))
+            card.set_color(gm.color(1, way, 0))
         }
     }
 }
 
 CardReading {
-    edge: F64
-    tint: ui.Rgb
+    edge: F32
+    tint: gm.Rgb
 }
 
 read_card(picture: ui.PackedPicture) -> Result<CardReading> {
@@ -113,7 +113,7 @@ read_card(picture: ui.PackedPicture) -> Result<CardReading> {
         lo = min(pixel.red, min(pixel.green, pixel.blue))
         if hi - lo > 150 {
             inside = canvas.pixel(I32(x + 10), 180)?
-            return Ok(CardReading { edge: F64(x) tint: inside })
+            return Ok(CardReading { edge: F32(x) tint: inside })
         }
     }
     Err("card is missing from frame")
@@ -124,13 +124,13 @@ card_shot(scene: T) -> Result<CardReading> {
     read_card(canvas.pack(false)?)
 }
 
-card_distance(a: ui.Rgb, b: ui.Rgb) -> F64 {
-    abs(F64(a.red) - F64(b.red)) + abs(F64(a.green) - F64(b.green)) + abs(F64(a.blue) - F64(b.blue))
+card_distance(a: gm.Rgb, b: gm.Rgb) {
+    abs(F32(a.red) - F32(b.red)) + abs(F32(a.green) - F32(b.green)) + abs(F32(a.blue) - F32(b.blue))
 }
 
 test inspect_frames {
     scene = ui.new_test<SlidePage>("inspect_frames", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure(true)
     scene.next_frame?
     recorder = ui.FrameInspector {}
@@ -210,11 +210,11 @@ record_slide(scene: T, recorder: ui.FrameInspector) -> Result {
     recorder.stop
 }
 
-card_left(layout: ui.RecordedLayout) -> Result<F64> {
+card_left(layout: ui.RecordedLayout) -> Result<F32> {
     tree: ui.InspectTree = from_json(layout.encoded)?
     for node in tree.nodes {
         if node.path == "card" {
-            return Ok(node.frame.left)
+            return Ok(node.frame.x)
         }
     }
     Err("card is missing from layout")
@@ -225,7 +225,7 @@ verify_layouts(recorder: ui.FrameInspector) -> Result {
     expect(layouts.count > 1)
     moved = layouts[1].index
     last = layouts[layouts.count - 1].index
-    moving: I64 = 0
+    moving = 0
     for frame in recorder.frames {
         if frame.index >= moved and frame.index <= last {
             moving++
@@ -247,7 +247,7 @@ verify_layouts(recorder: ui.FrameInspector) -> Result {
 
 test inspect_record {
     scene = ui.new_test<SlidePage>("inspect_record", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.configure(false)
     scene.next_frame?
     recorder = ui.FrameInspector {}

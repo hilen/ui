@@ -3,12 +3,12 @@ import std.math
 style_scroll_bar(bar: Container) {
     bar.appearance.radius = 2
     bar.set_theme_fill(ThemeColor {
-            light: color(0, 0, 0).with_alpha(0.35)
-            dark: color(1, 1, 1).with_alpha(0.35)
+            light: gm.color(0, 0, 0).with_alpha(0.35)
+            dark: gm.color(1, 1, 1).with_alpha(0.35)
     })
 }
 
-position_scroll_bar(bar: Container, box: Frame, extent: F64, offset: F64, horizontal: Bool, both: Bool) {
+position_scroll_bar(bar: Container, box: gm.Rect, extent: F32, offset: F32, horizontal: Bool, both: Bool) {
     side = if horizontal {
         box.width
     } else {
@@ -31,9 +31,9 @@ position_scroll_bar(bar: Container, box: Frame, extent: F64, offset: F64, horizo
     }
     start = 2 - (track - length) * offset / (extent - side)
     if horizontal {
-        bar.bounds = rect(start, box.height - 6, length, 4)
+        bar.bounds = gm.rect(start, box.height - 6, length, 4)
     } else {
-        bar.bounds = rect(box.width - 6, start, 4, length)
+        bar.bounds = gm.rect(box.width - 6, start, 4, length)
     }
 }
 
@@ -50,22 +50,22 @@ ScrollView: View {
     content: ScrollContent
     vertical: Container
     horizontal: Container
-    requested_width: F64 = 0
-    requested_height: F64 = 0
-    offset: F64 = 0
-    offset_x: F64 = 0
+    requested_width: F32 = 0
+    requested_height: F32 = 0
+    offset: F32 = 0
+    offset_x: F32 = 0
     keeps_end: Bool = false
     at_end: Bool = true
     held: Bool = false
     dragging: Bool = false
     sideways: Bool = false
     bar_drag: Bool = false
-    previous: Point = Point {}
-    velocity: F64 = 0
+    previous: gm.Point = gm.Point {}
+    velocity: F32 = 0
     steps: I64 = 0
 }
 
-scroll_offset(value: F64, extent: F64, side: F64) -> F64 {
+scroll_offset(value: F32, extent: F32, side: F32) -> F32 {
     if extent <= side or value > 0 {
         return 0
     }
@@ -83,19 +83,19 @@ ScrollView {
         style_scroll_bar(horizontal)
     }
 
-    set_content_size(width: F64, height: F64) {
+    set_content_size(width: F32, height: F32) {
         requested_width = width
         requested_height = height
     }
 
-    set_content_offset(value: F64) {
+    set_content_offset(value: F32) {
         offset = scroll_offset(value, content.bounds.height, bounds.height)
         at_end = content.bounds.height + offset <= bounds.height + 0.5
     }
 
     can_scroll = content.bounds.width > bounds.width or content.bounds.height > bounds.height
 
-    wheel_by(dx: F64, dy: F64) {
+    wheel_by(dx: F32, dy: F32) {
         velocity = 0
         if dx == 0 and content.bounds.height <= bounds.height {
             offset_x = scroll_offset(offset_x + dy, content.bounds.width, bounds.width)
@@ -113,7 +113,7 @@ ScrollView {
         }
         height = requested_height
         if height <= 0 {
-            content.bounds = rect(0, 0, width, bounds.height)
+            content.bounds = gm.rect(0, 0, width, bounds.height)
             arrange_children(content)
             height = content.geometry.content_height
         }
@@ -123,23 +123,23 @@ ScrollView {
         offset = scroll_offset(offset, height, bounds.height)
         at_end = height + offset <= bounds.height + 0.5
         offset_x = scroll_offset(offset_x, width, bounds.width)
-        content.bounds = rect(offset_x, offset, width, height)
+        content.bounds = gm.rect(offset_x, offset, width, height)
         both = width > bounds.width and height > bounds.height
         position_scroll_bar(vertical, bounds, height, offset, false, false)
         position_scroll_bar(horizontal, bounds, width, offset_x, true, both)
     }
 }
 
-wheel(view: T, pointer: Pointer, dx: F64, dy: F64) -> Bool {
+wheel(view: T, pointer: Pointer, dx: F32, dy: F32) {
     layer = active_layer(view, pointer)
-    delta = Point { x: dx y: dy }
+    delta = gm.Point { x: dx y: dy }
     if view.identity.window.modifiers.shift and dx == 0 {
-        delta = Point { x: dy }
+        delta = gm.Point { x: dy }
     }
     wheel_at(view, pointer.position, delta, layer)
 }
 
-wheel_at(view: T, point: Point, delta: Point, layer: Text) -> Bool {
+wheel_at(view: T, point: gm.Point, delta: gm.Point, layer: Text) {
     path = hit_path(view, layer, point.x, point.y, view.bounds.width, view.bounds.height, true)
     if zoom_input(view, path, point, delta.y, false) {
         return true
@@ -148,9 +148,9 @@ wheel_at(view: T, point: Point, delta: Point, layer: Text) -> Bool {
 }
 
 ScrollView {
-    wants_frames -> Bool = not held and velocity != 0
+    wants_frames = not held and velocity != 0
 
-    move_content(delta: F64) {
+    move_content(delta: F32) {
         if sideways {
             offset_x = scroll_offset(offset_x + delta, content.bounds.width, bounds.width)
             if offset_x == 0 or offset_x + content.bounds.width <= bounds.width {
@@ -175,7 +175,7 @@ ScrollView {
         }
     }
 
-    scroll_gesture(action: PointerAction, point: Point) -> Bool {
+    scroll_gesture(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             velocity = 0
             held = true
@@ -183,8 +183,8 @@ ScrollView {
             previous = point
             v = vertical.bounds
             h = horizontal.bounds
-            sideways = not horizontal.hidden and point.y >= bounds.height - 14 and point.x >= h.left and point.x <= h.right
-            bar_drag = sideways or (not vertical.hidden and point.x >= bounds.width - 14 and point.y >= v.top and point.y <= v.bottom)
+            sideways = not horizontal.hidden and point.y >= bounds.height - 14 and point.x >= h.x and point.x <= h.right
+            bar_drag = sideways or (not vertical.hidden and point.x >= bounds.width - 14 and point.y >= v.y and point.y <= v.bottom)
         } else if action == PointerAction.Moved and held {
             dx = point.x - previous.x
             dy = point.y - previous.y
@@ -196,7 +196,7 @@ ScrollView {
             } else {
                 dy
             }
-            threshold = if bar_drag {
+            threshold: F32 = if bar_drag {
                 3.0
             } else {
                 10.0
@@ -236,7 +236,7 @@ ScrollView {
     }
 }
 
-deliver_wheel(view: T, dx: F64, dy: F64) -> Bool {
+deliver_wheel(view: T, dx: F32, dy: F32) {
     T.type {
         Struct(info) {
             info.method("wheel_by") {
@@ -253,7 +253,7 @@ deliver_wheel(view: T, dx: F64, dy: F64) -> Bool {
 }
 
 ScrollView {
-    vertical_bar -> Text = "vertical"
+    vertical_bar = "vertical"
 
     draw_scroll_bars(canvas: Canvas) {
         draw_child(vertical, canvas)
@@ -262,7 +262,7 @@ ScrollView {
 }
 
 TableView {
-    vertical_bar -> Text = "bar"
+    vertical_bar = "bar"
 
     draw_scroll_bars(canvas: Canvas) {
         draw_child(bar, canvas)

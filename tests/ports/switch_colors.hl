@@ -9,7 +9,7 @@ SwitchColors: ui.View {
     big: ui.Switch
 }
 
-switch_row(label: ui.Label, control: ui.Switch, text: Text, top: F64) {
+switch_row(label: ui.Label, control: ui.Switch, text: Text, top: F32) {
     label.set_text(text)
     label.size = 20
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -40,10 +40,10 @@ SwitchColors {
 
 test switch_colors {
     scene = ui.new_test<SwitchColors>("switch_colors", 320, 300, 1)?
-    scene.root.set_color(ui.hex("#d9a55b")?)
-    scene.root.colors.on_color = ui.fixed_color(ui.hex("#9a3412")?)
-    scene.root.colors.off_color = ui.fixed_color(ui.hex("#5a3a1e")?)
-    scene.root.colors.knob_color = ui.fixed_color(ui.hex("#f3dcb0")?)
+    scene.root.set_color(gm.hex("#d9a55b")?)
+    scene.root.colors.on_color = ui.fixed_color(gm.hex("#9a3412")?)
+    scene.root.colors.off_color = ui.fixed_color(gm.hex("#5a3a1e")?)
+    scene.root.colors.knob_color = ui.fixed_color(gm.hex("#f3dcb0")?)
     scene.root.colors.refresh()
     switch_images(scene.root.pictures)?
     scene.root.pictures.knob.appearance.shadow!.radius = 0

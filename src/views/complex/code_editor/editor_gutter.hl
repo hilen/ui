@@ -8,9 +8,9 @@ EditorIcon {
 }
 
 CodeEditor {
-    icon_side = round(size * 8 / 7)
+    icon_side = roundf(size * 8 / 7)
 
-    icon_title(index: I64) -> Text {
+    icon_title(index: I64) {
         for item in icons {
             if item.line == index {
                 return item.title.clone()
@@ -19,16 +19,16 @@ CodeEditor {
         ""
     }
 
-    icon_point(index: I64) -> Point? {
+    icon_point(index: I64) -> gm.Point? {
         for i = 0..icons.count {
             if icons[i].line == index and i < tools.count and not tools[i].hidden {
-                return Some(Point { x: tools[i].bounds.center_x y: tools[i].bounds.center_y })
+                return Some(gm.Point { x: tools[i].bounds.center_x y: tools[i].bounds.center_y })
             }
         }
         None
     }
 
-    layout_icons(gutter: F64) {
+    layout_icons(gutter: F32) {
         while tools.count > icons.count { tools.remove(tools.count - 1) }
         for i = 0..icons.count {
             if i == tools.count {
@@ -49,11 +49,11 @@ CodeEditor {
             tools[i].tint = icons[i].tint
             tools[i].pressed = pressed_icon == i
             y = line_y(index)
-            tools[i].bounds = rect(gutter - icon_side - 8, y, icon_side + 8, pitch)
+            tools[i].bounds = gm.rect(gutter - icon_side - 8, y, icon_side + 8, pitch)
         }
     }
 
-    icon_gesture(action: PointerAction, point: Point) -> Bool {
+    icon_gesture(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             pressed_icon = -1
             for i = 0..tools.count {

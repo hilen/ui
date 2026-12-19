@@ -6,31 +6,31 @@ LoopTrack: ui.View {
 
 LoopTrack {
     setup {
-        set_color(ui.color(209.0 / 255, 213.0 / 255, 219.0 / 255))
-        bar.set_color(ui.color(37.0 / 255, 99.0 / 255, 235.0 / 255))
+        set_color(gm.color(209.0 / 255, 213.0 / 255, 219.0 / 255))
+        bar.set_color(gm.color(37.0 / 255, 99.0 / 255, 235.0 / 255))
         bar.place.frame(0, 0, 40, 40)
         place.frame(20, 40, 300, 40)
     }
 
-    loop_pose(phase: F64) { bar.place.left = phase * 260 }
+    loop_pose(phase: F32) { bar.place.left = phase * 260 }
 }
 
 LoopPictures: ui.View {
-    poses: [F64] = []
+    poses: [F32] = []
 }
 
 LoopPictures {
-    loop_pose(phase: F64) {
+    loop_pose(phase: F32) {
         poses.append(phase)
         set_color(if phase < 0.5 {
-                ui.color(220.0 / 255, 38.0 / 255, 38.0 / 255)
+                gm.color(220.0 / 255, 38.0 / 255, 38.0 / 255)
             } else {
-                ui.color(22.0 / 255, 163.0 / 255, 74.0 / 255)
+                gm.color(22.0 / 255, 163.0 / 255, 74.0 / 255)
         })
     }
 }
 
-loop_label(label: ui.Label, text: Text, x: F64, y: F64, w: F64) {
+loop_label(label: ui.Label, text: Text, x: F32, y: F32, w: F32) {
     label.set_text(text)
     label.size = 20
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -50,7 +50,7 @@ DeclaredLoop: ui.View {
 
 DeclaredLoop {
     setup {
-        ring.ink = ui.fixed_color(ui.color(55.0 / 255, 65.0 / 255, 81.0 / 255))
+        ring.ink = ui.fixed_color(gm.color(55.0 / 255, 65.0 / 255, 81.0 / 255))
         ring.line_width = 16
         ring.place.frame(20, 130, 120, 120)
         pictures.place.frame(340, 130, 80, 80)
@@ -58,7 +58,7 @@ DeclaredLoop {
         loop_label(ring_label, "ring", 160, 170, 120)
         loop_label(pictures_label, "2 pictures", 430, 150, 160)
         loop_label(status, "", 20, 300, 560)
-        cover.set_color(ui.color(245.0 / 255, 158.0 / 255, 11.0 / 255))
+        cover.set_color(gm.color(245.0 / 255, 158.0 / 255, 11.0 / 255))
         cover.place.frame(20, 130, 26, 26)
         cover.hidden = true
         start_loops()
@@ -74,7 +74,7 @@ DeclaredLoop {
 
 test declared_loop {
     scene = ui.new_test<DeclaredLoop>("declared_loop", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.status.set_text("frame path, phases on stepped time")
     scene.host.clock.enter_stepped()
     scene.root.start_loops()
@@ -109,19 +109,19 @@ LoopMark {
     setup {
         for i = 0..9 {
             cell = ui.Container { appearance: ui.ViewAppearance { radius: 2 } }
-            cell.place.frame(13 * F64(i % 3), 13 * F64(i / 3), 10, 10)
+            cell.place.frame(13 * F32(i % 3), 13 * F32(i / 3), 10, 10)
             cells.append(cell)
         }
         loop_pose(0)
     }
 
-    loop_pose(phase: F64) {
-        starts = [0.0 0.46 0.17 0.67 0.29 0.83 0.08 0.54 0.38]
+    loop_pose(phase: F32) {
+        starts: [F32] = [0.0 0.46 0.17 0.67 0.29 0.83 0.08 0.54 0.38]
         for i = 0..cells.count {
             delta = phase - starts[i]
-            turn = delta - floor(delta)
-            light = max(0.0, 1 - turn / 0.35)
-            cells[i].set_color(ui.color((191 - 162 * light) / 255, (219 - 141 * light) / 255, (254 - 38 * light) / 255))
+            turn = delta - F32(floor(delta))
+            light = max(F32(0), 1 - turn / 0.35)
+            cells[i].set_color(gm.color((191 - 162 * light) / 255, (219 - 141 * light) / 255, (254 - 38 * light) / 255))
         }
     }
 }
@@ -134,12 +134,12 @@ LoopMarks: ui.View {
 
 test shared_loop_pictures {
     scene = ui.new_test<LoopMarks>("shared_loop_pictures", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     loop_label(scene.root.title, "10 marks of 1 loop", 20, 30, 560)
     loop_label(scene.root.status, "frame path, a quarter into the loop", 20, 300, 560)
     for i = 0..10 {
         mark = ui.create<LoopMark>()?
-        mark.place.frame(20 + 52 * F64(i), 100, 36, 36)
+        mark.place.frame(20 + 52 * F32(i), 100, 36, 36)
         mark.run_loop(2.4, [])
         scene.root.marks.append(mark)
     }
@@ -155,23 +155,23 @@ LoopWindowPage: ui.View {
     title: ui.Label
 }
 
-check_loop_bar(shot: ui.Canvas, phase: F64, scale: I32) {
-    x = I32((40 + phase * 260) * F64(scale))
+check_loop_bar(shot: ui.Canvas, phase: F32, scale: I32) {
+    x = I32((40 + phase * 260) * F32(scale))
     other = phase + 0.5
-    free = I32((40 + (other - floor(other)) * 260) * F64(scale))
-    expect(ui.hl_canvas_rgb(shot.handle, x, 60 * scale) == ui.rgb(37, 99, 235).packed)
-    expect(ui.hl_canvas_rgb(shot.handle, free, 60 * scale) == ui.rgb(209, 213, 219).packed)
+    free = I32((40 + (other - F32(floor(other))) * 260) * F32(scale))
+    expect(ui.hl_canvas_rgb(shot.handle, x, 60 * scale) == gm.rgb(37, 99, 235).packed)
+    expect(ui.hl_canvas_rgb(shot.handle, free, 60 * scale) == gm.rgb(209, 213, 219).packed)
 }
 
 test loop_in_second_window {
     hosts = ui.headless_windows<LoopWindowPage>("loop_in_second_window", 600, 600)?
-    hosts.windows[0].clear_color = ui.hex("#597c95")?
+    hosts.windows[0].clear_color = gm.hex("#597c95")?
     hosts.windows[0].root.track.hidden = true
     loop_label(hosts.windows[0].root.title, "main window, no loop", 20, 0, 360)
     hosts.windows[0].root.title.size = 32
     number = hosts.open("Loop window", 400, 200)?
     i = hosts.slot(number)?
-    hosts.windows[i].root.set_color(ui.color(1, 1, 1))
+    hosts.windows[i].root.set_color(gm.color(1, 1, 1))
     loop_label(hosts.windows[i].root.title, "loop in a second window", 20, 0, 360)
     hosts.windows[i].root.title.size = 28
     hosts.windows[i].root.title.place.height = 30

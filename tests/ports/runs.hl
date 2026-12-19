@@ -5,12 +5,12 @@ LabelColorRuns: ui.View {
     overlap: ui.Label
 }
 
-comment_run(start: I64, end: I64) -> ui.TextColor {
-    ui.TextColor { start: start end: end light: ui.rgb(106, 115, 125) dark: ui.rgb(139, 148, 158) }
+comment_run(start: I64, end: I64) {
+    ui.TextColor { start: start end: end light: gm.rgb(106, 115, 125) dark: gm.rgb(139, 148, 158) }
 }
 
-code_line(label: ui.Label, text: Text, y: F64, height: F64) {
-    label.set_color(ui.color(1, 1, 1))
+code_line(label: ui.Label, text: Text, y: F32, height: F32) {
+    label.set_color(gm.color(1, 1, 1))
     label.set_text(text)
     label.size = 24
     label.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -19,9 +19,9 @@ code_line(label: ui.Label, text: Text, y: F64, height: F64) {
 
 LabelColorRuns {
     setup {
-        black = ui.rgb(0, 0, 0)
-        blue = ui.rgb(0, 0, 231)
-        red = ui.rgb(255, 0, 0)
+        black = gm.rgb(0, 0, 0)
+        blue = gm.rgb(0, 0, 231)
+        red = gm.rgb(255, 0, 0)
         code_line(plain, "let total = count * 42; // sum", 20, 50)
         code_line(runs, "let total = count * 42; // sum", 90, 50)
         plain.style.spacing = 1
@@ -37,13 +37,13 @@ LabelColorRuns {
 
 test label_color_runs {
     scene = ui.new_test<LabelColorRuns>("label_color_runs", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.set_dark(false)
     shot = scene.checkpoint(-1, -1)?
-    expect(ui.regions_match(shot, ui.rect(20, 20, 560, 50), shot, ui.rect(20, 90, 560, 50), 0))
+    expect(ui.regions_match(shot, gm.rect(20, 20, 560, 50), shot, gm.rect(20, 90, 560, 50), 0))
     scene.root.runs.set_colors([
-            ui.text_color(0, 3, ui.rgb(0, 0, 231))
-            ui.text_color(20, 22, ui.rgb(255, 0, 0))
+            ui.text_color(0, 3, gm.rgb(0, 0, 231))
+            ui.text_color(20, 22, gm.rgb(255, 0, 0))
             comment_run(24, 30)
     ])
     scene.check_pixels(embed_text("probes/label_color_runs-01.txt"))?
@@ -57,7 +57,7 @@ test label_color_runs {
 
 test multiline_label {
     scene = ui.new_test<LabelPage>("multiline_label", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.label.place.frame(20, 20, 280, 280)
     scene.root.label.style.multiline = false
     scene.root.label.size = 40

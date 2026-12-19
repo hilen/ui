@@ -4,7 +4,7 @@ StateImages {
 }
 
 StateImages {
-    selected(on: Bool) -> Image = if on {
+    selected(on: Bool) = if on {
         active.clone()
     } else {
         inactive.clone()
@@ -14,15 +14,15 @@ StateImages {
 Switch: View {
     on: Bool = false
     on_color: ThemeColor = ThemeColor {
-        light: Color { r: 0.034 g: 0.571 b: 0.1 alpha: 1 }
-        dark: Color { r: 0.03 g: 0.638 b: 0.098 alpha: 1 }
+        light: gm.Color { r: 0.034 g: 0.571 b: 0.1 alpha: 1 }
+        dark: gm.Color { r: 0.03 g: 0.638 b: 0.098 alpha: 1 }
     }
     off_color: ThemeColor = ThemeColor {
-        light: Color { r: 0.815 g: 0.815 b: 0.819 alpha: 1 }
-        dark: Color { r: 0.041 g: 0.041 b: 0.047 alpha: 1 }
+        light: gm.Color { r: 0.815 g: 0.815 b: 0.819 alpha: 1 }
+        dark: gm.Color { r: 0.041 g: 0.041 b: 0.047 alpha: 1 }
     }
-    knob_color: ThemeColor = fixed_color(color(1, 1, 1))
-    knob_inset: F64 = 2
+    knob_color: ThemeColor = fixed_color(gm.color(1, 1, 1))
+    knob_inset: F32 = 2
     track_images: StateImages? = None
     knob_images: StateImages? = None
     track: ImageView
@@ -34,7 +34,7 @@ Switch {
         interaction.touch_enabled = true
         appearance.clips = false
         track.place.all_sides(0)
-        knob.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        knob.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         set_on(false)
     }
 
@@ -43,7 +43,7 @@ Switch {
         refresh()
     }
 
-    toggle_on_press -> Bool {
+    toggle_on_press {
         set_on(not on)
         on
     }
@@ -53,7 +53,7 @@ Switch {
             Some(pair) {
                 track.hidden = false
                 track.set_image(pair.selected(on))
-                set_color(Color {})
+                set_color(gm.Color {})
             }
             None {
                 track.hidden = true
@@ -67,7 +67,7 @@ Switch {
         knob_images {
             Some(pair) {
                 knob.set_image(pair.selected(on))
-                knob.set_color(Color {})
+                knob.set_color(gm.Color {})
             }
             None {
                 knob.appearance.picture = None
@@ -85,6 +85,6 @@ Switch {
         } else {
             knob_inset
         }
-        knob.bounds = rect(x, knob_inset, diameter, diameter)
+        knob.bounds = gm.rect(x, knob_inset, diameter, diameter)
     }
 }

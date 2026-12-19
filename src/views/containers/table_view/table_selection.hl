@@ -9,18 +9,18 @@ TableSelection {
     menu: Bool = false
     from: LogPosition = LogPosition {}
     to: LogPosition = LogPosition {}
-    finger: Point = Point {}
+    finger: gm.Point = gm.Point {}
     last: F64 = 0
 }
 
 TableSelection {
-    start -> LogPosition = if from.before(to) {
+    start = if from.before(to) {
         from
     } else {
         to
     }
 
-    end -> LogPosition = if from.before(to) {
+    end = if from.before(to) {
         to
     } else {
         from
@@ -40,7 +40,7 @@ TableView {
         Ok
     }
 
-    text_row(index: I64) -> TableRow {
+    text_row(index: I64) {
         if not sources.is_empty {
             make = sources[0].clone()
             return make(index, columns)
@@ -52,17 +52,17 @@ TableView {
         rows[index].clone()
     }
 
-    row_text(index: I64) -> Text {
+    row_text(index: I64) {
         row = text_row(index)
         if not row.markdown {
             return row.title.clone()
         }
         readers[0].set_text(row.title)
-        h = readers[0].height_for_width(max(40.0, cell_width))
+        h = readers[0].height_for_width(max(F32(40.0), cell_width))
         readers[0].plain.clone()
     }
 
-    selected_text -> Text {
+    selected_text {
         start = selection.start
         end = selection.end
         if start.index < 0 or end.index >= row_count or not start.before(end) {
@@ -90,7 +90,7 @@ TableView {
         parts.join("\n")
     }
 
-    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+    clipboard_key(key: Text, clipboard: TextClipboard) {
         if not selection.enabled or row_count == 0 {
             return false
         }
@@ -106,15 +106,15 @@ TableView {
         false
     }
 
-    text_hit(point: Point) -> LogPosition {
-        local = Point { x: point.x y: max(1.0, min(point.y, bounds.height - 1)) }
+    text_hit(point: gm.Point) {
+        local = gm.Point { x: point.x y: max(F32(1.0), min(point.y, bounds.height - 1)) }
         index = index_at(local)
         for i = 0..indices.count {
             if indices[i] != index {
                 continue
             }
             box = visible[i].bounds
-            at = Point { x: local.x - box.left y: local.y - box.top }
+            at = gm.Point { x: local.x - box.x y: local.y - box.y }
             byte = if visible[i].hidden {
                 prose[i].text_position(at)
             } else {
@@ -141,7 +141,7 @@ TableView {
         selection.to = hit
     }
 
-    select_gesture(action: PointerAction, point: Point) -> Bool {
+    select_gesture(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Tap and (selection.by_word or selection.moved) {
             return true
         }
@@ -179,12 +179,12 @@ TableView {
     }
 
     scroll_selection {
-        passed = min(0.05, max(0.0, frame_seconds - selection.last))
+        passed = F32(min(0.05, max(0.0, frame_seconds - selection.last)))
         selection.last = frame_seconds
         top = 24 - selection.finger.y
         bottom = selection.finger.y - bounds.height + 24
         if top > 0 or bottom > 0 {
-            speed = min(2400.0, max(60.0, max(top, bottom) * 14))
+            speed = min(F32(2400.0), max(F32(60.0), max(top, bottom) * 14))
             scroll(if top > 0 {
                     speed * passed
                 } else {
@@ -206,7 +206,7 @@ TableView {
             annotations.append(Label { size: 14 })
         }
         box = visible[slot].bounds
-        box.height += row.inset_y
+        box.size.height += row.inset_y
         visible[slot].bounds = box
         visible[slot].style.alignment = TextAlignment.Left
         visible[slot].style.top = true
@@ -225,7 +225,7 @@ TableView {
             annotations[slot].style.alignment = TextAlignment.Right
             annotations[slot].style.top = true
             annotations[slot].set_text_color(row.annotation_ink)
-            annotations[slot].bounds = rect(0, box.top + row.annotation_top - row.inset_y, row.annotation_width, row.annotation_height)
+            annotations[slot].bounds = gm.rect(0, box.y + row.annotation_top - row.inset_y, row.annotation_width, row.annotation_height)
         }
     }
 
@@ -274,7 +274,7 @@ TableView {
             menu.show([
                     MenuItem { title: "Copy" enabled: not selected_text.is_empty }
                     MenuItem { title: "Select All" }
-                ], Point { x: bounds.left + selection.finger.x y: bounds.top + selection.finger.y })
+                ], gm.Point { x: bounds.x + selection.finger.x y: bounds.y + selection.finger.y })
         }
     }
 

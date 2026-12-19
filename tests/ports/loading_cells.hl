@@ -9,11 +9,11 @@ LoadingCellsTest: ui.View {
     taps: Text = ""
 }
 
-loading_row(index: I64) -> ui.TableRow {
+loading_row(index: I64) {
     ui.TableRow {
         height: 80 title: "{index}" size: 20 radius: 20
         inset_left: 60 inset_right: 4 inset_y: 4
-        background: ui.color(0, 1, 1) border: ui.color(0, 0, 0) border_width: 10
+        background: gm.color(0, 1, 1) border: gm.color(0, 0, 0) border_width: 10
     }
 }
 
@@ -60,9 +60,9 @@ LoadingCellsTest {
         }
         for i = 0..spinners.count {
             index = spinning[i]
-            x = F64(index % 4) * table.cell_width + 5
+            x = F32(index % 4) * table.cell_width + 5
             y = table.line_top(index / 4) + table.offset + 15
-            spinners[i].bounds = ui.rect(x, y, 50, 50)
+            spinners[i].bounds = gm.rect(x, y, 50, 50)
             spinners[i].hidden = y >= table.bounds.height or y + 50 <= 0
             ui.arrange_children(spinners[i])
         }
@@ -77,7 +77,7 @@ LoadingCellsTest {
 
 test loading_cells_test {
     scene = ui.new_test<LoadingCellsTest>("loading_cells_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_touches("166 70 b\n166 70 e")?
     scene.root.check_changes("|ADD_0||ADD_1||ADD_2||ADD_3||ADD_4||ADD_5||ADD_6||ADD_7||ADD_8||ADD_9||ADD_10||ADD_11||ADD_12||ADD_13||ADD_14||ADD_15||ADD_16||ADD_17||ADD_18||ADD_19||ADD_20||ADD_21||ADD_22||ADD_23||ADD_24||ADD_25||ADD_26||ADD_27|")
     scene.capture?

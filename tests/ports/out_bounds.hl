@@ -15,7 +15,7 @@ OutBounds {
         sample.label.style = ui.Typography {}
         sample.label.set_text("AA")
         sample.label.size = 100
-        sample.label.set_color(ui.color(1, 1, 1))
+        sample.label.set_color(gm.color(1, 1, 1))
         sample.label.place.all_sides(0)
         sample.photo.place.frame(0, 0, 100, 200)
         horizontal.step = 50
@@ -27,14 +27,14 @@ OutBounds {
         vertical.bounds.at_right(horizontal.bounds, 10)
     }
 
-    horizontal_changed(value: F64) { sample.place.left = 200 + value }
+    horizontal_changed(value: F64) { sample.place.left = 200 + F32(value) }
 
-    vertical_changed(value: F64) { sample.place.top = 200 + value }
+    vertical_changed(value: F64) { sample.place.top = 200 + F32(value) }
 }
 
 test out_bounds {
     scene = ui.new_test<OutBounds>("out_bounds", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.sample.photo.set_image(ui.image(embed_bytes("cat.png"))?)
     scene.inject_touches(embed_text("touches/out_bounds-01.txt"))?
     scene.check_pixels(embed_text("probes/out_bounds-01.txt"))?

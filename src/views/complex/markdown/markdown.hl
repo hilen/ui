@@ -12,22 +12,22 @@ import C "hilen_ui" <hilen_ui.h> {
 }
 
 MarkdownStyle {
-    size: F64 = 14
-    code_size: F64 = 13
+    size: F32 = 14
+    code_size: F32 = 13
     mono: [U8] = []
-    darkening: F64 = 0
-    scales: [F64] = [1.57 1.36 1.14 1.07 1.0 1.0]
+    darkening: F32 = 0
+    scales: [F32] = [1.57 1.36 1.14 1.07 1.0 1.0]
     inline_markers: Bool = false
-    gap: F64 = 10
-    item_gap: F64 = 4
-    inset: F64 = 16
-    pitch: F64 = 0
+    gap: F32 = 10
+    item_gap: F32 = 4
+    inset: F32 = 16
+    pitch: F32 = 0
     font: [U8] = []
     breaks: Bool = false
     hosts: Bool = false
     own: Text = ""
-    math_scale: F64 = 1
-    math_darkening: F64 = 0
+    math_scale: F32 = 1
+    math_darkening: F32 = 0
     boxes: Bool = false
 }
 
@@ -79,18 +79,18 @@ MarkdownView: View {
     toast: Label
     toast_until: F64 = 0
     layouts: I64 = 0
-    laid_width: F64 = 0
-    height: F64 = 0
+    laid_width: F32 = 0
+    height: F32 = 0
     stale: Bool = true
-    ink: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
-    link: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
-    inline_code: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
-    dim: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
-    line_color: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
-    table_head: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
+    ink: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
+    link: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
+    inline_code: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
+    dim: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
+    line_color: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
+    table_head: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
     checks: [DrawingView] = []
     palette: [ThemeColor] = []
-    code_fill: ThemeColor = ThemeColor { light: Color {} dark: Color {} }
+    code_fill: ThemeColor = ThemeColor { light: gm.Color {} dark: gm.Color {} }
 }
 
 MarkdownView {
@@ -108,7 +108,7 @@ MarkdownView {
         Ok
     }
 
-    set_text_color(value: Color) {
+    set_text_color(value: gm.Color) {
         if ink.light.alpha != value.alpha or ink.dark.alpha != value.alpha or ink.light.r != value.r or ink.light.g != value.g or ink.light.b != value.b or ink.dark.r != value.r or ink.dark.g != value.g or ink.dark.b != value.b {
             ink = fixed_color(value)
             stale = true
@@ -159,7 +159,7 @@ MarkdownView {
         hl_md_drop(doc)
     }
 
-    make_label(block: MarkdownBlock) -> Label {
+    make_label(block: MarkdownBlock) {
         label = Label { size: style.size }
         label.set_text(block.text.clone())
         label.set_theme_ink(ink)
@@ -171,7 +171,7 @@ MarkdownView {
         label.style.font = style.font.clone()
         label.style.line_height = style.pitch
         if block.kind == 1 {
-            label.size = round(style.size * style.scales[block.level - 1])
+            label.size = roundf(style.size * style.scales[block.level - 1])
             label.style.line_height = style.pitch * label.size / style.size
             label.style.font = embed_bytes("../../../../native/text/Roboto.ttf")
             label.style.weight = 700
@@ -238,7 +238,7 @@ MarkdownView {
         label
     }
 
-    layout_blocks(first: I64, limit: I64, left: F64, width: F64, top: F64, gap: F64) -> F64 {
+    layout_blocks(first: I64, limit: I64, left: F32, width: F32, top: F32, gap: F32) -> F32 {
         y = top
         i = first
         while i < limit {
@@ -262,19 +262,19 @@ MarkdownView {
                 ink = saved
                 rule(left + style.inset, start, 3, y - start, 1.5)
             } else if block.kind == 7 {
-                y = layout_table(i + 1, block.next, block.level, left + style.inset, y, max(40.0, width - 2 * style.inset))
+                y = layout_table(i + 1, block.next, block.level, left + style.inset, y, max(F32(40.0), width - 2 * style.inset))
             } else if block.kind == 9 {
-                room = max(40.0, width - 2 * style.inset)
+                room = max(F32(40.0), width - 2 * style.inset)
                 size = style.size * hl_math_ratio(style.font) * style.math_scale
                 formula = MathView { darkening: style.math_darkening }
                 valid = formula.set_latex(block.text, size, true, ink)
                 if valid and formula.width > room {
-                    size = size * max(0.6, room / formula.width)
+                    size = size * max(F32(0.6), room / formula.width)
                     valid = formula.set_latex(block.text, size, true, ink)
                 }
                 if valid {
-                    pad = round(style.size * 0.3)
-                    x = left + style.inset + max(0.0, (room - formula.width) / 2)
+                    pad = roundf(style.size * 0.3)
+                    x = left + style.inset + max(F32(0.0), (room - formula.width) / 2)
                     formula.place.frame(x, y + pad, formula.width, formula.formula_height)
                     y += formula.formula_height + 2 * pad
                     formulas.append(formula)
@@ -294,12 +294,12 @@ MarkdownView {
                         marker.style.alignment = TextAlignment.Right
                     }
                     marker.set_theme_ink(dim)
-                    widest = max(widest, ceil(marker.size_for_width(100000).width) + style.inset)
+                    widest = max(widest, ceilf(marker.size_for_width(100000).width) + style.inset)
                     labels.append(marker)
                     j = blocks[j].next
                 }
                 index = base
-                space: F64 = 0
+                space: F32 = 0
                 if style.inline_markers {
                     probe = make_label(MarkdownBlock { text: "x x" })
                     apart = probe.size_for_width(100000).width
@@ -319,13 +319,13 @@ MarkdownView {
                         if blocks[j].level == 0 {
                             marker_size = labels[index].size_for_width(100000).width
                         }
-                        marker_width = ceil(marker_size) + style.inset
+                        marker_width = ceilf(marker_size) + style.inset
                         indent = marker_size - style.inset + space
                     }
                     line = if style.pitch > 0 {
                         style.pitch
                     } else {
-                        ceil(style.size * 1.3)
+                        ceilf(style.size * 1.3)
                     }
                     if blocks[j].level == 0 {
                         labels[index].place.frame(left, y, marker_width, line)
@@ -334,7 +334,7 @@ MarkdownView {
                         index++
                     } else {
                         offset = if style.pitch > 0 {
-                            round((style.pitch - 14) / 2)
+                            roundf((style.pitch - 14) / 2)
                         } else {
                             1.0
                         }
@@ -356,11 +356,11 @@ MarkdownView {
                 first_math = formulas.count
                 label = make_label(block)
                 if block.kind == 2 {
-                    w = max(40.0, width - 2 * style.inset)
+                    w = max(F32(40.0), width - 2 * style.inset)
                     inner = w - 20
                     if copy_buttons {
                         inner = inner - 16
-                        add_copy(block.text.clone(), rect(left + style.inset + w - 21, y + 5, 16, 16))
+                        add_copy(block.text.clone(), gm.rect(left + style.inset + w - 21, y + 5, 16, 16))
                     }
                     h = label.size_for_width(inner).height
                     box = View { appearance: ViewAppearance { radius: 8 } }
@@ -370,7 +370,7 @@ MarkdownView {
                     label.place.frame(left + style.inset + 10, y + 10, inner, h)
                     y += h + 20
                 } else {
-                    w = max(40.0, width)
+                    w = max(F32(40.0), width)
                     h = label.size_for_width(w).height
                     label.place.frame(left, y, w, h)
                     if copy_buttons {
@@ -398,7 +398,7 @@ MarkdownView {
         y
     }
 
-    height_for_width(width: F64) -> F64 {
+    height_for_width(width: F32) {
         if width > 0 and (stale or abs(width - laid_width) >= 0.5) {
             stale = false
             laid_width = width
@@ -422,7 +422,7 @@ MarkdownView {
         height
     }
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if selectable {
             select_at(action, point)
         }
@@ -437,13 +437,13 @@ MarkdownView {
         }
         for item in links {
             row = labels[item.row]
-            x = point.x - row.bounds.left
-            y = point.y - row.bounds.top
+            x = point.x - row.bounds.x
+            y = point.y - row.bounds.y
             if y < 0 or y >= row.bounds.height {
                 continue
             }
             pitch = row.style.pitch(row.title, row.bounds.width, row.size)
-            line = I64(floor(y / pitch))
+            line = I64(floorf(y / pitch))
             start = I64(row.style.metric(row.title, row.bounds.width, row.size, 7, line))
             end = I64(row.style.metric(row.title, row.bounds.width, row.size, 8, line))
             if item.end <= start or item.start >= end {

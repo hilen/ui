@@ -17,7 +17,7 @@ FindBar: View {
     sensitive: Bool = false
     whole: Bool = false
     regex: Bool = false
-    on: ThemeColor = fixed_color(Color {})
+    on: ThemeColor = fixed_color(gm.Color {})
 }
 
 find_field(field: TextField, placeholder: Text, fill: ThemeColor, text: ThemeColor, hint: ThemeColor) {
@@ -58,8 +58,8 @@ FindBar {
         Ok
     }
 
-    flags -> I64 {
-        bits: I64 = 0
+    flags {
+        bits = 0
         if sensitive {
             bits += 1
         }
@@ -72,7 +72,7 @@ FindBar {
         bits
     }
 
-    height -> F64 = if hidden {
+    height -> F32 = if hidden {
         0
     } else if replacing {
         68
@@ -83,24 +83,24 @@ FindBar {
     arrange {
         width = bounds.width
         x = width - 264
-        query.bounds = rect(4, 4, max(0.0, x - 8), 28)
-        count.bounds = rect(width - 176, 4, 84, 28)
+        query.bounds = gm.rect(4, 4, max(F32(0.0), x - 8), 28)
+        count.bounds = gm.rect(width - 176, 4, 84, 28)
         active = [sensitive whole regex]
         for i = 0..3 {
-            toggles[i].bounds = rect(x + F64(i) * 28, 4, 28, 28)
+            toggles[i].bounds = gm.rect(x + F32(i) * 28, 4, 28, 28)
             toggles[i].set_color(if active[i] {
                     on.resolve(dark_theme)
                 } else {
-                    Color {}
+                    gm.Color {}
             })
-            icons[i].bounds = rect(width - 82 + F64(i) * 28, 10, 16, 16)
+            icons[i].bounds = gm.rect(width - 82 + F32(i) * 28, 10, 16, 16)
         }
         replacement.hidden = not replacing
-        replacement.bounds = rect(4, 36, max(0.0, width - 124), 28)
+        replacement.bounds = gm.rect(4, 36, max(F32(0.0), width - 124), 28)
         toggles[3].hidden = not replacing
         toggles[4].hidden = not replacing
-        toggles[3].bounds = rect(width - 116, 36, 68, 28)
-        toggles[4].bounds = rect(width - 44, 36, 40, 28)
+        toggles[3].bounds = gm.rect(width - 116, 36, 68, 28)
+        toggles[4].bounds = gm.rect(width - 44, 36, 40, 28)
     }
 }
 
@@ -109,7 +109,7 @@ CodeEditor {
 
     match_count = buffer.info(20, 0)
 
-    match_at(index: I64) -> CodeMatch {
+    match_at(index: I64) {
         CodeMatch { line: buffer.info(21, index) start: buffer.info(22, index) end: buffer.info(23, index) }
     }
 
@@ -206,7 +206,7 @@ CodeEditor {
         reveal_match()
     }
 
-    find_key(key: Text, held: Modifiers) -> Bool {
+    find_key(key: Text, held: Modifiers) {
         if search.hidden {
             return false
         }
@@ -237,7 +237,7 @@ CodeEditor {
         false
     }
 
-    find_press(p: Point) {
+    find_press(p: gm.Point) {
         for i = 0..search.toggles.count {
             if not search.toggles[i].hidden and search.toggles[i].bounds.contains(p.x, p.y) {
                 if i == 0 {
@@ -269,7 +269,7 @@ CodeEditor {
         }
     }
 
-    find_colors(index: I64) -> [TextColor] {
+    find_colors(index: I64) {
         matches: [TextColor] = []
         if search.hidden or buffer.info(29, index) == 0 {
             return matches

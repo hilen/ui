@@ -8,8 +8,8 @@ EditorDialog: ui.ModalLayer {
 EditorDialog {
     arrange {
         box = card.bounds
-        title.bounds = ui.rect(box.left + 10, box.top + 10, 300, 30)
-        field.bounds = ui.rect(box.left + 10, box.top + 50, 300, 36)
+        title.bounds = gm.rect(box.x + 10, box.y + 10, 300, 30)
+        field.bounds = gm.rect(box.x + 10, box.y + 50, 300, 36)
     }
 }
 
@@ -26,7 +26,7 @@ EditorFocusPage: ui.View {
 
 EditorFocusPage {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         editor.place.frame(10, 10, 580, 380)
         editor.set_text(embed_text("editor-scad.txt"))
         editor.colors.append(scad_runs(a))
@@ -42,14 +42,14 @@ EditorFocusPage {
         dialog.place.all_sides(0)
     }
 
-    point(line: I64, byte: I64) -> ui.Point {
+    point(line: I64, byte: I64) {
         p = editor.point_of(ui.code_pos(line, byte))
-        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+        gm.Point { x: editor.bounds.x + p.x y: editor.bounds.y + p.y }
     }
 
     open {
         dialog.present(320, 110, 0.3, true)
-        dialog.card.set_color(ui.color(1, 1, 1))
+        dialog.card.set_color(gm.color(1, 1, 1))
         dialog.card.appearance.radius = 12
         dialog.title.set_text("a dialog, its field has the keys")
         dialog.title.style = ui.Typography {}
@@ -138,11 +138,11 @@ test code_editor_editing_ended {
     scene.root.count.hidden = false
     scene.root.button.set_text("another view")
     scene.root.button.size = 16
-    scene.root.button.set_color(ui.hex("#d0e4ff")?)
+    scene.root.button.set_color(gm.hex("#d0e4ff")?)
     scene.root.button.place.frame(10, 400, 200, 44)
     scene.root.field.placeholder = "another field"
     scene.root.field.label.size = 16
-    scene.root.field.set_color(ui.hex("#eeeeee")?)
+    scene.root.field.set_color(gm.hex("#eeeeee")?)
     scene.root.field.place.frame(220, 400, 370, 44)
     scene.root.count.size = 20
     scene.root.count.place.frame(10, 454, 580, 30)
@@ -162,7 +162,7 @@ test code_editor_editing_ended {
     expect(scene.root.editor.interaction.is_selected and scene.root.ended.load == 0)
     editor_session(scene, "Escape: the bar is gone, the code has the keys again, the count stays at 0")?
     box = scene.root.button.bounds
-    selection_click(scene, ui.Point { x: box.center_x y: box.center_y })?
+    selection_click(scene, gm.Point { x: box.center_x y: box.center_y })?
     scene.next_frame?
     expect(scene.root.ended.load == 1 and not scene.root.editor.interaction.is_selected)
     editor_session(scene, "a press on another view took the keys, the count is 1")?

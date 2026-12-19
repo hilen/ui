@@ -61,12 +61,12 @@ static bool draw_probes(void) {
     return true;
 }
 
-static bool draw(double x, double y, bool show_probes) {
+static bool draw(float x, float y, bool show_probes) {
     if (!SDL_SetRenderDrawColor(renderer, 0x59, 0x7c, 0x95, 255) || !SDL_RenderClear(renderer) ||
         !SDL_RenderTexture(renderer, frame, NULL, &canvas_rect)) return false;
     if (show_probes && !draw_probes()) return false;
     if (x >= 0 && y >= 0) {
-        SDL_FRect marker = {(float)x - 2, (float)y - 2, 5, 5};
+        SDL_FRect marker = {x - 2, y - 2, 5, 5};
         if (!SDL_SetRenderDrawColor(renderer, 255, 40, 20, 255) || !SDL_RenderFillRect(renderer, &marker)) return false;
     }
     return SDL_RenderPresent(renderer);
@@ -82,7 +82,7 @@ static bool size_window(int w, int h) {
     return SDL_SetWindowSize(screen, width, height) && SDL_SyncWindow(screen);
 }
 
-static bool wait_for_step(const char *label, double x, double y, bool pause) {
+static bool wait_for_step(const char *label, float x, float y, bool pause) {
     char title[384];
     if (total) {
         snprintf(title, sizeof(title), "%u / %u   %s   %s%s", current, total, test_name, label,
@@ -143,7 +143,7 @@ const char *hl_preview_error(void) {
     return SDL_GetError();
 }
 
-static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause) {
+static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, float x, float y, bool pause) {
     int pw = CGBitmapContextGetWidth(canvas), ph = CGBitmapContextGetHeight(canvas);
     if (!screen) {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
@@ -187,7 +187,7 @@ static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, dou
     return draw(-1, -1, false);
 }
 
-bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause) {
+bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, float x, float y, bool pause) {
     bool ok = present(canvas, test, w, h, x, y, pause);
     count = 0;
     return ok;

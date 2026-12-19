@@ -11,10 +11,10 @@ LabelSelection: ui.View {
     selected: ui.Label
 }
 
-selection_label(label: ui.Label, value: Text, y: F64, height: F64, size: F64) {
+selection_label(label: ui.Label, value: Text, y: F32, height: F32, size: F32) {
     label.style = ui.Typography { alignment: ui.TextAlignment.Left top: size == 22 or height == 160 multiline: height == 160 }
     if size == 14 or y == 430 {
-        label.set_text_color(ui.rgb(188, 188, 188))
+        label.set_text_color(gm.rgb(188, 188, 188))
     }
     label.set_text(value)
     label.size = size
@@ -23,12 +23,12 @@ selection_label(label: ui.Label, value: Text, y: F64, height: F64, size: F64) {
 
 LabelSelection {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         selection_label(single_role, "selectable label with a background, 1 line", 12, 20, 14)
         selection_label(wrapped_role, "selectable label, 3 lines that wrap", 92, 20, 14)
         selection_label(plain_role, "label that is not selectable", 292, 20, 14)
         selection_label(single, "The quick brown fox jumps over the lazy dog.", 36, 36, 22)
-        single.set_color(ui.color(1, 243.0 / 255, 196.0 / 255))
+        single.set_color(gm.color(1, 243.0 / 255, 196.0 / 255))
         single.set_selectable(true)
         selection_label(wrapped, "First line of the text.\nSecond line, which is long enough to wrap at the width of this label, more than once.\nThird line.", 116, 160, 22)
         wrapped.set_selectable(true)
@@ -37,7 +37,7 @@ LabelSelection {
         selection_label(selected, "selected: nothing", 430, 160, 16)
     }
 
-    show_selection(message: Text) -> Text {
+    show_selection(message: Text) {
         value = single.selected_text + wrapped.selected_text + plain.selected_text
         step.set_text(message)
         shown = if value.is_empty {
@@ -50,7 +50,7 @@ LabelSelection {
     }
 }
 
-selection_point(label: ui.Label, part: Text, after: Bool) -> ui.Point {
+selection_point(label: ui.Label, part: Text, after: Bool) {
     pieces = label.title.split(part)
     expect(pieces.count > 1)
     byte = pieces[0].size + if after {
@@ -59,16 +59,16 @@ selection_point(label: ui.Label, part: Text, after: Bool) -> ui.Point {
         0
     }
     point = label.byte_point(byte)
-    ui.Point { x: label.bounds.left + point.x y: label.bounds.top + point.y }
+    gm.Point { x: label.bounds.x + point.x y: label.bounds.y + point.y }
 }
 
-selection_drag(scene: T, start: ui.Point, end: ui.Point) -> Result {
+selection_drag(scene: T, start: gm.Point, end: gm.Point) {
     x = (start.x + end.x) / 2
     y = (start.y + end.y) / 2
     scene.inject_touches("{start.x} {start.y} b\n{x} {y} m\n{end.x} {end.y} m\n{end.x} {end.y} e")
 }
 
-selection_click(scene: T, point: ui.Point) -> Result {
+selection_click(scene: T, point: gm.Point) {
     scene.inject_touches("{point.x} {point.y} b\n{point.x} {point.y} e")
 }
 

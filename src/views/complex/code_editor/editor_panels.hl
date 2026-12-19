@@ -8,7 +8,7 @@ Completion {
 }
 
 Completion {
-    title -> Text = if note.is_empty {
+    title = if note.is_empty {
         label.clone()
     } else {
         "{label} {note}"
@@ -24,8 +24,8 @@ CompletionList: View {
     bar: Container
     top: I64 = 0
     selected: I64 = -1
-    name_width: F64 = 0
-    width: F64 = 0
+    name_width: F32 = 0
+    width: F32 = 0
     with_icons: Bool = false
 }
 
@@ -34,13 +34,13 @@ CompletionList {
         hidden = true
         appearance.radius = 6
         appearance.border_width = 1
-        set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
+        set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         style_scroll_bar(bar)
     }
 
-    height = F64(min(8, items.count)) * 24
+    height = F32(min(8, items.count)) * 24
 
-    populate(rows: [Completion], font: Typography, size: F64, palette: [ThemeColor]) {
+    populate(rows: [Completion], font: Typography, size: F32, palette: [ThemeColor]) {
         items = rows
         top = 0
         selected = 0
@@ -53,7 +53,7 @@ CompletionList {
         backgrounds = []
         name_width = 0
         with_icons = false
-        max_detail: F64 = 0
+        max_detail: F32 = 0
         for item in items {
             name = Label { style: font.clone() size: size }
             name.style.grid = false
@@ -72,9 +72,9 @@ CompletionList {
             detail.style.ellipsis = Ellipsis.Tail
             detail.set_theme_ink(muted)
             detail.set_text(item.detail.clone())
-            name_width = max(name_width, ceil(name.style.metric(name.title, 100000, size, 0, 0)))
+            name_width = max(name_width, ceilf(name.style.metric(name.title, 100000, size, 0, 0)))
             if not item.detail.is_empty {
-                max_detail = max(max_detail, ceil(detail.style.metric(detail.title, 100000, size, 0, 0)))
+                max_detail = max(max_detail, ceilf(detail.style.metric(detail.title, 100000, size, 0, 0)))
             }
             symbol = ImageView {}
             item.icon {
@@ -89,33 +89,33 @@ CompletionList {
             details.append(detail)
             backgrounds.append(Container {})
         }
-        fixed = if with_icons {
+        fixed: F32 = if with_icons {
             54.0
         } else {
             32.0
         }
-        width = min(720.0, max(420.0, fixed + name_width + max_detail))
+        width = min(F32(720.0), max(F32(420.0), fixed + name_width + max_detail))
         if fixed + name_width + max_detail > width {
-            name_width = min(name_width, floor((width - fixed) * 0.6))
+            name_width = min(name_width, floorf((width - fixed) * 0.6))
         }
     }
 
     arrange {
-        left = if with_icons {
+        left: F32 = if with_icons {
             30.0
         } else {
             8.0
         }
         x = left + name_width + 16
         for i = 0..items.count {
-            y = F64(i - top) * 24
-            backgrounds[i].bounds = rect(0, y, width, 24)
+            y = F32(i - top) * 24
+            backgrounds[i].bounds = gm.rect(0, y, width, 24)
             backgrounds[i].hidden = i != selected
-            names[i].bounds = rect(left, y, name_width, 24)
-            details[i].bounds = rect(x, y, max(0.0, width - x - 8), 24)
-            icons[i].bounds = rect(24, y + 4, 16, 16)
+            names[i].bounds = gm.rect(left, y, name_width, 24)
+            details[i].bounds = gm.rect(x, y, max(F32(0.0), width - x - 8), 24)
+            icons[i].bounds = gm.rect(24, y + 4, 16, 16)
         }
-        position_scroll_bar(bar, bounds, F64(items.count) * 24, -F64(top) * 24, false, false)
+        position_scroll_bar(bar, bounds, F32(items.count) * 24, -F32(top) * 24, false, false)
     }
 }
 
@@ -127,10 +127,10 @@ EditorFloat: View {
     at: CodePos = CodePos {}
     note_at: CodePos = CodePos {}
     has_note: Bool = false
-    width: F64 = 0
-    height: F64 = 0
-    note_width: F64 = 0
-    note_height: F64 = 0
+    width: F32 = 0
+    height: F32 = 0
+    note_width: F32 = 0
+    note_height: F32 = 0
 }
 
 EditorFloat {
@@ -143,7 +143,7 @@ EditorFloat {
         scroll.interaction.hover.enabled = true
     }
 
-    frame -> Frame {
+    frame {
         if not list.hidden {
             return list.bounds
         }
@@ -153,7 +153,7 @@ EditorFloat {
         if not scroll.hidden {
             return scroll.bounds
         }
-        Frame {}
+        gm.Rect {}
     }
 }
 
@@ -184,12 +184,12 @@ CodeEditor {
         for send in picked { send(index); }
     }
 
-    completion_key(key: Text) -> Bool {
+    completion_key(key: Text) {
         if floating.list.hidden {
             return false
         }
         if key == "ArrowDown" or key == "ArrowUp" {
-            delta: I64 = if key == "ArrowDown" {
+            delta = if key == "ArrowDown" {
                 1
             } else {
                 -1
@@ -219,7 +219,7 @@ CodeEditor {
         floating.scroll.hidden = true
     }
 
-    show_panel(at: CodePos, content: Label, width: F64, height: F64) {
+    show_panel(at: CodePos, content: Label, width: F32, height: F32) {
         hide_panel()
         floating.at = at
         floating.panel = content
@@ -228,7 +228,7 @@ CodeEditor {
         floating.height = height
     }
 
-    show_note(at: CodePos, content: Label, width: F64, height: F64) {
+    show_note(at: CodePos, content: Label, width: F32, height: F32) {
         floating.note_at = at
         floating.note = content
         floating.has_note = true
@@ -241,10 +241,10 @@ CodeEditor {
         floating.note.hidden = true
     }
 
-    floating_frame(at: CodePos, width: F64, height: F64, note: Bool) -> Frame {
+    floating_frame(at: CodePos, width: F32, height: F32, note: Bool) {
         p = point_of(at)
-        above = bounds.top + p.y - pitch / 2 - 2 - height
-        below = bounds.top + p.y + pitch / 2 + 2
+        above = bounds.y + p.y - pitch / 2 - 2 - height
+        below = bounds.y + p.y + pitch / 2 + 2
         fits = below + height <= parent.height
         over = if note {
             above >= 0 or not fits
@@ -256,8 +256,8 @@ CodeEditor {
         } else {
             below
         }
-        x = max(0.0, min(parent.width - width, bounds.left + p.x))
-        rect(round(x) - bounds.left, round(y) - bounds.top, width, height)
+        x = max(F32(0.0), min(parent.width - width, bounds.x + p.x))
+        gm.rect(roundf(x) - bounds.x, roundf(y) - bounds.y, width, height)
     }
 
     layout_floats {
@@ -267,12 +267,12 @@ CodeEditor {
         if floating.hidden {
             return
         }
-        floating.bounds = rect(0, 0, bounds.width, bounds.height)
+        floating.bounds = gm.rect(0, 0, bounds.width, bounds.height)
         if panel {
             frame = floating_frame(floating.at, floating.width, floating.height, false)
-            floating.list.place.frame(frame.left, frame.top, frame.width, frame.height)
-            floating.panel.place.frame(frame.left, frame.top, frame.width, frame.height)
-            floating.scroll.place.frame(frame.left, frame.top, frame.width, frame.height)
+            floating.list.place.frame(frame.x, frame.y, frame.width, frame.height)
+            floating.panel.place.frame(frame.x, frame.y, frame.width, frame.height)
+            floating.scroll.place.frame(frame.x, frame.y, frame.width, frame.height)
         }
         if floating.has_note {
             frame = floating_frame(floating.note_at, floating.note_width, floating.note_height, true)
@@ -280,15 +280,15 @@ CodeEditor {
             if panel and floating.at.line == floating.note_at.line {
                 other = floating_frame(floating.at, floating.width, floating.height, false)
                 center = point_of(floating.at).y
-                floating.note.hidden = (other.top < center) == (frame.top < center)
+                floating.note.hidden = (other.y < center) == (frame.y < center)
             }
-            floating.note.place.frame(frame.left, frame.top, frame.width, frame.height)
+            floating.note.place.frame(frame.x, frame.y, frame.width, frame.height)
         }
     }
 }
 
 CodeEditor {
-    show_scroll_panel(pos: CodePos, width: F64, height: F64, content_height: F64) {
+    show_scroll_panel(pos: CodePos, width: F32, height: F32, content_height: F32) {
         hide_panel()
         floating.at = pos
         floating.width = width

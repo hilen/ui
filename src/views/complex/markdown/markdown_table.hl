@@ -1,8 +1,8 @@
 import std.math
 
 Label {
-    widest_line(width: F64) -> F64 {
-        widest: F64 = 0
+    widest_line(width: F32) {
+        widest: F32 = 0
         for line = 0..style.line_count(title, width, size) {
             widest = max(widest, style.metric(title, width, size, 6, line))
         }
@@ -10,22 +10,22 @@ Label {
     }
 }
 
-markdown_total(values: [F64]) -> F64 {
-    total: F64 = 0
+markdown_total(values: [F32]) {
+    total: F32 = 0
     for value in values { total += value }
     total
 }
 
-markdown_widths(least: [F64], most: [F64], room: F64) -> [F64] {
+markdown_widths(least: [F32], most: [F32], room: F32) {
     low = markdown_total(least)
     high = markdown_total(most)
     if high <= room {
         return most
     }
-    widths: [F64] = []
+    widths: [F32] = []
     if low >= room {
         left = room
-        count = F64(least.count)
+        count = F32(least.count)
         for width in least.sorted_by(a < b) {
             if width * count > left {
                 break
@@ -48,20 +48,20 @@ markdown_widths(least: [F64], most: [F64], room: F64) -> [F64] {
 }
 
 MarkdownView {
-    rule(x: F64, y: F64, w: F64, h: F64, radius: F64) {
+    rule(x: F32, y: F32, w: F32, h: F32, radius: F32) {
         bar = View { appearance: ViewAppearance { radius: radius } }
         bar.set_theme_fill(line_color)
         bar.place.frame(x, y, w, h)
         backgrounds.append(bar)
     }
 
-    layout_table(first: I64, limit: I64, columns: I64, left: F64, top: F64, room: F64) -> F64 {
+    layout_table(first: I64, limit: I64, columns: I64, left: F32, top: F32, room: F32) {
         if columns <= 0 {
             return top
         }
-        widths: [F64] = []
-        least: [F64] = []
-        most: [F64] = []
+        widths: [F32] = []
+        least: [F32] = []
+        most: [F32] = []
         for i = 0..columns {
             widths.append(48)
             least.append(0)
@@ -76,7 +76,7 @@ MarkdownView {
                 label.style.weight = 700
             }
             col = (i - first) % columns
-            widths[col] = max(widths[col], ceil(label.size_for_width(100000).width) + 20)
+            widths[col] = max(widths[col], ceilf(label.size_for_width(100000).width) + 20)
             labels.append(label)
             if i > first {
                 lead = if col == 0 {
@@ -87,14 +87,14 @@ MarkdownView {
             }
             note(labels.count - 1)
         }
-        pad: F64 = 10
+        pad: F32 = 10
         if markdown_total(widths) > room {
             pad = 6
             for i = start..labels.count {
                 col = (i - start) % columns
                 labels[i].style.inset = 0
-                least[col] = max(least[col], ceil(labels[i].widest_line(1)) + 12)
-                most[col] = max(most[col], ceil(labels[i].widest_line(100000)) + 12)
+                least[col] = max(least[col], ceilf(labels[i].widest_line(1)) + 12)
+                most[col] = max(most[col], ceilf(labels[i].widest_line(100000)) + 12)
             }
             widths = markdown_widths(least, most, room)
         }
@@ -105,7 +105,7 @@ MarkdownView {
             h = if style.pitch > 0 {
                 style.pitch
             } else {
-                ceil(style.size * 1.3)
+                ceilf(style.size * 1.3)
             }
             for i = 0..columns {
                 if base + i >= labels.count {
@@ -148,7 +148,7 @@ MarkdownView {
 }
 
 MarkdownView {
-    task_box(x: F64, y: F64, done: Bool) {
+    task_box(x: F32, y: F32, done: Bool) {
         box = View { appearance: ViewAppearance { radius: 3 } }
         box.place.frame(x, y, 14, 14)
         if done {
@@ -156,13 +156,13 @@ MarkdownView {
             check = DrawingView {}
             check.place.frame(x, y, 14, 14)
             check.add_path([
-                    Point { x: 2.65 y: 8 }
-                    Point { x: 3.75 y: 6.8 }
-                    Point { x: 5.94 y: 8.86 }
-                    Point { x: 10.2 y: 3.88 }
-                    Point { x: 11.4 y: 4.92 }
-                    Point { x: 6.06 y: 11.14 }
-                ], color(1, 1, 1))
+                    gm.Point { x: 2.65 y: 8 }
+                    gm.Point { x: 3.75 y: 6.8 }
+                    gm.Point { x: 5.94 y: 8.86 }
+                    gm.Point { x: 10.2 y: 3.88 }
+                    gm.Point { x: 11.4 y: 4.92 }
+                    gm.Point { x: 6.06 y: 11.14 }
+                ], gm.color(1, 1, 1))
             checks.append(check)
         } else {
             box.set_theme_border(dim)

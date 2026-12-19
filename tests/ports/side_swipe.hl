@@ -1,7 +1,7 @@
 import std.math
 import std.thread
 
-side_drag(y: I64, start: I64, end: I64, step: I64, release: Bool) -> Text {
+side_drag(y: I64, start: I64, end: I64, step: I64, release: Bool) {
     x = start
     events = "{x} {y} b\n"
     while x != end {
@@ -22,7 +22,7 @@ swipe_status(label: ui.Label) {
     label.style = ui.Typography {}
     label.place.frame(0, 0, 600, 80)
     label.set_text("no swipe yet")
-    label.set_color(ui.color(0.95, 0.9, 0.7))
+    label.set_color(gm.color(0.95, 0.9, 0.7))
     label.size = 24
 }
 
@@ -32,7 +32,7 @@ SideSwipeTest: ui.View {
     strip: ui.ScrollView
     taps: Atomic<I64> = Atomic.new(0)
     moves: I64 = 0
-    offset: F64 = 0
+    offset: F32 = 0
     lefts: I64 = 0
     rights: I64 = 0
     backs: I64 = 0
@@ -40,27 +40,27 @@ SideSwipeTest: ui.View {
 
 SideSwipeTest {
     setup {
-        set_color(ui.color(0.2, 0.2, 0.25))
+        set_color(gm.color(0.2, 0.2, 0.25))
         swipe_status(status)
-        scroll.set_color(ui.color(0.3, 0.3, 0.35))
+        scroll.set_color(gm.color(0.3, 0.3, 0.35))
         scroll.place.frame(0, 80, 600, 400)
         scroll.set_content_size(600, 1200)
         page = ui.Container {}
-        page.set_color(ui.color(0.35, 0.55, 0.85))
+        page.set_color(gm.color(0.35, 0.55, 0.85))
         page.place.frame(0, 0, 600, 1200)
         scroll.content.items.append(page)
         button = ui.Button { size: 32 }
         button.set_text("button")
-        button.set_color(ui.color(1, 0.9, 0.5))
+        button.set_color(gm.color(1, 0.9, 0.5))
         button.place.frame(200, 100, 200, 100)
         count = taps.clone()
         button.on_tap(count.add(1) >= 0)
         scroll.content.buttons.append(button)
-        strip.set_color(ui.color(0.3, 0.7, 0.4))
+        strip.set_color(gm.color(0.3, 0.7, 0.4))
         strip.place.frame(0, 480, 600, 120)
         strip.set_content_size(1500, 120)
         label = ui.Label { style: ui.Typography {} size: 24 }
-        label.set_color(ui.color(0.75, 0.92, 0.78))
+        label.set_color(gm.color(0.75, 0.92, 0.78))
         label.set_text("sideways scroll")
         label.place.frame(20, 20, 300, 60)
         strip.content.labels.append(label)
@@ -69,7 +69,7 @@ SideSwipeTest {
     swipe_area = bounds
 
     swiped(event: ui.SwipeEvent) {
-        position = 0.0
+        position: F32 = 0
         event {
             Moved(x) {
                 moves++
@@ -134,21 +134,21 @@ SlideExample: ui.View {
 
 SlideExample {
     setup {
-        set_color(ui.color(0.2, 0.2, 0.25))
+        set_color(gm.color(0.2, 0.2, 0.25))
         swipe_status(status)
         page.place.frame(0, 80, 600, 520)
-        title.style = ui.Typography { alignment: ui.TextAlignment.Left ink: ui.rgb(242, 242, 242) }
+        title.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(242, 242, 242) }
         title.size = 32
         title.place.frame(20, 100, 300, 50)
         button.set_text("button")
         button.size = 32
-        button.set_color(ui.color(1, 0.9, 0.5))
+        button.set_color(gm.color(1, 0.9, 0.5))
         button.place.frame(200, 200, 200, 100)
         show_page()
     }
 
     show_page {
-        colors = [ui.color(0.35, 0.55, 0.85) ui.color(0.85, 0.45, 0.35) ui.color(0.4, 0.75, 0.45)]
+        colors = [gm.color(0.35, 0.55, 0.85) gm.color(0.85, 0.45, 0.35) gm.color(0.4, 0.75, 0.45)]
         page.set_color(colors[index])
         title.set_text("page {index + 1}")
     }
@@ -170,7 +170,7 @@ SlideExample {
             Right { direction = -1 }
             Back { direction = 0 }
         }
-        page.animate(ui.Property.X, page.place.left, -F64(direction) * bounds.width, 0.2)
+        page.animate(ui.Property.X, page.place.left, -F32(direction) * bounds.width, 0.2)
     }
 
     page_finished {
@@ -180,7 +180,7 @@ SlideExample {
         } else {
             index = min(2, max(0, index + direction))
             show_page()
-            page.place.left = F64(direction) * bounds.width
+            page.place.left = F32(direction) * bounds.width
             direction = 0
             page.animate(ui.Property.X, page.place.left, 0, 0.2)
         }
@@ -203,7 +203,7 @@ test side_swipe_slide {
     scene.capture?
     scene.inject_touches(side_drag(400, 500, 100, 10, true))?
     wait_slide(scene, 1)?
-    expect(scene.root.index == 1 and abs(scene.root.page.bounds.left) < 0.5)
+    expect(scene.root.index == 1 and abs(scene.root.page.bounds.x) < 0.5)
     scene.capture?
     scene.inject_touches("300 250 b\n300 250 e")?
     expect(scene.root.taps == 1)

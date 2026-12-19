@@ -1,8 +1,8 @@
 Label: View {
     text_range: LabelRange = LabelRange {}
-    style: Typography = Typography { alignment: Automatic system_font: true ink: Rgb { red: 23 green: 20 blue: 46 } }
+    style: Typography = Typography { alignment: Automatic system_font: true ink: gm.Rgb { red: 23 green: 20 blue: 46 } }
     title: Text = ""
-    size: F64 = 20
+    size: F32 = 20
 }
 
 Label {
@@ -19,23 +19,23 @@ Label {
         style.theme_ink = Some(pair)
     }
 
-    set_text_color(value: Rgb) {
+    set_text_color(value: gm.Rgb) {
         style.theme_ink = None
         use_styled_text()
         style.ink = value
         style.gradient = None
     }
 
-    set_text_gradient(start: Color, end: Color) {
+    set_text_gradient(start: gm.Color, end: gm.Color) {
         use_styled_text()
         style.gradient = Some(Gradient { start: start end: end })
     }
 
     content_size = style.measure(title, bounds.width, size)
 
-    size_for_width(w: F64) = style.measure(title, w, size)
+    size_for_width(w: F32) = style.measure(title, w, size)
 
-    display_text(w: F64) = style.display(title, w, size)
+    display_text(w: F32) = style.display(title, w, size)
 
     set_text(value: Text) {
         title = value
@@ -45,13 +45,13 @@ Label {
         style.backgrounds = []
     }
 
-    cell_size -> Frame {
+    cell_size {
         width = style.metric(" ", 0, size, 4, 0)
         height = style.pitch(" ", 0, size)
-        rect(0, 0, width, F64(I64(height + 0.5)))
+        gm.Size { width: width height: F32(I64(height + 0.5)) }
     }
 
-    x_at(byte: I64) -> F64 = style.metric(title, bounds.width, size, 5, byte)
+    x_at(byte: I64) = style.metric(title, bounds.width, size, 5, byte)
 
     set_font_runs(values: [FontRun]) {
         style.fonts = []

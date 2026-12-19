@@ -9,28 +9,28 @@ AnsiStyle {
     struck: Bool = false
 }
 
-ansi_channel(n: I64) -> F64 {
+ansi_channel(n: I64) -> F32 {
     if n == 0 {
         0.0
     } else {
-        F64(55 + n * 40) / 255
+        F32(55 + n * 40) / 255
     }
 }
 
-ansi_color(n: I64, palette: [ThemeColor]) -> ThemeColor {
+ansi_color(n: I64, palette: [ThemeColor]) {
     if n < 16 {
         return palette[max(0, n)]
     }
     if n >= 232 {
-        level = F64(8 + (min(n, 255) - 232) * 10) / 255
-        return fixed_color(color(level, level, level))
+        level = F32(8 + (min(n, 255) - 232) * 10) / 255
+        return fixed_color(gm.color(level, level, level))
     }
     index = n - 16
-    fixed_color(color(ansi_channel(index / 36), ansi_channel(index / 6 % 6), ansi_channel(index % 6)))
+    fixed_color(gm.color(ansi_channel(index / 36), ansi_channel(index / 6 % 6), ansi_channel(index % 6)))
 }
 
-ansi_dim(ink: Color, fill: Color) -> Rgb {
-    color(ink.r * 0.6 + fill.r * 0.4, ink.g * 0.6 + fill.g * 0.4, ink.b * 0.6 + fill.b * 0.4).bytes
+ansi_dim(ink: gm.Color, fill: gm.Color) {
+    gm.color(ink.r * 0.6 + fill.r * 0.4, ink.g * 0.6 + fill.g * 0.4, ink.b * 0.6 + fill.b * 0.4).bytes
 }
 
 AnsiStyle {
@@ -39,7 +39,7 @@ AnsiStyle {
         for field in params.replace(":", ";").split(";") {
             codes.append(I64(min(65535.0, max(0.0, field.number.value_or(0)))))
         }
-        i: I64 = 0
+        i = 0
         while i < codes.count {
             code = codes[i]
             i++
@@ -72,7 +72,7 @@ AnsiStyle {
                     i++
                 } else if mode == 2 and i + 2 < codes.count {
                     if code == 38 {
-                        ink = Some(fixed_color(color(F64(min(255, codes[i])) / 255, F64(min(255, codes[i + 1])) / 255, F64(min(255, codes[i + 2])) / 255)))
+                        ink = Some(fixed_color(gm.color(F32(min(255, codes[i])) / 255, F32(min(255, codes[i + 1])) / 255, F32(min(255, codes[i + 2])) / 255)))
                     }
                     i += 3
                 }
@@ -106,7 +106,7 @@ AnsiStyle {
     }
 }
 
-ansi_end(raw: Text, start: I64) -> I64 {
+ansi_end(raw: Text, start: I64) {
     i = start + 1
     if i >= raw.size {
         return raw.size
@@ -133,12 +133,12 @@ ansi_end(raw: Text, start: I64) -> I64 {
     i
 }
 
-ansi_plain(raw: Text) -> Text {
+ansi_plain(raw: Text) {
     if not raw.contains(letter(27)) {
         return raw.clone()
     }
     out = ""
-    i: I64 = 0
+    i = 0
     while i < raw.size {
         start = i
         while i < raw.size and raw.byte(i) != 27 { i++ }
@@ -156,8 +156,8 @@ ansi_label(label: Label, raw: Text, base: ThemeColor, background: ThemeColor, pa
         return
     }
     style = AnsiStyle {}
-    i: I64 = 0
-    byte: I64 = 0
+    i = 0
+    byte = 0
     while i < raw.size {
         start = i
         while i < raw.size and raw.byte(i) != 27 { i++ }

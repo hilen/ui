@@ -1,21 +1,21 @@
 PointView: View {
     x: NumberView
     y: NumberView
-    multiplier: F64 = 1
-    actions: [Point -> Bool] = []
+    multiplier: F32 = 1
+    actions: [gm.Point -> Bool] = []
 }
 
 PointView {
-    point = Point { x: x.value y: y.value }
+    point = gm.Point { x: F32(x.value) y: F32(y.value) }
 
     arrange {
         width = (bounds.width - 30) / 2
-        x.bounds = rect(10, 10, width, bounds.height - 20)
-        y.bounds = rect(20 + width, 10, width, bounds.height - 20)
+        x.bounds = gm.rect(10, 10, width, bounds.height - 20)
+        y.bounds = gm.rect(20 + width, 10, width, bounds.height - 20)
     }
 
     changed {
-        value = Point { x: x.value * multiplier y: y.value * multiplier }
+        value = gm.Point { x: point.x * multiplier y: point.y * multiplier }
         for callback in actions {
             callback(value)
         }

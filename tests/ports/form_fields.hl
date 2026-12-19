@@ -42,14 +42,14 @@ form_settle(scene: T) -> Result {
     Ok
 }
 
-form_tap(scene: T, x: F64, y: F64) -> Result {
+form_tap(scene: T, x: F32, y: F32) -> Result {
     scene.inject_touches("{I64(x)} {I64(y)} b\n{I64(x)} {I64(y)} e")?
     form_settle(scene)
 }
 
 test form_fields {
     scene = ui.new_test<FormFields>("form_fields", 600, 700, 1)?
-    scene.root.set_color(ui.hex("#f7f7fa")?)
+    scene.root.set_color(gm.hex("#f7f7fa")?)
     scene.root.number.place.frame(10, 10, 220, 36)
     scene.root.number.unit.set_text("EUR/kWh")
     scene.root.number.step = 0.05
@@ -63,9 +63,9 @@ test form_fields {
     scene.root.header.add_column("Health", 1)?
     scene.root.picker.place.frame(10, 110, 360, 164)
     for code in ["#ff6b6b" "#ffd93d" "#6bcb77"] {
-        scene.root.picker.add_preset(ui.hex(code)?)
+        scene.root.picker.add_preset(gm.hex(code)?)
     }
-    scene.root.picker.set_value(ui.hex("#4d96ff")?)
+    scene.root.picker.set_value(gm.hex("#4d96ff")?)
     scene.root.date.place.frame(10, 290, 320, 36)
     scene.root.date.set_range(time(2026, 1, 1, 12, 0, 0), time(2026, 12, 31, 12, 0, 0))
     scene.root.date.set_date(time(2026, 3, 9, 12, 0, 0))
@@ -76,17 +76,17 @@ test form_fields {
     form_tap(scene, number.right - 16, number.center_y)?
     header = scene.root.header.bounds
     for i = 0..2 {
-        form_tap(scene, header.left + header.width * 0.6, header.center_y)?
+        form_tap(scene, header.x + header.width * 0.6, header.center_y)?
     }
     picker = scene.root.picker.bounds
-    form_tap(scene, picker.left + 86, picker.top + 150)?
+    form_tap(scene, picker.x + 86, picker.y + 150)?
     clock = scene.root.clock.bounds
     form_tap(scene, clock.center_x, clock.center_y)?
     scene.type_text("0730")
     scene.inject_key("Enter")
     form_settle(scene)?
     date = scene.root.date.bounds
-    form_tap(scene, date.right - 30, date.top + 18)?
+    form_tap(scene, date.right - 30, date.y + 18)?
     expect(not scene.root.date.calendar.hidden)
     scene.check_pixels(embed_text("probes/form_fields-02.txt"))?
     tap_calendar_day(scene, 20)?

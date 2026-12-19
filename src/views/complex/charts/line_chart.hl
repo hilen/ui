@@ -1,39 +1,39 @@
 import std.math
 
 ChartSeries {
-    points: [Point]
-    tint: Color
-    thickness: F64 = 2
+    points: [gm.Point]
+    tint: gm.Color
+    thickness: F32 = 2
 }
 
 ChartBand {
-    low: F64
-    high: F64
-    tint: Color
+    low: F32
+    high: F32
+    tint: gm.Color
 }
 
 ChartMarker {
-    x: F64
-    tint: Color
+    x: F32
+    tint: gm.Color
 }
 
-chart_ticks(low: F64, high: F64) -> [F64] {
-    result: [F64] = []
+chart_ticks(low: F32, high: F32) {
+    result: [F32] = []
     raw = (high - low) / 5
     if raw <= 0 {
         return result
     }
-    power = 1.0
+    power: F32 = 1.0
     while power < raw / 10 { power = power * 10 }
     while power > raw { power = power / 10 }
     step = power
-    for m in [1.0 2.0 5.0 10.0] {
-        step = power * m
+    for m in [1 2 5 10] {
+        step = power * F32(m)
         if step >= raw {
             break
         }
     }
-    value = ceil(low / step) * step
+    value = ceilf(low / step) * step
     while value <= high + step * 0.000000001 and result.count < 20 {
         result.append(value)
         value += step
@@ -45,11 +45,11 @@ LineChart: View {
     series: [ChartSeries] = []
     bands: [ChartBand] = []
     markers: [ChartMarker] = []
-    x_formats: [F64 -> Text] = []
-    x0: F64 = 0
-    x1: F64 = 1
-    y0: F64 = 0
-    y1: F64 = 1
+    x_formats: [F32 -> Text] = []
+    x0: F32 = 0
+    x1: F32 = 1
+    y0: F32 = 0
+    y1: F32 = 1
     plot: DrawingView
     labels: [Label] = []
 }
@@ -86,7 +86,7 @@ LineChart {
             x0 = x0 - 1
             x1 += 1
         }
-        padding = if y1 == y0 {
+        padding: F32 = if y1 == y0 {
             1.0
         } else {
             (y1 - y0) * 0.06
@@ -95,9 +95,9 @@ LineChart {
         y1 += padding
     }
 
-    px(x: F64) -> F64 = (x - x0) / (x1 - x0) * plot.bounds.width
+    px(x: F32) = (x - x0) / (x1 - x0) * plot.bounds.width
 
-    py(y: F64) -> F64 = (y1 - y) / (y1 - y0) * plot.bounds.height
+    py(y: F32) = (y1 - y) / (y1 - y0) * plot.bounds.height
 
     trace_series(line: ChartSeries) {
         if line.points.count < 2 {
@@ -109,10 +109,10 @@ LineChart {
             path.move_to(px(line.points[0].x), py(line.points[0].y))
             for i = 1..line.points.count { path.line_to(px(line.points[i].x), py(line.points[i].y)) }
         } else {
-            sums: [Point] = []
-            sizes: [F64] = []
+            sums: [gm.Point] = []
+            sizes: [F32] = []
             for i = 0..count {
-                sums.append(Point {})
+                sums.append(gm.Point {})
                 sizes.append(0)
             }
             for point in line.points {
@@ -144,19 +144,19 @@ LineChart {
         if w <= 0 or h <= 0 {
             return
         }
-        plot.bounds = rect(48, 8, w, h)
+        plot.bounds = gm.rect(48, 8, w, h)
         plot.paths = []
         labels = []
         ranges()
         ink = if dark_theme {
-            rgb(161, 161, 166)
+            gm.rgb(161, 161, 166)
         } else {
-            rgb(110, 110, 115)
+            gm.rgb(110, 110, 115)
         }
         grid = if dark_theme {
-            color(58.0 / 255, 58.0 / 255, 60.0 / 255)
+            gm.color(58.0 / 255, 58.0 / 255, 60.0 / 255)
         } else {
-            color(229.0 / 255, 229.0 / 255, 234.0 / 255)
+            gm.color(229.0 / 255, 229.0 / 255, 234.0 / 255)
         }
         for band in bands {
             path = VectorPath {}
@@ -165,27 +165,27 @@ LineChart {
         }
         for y in chart_ticks(y0, y1) {
             line = VectorPath {}
-            at = round(py(y)) + 0.5
+            at = roundf(py(y)) + 0.5
             line.move_to(0, at)
             line.line_to(w, at)
             plot.add_stroke(line, grid, StrokeStyle { width: 1 })
-            text = if y == round(y) {
+            text = if y == roundf(y) {
                 "{I64(y)}"
             } else {
                 "{y}"
             }
-            labels.append(chart_label(text, rect(0, py(y), 42, 16), 12, TextAlignment.Right, ink))
+            labels.append(chart_label(text, gm.rect(0, py(y), 42, 16), 12, TextAlignment.Right, ink))
         }
         for x in chart_ticks(x0, x1) {
             text = chart_value(x, x_formats)
-            labels.append(chart_label(text, rect(px(x) + 8, h + 12, 80, 16), 12, TextAlignment.Center, ink))
+            labels.append(chart_label(text, gm.rect(px(x) + 8, h + 12, 80, 16), 12, TextAlignment.Center, ink))
         }
         for i = 0..series.count {
             item = series[i].clone()
             trace_series(item)
         }
         for marker in markers {
-            at = round(px(marker.x)) + 0.5
+            at = roundf(px(marker.x)) + 0.5
             if at < 0 or at > w {
                 continue
             }

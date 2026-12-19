@@ -13,7 +13,7 @@ CodePointer: ui.View {
 
 CodePointer {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         editor.place.frame(10, 10, 580, 380)
         editor.set_text(embed_text("editor-scad.txt"))
         editor.colors.append(scad_runs(a))
@@ -27,9 +27,9 @@ CodePointer {
         marker.hidden = true
     }
 
-    point(line: I64, byte: I64) -> ui.Point {
+    point(line: I64, byte: I64) {
         p = editor.point_of(ui.code_pos(line, byte))
-        ui.Point { x: editor.bounds.left + p.x y: editor.bounds.top + p.y }
+        gm.Point { x: editor.bounds.x + p.x y: editor.bounds.y + p.y }
     }
 
     receive {
@@ -41,7 +41,7 @@ CodePointer {
                     left++
                 } else {
                     told++
-                    tint = ui.rgb(207, 227, 255)
+                    tint = gm.rgb(207, 227, 255)
                     editor.set_backgrounds(at.line, [scad_span(at.byte, at.byte + 1, tint, tint)])
                 }
             }
@@ -59,7 +59,7 @@ CodePointer {
     }
 }
 
-move_code_pointer(scene: T, p: ui.Point) -> Result {
+move_code_pointer(scene: T, p: gm.Point) -> Result {
     scene.root.marker.hidden = false
     scene.root.marker.place.frame(p.x - 4, p.y + 8, 8, 8)
     scene.inject_touches("{p.x} {p.y} m")?
@@ -71,7 +71,7 @@ move_code_pointer(scene: T, p: ui.Point) -> Result {
 test code_editor_pointer {
     scene = ui.new_test<CodePointer>("code_editor_pointer", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.root.marker.set_color(ui.hex("#e5484d")?)
+    scene.root.marker.set_color(gm.hex("#e5484d")?)
     scene.next_frame?
     cube = scene.root.point(5, 8)
     cube.x = (cube.x + scene.root.point(5, 9).x) / 2 - 1
@@ -88,14 +88,14 @@ test code_editor_pointer {
     editor_session(scene, "the pointer moved past the end of the line, the editor told that it left, the blue is gone")?
     move_code_pointer(scene, cube)?
     move_code_pointer(scene, beside)?
-    local = ui.Point { x: cube.x - 10 y: cube.y - 10 }
-    other = ui.Point { x: beside.x - 10 y: beside.y - 10 }
+    local = gm.Point { x: cube.x - 10 y: cube.y - 10 }
+    other = gm.Point { x: beside.x - 10 y: beside.y - 10 }
     hit = scene.root.editor.text_at(local).value_or(ui.CodePos { line: -1 })
     expect(hit.line == 5 and hit.byte == 8)
     expect(scene.root.editor.text_at(other).value_or(ui.CodePos { line: -1 }).line < 0)
     nearest = scene.root.editor.position(other)
     expect(nearest.line == 5 and nearest.byte == 19)
-    expect(scene.root.editor.text_at(ui.Point { x: 2 y: local.y }).value_or(ui.CodePos { line: -1 }).line < 0)
+    expect(scene.root.editor.text_at(gm.Point { x: 2 y: local.y }).value_or(ui.CodePos { line: -1 }).line < 0)
     scene.step_frames(42)?
     scene.root.receive()
     expect(scene.root.told == 1 and scene.root.left == 1)
@@ -119,10 +119,10 @@ CodePointer {
                 } else {
                     told++
                     editor.show_scroll_panel(pos, 260, 110, 400)
-                    editor.floating.scroll.set_color(ui.hex("#fff8c5")?)
+                    editor.floating.scroll.set_color(gm.hex("#fff8c5")?)
                     editor.floating.scroll.appearance.radius = 6
                     editor.floating.scroll.appearance.border_width = 1
-                    editor.floating.scroll.appearance.border = ui.hex("#d4a72c")?
+                    editor.floating.scroll.appearance.border = gm.hex("#d4a72c")?
                     lines: [Text] = []
                     for i = 1..21 { lines.append("line {i} of the text of the note") }
                     label = ui.Label { size: 14 style: ui.Typography { alignment: ui.TextAlignment.Left multiline: true line_height: 20 } }
@@ -137,7 +137,7 @@ CodePointer {
     }
 }
 
-panel_move(scene: T, point: ui.Point) -> Result {
+panel_move(scene: T, point: gm.Point) -> Result {
     scene.root.marker.hidden = false
     scene.root.marker.place.frame(point.x - 4, point.y + 8, 8, 8)
     scene.inject_touches("{point.x} {point.y} m")?
@@ -156,7 +156,7 @@ panel_wait(scene: T, frames: I64) -> Result {
 test code_editor_panel_rest {
     scene = ui.new_test<CodePointer>("code_editor_panel_rest", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.root.marker.set_color(ui.hex("#e5484d")?)
+    scene.root.marker.set_color(gm.hex("#e5484d")?)
     scene.root.marker.geometry.z_position = 0.2
     scene.root.marker.geometry.custom_z = true
     scene.root.editor.place.height = 180
@@ -170,10 +170,10 @@ test code_editor_panel_rest {
     frame = scene.root.editor.floating.frame
     expect(frame.width == 260 and frame.height == 110 and frame.bottom > scene.root.editor.bounds.height)
     editor_session(scene, "the pointer stood on the c of cube, a yellow note with a long text opened under it, the note is lower than the editor")?
-    note = ui.Point { x: 10 + frame.left + 60 y: 10 + frame.bottom - 20 }
+    note = gm.Point { x: 10 + frame.x + 60 y: 10 + frame.bottom - 20 }
     for i = 1..9 {
-        ratio = F64(i) / 8
-        panel_move(scene, ui.Point { x: cube.x + (note.x - cube.x) * ratio y: cube.y + (note.y - cube.y) * ratio })?
+        ratio = F32(i) / 8
+        panel_move(scene, gm.Point { x: cube.x + (note.x - cube.x) * ratio y: cube.y + (note.y - cube.y) * ratio })?
     }
     panel_wait(scene, 42)?
     expect(scene.root.left == 0 and not scene.root.editor.floating.scroll.hidden)
@@ -184,14 +184,14 @@ test code_editor_panel_rest {
     now = scene.root.point(5, 8)
     expect(now.x == before.x and now.y == before.y)
     editor_session(scene, "the wheel on the note moved its text up, the first lines are gone, the code did not move")?
-    panel_move(scene, ui.Point { x: note.x + frame.width y: note.y })?
+    panel_move(scene, gm.Point { x: note.x + frame.width y: note.y })?
     panel_wait(scene, 20)?
     expect(scene.root.left == 1 and scene.root.editor.floating.scroll.hidden)
     editor_session(scene, "the pointer left the note, the note is gone")?
     panel_move(scene, cube)?
     panel_wait(scene, 26)?
     expect(scene.root.told == 2)
-    panel_move(scene, ui.Point { x: cube.x + 300 y: cube.y })?
+    panel_move(scene, gm.Point { x: cube.x + 300 y: cube.y })?
     expect(scene.root.left == 1 and not scene.root.editor.floating.scroll.hidden)
     panel_wait(scene, 20)?
     expect(scene.root.left == 2 and scene.root.editor.floating.scroll.hidden and scene.root.told == 2)

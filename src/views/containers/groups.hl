@@ -17,16 +17,16 @@ GroupLayout {
 Group: View {
     items: [Tile] = []
     mode: GroupLayout = Row
-    gap: F64 = 0
-    padding: F64 = 0
+    gap: F32 = 0
+    padding: F32 = 0
     columns: I64 = 1
     hide_overflow: Bool = false
     corner: Label
-    cells: [[Frame]] = []
+    cells: [[gm.Rect]] = []
 }
 
 Group {
-    add(w: F64, h: F64, tint: Color) {
+    add(w: F32, h: F32, tint: gm.Color) {
         item = Tile {}
         item.place.frame(0, 0, w, h)
         item.set_color(tint)
@@ -51,7 +51,7 @@ Group {
 
     row(wrap: Bool) {
         y = padding
-        line = 0.0
+        line: F32 = 0.0
         count = 0
         x = padding
         obstacle = corner.bounds
@@ -64,13 +64,13 @@ Group {
             while true {
                 start = padding
                 end = bounds.width - padding
-                constrained = wrap and not corner.hidden and obstacle.width > 0 and y < obstacle.bottom and y + h > obstacle.top
+                constrained = wrap and not corner.hidden and obstacle.width > 0 and y < obstacle.bottom and y + h > obstacle.y
                 if constrained {
-                    if obstacle.left <= padding {
+                    if obstacle.x <= padding {
                         start = obstacle.right + gap
                     }
                     else {
-                        end = obstacle.left - gap
+                        end = obstacle.x - gap
                     }
                 }
                 if count == 0 {
@@ -98,16 +98,16 @@ Group {
             if items[i].overflow {
                 continue
             }
-            items[i].set_bounds(rect(x, y, w, h))
+            items[i].set_bounds(gm.rect(x, y, w, h))
             if h > line {
                 line = h
             }
             count++
-            x += w + gap
+            x = items[i].bounds.right + gap
         }
-        bounds.height = y + line + padding
+        bounds.size.height = y + line + padding
         if not corner.hidden and obstacle.bottom > bounds.height {
-            bounds.height = obstacle.bottom
+            bounds.size.height = obstacle.bottom
         }
     }
 
@@ -125,16 +125,16 @@ Group {
             }
             h = items[i].bounds.height
             if equal {
-                h = (bounds.height - 2 * padding - F64(visible - 1) * gap) / F64(visible)
+                h = (bounds.height - 2 * padding - F32(visible - 1) * gap) / F32(visible)
             }
-            items[i].set_bounds(rect(padding, y, bounds.width - 2 * padding, h))
+            items[i].set_bounds(gm.rect(padding, y, bounds.width - 2 * padding, h))
             y += h + gap
         }
         if not equal {
             if visible > 0 {
                 y = y - gap
             }
-            bounds.height = y + padding
+            bounds.size.height = y + padding
         }
     }
 
@@ -144,12 +144,12 @@ Group {
             return
         }
         rows = (items.count + columns - 1) / columns
-        w = (bounds.width - 2 * padding - F64(columns - 1) * gap) / F64(columns)
-        h = (bounds.height - 2 * padding - F64(rows - 1) * gap) / F64(rows)
+        w = (bounds.width - 2 * padding - F32(columns - 1) * gap) / F32(columns)
+        h = (bounds.height - 2 * padding - F32(rows - 1) * gap) / F32(rows)
         for y = 0..rows {
-            line: [Frame] = []
+            line: [gm.Rect] = []
             for x = 0..columns {
-                box = rect(padding + F64(x) * (w + gap), padding + F64(y) * (h + gap), w, h)
+                box = gm.rect(padding + F32(x) * (w + gap), padding + F32(y) * (h + gap), w, h)
                 line.append(box)
                 index = y * columns + x
                 if index < items.count {

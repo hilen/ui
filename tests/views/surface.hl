@@ -15,9 +15,9 @@ test surface_mesh_axes {
     expect(abs(point.x - 5) < 1e-5 and abs(point.z + 5) < 1e-5 and abs(point.y - 10) < 1e-5)
 }
 
-surface_gap(point: ui.Point) -> ui.SurfaceValue {
+surface_gap(point: gm.Point) {
     ui.SurfaceValue { height: if point.x > 0.5 {
-            sqrt(-1.0)
+            F32(sqrt(-1.0))
         } else {
             0.0
     } }
@@ -28,9 +28,9 @@ test surface_mesh_holes {
     expect(mesh.indices.count == 24)
 }
 
-surface_green(point: ui.Point) -> ui.SurfaceValue {
+surface_green(point: gm.Point) {
     if point.x < 0 {
-        return ui.SurfaceValue { height: point.x tint: Some(ui.color(0, 1, 0)) }
+        return ui.SurfaceValue { height: point.x tint: Some(gm.color(0, 1, 0)) }
     }
     ui.SurfaceValue { height: point.x }
 }

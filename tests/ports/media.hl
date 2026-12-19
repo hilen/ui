@@ -39,7 +39,7 @@ MediaPage {
 
 test media_session_test {
     scene = ui.new_test<MediaPage>("media_session_test", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     session = ui.MediaSession {}
     queue = scene.root.inbox.clone()
     session.on_command.append(queue.send(a))

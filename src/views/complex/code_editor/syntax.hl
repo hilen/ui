@@ -48,7 +48,7 @@ CodeHighlighter {
         }
     }
 
-    runs(text: Text) -> [TextColor] {
+    runs(text: Text) {
         colors: [TextColor] = []
         scopes = []
         handle {

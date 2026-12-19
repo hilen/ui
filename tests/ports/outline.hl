@@ -6,10 +6,10 @@ OutlinedShapes: ui.View {
 
 OutlinedShapes {
     setup {
-        square.set_color(ui.color(0, 0, 231.0 / 255))
+        square.set_color(gm.color(0, 0, 231.0 / 255))
         square.place.frame(50, 50, 100, 100)
         image.place.frame(0, 50, 100, 200)
-        wide.set_color(ui.color(1, 1, 0))
+        wide.set_color(gm.color(1, 1, 0))
         wide.place.frame(0, 50, 200, 100)
     }
 
@@ -21,14 +21,14 @@ OutlinedShapes {
 
 test outline {
     scene = ui.new_test<OutlinedShapes>("outline", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.square.appearance.border_width = 10
-    scene.root.square.appearance.border = ui.color(1, 0, 0)
+    scene.root.square.appearance.border = gm.color(1, 0, 0)
     scene.root.image.set_image(ui.image(embed_bytes("cat.png"))?)
     scene.root.image.appearance.border_width = 5
-    scene.root.image.appearance.border = ui.color(0, 1, 0)
+    scene.root.image.appearance.border = gm.color(0, 1, 0)
     scene.root.wide.appearance.border_width = 25
-    scene.root.wide.appearance.border = ui.color(0, 0, 231.0 / 255)
+    scene.root.wide.appearance.border = gm.color(0, 0, 231.0 / 255)
     scene.check_pixels(embed_text("probes/outline-01.txt"))?
     scene.root.square.appearance.radius = 15
     scene.root.image.appearance.radius = 25

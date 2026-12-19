@@ -1,7 +1,7 @@
 View {
     identity: Heap<ViewIdentity> = Heap.new(ViewIdentity {})
     place: Placement = Placement {}
-    bounds: Frame = Frame {}
+    bounds: gm.Rect = gm.Rect {}
     hidden: Bool = false
     enabled: Bool = true
     geometry: ViewGeometry = ViewGeometry {}
@@ -25,21 +25,21 @@ View {
         identity.window.clipboard = TextClipboard { image: Some(value) }
     }
 
-    clipboard_text -> Text = if identity.window.alive {
+    clipboard_text = if identity.window.alive {
         identity.window.clipboard.value.clone()
     } else {
         ""
     }
 
-    view_frame(w: F64, h: F64) -> Frame = place.resolve(w, h)
+    view_frame(w: F32, h: F32) = place.resolve(w, h)
 
-    set_clear_color(value: Color) {
+    set_clear_color(value: gm.Color) {
         ensure_window()
         identity.window.clear_light = value
         identity.window.clear_dark = value
     }
 
-    set_dynamic_clear_color(light: Color, dark: Color) {
+    set_dynamic_clear_color(light: gm.Color, dark: gm.Color) {
         ensure_window()
         identity.window.clear_light = light
         identity.window.clear_dark = dark
@@ -52,7 +52,7 @@ View {
         }
     }
 
-    frame_seconds -> F64 = if identity.window.alive {
+    frame_seconds = if identity.window.alive {
         identity.window.clock.seconds
     } else {
         0.0

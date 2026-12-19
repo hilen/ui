@@ -3,8 +3,8 @@ GlyphFallback: ui.View {
     run: ui.Label
 }
 
-fallback_line(label: ui.Label, text: Text, size: F64, frame: ui.Frame) {
-    label.place.frame(frame.left, frame.top, frame.width, frame.height)
+fallback_line(label: ui.Label, text: Text, size: F32, frame: gm.Rect) {
+    label.place.frame(frame.x, frame.y, frame.width, frame.height)
     label.style = ui.Typography {}
     label.set_text(text)
     label.size = size
@@ -12,15 +12,15 @@ fallback_line(label: ui.Label, text: Text, size: F64, frame: ui.Frame) {
 
 GlyphFallback {
     setup {
-        fallback_line(plain, "Sa กข de", 50, ui.rect(20, 20, 400, 80))
-        fallback_line(run, "Sa กข de", 50, ui.rect(20, 120, 400, 80))
+        fallback_line(plain, "Sa กข de", 50, gm.rect(20, 20, 400, 80))
+        fallback_line(run, "Sa กข de", 50, gm.rect(20, 120, 400, 80))
         run.set_font_runs([ui.FontRun { start: 0 end: run.title.size font: embed_bytes("DroidSansMono.ttf") }])
     }
 }
 
 test glyph_fallback {
     scene = ui.new_test<GlyphFallback>("glyph_fallback", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     expect(scene.root.plain.title.part(3, 9) == "กข ")
     scene.check_pixels(embed_text("probes/glyph_fallback-01.txt"))?
     first = scene.labeled_checkpoint("no fallback registered, the Thai span is boxes", -1, -1)?

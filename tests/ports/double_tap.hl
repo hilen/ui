@@ -34,7 +34,7 @@ DoubleTap {
         plain_caption.place.right = 10
         plain.place.frame(100, 385, 0, 200)
         plain.place.right = 100
-        marker.set_color(ui.color(1, 0, 0))
+        marker.set_color(gm.color(1, 0, 0))
         marker.appearance.radius = 8
         marker.hidden = true
         show()
@@ -44,9 +44,9 @@ DoubleTap {
         counts.set_text("up_inside {taps}, single taps {singles}, double taps {doubles}")
         plain_counts.set_text("up_inside {plain_taps}")
         if doubles % 2 == 0 {
-            pad.set_color(ui.color(0, 0, 231.0 / 255))
+            pad.set_color(gm.color(0, 0, 231.0 / 255))
         } else {
-            pad.set_color(ui.color(0, 1, 0))
+            pad.set_color(gm.color(0, 1, 0))
         }
     }
 
@@ -59,7 +59,7 @@ DoubleTap {
     plain_tapped { plain_taps++ show() }
 }
 
-press_pad(scene: T, x: F64, y: F64) -> Result {
+press_pad(scene: T, x: F32, y: F32) {
     scene.root.marker.hidden = false
     scene.root.marker.place.frame(x - 8, y - 8, 16, 16)
     scene.inject_touches("{x} {y} b\n{x} {y} e")
@@ -83,8 +83,8 @@ check_counts(scene: T, taps: I64, singles: I64, doubles: I64, label: Text) -> Re
 
 test double_tap {
     scene = ui.new_test<DoubleTap>("double_tap", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.plain.set_color(ui.hex("#bcbcbc")?)
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.plain.set_color(gm.hex("#bcbcbc")?)
     scene.host.clock.enter_stepped()
     press_pad(scene, 300, 185)?
     check_counts(scene, 1, 0, 0, "1 tap: up_inside at once, the single tap still waits")?

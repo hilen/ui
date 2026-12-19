@@ -1,79 +1,27 @@
-Color {
-    r: F64 = 0
-    g: F64 = 0
-    b: F64 = 0
-    alpha: F64 = 0
-}
-
-Color {
-    with_alpha(value: F64) -> Color = Color { r: r g: g b: b alpha: value }
-}
-
-color(red: F64, green: F64, blue: F64) -> Color = Color { r: red g: green b: blue alpha: 1 }
-
-hex(value: Text) -> Result<Color> {
-    if value.size != 7 or not value.starts_with("#") {
-        return Err("expected #rrggbb")
-    }
-    packed: I32 = 0
-    for i = 1..7 {
-        byte = value.byte(i)
-        packed = packed * 16
-        if byte >= '0' and byte <= '9' {
-            packed += I32(byte) - 48
-        }
-        else if byte >= 'a' and byte <= 'f' {
-            packed += I32(byte) - 87
-        }
-        else if byte >= 'A' and byte <= 'F' {
-            packed += I32(byte) - 55
-        }
-        else {
-            return Err("invalid color {value}")
-        }
-    }
-    Ok(color(F64(packed / 65536) / 255, F64(packed / 256 % 256) / 255, F64(packed % 256) / 255))
-}
-
-hex_byte(value: U8) -> Text {
-    digits = "0123456789abcdef"
-    high = I64(value) / 16
-    low = I64(value) % 16
-    digits.part(high, high) + digits.part(low, low)
-}
-
-Rgb {
-    hex_text -> Text = "#{hex_byte(red)}{hex_byte(green)}{hex_byte(blue)}"
-}
-
 Corners {
-    tl: F64 = 0
-    tr: F64 = 0
-    bl: F64 = 0
-    br: F64 = 0
+    tl: F32 = 0
+    tr: F32 = 0
+    bl: F32 = 0
+    br: F32 = 0
 }
 
 Gradient {
-    start: Color
-    end: Color
+    start: gm.Color
+    end: gm.Color
     radial: Bool = false
-    angle: F64 = 180
-    x: F64 = 0.5
-    y: F64 = 0.5
-    stop: F64 = 1
-}
-
-Color {
-    bytes -> Rgb = rgb(U8(r * 255 + 0.5), U8(g * 255 + 0.5), U8(b * 255 + 0.5))
+    angle: F32 = 180
+    x: F32 = 0.5
+    y: F32 = 0.5
+    stop: F32 = 1
 }
 
 ThemeColor {
-    light: Color
-    dark: Color
+    light: gm.Color
+    dark: gm.Color
 }
 
 ThemeColor {
-    resolve(is_dark: Bool) -> Color = if is_dark {
+    resolve(is_dark: Bool) = if is_dark {
         dark
     } else {
         light
@@ -120,4 +68,4 @@ set_system_dark(view: T, value: Bool) {
     apply_theme(view)
 }
 
-fixed_color(value: Color) -> ThemeColor = ThemeColor { light: value dark: value }
+fixed_color(value: gm.Color) = ThemeColor { light: value dark: value }

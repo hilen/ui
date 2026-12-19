@@ -13,7 +13,7 @@ QrCodeView: View {
 
 QrCodeView {
     setup {
-        set_color(color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         appearance.image_mode = ImageMode.AspectFit
     }
 
@@ -40,7 +40,7 @@ PackedPicture {
 }
 
 Canvas {
-    reads_code(x: I32, y: I32, side: I32, text: Text) -> Bool {
+    reads_code(x: I32, y: I32, side: I32, text: Text) {
         hl_qr_matches(handle, x, y, side, text)
     }
 
@@ -64,8 +64,8 @@ PackedPicture {
                 if picture.width != width or picture.height != height {
                     return Err("wrong frame dimensions")
                 }
-                canvas = new_canvas(width, height, F64(width), F64(height))?
-                draw_image(canvas, picture, F64(width), F64(height), ImageMode.Fill, false, false)
+                canvas = new_canvas(width, height, F32(width), F32(height))?
+                draw_image(canvas, picture, F32(width), F32(height), ImageMode.Fill, false, false)
                 Ok(canvas)
             }
             None Err("cannot decode a frame")

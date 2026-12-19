@@ -12,7 +12,7 @@ RingChartPage: ui.View {
 }
 
 RingChartPage {
-    prepare(text: Text, side: F64, background_dark: Text) -> Result {
+    prepare(text: Text, side: F32, background_dark: Text) -> Result {
         set_theme_fill(ui.theme_pair("#ffffff", background_dark)?)
         ink = ui.theme_pair("#1c1c1e", "#f2f2f4")?
         title.style = ui.Typography {}
@@ -26,7 +26,7 @@ RingChartPage {
         status.size = 32
         status.set_theme_ink(ink)
         status.place.frame(10, 470, 580, 30)
-        dot.set_color(ui.hex("#ff2d55")?)
+        dot.set_color(gm.hex("#ff2d55")?)
         dot.appearance.radius = 6
         dot.hidden = true
         Ok
@@ -52,7 +52,7 @@ RingChartPage {
     }
 }
 
-ring_name(value: Text) -> Text {
+ring_name(value: Text) {
     if value.is_empty {
         return "nothing"
     }
@@ -62,13 +62,13 @@ ring_name(value: Text) -> Text {
     "piece [{value}]"
 }
 
-ring_at(radius: F64, degrees: F64) -> ui.Point {
-    ui.ring_position(ui.Point { x: 200 y: 200 }, radius, degrees * 3.141592653589793 / 180)
+ring_at(radius: F32, degrees: F32) {
+    ui.ring_position(gm.Point { x: 200 y: 200 }, radius, degrees * 3.141592653589793 / 180)
 }
 
-ring_input(scene: T, point: ui.Point, tap: Bool) -> Result {
-    px = scene.root.chart.bounds.left + point.x
-    py = scene.root.chart.bounds.top + point.y
+ring_input(scene: T, point: gm.Point, tap: Bool) -> Result {
+    px = scene.root.chart.bounds.x + point.x
+    py = scene.root.chart.bounds.y + point.y
     x = I64(round(px))
     y = I64(round(py))
     if tap {
@@ -96,12 +96,12 @@ test ring_charts {
     third = scene.root.chart.add_piece(-1, 10)
     scene.root.chart.pieces[third].tint = Some(ui.theme_pair("#7f8c8d", "#7f8c8d")?)
     for i = 0..4 { scene.next_frame? }
-    expect(scene.root.chart.hit(ui.Point { x: 200 y: 200 }) == "center")
+    expect(scene.root.chart.hit(gm.Point { x: 200 y: 200 }) == "center")
     deep = scene.root.chart.piece_center("0, 0, 1")?
     expect(scene.root.chart.hit(deep) == "0, 0, 1")
     expect(scene.root.chart.hit(ring_at(78, 315)).is_empty)
     expect(scene.root.chart.hit(ring_at(96, 75)).is_empty)
-    expect(scene.root.chart.hit(ui.Point { x: 5 y: 5 }).is_empty)
+    expect(scene.root.chart.hit(gm.Point { x: 5 y: 5 }).is_empty)
     folder = scene.root.chart.piece_center("1")?
     ring_input(scene, folder, true)?
     expect(scene.root.last == "1")
@@ -118,7 +118,7 @@ test ring_charts {
     scene.next_frame?
 }
 
-ring_nested(chart: ui.RingChart, parent: I64, amount: F64, depth: I64) -> Void {
+ring_nested(chart: ui.RingChart, parent: I64, amount: F32, depth: I64) {
     here = chart.add_piece(parent, amount)
     if depth > 0 {
         ring_nested(chart, here, amount * 0.6, depth - 1)
@@ -146,10 +146,10 @@ test ring_chart_hues {
     for i = 0..4 { scene.next_frame? }
     first = scene.root.chart.piece_center("0")?
     deepest = scene.root.chart.piece_center("0, 0, 0, 0, 0, 0")?
-    middle = ui.Point { x: 250 y: 250 }
+    middle = gm.Point { x: 250 y: 250 }
     expect(abs(sqrt(first.distance_squared(middle)) - 98) < 2)
     expect(abs(sqrt(deepest.distance_squared(middle)) - 242) < 2)
-    expect(scene.root.chart.hit(ui.Point { x: 180 y: 180 }).is_empty)
+    expect(scene.root.chart.hit(gm.Point { x: 180 y: 180 }).is_empty)
     expect(scene.root.chart.hit(middle) == "center")
     scene.check_pixels(embed_text("probes/ring_chart_hues-01.txt"))?
     scene.capture?
@@ -177,14 +177,14 @@ test ring_chart_hover {
     expect(scene.root.chart.lit == "0")
     scene.check_pixels(embed_text("probes/ring_chart_hover-01.txt"))?
     scene.capture?
-    ring_input(scene, ui.Point { x: 200 y: 210 }, false)?
+    ring_input(scene, gm.Point { x: 200 y: 210 }, false)?
     expect(scene.root.chart.lit == "center")
     scene.check_pixels(embed_text("probes/ring_chart_hover-02.txt"))?
     scene.capture?
     ring_input(scene, ring_at(78, 315), false)?
     expect(scene.root.chart.lit.is_empty)
     scene.capture?
-    ring_input(scene, ui.Point { x: 200 y: 520 }, false)?
+    ring_input(scene, gm.Point { x: 200 y: 520 }, false)?
     expect(scene.root.chart.lit.is_empty)
     expect(scene.root.changes.count == 3 and scene.root.changes.join("|") == "0|center|")
     scene.capture?

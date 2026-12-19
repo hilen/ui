@@ -1,18 +1,18 @@
 ScreenKeyboard {
-    top: F64 = 0
-    shift: F64 = 0
+    top: F32 = 0
+    shift: F32 = 0
     visible: Bool = false
     moving: Bool = false
-    changed: [F64 -> Bool] = []
+    changed: [F32 -> Bool] = []
     start: F64 = 0
-    from_top: F64 = 0
-    from_shift: F64 = 0
-    target: F64 = 0
-    lift: F64 = 0
+    from_top: F32 = 0
+    from_shift: F32 = 0
+    target: F32 = 0
+    lift: F32 = 0
 }
 
 ScreenKeyboard {
-    show(screen: F64, edge: F64, field_bottom: F64, time: F64) {
+    show(screen: F32, edge: F32, field_bottom: F32, time: F64) {
         if not visible and not moving {
             top = screen
         }
@@ -25,20 +25,20 @@ ScreenKeyboard {
             }, time)
     }
 
-    reveal(scroll: ScrollView, field: Frame, screen: F64, edge: F64, time: F64) {
-        bottom = field.bottom + scroll.bounds.top + scroll.offset
+    reveal(scroll: ScrollView, field: gm.Rect, screen: F32, edge: F32, time: F64) {
+        bottom = field.bottom + scroll.bounds.y + scroll.offset
         if bottom > edge - 8 {
             scroll.set_content_offset(scroll.offset + edge - 8 - bottom)
         }
-        show(screen, edge, field.bottom + scroll.bounds.top + scroll.offset, time)
+        show(screen, edge, field.bottom + scroll.bounds.y + scroll.offset, time)
     }
 
-    hide(screen: F64, time: F64) {
+    hide(screen: F32, time: F64) {
         visible = false
         begin(screen, 0, time)
     }
 
-    begin(edge: F64, distance: F64, time: F64) {
+    begin(edge: F32, distance: F32, time: F64) {
         if target == edge and lift == distance {
             return
         }
@@ -54,7 +54,7 @@ ScreenKeyboard {
         if not moving {
             return
         }
-        fraction = (time - start) / 0.25
+        fraction = F32((time - start) / 0.25)
         if fraction >= 1 {
             fraction = 1
             moving = false
@@ -67,7 +67,7 @@ ScreenKeyboard {
         }
     }
 
-    anchor(screen: F64, margin: F64) -> F64 {
+    anchor(screen: F32, margin: F32) {
         if visible or moving {
             return top - margin
         }

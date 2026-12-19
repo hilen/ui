@@ -2,7 +2,7 @@ sky_level -> Result<ui.Level> = Ok(ui.Level { sky: ui.image(embed_bytes("sky.png
 
 test level_leak {
     scene = ui.new_test<ui.Container>("level_leak", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.set_level(sky_level?)
     scene.check_pixels(embed_text("probes/level_leak-01.txt"))?
     scene.replace_root(ui.create<ui.Container>()?)
@@ -16,14 +16,14 @@ TransparentPage: ui.View {
 
 test transparency {
     scene = ui.new_test<TransparentPage>("transparency", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.backdrop.set_image(ui.image(embed_bytes("gradient.png"))?)
     scene.root.backdrop.place.all_sides(0)
     frame = ui.image(embed_bytes("wood-window.png"))?
     for i = 0..4 {
         pane = ui.ImageView {}
         pane.set_image(frame.clone())
-        pane.place.frame(F64(i) * 50, F64(i) * 50, 280, 280)
+        pane.place.frame(F32(i) * 50, F32(i) * 50, 280, 280)
         scene.root.windows.append(pane)
     }
     scene.set_level(sky_level?)
@@ -44,8 +44,8 @@ test game_view {
     game = sky_level?
     game.objects.append(ui.LevelSprite {
             texture: ui.image(embed_bytes("cat.png"))?
-            velocity: ui.Point { x: 0.1 y: 0.1 }
-            extent: ui.Point { x: 5 y: 10 }
+            velocity: gm.Point { x: 0.1 y: 0.1 }
+            extent: gm.Point { x: 5 y: 10 }
     })
     scene.set_level(game)
     scene.next_frame?

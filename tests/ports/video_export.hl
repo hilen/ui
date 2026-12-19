@@ -24,7 +24,7 @@ ExportPage {
 
 test video_export_to_file {
     scene = ui.new_test<ExportPage>("video_export_to_file", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     directory = temp_path(true)?
     written = join_path(directory, "written.mp4")
     cancelled = join_path(directory, "cancelled.mp4")

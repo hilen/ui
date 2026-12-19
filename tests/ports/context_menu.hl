@@ -14,8 +14,8 @@ MenuScreen {
         first.interaction.touch_enabled = true
         second.interaction.touch_enabled = true
         first.place.frame(40, 40, 520, 60)
-        first.set_color(ui.color(217.0 / 255, 230.0 / 255, 1))
-        second.set_color(ui.color(1, 230.0 / 255, 217.0 / 255))
+        first.set_color(gm.color(217.0 / 255, 230.0 / 255, 1))
+        second.set_color(gm.color(1, 230.0 / 255, 217.0 / 255))
         status.style = ui.Typography {}
         status.size = 24
         status.set_text("none")
@@ -26,7 +26,7 @@ MenuScreen {
         if reopen {
             status.set_text("first")
         }
-        at = ui.Point { x: first.bounds.left + interaction.pointer_position.x y: first.bounds.top + interaction.pointer_position.y }
+        at = gm.Point { x: first.bounds.x + interaction.pointer_position.x y: first.bounds.y + interaction.pointer_position.y }
         menu.show(first_items.clone(), at)
     }
 
@@ -34,7 +34,7 @@ MenuScreen {
         if reopen {
             status.set_text("second")
         }
-        at = ui.Point { x: second.bounds.left + interaction.pointer_position.x y: second.bounds.top + interaction.pointer_position.y }
+        at = gm.Point { x: second.bounds.x + interaction.pointer_position.x y: second.bounds.y + interaction.pointer_position.y }
         menu.show(second_items.clone(), at)
     }
 
@@ -59,7 +59,7 @@ MenuScreen {
 test context_menu_test {
     scene = ui.new_test<MenuScreen>("context_menu_test", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 160
     scene.root.second.place.frame(540, 540, 60, 60)
     scene.root.first_items = [
@@ -74,7 +74,7 @@ test context_menu_test {
     expect(scene.root.menu.rows[0].label.title == "Checkout")
     expect(not scene.root.menu.rows[1].enabled)
     expect(scene.root.menu.rows[2].label.title == "Delete branch")
-    expect(scene.root.menu.frame.left == 100 and scene.root.menu.frame.top == 70)
+    expect(scene.root.menu.frame.x == 100 and scene.root.menu.frame.y == 70)
     scene.check_pixels(embed_text("probes/context_menu_test-01.txt"))?
     scene.inject_touches("150 116 b\n150 116 e")?
     expect(not scene.root.menu.hidden and scene.root.menu.picked.try_receive.value_or("").is_empty)
@@ -106,7 +106,7 @@ test context_menu_test {
 
 test context_menu_reopen {
     scene = ui.new_test<MenuScreen>("context_menu_reopen", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.first.place.frame(40, 40, 200, 80)
     scene.root.second.place.frame(320, 40, 200, 80)
     scene.root.status.place.top = 400
@@ -118,7 +118,7 @@ test context_menu_reopen {
     expect(scene.send_click(400, 70, ui.MouseButton.Right)?)
     expect(not scene.root.menu.hidden and scene.root.menu.rows.count == 2)
     expect(scene.root.menu.rows[0].label.title == "Second card")
-    expect(scene.root.menu.frame.left == 400 and scene.root.menu.frame.top == 70)
+    expect(scene.root.menu.frame.x == 400 and scene.root.menu.frame.y == 70)
     expect(scene.root.status.title == "second")
     scene.root.expect_layer(true)
     scene.check_pixels(embed_text("probes/context_menu_reopen-01.txt"))?
@@ -135,8 +135,8 @@ test context_menu_reopen {
 test context_menu_badges {
     scene = ui.new_test<MenuScreen>("context_menu_badges", 600, 600, 1)?
     scene.root.status.hidden = true
-    red = ui.fixed_color(ui.hex("#ef4444")?)
-    green = ui.fixed_color(ui.hex("#10b981")?)
+    red = ui.fixed_color(gm.hex("#ef4444")?)
+    green = ui.fixed_color(gm.hex("#10b981")?)
     scene.root.first_items = [
         ui.MenuItem { title: "thing" badges: [ui.MenuBadge { text: "↓2" ink: red } ui.MenuBadge { text: "↑1" ink: green }] }
         ui.MenuItem { title: "clean repo" badges: [ui.MenuBadge { text: "✓" ink: green }] }
@@ -150,7 +150,7 @@ test context_menu_badges {
     expect(scene.root.menu.rows[0].badges[1].title == "↑1")
     down = scene.root.menu.rows[0].badges[0].bounds
     up = scene.root.menu.rows[0].badges[1].bounds
-    expect(down.right <= up.left and up.right < scene.root.menu.rows[0].bounds.width)
+    expect(down.right <= up.x and up.right < scene.root.menu.rows[0].bounds.width)
     expect(scene.root.menu.rows[1].badges.count == 1 and scene.root.menu.rows[1].badges[0].title == "✓")
     expect(scene.root.menu.rows[2].badges.is_empty)
     scene.root.menu.dismiss()
@@ -159,7 +159,7 @@ test context_menu_badges {
 test context_menu_icons {
     scene = ui.new_test<MenuScreen>("context_menu_icons", 600, 600, 1)?
     scene.probe_count = 120
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.first.place.width = 200
     scene.root.second.place.frame(360, 40, 200, 60)
     scene.root.status.place.top = 520
@@ -179,10 +179,10 @@ test context_menu_icons {
     expect(scene.root.menu.rows.count == 3)
     expect(not scene.root.menu.rows[0].icon.hidden and not scene.root.menu.rows[1].icon.hidden)
     expect(scene.root.menu.rows[2].icon.hidden)
-    left = scene.root.menu.rows[0].label.bounds.left
+    left = scene.root.menu.rows[0].label.bounds.x
     expect(left > scene.root.menu.rows[0].icon.bounds.right)
     for row in scene.root.menu.rows {
-        expect(row.label.bounds.left == left)
+        expect(row.label.bounds.x == left)
     }
     scene.check_pixels(embed_text("probes/context_menu_icons-01.txt"))?
     scene.inject_touches("100 102 b\n100 102 e")?
@@ -191,11 +191,11 @@ test context_menu_icons {
     scene.next_frame?
     expect(scene.root.menu.rows.count == 3)
     expect(scene.root.menu.rows[0].check.hidden and not scene.root.menu.rows[1].check.hidden and scene.root.menu.rows[2].check.hidden)
-    expect(scene.root.menu.rows[2].icon.bounds.left > scene.root.menu.rows[1].check.bounds.right)
-    title = scene.root.menu.rows[0].label.bounds.left
+    expect(scene.root.menu.rows[2].icon.bounds.x > scene.root.menu.rows[1].check.bounds.right)
+    title = scene.root.menu.rows[0].label.bounds.x
     expect(title > scene.root.menu.rows[2].icon.bounds.right)
     for row in scene.root.menu.rows {
-        expect(row.label.bounds.left == title)
+        expect(row.label.bounds.x == title)
     }
     scene.check_pixels(embed_text("probes/context_menu_icons-02.txt"))?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
@@ -220,10 +220,10 @@ AnchoredMenus: ui.View {
     items: [ui.MenuItem] = []
 }
 
-menu_button(button: ui.Button, title: Text, x: F64, y: F64, width: F64) {
+menu_button(button: ui.Button, title: Text, x: F32, y: F32, width: F32) {
     button.set_text(title)
     button.size = 32
-    button.set_color(ui.color(1, 1, 1))
+    button.set_color(gm.color(1, 1, 1))
     button.place.frame(x, y, width, 32)
 }
 
@@ -235,7 +235,7 @@ AnchoredMenus {
 
     left_tapped {
         if over_timeline {
-            menu.attached(items.clone(), ui.rect(left.bounds.left, timeline.bounds.top, left.bounds.width, 0), ui.MenuAlign.Center, true)
+            menu.attached(items.clone(), gm.rect(left.bounds.x, timeline.bounds.y, left.bounds.width, 0), ui.MenuAlign.Center, true)
         } else {
             menu.attached(items.clone(), left.bounds, ui.MenuAlign.Left, above)
         }
@@ -243,7 +243,7 @@ AnchoredMenus {
 
     right_tapped {
         if over_timeline {
-            menu.attached(items.clone(), ui.rect(right.bounds.left, timeline.bounds.top, right.bounds.width, 0), ui.MenuAlign.Center, true)
+            menu.attached(items.clone(), gm.rect(right.bounds.x, timeline.bounds.y, right.bounds.width, 0), ui.MenuAlign.Center, true)
         } else {
             menu.attached(items.clone(), right.bounds, ui.MenuAlign.Right, above)
         }
@@ -266,20 +266,20 @@ AnchoredMenus {
     video(arrow: Bool) {
         above = true
         over_timeline = arrow
-        colors = [ui.color(0.9, 0.3, 0.2) ui.color(0.95, 0.8, 0.2) ui.color(0.2, 0.7, 0.4) ui.color(0.2, 0.4, 0.9)]
+        colors = [gm.color(0.9, 0.3, 0.2) gm.color(0.95, 0.8, 0.2) gm.color(0.2, 0.7, 0.4) gm.color(0.2, 0.4, 0.9)]
         for i = 0..4 {
             band = ui.Container {}
-            band.place.frame(F64(i) * 150, 0, 150, 600)
+            band.place.frame(F32(i) * 150, 0, 150, 600)
             band.set_color(colors[i])
             stripes.append(band)
         }
-        bar.set_color(ui.color(0, 0, 0).with_alpha(0.8))
+        bar.set_color(gm.color(0, 0, 0).with_alpha(0.8))
         bar.place.frame(0, 552, 600, 48)
-        menu.style.fill = ui.fixed_color(ui.color(0, 0, 0).with_alpha(0.6))
+        menu.style.fill = ui.fixed_color(gm.color(0, 0, 0).with_alpha(0.6))
         menu.style.blur = 16
         menu.style.border_width = 0
-        menu.style.ink = ui.fixed_color(ui.color(0.93, 0.93, 0.93))
-        menu.style.highlight = ui.fixed_color(ui.color(1, 1, 1).with_alpha(0.1))
+        menu.style.ink = ui.fixed_color(gm.color(0.93, 0.93, 0.93))
+        menu.style.highlight = ui.fixed_color(gm.color(1, 1, 1).with_alpha(0.1))
         menu.style.radius = 12
         menu.style.shadow = false
         items = language_items("Lithuanian")
@@ -287,7 +287,7 @@ AnchoredMenus {
             menu.style.arrow = 8
             caption.set_text("video under the menus")
             caption.place.frame(200, 20, 240, 32)
-            timeline.set_color(ui.color(0.43, 0.43, 0.46))
+            timeline.set_color(gm.color(0.43, 0.43, 0.46))
             timeline.place.frame(20, 536, 560, 4)
             menu_button(right, "Captions", 270, 560, 140)
             menu_button(left, "Edge", 4, 560, 80)
@@ -295,7 +295,7 @@ AnchoredMenus {
         } else {
             caption.set_text("video under the menu")
             caption.place.frame(20, 20, 240, 32)
-            menu.style.separator = Some(ui.fixed_color(ui.color(1, 1, 1).with_alpha(0.2)))
+            menu.style.separator = Some(ui.fixed_color(gm.color(1, 1, 1).with_alpha(0.2)))
             menu.style.row_height = 40
             menu.style.text_size = 15
             menu.style.weight = 500
@@ -306,7 +306,7 @@ AnchoredMenus {
     }
 }
 
-language_items(last: Text) -> [ui.MenuItem] = [
+language_items(last: Text) = [
     ui.MenuItem { title: "Off" checked: Some(false) }
     ui.MenuItem { title: "English" checked: Some(true) }
     ui.MenuItem { title: last checked: Some(false) }
@@ -314,16 +314,16 @@ language_items(last: Text) -> [ui.MenuItem] = [
 
 test context_menu_above {
     scene = ui.new_test<AnchoredMenus>("context_menu_above", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.above = true
     scene.root.items = language_items("Lithuanian subtitles")
-    scene.root.bar.set_color(ui.color(0.2, 0.2, 0.22))
+    scene.root.bar.set_color(gm.color(0.2, 0.2, 0.22))
     scene.root.bar.place.frame(0, 552, 600, 48)
     menu_button(scene.root.left, "Sound", 40, 560, 160)
     menu_button(scene.root.right, "Subtitles", 400, 560, 160)
     menu_button(scene.root.edge, "Top", 0, 0, 160)
     scene.inject_touches("100 576 b\n100 576 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.frame.left == 40 and scene.root.menu.frame.bottom == 556)
+    expect(not scene.root.menu.hidden and scene.root.menu.frame.x == 40 and scene.root.menu.frame.bottom == 556)
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
     scene.inject_touches("500 576 b\n500 576 e")?
@@ -333,14 +333,14 @@ test context_menu_above {
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
     scene.inject_touches("60 16 b\n60 16 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.frame.left == 0 and scene.root.menu.frame.top == 0)
+    expect(not scene.root.menu.hidden and scene.root.menu.frame.x == 0 and scene.root.menu.frame.y == 0)
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
 }
 
 test context_menu_below {
     scene = ui.new_test<AnchoredMenus>("context_menu_below", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.items = [
         ui.MenuItem { title: "Push" }
         ui.MenuItem { title: "Push to other remote" }
@@ -350,11 +350,11 @@ test context_menu_below {
     menu_button(scene.root.right, "Scope", 440, 40, 120)
     menu_button(scene.root.edge, "Corner", 480, 568, 120)
     scene.inject_touches("100 56 b\n100 56 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.frame.left == 40 and scene.root.menu.frame.top == 76)
+    expect(not scene.root.menu.hidden and scene.root.menu.frame.x == 40 and scene.root.menu.frame.y == 76)
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
     scene.inject_touches("500 56 b\n500 56 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.frame.right == 560 and scene.root.menu.frame.top == 76)
+    expect(not scene.root.menu.hidden and scene.root.menu.frame.right == 560 and scene.root.menu.frame.y == 76)
     expect(scene.root.menu.frame.width > 120)
     scene.check_pixels(embed_text("probes/context_menu_below-01.txt"))?
     scene.inject_key("Escape")
@@ -367,7 +367,7 @@ test context_menu_below {
 
 test context_menu_style {
     scene = ui.new_test<AnchoredMenus>("context_menu_style", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.video(false)
     scene.inject_touches("500 576 b\n500 576 e")?
     scene.next_frame?
@@ -384,23 +384,23 @@ test context_menu_style {
 
 test context_menu_arrow {
     scene = ui.new_test<AnchoredMenus>("context_menu_arrow", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.video(true)
     scene.inject_touches("340 576 b\n340 576 e")?
     expect(not scene.root.menu.hidden and scene.root.menu.frame.center_x == 340)
-    expect(scene.root.menu.frame.bottom == scene.root.timeline.bounds.top - 4)
-    expect(scene.root.menu.frame.left + scene.root.menu.tail_x == 340)
+    expect(scene.root.menu.frame.bottom == scene.root.timeline.bounds.y - 4)
+    expect(scene.root.menu.frame.x + scene.root.menu.tail_x == 340)
     scene.check_pixels(embed_text("probes/context_menu_arrow-01.txt"))?
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
     scene.inject_touches("44 576 b\n44 576 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.frame.left == 0)
+    expect(not scene.root.menu.hidden and scene.root.menu.frame.x == 0)
     expect(scene.root.menu.tail_x == 44)
     scene.check_pixels(embed_text("probes/context_menu_arrow-02.txt"))?
     scene.inject_key("Escape")
     expect(scene.root.menu.hidden)
     scene.inject_touches("100 96 b\n100 96 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.frame.top == 116)
+    expect(not scene.root.menu.hidden and scene.root.menu.frame.y == 116)
     expect(scene.root.menu.frame.center_x == 100)
     scene.check_pixels(embed_text("probes/context_menu_arrow-03.txt"))?
     scene.inject_key("Escape")
@@ -421,12 +421,12 @@ MenuKeys: ui.View {
 MenuKeys {
     setup {
         anchor.set_text("the menu opens under this label")
-        anchor.set_color(ui.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
+        anchor.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         anchor.size = 20
         anchor.appearance.radius = 10
         anchor.place.frame(40, 40, 360, 60)
         status.place.frame(10, 550, 580, 40)
-        marker.set_color(ui.color(224.0 / 255, 69.0 / 255, 123.0 / 255))
+        marker.set_color(gm.color(224.0 / 255, 69.0 / 255, 123.0 / 255))
         marker.appearance.radius = 7
         marker.hidden = true
     }
@@ -445,7 +445,7 @@ MenuKeys {
         }
     }
 
-    focus_input(key: Text, reverse: Bool) -> Bool {
+    focus_input(key: Text, reverse: Bool) {
         if not use_ring or not menu.hidden {
             return false
         }
@@ -499,7 +499,7 @@ menu_press(scene: T, key: Text, expected: Text) -> Result {
     scene.capture
 }
 
-menu_pointer(scene: T, x: F64, y: F64) -> Result {
+menu_pointer(scene: T, x: F32, y: F32) -> Result {
     scene.root.marker.place.frame(x - 7, y - 7, 14, 14)
     scene.root.marker.hidden = false
     scene.inject_touches("{x} {y} m")?
@@ -509,7 +509,7 @@ menu_pointer(scene: T, x: F64, y: F64) -> Result {
 test context_menu_keys {
     scene = ui.new_test<MenuKeys>("context_menu_keys", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     menu_pointer(scene, 560, 300)?
     scene.root.anchor_tapped()
     expect(scene.root.menu.marked == -1)
@@ -539,7 +539,7 @@ test context_menu_keys {
 test key_focus_menu {
     scene = ui.new_test<MenuKeys>("key_focus_menu", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.enable_ring()
     scene.next_frame?
     menu_press(scene, "ArrowRight", "")?
@@ -553,13 +553,13 @@ test key_focus_menu {
     menu_press(scene, "ArrowUp", "Second")?
     menu_press(scene, "Enter", "")?
     expect(scene.root.menu.hidden and scene.root.choice == "Second")
-    expect(not scene.root.ring.hidden and scene.root.ring.frames[0].top == scene.root.anchor.bounds.top)
+    expect(not scene.root.ring.hidden and scene.root.ring.frames[0].y == scene.root.anchor.bounds.y)
 }
 
 test key_focus_pointer_menu {
     scene = ui.new_test<MenuKeys>("key_focus_pointer_menu", 600, 600, 1)?
     scene.host.clock.enter_stepped()
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.enable_ring()
     scene.next_frame?
     menu_press(scene, "ArrowRight", "")?

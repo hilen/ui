@@ -1,36 +1,36 @@
 import std.math
 
-panel_arc(x: F64, y: F64, radius: F64, start: F64, sweep: F64) -> ui.VectorPath {
+panel_arc(x: F32, y: F32, radius: F32, start: F32, sweep: F32) {
     path = ui.VectorPath {}
     steps = max(1, I64(ceil(radius * abs(sweep))))
-    path.move_to(x + radius * cos(start), y + radius * sin(start))
+    path.move_to(x + radius * F32(cos(start)), y + radius * F32(sin(start)))
     for i = 1..steps + 1 {
-        angle = start + sweep * F64(i) / F64(steps)
-        path.line_to(x + radius * cos(angle), y + radius * sin(angle))
+        angle = start + sweep * F32(i) / F32(steps)
+        path.line_to(x + radius * F32(cos(angle)), y + radius * F32(sin(angle)))
     }
     path
 }
 
-panel_slot(x: F64, y: F64, angle: F64, length: F64, offset: F64) -> ui.VectorPath {
+panel_slot(x: F32, y: F32, angle: F32, length: F32, offset: F32) {
     radians = angle * 3.141592653589793 / 180
-    dx = length * cos(radians)
-    dy = length * sin(radians)
+    dx = length * F32(cos(radians))
+    dy = length * F32(sin(radians))
     path_line(x - dx, y - dy + offset, x + dx, y + dy + offset)
 }
 
-panel_hex(x: F64, y: F64) -> ui.VectorPath {
+panel_hex(x: F32, y: F32) {
     path = ui.VectorPath {}
     path.move_to(x, y - 13)
     for i = 1..6 {
-        angle = (F64(i) * 60 - 90) * 3.141592653589793 / 180
-        path.line_to(x + 13 * cos(angle), y + 13 * sin(angle))
+        angle = (F32(i) * 60 - 90) * 3.141592653589793 / 180
+        path.line_to(x + 13 * F32(cos(angle)), y + 13 * F32(sin(angle)))
     }
     path.close()
     path
 }
 
 DrawingLayers {
-    digit(x: F64, y: F64, mask: I64) -> Result {
+    digit(x: F32, y: F32, mask: I64) -> Result {
         lines = [
             path_line(x + 3, y, x + 31, y)
             path_line(x + 34, y + 3, x + 34, y + 27)
@@ -43,9 +43,9 @@ DrawingLayers {
         bits = mask
         for line in lines {
             tint = if bits % 2 == 1 {
-                ui.hex("#3bff77")?
+                gm.hex("#3bff77")?
             } else {
-                ui.hex("#132318")?
+                gm.hex("#132318")?
             }
             drawing.add_stroke(line.clone(), tint, ui.StrokeStyle { width: 6 cap: 1 })
             bits = bits / 2
@@ -54,12 +54,12 @@ DrawingLayers {
     }
 
     panel -> Result {
-        base = ui.hex("#26282d")?
-        black = ui.color(0, 0, 0)
-        white = ui.color(1, 1, 1)
+        base = gm.hex("#26282d")?
+        black = gm.color(0, 0, 0)
+        white = gm.color(1, 1, 1)
         set_color(base)
         drawing.place.all_sides(0)
-        finish = linear_paint(0, 0, 0, 600, ui.hex("#46494f")?, base)
+        finish = linear_paint(0, 0, 0, 600, gm.hex("#46494f")?, base)
         finish.grain = 0.06
         drawing.add_paint(path_rect(0, 0, 600, 600), finish, ui.StrokeStyle { width: 0 })
         drawing.add_paint(path_rect(0, 0, 600, 600), radial_paint(300, 280, 430, black.with_alpha(0), black.with_alpha(0.25)), ui.StrokeStyle { width: 0 })
@@ -71,19 +71,19 @@ DrawingLayers {
         panel_seven_segment(300, 200)?
         panel_push_button(240, 360)?
         panel_fader(70, 310, 500, 420)?
-        green = radial_paint(150, 480, 22, ui.hex("#f2fff5")?, ui.hex("#064018")?)
+        green = radial_paint(150, 480, 22, gm.hex("#f2fff5")?, gm.hex("#064018")?)
         green.stops = [
-            ui.PaintStop { at: 0.3 tint: ui.hex("#52f07e")? }
-            ui.PaintStop { at: 0.55 tint: ui.hex("#16c948")? }
-            ui.PaintStop { at: 0.85 tint: ui.hex("#0a7a2c")? }
+            ui.PaintStop { at: 0.3 tint: gm.hex("#52f07e")? }
+            ui.PaintStop { at: 0.55 tint: gm.hex("#16c948")? }
+            ui.PaintStop { at: 0.85 tint: gm.hex("#0a7a2c")? }
         ]
-        panel_lamp(150, 480, ui.hex("#2eea62")?, green, true)?
-        red = radial_paint(240, 480, 22, ui.hex("#5c1512")?, ui.hex("#1d0605")?)
+        panel_lamp(150, 480, gm.hex("#2eea62")?, green, true)?
+        red = radial_paint(240, 480, 22, gm.hex("#5c1512")?, gm.hex("#1d0605")?)
         red.stops = [
-            ui.PaintStop { at: 0.4 tint: ui.hex("#47100e")? }
-            ui.PaintStop { at: 0.7 tint: ui.hex("#300b09")? }
+            ui.PaintStop { at: 0.4 tint: gm.hex("#47100e")? }
+            ui.PaintStop { at: 0.7 tint: gm.hex("#300b09")? }
         ]
-        panel_lamp(240, 480, ui.hex("#e04034")?, red, false)?
+        panel_lamp(240, 480, gm.hex("#e04034")?, red, false)?
         panel_grille(330, 320)?
         panel_vents(320, 480, 180)?
         panel_hex_bolt(270, 565)?

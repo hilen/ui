@@ -5,10 +5,10 @@ StemDarkening: ui.View {
 
 StemDarkening {
     setup {
-        fallback_line(plain, "Ink weight check", 32, ui.rect(20, 20, 560, 60))
-        fallback_line(darker, "Ink weight check", 32, ui.rect(20, 90, 560, 60))
-        plain.set_color(ui.color(1, 1, 1))
-        darker.set_color(ui.color(1, 1, 1))
+        fallback_line(plain, "Ink weight check", 32, gm.rect(20, 20, 560, 60))
+        fallback_line(darker, "Ink weight check", 32, gm.rect(20, 90, 560, 60))
+        plain.set_color(gm.color(1, 1, 1))
+        darker.set_color(gm.color(1, 1, 1))
         plain.style.font = embed_bytes("DroidSansMono.ttf")
         darker.style.font = embed_bytes("DroidSansMono.ttf")
         darker.style.darkening = 0.5
@@ -17,6 +17,6 @@ StemDarkening {
 
 test stem_darkening {
     scene = ui.new_test<StemDarkening>("stem_darkening", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/stem_darkening-01.txt"))?
 }

@@ -1,26 +1,26 @@
 import std.math
 
 SurfaceValue {
-    height: F64
-    tint: Color? = None
+    height: F32
+    tint: gm.Color? = None
 }
 
 SurfaceVector {
-    x: F64
-    y: F64
-    z: F64
+    x: F32
+    y: F32
+    z: F32
 }
 
 SurfaceVector {
-    minus(other: SurfaceVector) -> SurfaceVector {
+    minus(other: SurfaceVector) {
         SurfaceVector { x: x - other.x y: y - other.y z: z - other.z }
     }
 
-    normal(other: SurfaceVector) -> SurfaceVector {
+    normal(other: SurfaceVector) {
         nx = y * other.z - z * other.y
         ny = z * other.x - x * other.z
         nz = x * other.y - y * other.x
-        length = sqrt(nx * nx + ny * ny + nz * nz)
+        length = sqrtf(nx * nx + ny * ny + nz * nz)
         if length == 0 {
             return SurfaceVector { x: 0 y: 1 z: 0 }
         }
@@ -31,7 +31,7 @@ SurfaceVector {
 SurfaceVertex {
     position: SurfaceVector
     normal: SurfaceVector
-    tint: Color
+    tint: gm.Color
 }
 
 SurfaceMesh {
@@ -39,7 +39,7 @@ SurfaceMesh {
     indices: [I64] = []
 }
 
-surface_tint(height: F64, low: F64, high: F64) -> Color {
+surface_tint(height: F32, low: F32, high: F32) {
     share = if high > low {
         (height - low) / (high - low)
     } else {
@@ -47,13 +47,13 @@ surface_tint(height: F64, low: F64, high: F64) -> Color {
     }
     if share < 0.5 {
         t = share * 2
-        return color((44 + 203 * t) / 255, (123 + 121 * t) / 255, (182 + 18 * t) / 255)
+        return gm.color((44 + 203 * t) / 255, (123 + 121 * t) / 255, (182 + 18 * t) / 255)
     }
     t = share * 2 - 1
-    color((247 - 32 * t) / 255, (244 - 219 * t) / 255, (200 - 172 * t) / 255)
+    gm.color((247 - 32 * t) / 255, (244 - 219 * t) / 255, (200 - 172 * t) / 255)
 }
 
-surface_mesh(sample: Point -> SurfaceValue, half: F64, steps: I64) -> SurfaceMesh {
+surface_mesh(sample: gm.Point -> SurfaceValue, half: F32, steps: I64) {
     mesh = SurfaceMesh {}
     if half <= 0 or steps <= 0 {
         return mesh
@@ -62,20 +62,20 @@ surface_mesh(sample: Point -> SurfaceValue, half: F64, steps: I64) -> SurfaceMes
     scale = 5 / half
     positions: [SurfaceVector] = []
     valid: [Bool] = []
-    tints: [Color?] = []
-    low = 10.0
-    high = -10.0
+    tints: [gm.Color?] = []
+    low: F32 = 10.0
+    high: F32 = -10.0
     for row = 0..side {
-        y = -half + 2 * half * F64(row) / F64(steps)
+        y = -half + 2 * half * F32(row) / F32(steps)
         for column = 0..side {
-            x = -half + 2 * half * F64(column) / F64(steps)
-            value = sample(Point { x: x y: y })
+            x = -half + 2 * half * F32(column) / F32(steps)
+            value = sample(gm.Point { x: x y: y })
             finite = value.height - value.height == 0
             valid.append(finite)
             tints.append(value.tint)
-            height = 0.0
+            height: F32 = 0.0
             if finite {
-                height = min(10.0, max(-10.0, value.height * scale))
+                height = min(F32(10.0), max(F32(-10.0), value.height * scale))
                 low = min(low, height)
                 high = max(high, height)
             }
@@ -113,22 +113,22 @@ surface_mesh(sample: Point -> SurfaceValue, half: F64, steps: I64) -> SurfaceMes
 
 import C "hilen_ui" <hilen_ui.h> {
     SurfaceHandle = HlSurfaceScene
-    hl_surface_scene(w: I32, h: I32, x: F64, y: F64, z: F64, count: I64, dark: Bool) -> SurfaceHandle?
-    hl_surface_vertex(handle: SurfaceHandle, index: I64, x: F64, y: F64, z: F64, nx: F64, ny: F64, nz: F64, r: F64, g: F64, b: F64)
+    hl_surface_scene(w: I32, h: I32, x: F32, y: F32, z: F32, count: I64, dark: Bool) -> SurfaceHandle?
+    hl_surface_vertex(handle: SurfaceHandle, index: I64, x: F32, y: F32, z: F32, nx: F32, ny: F32, nz: F32, r: F32, g: F32, b: F32)
     hl_surface_triangle(handle: SurfaceHandle, i: I64, j: I64, k: I64)
     hl_surface_finish(handle: SurfaceHandle, dark: Bool) -> ImageHandle?
 }
 
 SurfaceCamera {
-    yaw: F64 = 0.6435011087932844
-    pitch: F64 = 0.4899573262537283
-    distance: F64 = 17
+    yaw: F32 = 0.6435011087932844
+    pitch: F32 = 0.4899573262537283
+    distance: F32 = 17
 }
 
 SurfaceCamera {
-    position -> SurfaceVector {
-        radius = distance * cos(pitch)
-        SurfaceVector { x: radius * sin(yaw) y: distance * sin(pitch) z: radius * cos(yaw) }
+    position {
+        radius = distance * cosf(pitch)
+        SurfaceVector { x: radius * sinf(yaw) y: distance * sinf(pitch) z: radius * cosf(yaw) }
     }
 }
 
@@ -160,7 +160,7 @@ SurfacePlotView: View {
     mesh: SurfaceMesh = SurfaceMesh {}
     camera: SurfaceCamera = SurfaceCamera {}
     preview: ImageView
-    previous: Point = Point {}
+    previous: gm.Point = gm.Point {}
     dragging: Bool = false
     dirty: Bool = true
     rendered_dark: Bool = false
@@ -169,14 +169,14 @@ SurfacePlotView: View {
 SurfacePlotView {
     setup { interaction.touch_enabled = true }
 
-    set_function(sample: Point -> SurfaceValue) {
+    set_function(sample: gm.Point -> SurfaceValue) {
         mesh = surface_mesh(sample, 10, 80)
         dirty = true
     }
 
     has_surface = not mesh.indices.is_empty
 
-    press_at(action: PointerAction, point: Point) {
+    press_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             previous = point
             dragging = false
@@ -188,7 +188,7 @@ SurfacePlotView {
         dy = point.y - previous.y
         if dragging {
             camera.yaw = camera.yaw - dx * 0.008
-            camera.pitch = min(1.56, max(-1.56, camera.pitch + dy * 0.008))
+            camera.pitch = min(F32(1.56), max(F32(-1.56), camera.pitch + dy * 0.008))
             dirty = true
         } else {
             if dx * dx + dy * dy < 36 {
@@ -199,13 +199,13 @@ SurfacePlotView {
         previous = point
     }
 
-    zoom_gesture(point: Point, amount: F64, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
         factor = if pinch {
             1 / amount
         } else {
-            exp(-amount * 0.002)
+            expf(-amount * 0.002)
         }
-        camera.distance = max(0.1, camera.distance * factor)
+        camera.distance = max(F32(0.1), camera.distance * factor)
         dirty = true
     }
 
@@ -218,7 +218,7 @@ SurfacePlotView {
         if preview.bounds.width != w or preview.bounds.height != h {
             dirty = true
         }
-        preview.bounds = rect(0, 0, w, h)
+        preview.bounds = gm.rect(0, 0, w, h)
         if not dirty and rendered_dark == dark_theme {
             return
         }

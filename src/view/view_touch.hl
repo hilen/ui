@@ -1,5 +1,5 @@
 TapHandlers {
-    actions: [Point -> Bool]
+    actions: [gm.Point -> Bool]
 }
 
 ViewInteraction {
@@ -11,12 +11,12 @@ ViewInteraction {
     is_selected: Bool = false
     keeps_selection: Bool = false
     hover: Hover = Hover {}
-    pointer_position: Point = Point {}
+    pointer_position: gm.Point = gm.Point {}
     keys: Heap<Keymap>? = None
 }
 
 View {
-    on_tap(action: Point -> Bool) {
+    on_tap(action: gm.Point -> Bool) {
         interaction.touch_time = monotonic
         interaction.taps {
             Some(handlers) { handlers.actions.append(action) }
@@ -31,12 +31,12 @@ View {
         interaction.taps = None
     }
 
-    has_taps -> Bool = interaction.taps {
+    has_taps = interaction.taps {
         Some(_) true
         None false
     }
 
-    fire_tap(point: Point) -> Bool = interaction.taps {
+    fire_tap(point: gm.Point) = interaction.taps {
         Some(handlers) {
             for action in handlers.actions {
                 action(point)

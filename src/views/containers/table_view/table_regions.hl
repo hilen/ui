@@ -1,14 +1,14 @@
 TableRegion {
-    left: F64
-    width: F64
-    top: F64 = 0
-    bottom: F64 = 0
-    content_width: F64 = 0
+    left: F32
+    width: F32
+    top: F32 = 0
+    bottom: F32 = 0
+    content_width: F32 = 0
     title: Text
-    size: F64
-    background: Color
-    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
-    radius: F64 = 0
+    size: F32
+    background: gm.Color
+    ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
+    radius: F32 = 0
 }
 
 TableRegionView: View {
@@ -18,15 +18,15 @@ TableRegionView: View {
 }
 
 TableRegionView {
-    contains_visible(point: Point) -> Bool {
-        bounds.contains(point.x, point.y) and label.bounds.contains(point.x - bounds.left, point.y - bounds.top)
+    contains_visible(point: gm.Point) {
+        bounds.contains(point.x, point.y) and label.bounds.contains(point.x - bounds.x, point.y - bounds.y)
     }
 
-    content_left = bounds.left + label.bounds.left
+    content_left = bounds.x + label.bounds.x
 }
 
 TableView {
-    position_regions(index: I64, box: Frame, first: I64) -> I64 {
+    position_regions(index: I64, box: gm.Rect, first: I64) {
         slot = first
         for i = 0..rows[index].regions.count {
             region = rows[index].regions[i].clone()
@@ -36,7 +36,7 @@ TableView {
             regions[slot].row = index
             regions[slot].column = i
             h = box.height - region.top - region.bottom
-            regions[slot].bounds = rect(box.left + region.left, box.top + region.top, region.width, h)
+            regions[slot].bounds = gm.rect(box.x + region.left, box.y + region.top, region.width, h)
             sliding = region.content_width > 0
             x = if sliding {
                 offset_x

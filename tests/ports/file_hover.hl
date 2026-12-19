@@ -7,7 +7,7 @@ FileHover: ui.View {
     events: Text = ""
 }
 
-held_name(path: Text) -> Text {
+held_name(path: Text) {
     parts = path.split("/")
     parts[parts.count - 1].clone()
 }
@@ -23,7 +23,7 @@ FileHover {
 
     clear_zone {
         zone.set_text("drop zone: nothing held")
-        zone.set_color(ui.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
+        zone.set_color(gm.color(231.0 / 255, 231.0 / 255, 231.0 / 255))
     }
 
     setup {
@@ -37,7 +37,7 @@ FileHover {
 
     file_hovered(path: Text) {
         zone.set_text("drop zone: holds {held_name(path)}")
-        zone.set_color(ui.color(0, 1, 0))
+        zone.set_color(gm.color(0, 1, 0))
         note("hover")
     }
 
@@ -54,7 +54,7 @@ FileHover {
 
 test file_hover {
     scene = ui.new_test<FileHover>("file_hover", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.inject_file(ui.FileEvent.Hover("/films/Dune"))
     expect(scene.root.zone.title == "drop zone: holds Dune")
     scene.capture?

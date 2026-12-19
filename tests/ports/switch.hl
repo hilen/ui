@@ -11,7 +11,7 @@ SwitchTestView {
 
 test switch_test_view {
     scene = ui.new_test<SwitchTestView>("switch_test_view", 200, 100, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.selected = false
     scene.inject_touches(embed_text("touches/switch_test_view-01.txt"))?
     expect(not scene.root.selected)

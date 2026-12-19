@@ -9,21 +9,21 @@ EmojiPage {
     setup {
         for row = 0..3 {
             label = ui.Label {}
-            fallback_line(label, "😀🐶🍕🚀🎉👍🌈🔥", 40, ui.rect(6, F64(4 + row * 66), 588, 60))
+            fallback_line(label, "😀🐶🍕🚀🎉👍🌈🔥", 40, gm.rect(6, F32(4 + row * 66), 588, 60))
             label.style.alignment = ui.TextAlignment.Left
             rows.append(label)
         }
-        fallback_line(mixed, "Hi 😀 there 🚀 ok", 36, ui.rect(6, 208, 588, 56))
+        fallback_line(mixed, "Hi 😀 there 🚀 ok", 36, gm.rect(6, 208, 588, 56))
         mixed.style.alignment = ui.TextAlignment.Left
-        fallback_line(small, "😀🐶🍕🚀🎉👍🌈🔥", 16, ui.rect(6, 270, 588, 30))
+        fallback_line(small, "😀🐶🍕🚀🎉👍🌈🔥", 16, gm.rect(6, 270, 588, 30))
         small.style.alignment = ui.TextAlignment.Right
-        fallback_line(big, "😀🐶🍕🚀", 96, ui.rect(6, 310, 588, 140))
+        fallback_line(big, "😀🐶🍕🚀", 96, gm.rect(6, 310, 588, 140))
     }
 }
 
 test color_emoji {
     scene = ui.new_test<EmojiPage>("color_emoji", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 120
     scene.root.rows[0].style.font = embed_bytes("TwemojiColr0.ttf")
     scene.root.rows[1].style.font = embed_bytes("NotoColorEmojiColr1.ttf")

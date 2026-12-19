@@ -43,7 +43,7 @@ BrowserActions {
         expect(status.title == "picked: {text}" and events == count)
     }
 
-    menu_titles -> Text {
+    menu_titles {
         if menu.hidden {
             return ""
         }
@@ -61,7 +61,7 @@ BrowserActions {
     }
 }
 
-browser_right(scene: T, name: Text, below: F64) -> Result {
+browser_right(scene: T, name: Text, below: F32) -> Result {
     index = scene.root.browser.lookup(name)
     box = scene.root.browser.row_box(index)
     expect(box.width > 0)
@@ -84,7 +84,7 @@ browser_empty(scene: T, right: Bool) -> Result {
 
 test file_browser_selection_event {
     scene = ui.new_test<BrowserActions>("file_browser_selection_event", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 0, 600, 520)
     scene.root.status.place.frame(12, 520, 576, 40)
@@ -159,7 +159,7 @@ browser_name(scene: T, suffix: Text) -> Result {
 
 test file_browser_menu {
     scene = ui.new_test<BrowserActions>("file_browser_menu", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.host.clock.enter_stepped()
     scene.root.browser.source.writable = true
     scene.root.browser.extra_items = [ui.MenuItem { title: "Copy Path" action: "copy" }]

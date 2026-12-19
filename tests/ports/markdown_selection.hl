@@ -2,29 +2,29 @@ import std.math
 import std.text
 import std.thread
 
-markdown_point(view: ui.MarkdownView, name: Text, part: Text, after: Bool) -> ui.Point {
+markdown_point(view: ui.MarkdownView, name: Text, part: Text, after: Bool) {
     for label in view.labels {
         if label.title.contains(name) {
             local = selection_point(label, part, after)
-            return ui.Point { x: view.bounds.left + local.x y: view.bounds.top + local.y }
+            return gm.Point { x: view.bounds.x + local.x y: view.bounds.y + local.y }
         }
     }
     expect(false)
-    ui.Point {}
+    gm.Point {}
 }
 
 MarkerRow {
-    x: F64
-    end: F64
-    start: F64
-    height: F64
+    x: F32
+    end: F32
+    start: F32
+    height: F32
 }
 
-marker_rows(view: ui.MarkdownView, inline: Bool) -> [MarkerRow] {
+marker_rows(view: ui.MarkdownView, inline: Bool) {
     marks = ["8." "9." "10." "11." "•"]
     words = ["Eight" "Nine" "Ten is" "Eleven" "Inside eleven"]
     rows: [MarkerRow] = []
-    bottom: F64 = 0
+    bottom: F32 = 0
     for i = 0..5 {
         row = MarkerRow { x: -1 end: -1 start: -1 height: 0 }
         for label in view.labels {
@@ -32,14 +32,14 @@ marker_rows(view: ui.MarkdownView, inline: Bool) -> [MarkerRow] {
             if label.title == marks[i] and row.x < 0 {
                 ink = label.size_for_width(10000).width - label.style.inset
                 row.x = if inline {
-                    label.bounds.left + label.style.inset
+                    label.bounds.x + label.style.inset
                 } else {
                     label.bounds.right - label.style.inset - ink
                 }
                 row.end = row.x + ink
             }
             if label.title.starts_with(words[i]) {
-                row.start = label.bounds.left + label.style.inset
+                row.start = label.bounds.x + label.style.inset
                 row.height = label.bounds.height
             }
         }
@@ -96,7 +96,7 @@ SelectableMarkdown: ui.View {
 
 SelectableMarkdown {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         selection_label(role, "selectable markdown view", 8, 20, 14)
         body.set_text(embed_text("markdown_selection-text.txt"))
         body.set_selectable(true)
@@ -111,7 +111,7 @@ SelectableMarkdown {
         body.selection_menu(menu, interaction.pointer_position)
     }
 
-    show(message: Text) -> Text {
+    show(message: Text) {
         step.set_text(message)
         text = body.selected_text
         shown = if text.is_empty {
@@ -123,7 +123,7 @@ SelectableMarkdown {
         text
     }
 
-    point(name: Text, part: Text, after: Bool) -> ui.Point = markdown_point(body, name, part, after)
+    point(name: Text, part: Text, after: Bool) = markdown_point(body, name, part, after)
 }
 
 test markdown_selection {
@@ -163,7 +163,7 @@ test markdown_selection {
     scene.check_pixels(embed_text("probes/markdown_selection-05.txt"))?
     row = scene.root.menu.rows[0].bounds
     sleep(0.3).join
-    selection_click(scene, ui.Point { x: row.center_x y: row.center_y })?
+    selection_click(scene, gm.Point { x: row.center_x y: row.center_y })?
     scene.root.body.handle_menu(scene.root.menu, scene.host.clipboard)
     expect(scene.root.menu.hidden and scene.root.body.selected_text == drawn)
     expect(scene.root.clipboard_text == drawn)
@@ -183,8 +183,8 @@ test markdown_selection {
 
 test markdown_copy_buttons {
     scene = ui.new_test<MarkdownSingle>("markdown_copy_buttons", 640, 240, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
-    scene.root.body.set_text_color(ui.color(0, 0, 0))
+    scene.root.set_color(gm.color(1, 1, 1))
+    scene.root.body.set_text_color(gm.color(0, 0, 0))
     scene.root.body.copy_buttons = true
     scene.root.body.set_selectable(true)
     scene.root.body.set_text(embed_text("markdown_copy_buttons-text.txt"))

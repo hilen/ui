@@ -2,26 +2,26 @@ import std.math
 
 import C "hilen_ui" <hilen_ui.h> {
     MathHandle = HlMath
-    hl_math_ratio(data: [U8]) -> F64
-    hl_math_new(text: Text, size: F64, display: Bool) -> MathHandle?
-    hl_math_field(formula: MathHandle, index: I64, field: I32) -> F64
+    hl_math_ratio(data: [U8]) -> F32
+    hl_math_new(text: Text, size: F32, display: Bool) -> MathHandle?
+    hl_math_field(formula: MathHandle, index: I64, field: I32) -> F32
     hl_math_drop MathHandle
 }
 
 MathView: View {
     glyphs: [Label] = []
     rules: [View] = []
-    width: F64 = 0
-    ascent: F64 = 0
-    depth: F64 = 0
-    darkening: F64 = 0
-    scale: F64 = 1
+    width: F32 = 0
+    ascent: F32 = 0
+    depth: F32 = 0
+    darkening: F32 = 0
+    scale: F32 = 1
 }
 
 MathView {
-    formula_height -> F64 = ascent + depth
+    formula_height = ascent + depth
 
-    set_latex(text: Text, size: F64, display: Bool, ink: ThemeColor) -> Bool {
+    set_latex(text: Text, size: F32, display: Bool, ink: ThemeColor) {
         glyphs = []
         rules = []
         width = 0
@@ -41,7 +41,7 @@ MathView {
                     h = hl_math_field(doc, i, 4)
                     if id < 0 {
                         rule = View {}
-                        thick = max(1.0 / scale, h)
+                        thick = max(1 / scale, h)
                         rule.set_theme_fill(ink)
                         rule.place.frame(x, y - (thick - h) / 2, w, thick)
                         rules.append(rule)
@@ -66,10 +66,10 @@ MathView {
 }
 
 Label {
-    line_metric(width: F64, key: I32, line: I64) -> F64 = style.metric(title, width, size, key, line)
+    line_metric(width: F32, key: I32, line: I64) = style.metric(title, width, size, key, line)
 
-    baseline_at(width: F64, byte: I64) -> F64 {
-        line: I64 = 0
+    baseline_at(width: F32, byte: I64) {
+        line = 0
         count = style.line_count(title, width, size)
         while line + 1 < count and I64(line_metric(width, 7, line + 1)) <= byte {
             line++

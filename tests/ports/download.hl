@@ -73,7 +73,7 @@ show_poster(scene: T, picture: ui.Image, text: Text) -> Result {
 
 test image_download {
     scene = ui.new_test<DownloadPage>("image_download", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     server = PosterServer { listener: tcp_listen("127.0.0.1", 0)? }
     port = server.listener.port?
     base = "http://127.0.0.1:{port}"
@@ -92,7 +92,7 @@ test image_download {
     expect(not cache.alive("poster-1"))
     again = cache.download("poster-1", base + "/1", headers)?
     expect(server.first.load == 1)
-    count: I64 = 0
+    count = 0
     for name in read_folder(folder)? {
         if extension(name).is_empty {
             count++

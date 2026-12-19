@@ -2,17 +2,17 @@ import std.text
 import std.thread
 import std.json
 
-scad_span(start: I64, end: I64, light: ui.Rgb, dark: ui.Rgb) -> ui.TextColor {
+scad_span(start: I64, end: I64, light: gm.Rgb, dark: gm.Rgb) {
     ui.TextColor { start: start end: end light: light dark: dark }
 }
 
-scad_runs(text: Text) -> [ui.TextColor] {
+scad_runs(text: Text) {
     if text.contains("//") {
         start = text.split("//")[0].size
-        return [scad_span(start, text.size, ui.rgb(110, 119, 129), ui.rgb(139, 148, 158))]
+        return [scad_span(start, text.size, gm.rgb(110, 119, 129), gm.rgb(139, 148, 158))]
     }
     runs: [ui.TextColor] = []
-    start: I64 = -1
+    start = -1
     for i = 0..text.size + 1 {
         byte = if i < text.size {
             text.byte(i)
@@ -26,11 +26,11 @@ scad_runs(text: Text) -> [ui.TextColor] {
         if not inside and start >= 0 {
             word = text.part(start, i - 1)
             if word == "module" {
-                runs.append(scad_span(start, i, ui.rgb(207, 34, 46), ui.rgb(255, 123, 114)))
+                runs.append(scad_span(start, i, gm.rgb(207, 34, 46), gm.rgb(255, 123, 114)))
             } else if word == "difference" or word == "cube" or word == "translate" or word == "cylinder" or word == "plate" {
-                runs.append(scad_span(start, i, ui.rgb(130, 80, 223), ui.rgb(210, 168, 255)))
+                runs.append(scad_span(start, i, gm.rgb(130, 80, 223), gm.rgb(210, 168, 255)))
             } else if word.byte(0) >= '0' and word.byte(0) <= '9' {
-                runs.append(scad_span(start, i, ui.rgb(5, 80, 174), ui.rgb(121, 192, 255)))
+                runs.append(scad_span(start, i, gm.rgb(5, 80, 174), gm.rgb(121, 192, 255)))
             }
             start = -1
         }
@@ -39,12 +39,12 @@ scad_runs(text: Text) -> [ui.TextColor] {
 }
 
 EditorPage {
-    scad(height: F64) {
+    scad(height: F32) {
         prepare(embed_text("editor-scad.txt"), 10, height)
         editor.colors.append(scad_runs(a))
     }
 
-    report_selection(message: Text) -> Text {
+    report_selection(message: Text) {
         value = editor.selected_text
         shown = value.replace("\n", "\\n").replace("\t", "\\t")
         status.set_text("{message}\nselected: {shown}")
@@ -220,7 +220,7 @@ test code_editor_clipboard {
     scene.check_pixels(embed_text("probes/code_editor_clipboard-02.txt"))?
     for row in scene.root.menu.rows {
         if row.label.title == "Paste" {
-            p = ui.Point { x: row.bounds.center_x y: row.bounds.center_y }
+            p = gm.Point { x: row.bounds.center_x y: row.bounds.center_y }
         }
     }
     selection_click(scene, p)?
@@ -237,7 +237,7 @@ test code_editor_line_numbers {
     scene = ui.new_test<EditorPage>("code_editor_line_numbers", 600, 600, 1)?
     scene.probe_count = 96
     scene.root.scad(380)
-    numbers: [I64] = [98 99 100 101 -1 -1 -1 -1 -1 -1 102 103 104]
+    numbers = [98 99 100 101 -1 -1 -1 -1 -1 -1 102 103 104]
     scene.root.editor.numbers = numbers.clone()
     scene.root.editor.set_ground(3, 10, ui.theme_pair("#bfdbfe", "#1e3a5f")?)
     scene.root.editor.grounds_in_gutter = true
@@ -248,8 +248,8 @@ test code_editor_line_numbers {
     scene.next_frame?
     scene.check_pixels(embed_text("probes/code_editor_line_numbers-01.txt"))?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
-    scene.root.set_color(ui.color(0, 0, 0))
-    scene.root.status.set_text_color(ui.rgb(255, 255, 255))
+    scene.root.set_color(gm.color(0, 0, 0))
+    scene.root.status.set_text_color(gm.rgb(255, 255, 255))
     scene.root.status.set_text("the same in the dark theme")
     scene.next_frame?
     scene.check_pixels(embed_text("probes/code_editor_line_numbers-02.txt"))?
@@ -269,7 +269,7 @@ EditorPage {
         menu.show([ui.MenuItem { title: "first" } ui.MenuItem { title: "second" }], p)
     }
 
-    unchanged(open: Bool) -> Bool {
+    unchanged(open: Bool) {
         editor.text == embed_text("editor-scad.txt") and at(1, 4) and editor.interaction.is_selected and menu.hidden != open
     }
 }

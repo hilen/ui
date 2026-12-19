@@ -3,21 +3,21 @@ import std.math
 HeatGrid: View {
     rows: [Text] = []
     columns: [Text] = []
-    values: [F64?] = []
-    formats: [F64 -> Text] = []
+    values: [F32?] = []
+    formats: [F32 -> Text] = []
     labels: [Label] = []
 }
 
 HeatGrid {
     arrange {
-        bounds.height = 25 + F64(rows.count) * 35
+        bounds.size.height = 25 + F32(rows.count) * 35
         labels = []
         if columns.is_empty {
             return
         }
         ink = chart_ink(dark_theme)
-        low = 0.0
-        high = 0.0
+        low: F32 = 0.0
+        high: F32 = 0.0
         found = false
         for sample in values {
             sample {
@@ -33,23 +33,23 @@ HeatGrid {
                 None {}
             }
         }
-        first = max(60.0, min(140.0, bounds.width * 0.22))
-        width = (bounds.width - first) / F64(columns.count) - 3
+        first = max(F32(60.0), min(F32(140.0), bounds.width * 0.22))
+        width = (bounds.width - first) / F32(columns.count) - 3
         for i = 0..columns.count {
-            x = first + 3 + F64(i) * (width + 3)
-            labels.append(chart_label(columns[i].clone(), rect(x, 0, width, 22), 12, TextAlignment.Center, ink))
+            x = first + 3 + F32(i) * (width + 3)
+            labels.append(chart_label(columns[i].clone(), gm.rect(x, 0, width, 22), 12, TextAlignment.Center, ink))
         }
         for j = 0..rows.count {
-            y = 25 + F64(j) * 35
-            labels.append(chart_label(rows[j].clone(), rect(0, y, first, 32), 12, TextAlignment.Left, ink))
+            y = 25 + F32(j) * 35
+            labels.append(chart_label(rows[j].clone(), gm.rect(0, y, first, 32), 12, TextAlignment.Left, ink))
             for i = 0..columns.count {
-                x = first + 3 + F64(i) * (width + 3)
-                label = chart_label("", rect(x, y, width, 32), 12, TextAlignment.Center, ink)
+                x = first + 3 + F32(i) * (width + 3)
+                label = chart_label("", gm.rect(x, y, width, 32), 12, TextAlignment.Center, ink)
                 label.appearance.radius = 4
                 label.set_color(if dark_theme {
-                        color(44.0 / 255, 44.0 / 255, 48.0 / 255)
+                        gm.color(44.0 / 255, 44.0 / 255, 48.0 / 255)
                     } else {
-                        color(242.0 / 255, 242.0 / 255, 247.0 / 255)
+                        gm.color(242.0 / 255, 242.0 / 255, 247.0 / 255)
                 })
                 at = j * columns.count + i
                 if at < values.count {
@@ -60,13 +60,13 @@ HeatGrid {
                             } else {
                                 0.5
                             }
-                            tint = color((232 - 222 * t) / 255, (241 - 162 * t) / 255, (255 - 64 * t) / 255)
+                            tint = gm.color((232 - 222 * t) / 255, (241 - 162 * t) / 255, (255 - 64 * t) / 255)
                             label.set_color(tint)
                             dark = 0.299 * tint.r + 0.587 * tint.g + 0.114 * tint.b < 0.45
                             label.set_text_color(if dark {
-                                    rgb(255, 255, 255)
+                                    gm.rgb(255, 255, 255)
                                 } else {
-                                    rgb(28, 28, 30)
+                                    gm.rgb(28, 28, 30)
                             })
                             label.set_text(chart_value(value, formats))
                         }

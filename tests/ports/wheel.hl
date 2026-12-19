@@ -15,13 +15,13 @@ wheel_filler(view: ui.ScrollView) {
 
 test wheel_overlay {
     scene = ui.new_test<WheelOverlay>("wheel_overlay", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.host.place.frame(20, 20, 400, 400)
     scene.root.host.back.place.all_sides(0)
-    scene.root.host.back.set_color(ui.color(0.85, 0.9, 0.95))
+    scene.root.host.back.set_color(gm.color(0.85, 0.9, 0.95))
     wheel_filler(scene.root.host.back)
     scene.root.front.place.frame(20, 220, 400, 200)
-    scene.root.front.set_color(ui.color(0.55, 0.36, 0.96))
+    scene.root.front.set_color(gm.color(0.55, 0.36, 0.96))
     wheel_filler(scene.root.front)
     scene.inject_touches("200 300 b\n200 300 e")?
     for i = 0..3 {
@@ -43,7 +43,7 @@ WheelFields: ui.View {
 test wheel_through_field {
     scene = ui.new_test<WheelFields>("wheel_through_field", 600, 600, 1)?
     scene.root.page.place.all_sides(0)
-    scene.root.page.set_color(ui.color(0.85, 0.90, 0.95))
+    scene.root.page.set_color(gm.color(0.85, 0.90, 0.95))
     title = ui.Label {}
     field_title(title, "a page that scrolls, with 2 text fields", 20)
     scene.root.page.content.labels.append(title)
@@ -62,7 +62,7 @@ test wheel_through_field {
     long.place.frame(20, 260, 400, 160)
     scene.root.page.content.fields.append(long)
     wheel_filler(scene.root.page)
-    scene.root.marker.set_color(ui.color(0.85, 0.1, 0.1))
+    scene.root.marker.set_color(gm.color(0.85, 0.1, 0.1))
     scene.root.marker.appearance.radius = 5
     scene.root.marker.place.frame(195, 335, 10, 10)
     scene.inject_touches("200 340 m")?
@@ -103,7 +103,7 @@ WheelScroll {
         outer.inner.place.frame(50, 50, 200, 200)
     }
 
-    offsets(back: F64, front: F64, nested: F64) {
+    offsets(back: F32, front: F32, nested: F32) {
         expect(under.offset == back and outer.offset == front and outer.inner.offset == nested)
     }
 }

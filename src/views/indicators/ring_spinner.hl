@@ -2,11 +2,11 @@ import std.math
 
 RingSpinner: View {
     drawing: DrawingView
-    line_width: F64 = 2
-    speed: F64 = 1
-    angle: F64 = 0
-    start_angle: F64 = 0
-    ink: ThemeColor = fixed_color(color(0.737, 0.737, 0.737))
+    line_width: F32 = 2
+    speed: F32 = 1
+    angle: F32 = 0
+    start_angle: F32 = 0
+    ink: ThemeColor = fixed_color(gm.color(0.737, 0.737, 0.737))
 }
 
 RingSpinner {
@@ -16,13 +16,13 @@ RingSpinner {
         set_speed(speed)
     }
 
-    set_speed(turns: F64) {
+    set_speed(turns: F32) {
         speed = turns
         set_angle(angle)
     }
 
-    set_angle(turns: F64) {
-        angle = turns - floor(turns)
+    set_angle(turns: F32) {
+        angle = turns - floorf(turns)
         start_angle = angle
         if speed == 0 {
             run_loop(0, [])
@@ -31,23 +31,23 @@ RingSpinner {
         }
     }
 
-    loop_pose(phase: F64) {
+    loop_pose(phase: F32) {
         turns = start_angle + if speed < 0 {
             -phase
         } else {
             phase
         }
-        angle = turns - floor(turns)
+        angle = turns - floorf(turns)
     }
 
     arrange {
         outer = min(bounds.width, bounds.height) / 2
-        inner = max(0.0, outer - line_width)
+        inner = max(F32(0.0), outer - line_width)
         drawing.paths = []
         if outer <= line_width / 2 or line_width <= 0 {
             return
         }
-        points: [Point] = []
+        points: [gm.Point] = []
         for i = 0..194 {
             step = if i <= 96 {
                 i
@@ -59,10 +59,10 @@ RingSpinner {
             } else {
                 inner
             }
-            radians = 6.283185307179586 * (angle - 0.125 + 0.75 * F64(step) / 96)
-            x = bounds.width / 2 + r * cos(radians)
-            y = bounds.height / 2 + r * sin(radians)
-            points.append(Point { x: x y: y })
+            radians: F32 = 6.283185307179586 * (angle - 0.125 + 0.75 * F32(step) / 96)
+            x = bounds.width / 2 + r * cosf(radians)
+            y = bounds.height / 2 + r * sinf(radians)
+            points.append(gm.Point { x: x y: y })
         }
         drawing.add_path(points, ink.resolve(dark_theme))
     }

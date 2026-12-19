@@ -84,7 +84,7 @@ LinkListener: ui.View {
 
 LinkListener {
     setup {
-        set_color(ui.color(214.0 / 255, 234.0 / 255, 248.0 / 255))
+        set_color(gm.color(214.0 / 255, 234.0 / 255, 248.0 / 255))
         name.place.frame(12, 8, 536, 28)
         name.size = 18
         path.place.frame(12, 44, 536, 40)

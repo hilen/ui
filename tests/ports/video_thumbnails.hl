@@ -21,10 +21,10 @@ ThumbnailPage {
         status.place.height = 70
         for i = 0..4 {
             first = ui.ImageView {}
-            first.place.frame(20 + 140 * F64(i), 130, 128, 128)
+            first.place.frame(20 + 140 * F32(i), 130, 128, 128)
             colors.append(first)
             second = ui.ImageView {}
-            second.place.frame(20 + 140 * F64(i), 320, 128, 72)
+            second.place.frame(20 + 140 * F32(i), 320, 128, 72)
             ramp.append(second)
         }
     }
@@ -39,11 +39,11 @@ thumbnail_info(load: ui.ThumbnailLoad) -> Result<Text> {
 
 test video_thumbnails {
     scene = ui.new_test<ThumbnailPage>("video_thumbnails", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     cache = ui.ThumbnailCache {}
     path = "tests/ports/video/colors.mp4"
     colors = ui.load_thumbnails(path.clone(), [0.2 1.2 2.2 3.2], 64, 64)
-    frames: [I64] = [40 0 59 20]
+    frames = [40 0 59 20]
     times: [F64] = []
     for frame in frames { times.append(F64(frame) / 30) }
     ramp = ui.load_thumbnails("tests/ports/video/ramp.mp4", times, 0, 0)
@@ -63,7 +63,7 @@ test video_thumbnails {
         }
         None { expect(false) }
     }
-    order: [I64] = [1 3 0 2]
+    order = [1 3 0 2]
     expect(ramp.pictures.count == 4 and colors.pictures.count == 4)
     for i = 0..4 {
         stamp = ramp.pictures[i].stamp

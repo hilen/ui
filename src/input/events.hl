@@ -4,9 +4,9 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_events_drop EventsHandle
     hl_events_cursor(handle: EventsHandle, icon: I32) -> Bool
     hl_events_mouse(handle: EventsHandle, captured: Bool, hidden: Bool) -> Bool
-    hl_events_motion(events: EventsHandle, y: Bool) -> F64
+    hl_events_motion(events: EventsHandle, y: Bool) -> F32
     hl_events_next EventsHandle -> I32
-    hl_events_coord(events: EventsHandle, y: Bool) -> F64
+    hl_events_coord(events: EventsHandle, y: Bool) -> F32
     hl_events_modifier(events: EventsHandle, key: I32) -> Bool
     hl_events_file(handle: EventsHandle) -> CText
     hl_events_key(events: EventsHandle, physical: Bool) -> CText
@@ -38,9 +38,9 @@ Events {
         Ok
     }
 
-    key(physical: Bool) -> Text = hl_events_key(handle, physical)
+    key(physical: Bool) = hl_events_key(handle, physical)
 
-    pump(root: T, pointer: Pointer, w: F64, h: F64) -> Result<Bool> {
+    pump(root: T, pointer: Pointer, w: F32, h: F32) -> Result<Bool> {
         root.ensure_window()
         dirty = false
         while true {
@@ -104,7 +104,7 @@ Events {
                 at = pointer.position.clone()
                 pinch_at(root, pointer, at, hl_events_motion(handle, false));
             } else if kind == 12 {
-                pointer.position = Point { x: x y: y }
+                pointer.position = gm.Point { x: x y: y }
                 wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))
             } else if kind == 11 {
                 clear_hover(root, pointer)

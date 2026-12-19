@@ -27,7 +27,7 @@ check_awake(expected: Bool) -> Result {
 
 test screen_awake_desktop {
     scene = ui.new_test<AwakeDesktop>("screen_awake_desktop", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.title.place.frame(20, 40, 560, 40)
     scene.root.title.size = 32
     scene.root.title.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -89,7 +89,7 @@ AwakeLifecycle {
 
 test screen_awake_lifecycle {
     scene = ui.new_test<AwakeLifecycle>("screen_awake_lifecycle", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.toggle.place.frame(20, 20, 240, 60)
     scene.root.toggle.set_text("Start / Stop")
     scene.root.status.place.frame(20, 100, 500, 60)
@@ -134,8 +134,8 @@ PrivacyPage: ui.View {
 
 test privacy_cover {
     scene = ui.new_test<PrivacyPage>("privacy_cover", 600, 600, 1)?
-    scene.clear_color = ui.color(0.1, 0.35, 0.3)
-    scene.root.set_color(ui.color(0.95, 0.85, 0.6))
+    scene.clear_color = gm.color(0.1, 0.35, 0.3)
+    scene.root.set_color(gm.color(0.95, 0.85, 0.6))
     scene.root.title.style = ui.Typography {}
     scene.root.title.set_text("page")
     scene.root.title.size = 28
@@ -143,7 +143,7 @@ test privacy_cover {
     scene.root.balance.style = ui.Typography {}
     scene.root.balance.set_text("balance 1.234")
     scene.root.balance.size = 28
-    scene.root.balance.set_color(ui.color(0.85, 0.3, 0.3))
+    scene.root.balance.set_color(gm.color(0.85, 0.3, 0.3))
     scene.root.balance.place.frame(20, 100, 560, 80)
     scene.root.status.style = ui.Typography {}
     scene.root.status.size = 20
@@ -153,10 +153,10 @@ test privacy_cover {
     scene.root.status.set_text("active")
     scene.root.overlay.interaction.modal = true
     scene.root.overlay.place.all_sides(0)
-    scene.root.overlay.set_color(ui.color(0, 0, 0).with_alpha(0.25))
+    scene.root.overlay.set_color(gm.color(0, 0, 0).with_alpha(0.25))
     scene.root.overlay.text.place.frame(120, 220, 360, 160)
     scene.root.overlay.text.style = ui.Typography {}
-    scene.root.overlay.text.set_color(ui.color(0.3, 0.45, 0.85))
+    scene.root.overlay.text.set_color(gm.color(0.3, 0.45, 0.85))
     scene.root.overlay.text.size = 24
     scene.root.overlay.text.set_text("modal: send review")
     scene.check_pixels(embed_text("probes/privacy-active.txt"))?

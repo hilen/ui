@@ -1,14 +1,14 @@
-check_pins(table: ui.TableView, indices: [I64], tops: [F64]) {
+check_pins(table: ui.TableView, indices: [I64], tops: [F32]) {
     expect(table.pinned.count == indices.count)
     for i = 0..indices.count {
         expect(table.pinned_indices[i] == indices[i])
-        expect(table.pinned[i].bounds.top == tops[i] and table.pinned[i].bounds.height == 40)
+        expect(table.pinned[i].bounds.y == tops[i] and table.pinned[i].bounds.height == 40)
     }
 }
 
 test table_sticky_rows {
     scene = ui.new_test<LargeTable>("table_sticky_rows", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 128
     scene.root.table.place.frame(0, 0, 400, 600)
     data: [ui.TableRow] = []
@@ -24,16 +24,16 @@ test table_sticky_rows {
                     "Row {i}"
                 }
                 ink: if header {
-                    ui.rgb(255, 255, 255)
+                    gm.rgb(255, 255, 255)
                 } else {
-                    ui.rgb(32, 38, 44)
+                    gm.rgb(32, 38, 44)
                 }
                 background: if header {
-                    ui.hex("#3a4a5a")?
+                    gm.hex("#3a4a5a")?
                 } else if i % 2 == 0 {
-                    ui.hex("#f2f5f8")?
+                    gm.hex("#f2f5f8")?
                 } else {
-                    ui.hex("#e2e8ee")?
+                    gm.hex("#e2e8ee")?
                 }
         })
     }

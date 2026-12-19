@@ -10,7 +10,7 @@ TransitionPage {
     setup {
         button.set_text("To Blue")
         button.size = 32
-        button.set_color(ui.color(1, 1, 1))
+        button.set_color(gm.color(1, 1, 1))
         button.place.frame(20, 20, 200, 100)
     }
 
@@ -22,7 +22,7 @@ TransitionPage {
     show_blue {
         blue = ui.Container {}
         blue.place.all_sides(0)
-        blue.set_color(ui.color(0, 0, 231.0 / 255))
+        blue.set_color(gm.color(0, 0, 231.0 / 255))
         next.append(blue)
         button.hidden = true
         actions.append("Blue setup")
@@ -31,7 +31,7 @@ TransitionPage {
 
 test transition {
     scene = ui.new_test<TransitionPage>("transition", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.check_pixels(embed_text("probes/transition-01.txt"))?
     scene.inject_touches("142 88 b\n142 87 e")?
     scene.check_pixels(embed_text("probes/transition-02.txt"))?
@@ -61,19 +61,19 @@ RichScreen {
     setup {
         title.place.frame(120, 24, 360, 56)
         title.size = 40
-        title.set_text_color(ui.rgb(255, 255, 255))
+        title.set_text_color(gm.rgb(255, 255, 255))
         subtitle.place.frame(120, 92, 360, 56)
-        subtitle.set_text_color(ui.rgb(255, 255, 255))
+        subtitle.set_text_color(gm.rgb(255, 255, 255))
         hint.size = 18
-        hint.set_text_color(ui.rgb(255, 255, 255))
+        hint.set_text_color(gm.rgb(255, 255, 255))
         check.place.frame(24, 160, 44, 44)
         toggle.place.frame(24, 224, 80, 44)
-        progress.set_color(ui.color(0, 0, 231.0 / 255))
+        progress.set_color(gm.color(0, 0, 231.0 / 255))
         next.place.frame(190, 456, 220, 64)
         next.size = 32
-        next.set_shadow(ui.Shadow { y: 3 radius: 12 tint: ui.color(0, 0, 0).with_alpha(0.5) })
+        next.set_shadow(ui.Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
         info.size = 32
-        info.set_color(ui.color(1, 1, 1))
+        info.set_color(gm.color(1, 1, 1))
         info.place.frame(24, 532, 120, 44)
     }
 
@@ -91,37 +91,37 @@ RichScreen {
             card.place.frame(240, 160, 120, 90)
             slider.place.frame(480, 330, 44, 160)
             hint.place.frame(416, 536, 160, 40)
-            next.set_color(ui.hex("#f1c40f")?)
+            next.set_color(gm.hex("#f1c40f")?)
             if animate {
-                set_color(ui.hex("#e67e22")?)
+                set_color(gm.hex("#e67e22")?)
                 title.set_text("Warm screen")
                 subtitle.set_text("First view of present test")
-                subtitle.set_text_color(ui.rgb(0, 0, 0))
+                subtitle.set_text_color(gm.rgb(0, 0, 0))
                 photo.set_image(ui.image(embed_bytes("palm.png"))?)
                 progress.place.frame(24, 292, 150 * 0.4, 24)
                 number.set_value(13)
-                card.set_gradient(ui.Gradient { start: ui.color(0, 1, 0) end: ui.hex("#0000e7")? })
+                card.set_gradient(ui.Gradient { start: gm.color(0, 1, 0) end: gm.hex("#0000e7")? })
                 card.appearance.radius = 16
                 circle.appearance.radius = 30
                 circle.place.frame(268, 280, 60, 60)
-                circle.set_color(ui.color(0, 1, 1))
+                circle.set_color(gm.color(0, 1, 1))
                 slider.set_range(0, 50)
                 slider.set_value(20)
                 hint.set_text("slide up demo")
                 next.set_text("Present")
                 info.set_text("Later")
             } else {
-                set_color(ui.hex("#c0392b")?)
+                set_color(gm.hex("#c0392b")?)
                 title.set_text("Red screen")
                 subtitle.set_text("Instant transition test")
                 photo.set_image(ui.image(embed_bytes("shop.png"))?)
                 progress.place.frame(24, 292, 150 * 0.7, 24)
                 number.set_value(42)
-                card.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: ui.color(1, 0, 1) })
+                card.set_gradient(ui.Gradient { start: gm.color(0, 1, 1) end: gm.color(1, 0, 1) })
                 card.appearance.radius = 12
                 circle.appearance.radius = 32
                 circle.place.frame(268, 280, 64, 64)
-                circle.set_color(ui.color(1, 0, 1))
+                circle.set_color(gm.color(1, 0, 1))
                 slider.set_range(0, 100)
                 slider.set_value(30)
                 hint.set_text("loop demo")
@@ -141,31 +141,31 @@ RichScreen {
             card.place.frame(420, 160, 130, 100)
             hint.place.frame(24, 536, 160, 40)
             if animate {
-                set_color(ui.hex("#8e44ad")?)
+                set_color(gm.hex("#8e44ad")?)
                 title.set_text("Presented")
                 subtitle.set_text("It slid from the bottom")
                 photo.set_image(ui.image(embed_bytes("ball.png"))?)
                 toggle.set_on(true)
                 slider.set_value(3)
                 progress.place.frame(110, 160, 150 * 0.9, 24)
-                circle.set_color(ui.color(0, 1, 0))
+                circle.set_color(gm.color(0, 1, 0))
                 number.set_value(99)
-                card.set_gradient(ui.Gradient { start: ui.color(0, 1, 1) end: ui.hex("#0000e7")? })
+                card.set_gradient(ui.Gradient { start: gm.color(0, 1, 1) end: gm.hex("#0000e7")? })
                 next.set_text("Done")
-                next.set_color(ui.hex("#2ecc71")?)
+                next.set_color(gm.hex("#2ecc71")?)
                 hint.set_text("second view")
             } else {
-                set_color(ui.hex("#16a085")?)
+                set_color(gm.hex("#16a085")?)
                 title.set_text("Switched")
                 subtitle.set_text("Root view replaced")
                 photo.set_image(ui.image(embed_bytes("crate_box.png"))?)
                 slider.set_value(8)
                 progress.place.frame(110, 160, 150 * 0.25, 24)
-                circle.set_color(ui.color(1, 0, 0))
+                circle.set_color(gm.color(1, 0, 0))
                 number.set_value(7)
-                card.set_gradient(ui.Gradient { start: ui.color(1, 0, 0) end: ui.color(0, 1, 0) })
+                card.set_gradient(ui.Gradient { start: gm.color(1, 0, 0) end: gm.color(0, 1, 0) })
                 next.set_text("Again")
-                next.set_color(ui.hex("#9b59b6")?)
+                next.set_color(gm.hex("#9b59b6")?)
                 hint.set_text("root swapped")
             }
         }

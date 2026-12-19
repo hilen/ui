@@ -9,7 +9,7 @@ ButtonDisabled {
         button.place.center_x = true
         button.set_text("Add")
         button.size = 32
-        button.style.ink = ui.rgb(255, 255, 255)
+        button.style.ink = gm.rgb(255, 255, 255)
     }
 
     button_tapped { taps++ }
@@ -17,9 +17,9 @@ ButtonDisabled {
 
 test button_disabled {
     scene = ui.new_test<ButtonDisabled>("button_disabled", 600, 200, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
-    scene.root.button.set_color(ui.hex("#3b82f6")?)
+    scene.root.button.set_color(gm.hex("#3b82f6")?)
     expect(scene.root.button.enabled)
     scene.check_pixels(embed_text("probes/button_disabled-01.txt"))?
     scene.inject_touches(embed_text("touches/button_disabled-01.txt"))?
@@ -34,7 +34,7 @@ test button_disabled {
     scene.check_pixels(embed_text("probes/button_disabled-01.txt"))?
     scene.inject_touches(embed_text("touches/button_disabled-01.txt"))?
     expect(scene.root.taps == 2)
-    scene.root.button.set_theme_fill(ui.ThemeColor { light: ui.hex("#3b82f6")? dark: ui.hex("#1d4ed8")? })
+    scene.root.button.set_theme_fill(ui.ThemeColor { light: gm.hex("#3b82f6")? dark: gm.hex("#1d4ed8")? })
     scene.root.button.set_enabled(false)
     scene.root.button.set_enabled(true)
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)

@@ -2,7 +2,7 @@ Chips: View {
     items: [ToolButton] = []
     multiple: Bool = false
     picked: I64 = -1
-    gap: F64 = 8
+    gap: F32 = 8
 }
 
 Chips {
@@ -41,7 +41,7 @@ Chips {
         }
     }
 
-    on_texts -> [Text] {
+    on_texts {
         result: [Text] = []
         for item in items {
             if item.on {
@@ -51,7 +51,7 @@ Chips {
         result
     }
 
-    on_indexes -> [I64] {
+    on_indexes {
         result: [I64] = []
         for i = 0..items.count {
             if items[i].on {
@@ -61,7 +61,7 @@ Chips {
         result
     }
 
-    pick_at(point: Point) -> Bool {
+    pick_at(point: gm.Point) {
         for i = 0..items.count {
             if items[i].bounds.contains(point.x, point.y) {
                 if multiple {
@@ -79,25 +79,25 @@ Chips {
     }
 
     arrange {
-        x = 0.0
-        y = 0.0
+        x: F32 = 0.0
+        y: F32 = 0.0
         for i = 0..items.count {
             width = items[i].fit_width
             if x > 0 and x + width > bounds.width {
                 x = 0.0
                 y += 32 + gap
             }
-            items[i].bounds = rect(x, y, width, 32)
+            items[i].bounds = gm.rect(x, y, width, 32)
             x += width + gap
             if items[i].on {
                 items[i].appearance.border = items[i].on_tint.resolve(dark_theme)
             } else if dark_theme {
-                items[i].appearance.border = color(72.0 / 255, 72.0 / 255, 78.0 / 255)
+                items[i].appearance.border = gm.color(72.0 / 255, 72.0 / 255, 78.0 / 255)
             } else {
-                items[i].appearance.border = color(209.0 / 255, 209.0 / 255, 214.0 / 255)
+                items[i].appearance.border = gm.color(209.0 / 255, 209.0 / 255, 214.0 / 255)
             }
         }
-        bounds.height = if items.is_empty {
+        bounds.size.height = if items.is_empty {
             0.0
         } else {
             y + 32

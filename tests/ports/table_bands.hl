@@ -2,14 +2,14 @@ import std.thread
 
 test table_footer {
     scene = ui.new_test<TableExample>("table_footer", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 200
-    scene.root.under.set_color(ui.hex("#1b2230")?)
+    scene.root.under.set_color(gm.hex("#1b2230")?)
     scene.root.table.spacing = 10
     scene.root.table.left_margin = 20
     scene.root.table.right_margin = 20
     scene.root.table.set_footer_height(30)
-    colors = [ui.hex("#4f8cff")? ui.hex("#3ecf8e")? ui.hex("#f5b942")? ui.hex("#f06b7a")?]
+    colors = [gm.hex("#4f8cff")? gm.hex("#3ecf8e")? gm.hex("#f5b942")? gm.hex("#f06b7a")?]
     rows: [ui.TableRow] = []
     for i = 0..100 {
         rows.append(ui.TableRow { height: 80 background: colors[i % 4] })
@@ -27,22 +27,22 @@ test table_footer {
     scene.root.check_selection("|99|")
 }
 
-band_rows(count: I64, height: F64, alternate: ui.Color) -> Result<[ui.TableRow]> {
+band_rows(count: I64, height: F32, alternate: gm.Color) -> Result<[ui.TableRow]> {
     rows: [ui.TableRow] = []
-    even = ui.hex("#f1faee")?
+    even = gm.hex("#f1faee")?
     for i = 0..count {
         tint = if i % 2 == 0 {
             even
         } else {
             alternate
         }
-        rows.append(ui.TableRow { height: height title: "cell {i}" ink: ui.rgb(32, 38, 44) background: tint })
+        rows.append(ui.TableRow { height: height title: "cell {i}" ink: gm.rgb(32, 38, 44) background: tint })
     }
     Ok(rows)
 }
 
-band_label(band: ui.TableBand, title: Text, width: F64, tint: ui.Color) {
-    band.label.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+band_label(band: ui.TableBand, title: Text, width: F32, tint: gm.Color) {
+    band.label.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
     band.label.set_text(title)
     band.label.size = 24
     band.label.set_color(tint)
@@ -50,7 +50,7 @@ band_label(band: ui.TableBand, title: Text, width: F64, tint: ui.Color) {
     band.label.place.center_y = true
 }
 
-band_button(band: ui.TableBand, width: F64, tint: ui.Color, count: Atomic<I64>) {
+band_button(band: ui.TableBand, width: F32, tint: gm.Color, count: Atomic<I64>) {
     band.button.set_text("tap")
     band.button.size = 32
     band.button.set_color(tint)
@@ -60,11 +60,11 @@ band_button(band: ui.TableBand, width: F64, tint: ui.Color, count: Atomic<I64>) 
     band.button.on_tap(count.add(1) >= 0)
 }
 
-footer_at(scene: T, top: F64) -> Result {
+footer_at(scene: T, top: F32) -> Result {
     scene.next_frame?
     frame = scene.root.table.footer.bounds
     expect(frame.width == 600 and frame.height == 80)
-    expect(frame.top - scene.root.table.offset == top)
+    expect(frame.y - scene.root.table.offset == top)
     Ok
 }
 
@@ -78,17 +78,17 @@ tap_footer(scene: T, y: I64, expected: I64, count: Atomic<I64>) -> Result {
 
 test table_footer_view {
     scene = ui.new_test<TableExample>("table_footer_view", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.table.place.width = 600
     scene.root.table.spacing = 10
     scene.root.table.left_margin = 10
     scene.root.table.right_margin = 10
     scene.root.table.set_footer_height(80)
-    scene.root.table.footer.set_color(ui.hex("#264653")?)
-    band_label(scene.root.table.footer, "footer", 160, ui.hex("#264653")?)
-    taps: Atomic<I64> = Atomic.new(0)
-    band_button(scene.root.table.footer, 120, ui.hex("#e76f51")?, taps.clone())
-    odd = ui.hex("#e9c46a")?
+    scene.root.table.footer.set_color(gm.hex("#264653")?)
+    band_label(scene.root.table.footer, "footer", 160, gm.hex("#264653")?)
+    taps = Atomic.new(0)
+    band_button(scene.root.table.footer, 120, gm.hex("#e76f51")?, taps.clone())
+    odd = gm.hex("#e9c46a")?
     scene.root.table.reload(band_rows(3, 100, odd)?)
     footer_at(scene, 320)?
     tap_footer(scene, 360, 1, taps.clone())?
@@ -107,7 +107,7 @@ test table_footer_view {
     scene.check_pixels(embed_text("probes/table_footer_view-03.txt"))?
     for i = 20..24 {
         tint = if i % 2 == 0 {
-            ui.hex("#f1faee")?
+            gm.hex("#f1faee")?
         } else {
             odd
         }
@@ -128,32 +128,32 @@ test table_footer_view {
 
 test table_sticky_header {
     scene = ui.new_test<TableExample>("table_sticky_header", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     scene.root.table.place.width = 600
     scene.root.table.columns = 3
     scene.root.table.spacing = 10
     scene.root.table.left_margin = 10
     scene.root.table.right_margin = 10
     scene.root.table.header_height = 170
-    scene.root.table.header.style = ui.Typography { ink: ui.rgb(255, 255, 255) }
+    scene.root.table.header.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
     scene.root.table.header.size = 24
     scene.root.table.header.set_text("plain header")
-    scene.root.table.header.set_color(ui.hex("#6a4c93")?)
+    scene.root.table.header.set_color(gm.hex("#6a4c93")?)
     scene.root.table.sticky_top = 100
     scene.root.table.sticky_height = 60
-    scene.root.table.sticky.set_color(ui.hex("#1d3557")?)
-    band_label(scene.root.table.sticky, "sticky header", 220, ui.hex("#1d3557")?)
-    taps: Atomic<I64> = Atomic.new(0)
-    band_button(scene.root.table.sticky, 100, ui.hex("#e63946")?, taps.clone())
-    scene.root.table.reload(band_rows(60, 100, ui.hex("#a8dadc")?)?)
+    scene.root.table.sticky.set_color(gm.hex("#1d3557")?)
+    band_label(scene.root.table.sticky, "sticky header", 220, gm.hex("#1d3557")?)
+    taps = Atomic.new(0)
+    band_button(scene.root.table.sticky, 100, gm.hex("#e63946")?, taps.clone())
+    scene.root.table.reload(band_rows(60, 100, gm.hex("#a8dadc")?)?)
     scene.next_frame?
-    expect(scene.root.table.sticky.bounds.top == 100 and scene.root.table.sticky.bounds.width == 600)
+    expect(scene.root.table.sticky.bounds.y == 100 and scene.root.table.sticky.bounds.width == 600)
     scene.inject_touches(embed_text("touches/table_sticky_header-01.txt"))?
     scene.root.check_selection("|0|")
     scene.check_pixels(embed_text("probes/table_sticky_header-01.txt"))?
     scene.inject_trackpad(-400, false)
     scene.next_frame?
-    expect(scene.root.table.offset == -400 and scene.root.table.sticky.bounds.top == 0)
+    expect(scene.root.table.offset == -400 and scene.root.table.sticky.bounds.y == 0)
     scene.inject_touches(embed_text("touches/table_sticky_header-02.txt"))?
     scene.root.check_selection("|9|")
     expect(taps.load == 1)
@@ -161,7 +161,7 @@ test table_sticky_header {
     scene.check_pixels(embed_text("probes/table_sticky_header-02.txt"))?
     scene.inject_trackpad(350, false)
     scene.next_frame?
-    expect(scene.root.table.offset == -50 and scene.root.table.sticky.bounds.top == 50)
+    expect(scene.root.table.offset == -50 and scene.root.table.sticky.bounds.y == 50)
     scene.check_pixels(embed_text("probes/table_sticky_header-03.txt"))?
 }
 
@@ -174,7 +174,7 @@ OverlayCard {
     setup {
         hidden = true
         place.all_sides(0)
-        set_color(ui.color(0, 0, 0).with_alpha(0.85))
+        set_color(gm.color(0, 0, 0).with_alpha(0.85))
         card.appearance.radius = 16
         card.place.center(360, 160, 0)
         text.style = ui.Typography {}
@@ -191,14 +191,14 @@ OverlayOverTable: ui.View {
 
 test overlay_over_table {
     scene = ui.new_test<OverlayOverTable>("overlay_over_table", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
-    scene.root.overlay.card.set_color(ui.hex("#f4a261")?)
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.overlay.card.set_color(gm.hex("#f4a261")?)
     scene.root.table.place.all_sides(0)
     scene.root.table.sticky_height = 60
     scene.root.table.header_height = 60
-    scene.root.table.sticky.set_color(ui.hex("#1d3557")?)
-    band_label(scene.root.table.sticky, "sticky header", 220, ui.hex("#e63946")?)
-    scene.root.table.reload(band_rows(40, 60, ui.hex("#a8dadc")?)?)
+    scene.root.table.sticky.set_color(gm.hex("#1d3557")?)
+    band_label(scene.root.table.sticky, "sticky header", 220, gm.hex("#e63946")?)
+    scene.root.table.reload(band_rows(40, 60, gm.hex("#a8dadc")?)?)
     scene.inject_trackpad(-300, false)
     expect(scene.root.table.offset < -200)
     scene.check_pixels(embed_text("probes/table_overlay_over_table-01.txt"))?
@@ -248,7 +248,7 @@ test buttons_on_table_view {
     expect(scene.root.events.try_receive.value_or("").is_empty)
 }
 
-drag_table_up(scene: T) -> Result {
+drag_table_up(scene: T) {
     sequence = "200 500 b\n"
     for i = 1..21 {
         sequence += "200 {500 - i * 20} m\n"
@@ -258,14 +258,14 @@ drag_table_up(scene: T) -> Result {
 
 test table_drag_scrolling {
     scene = ui.new_test<TableExample>("table_drag_scrolling", 600, 600, 1)?
-    scene.clear_color = ui.hex("#597c95")?
+    scene.clear_color = gm.hex("#597c95")?
     data = empty_rows(100)
     for i = 0..100 {
         data[i].title = "Row {i}"
         data[i].background = if i % 2 == 0 {
-            ui.hex("#dfe8f0")?
+            gm.hex("#dfe8f0")?
         } else {
-            ui.hex("#c3d2e0")?
+            gm.hex("#c3d2e0")?
         }
     }
     scene.root.table.reload(data)

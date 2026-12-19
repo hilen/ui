@@ -1,24 +1,24 @@
 import std.math
 
-saddle_value(p: ui.Point) -> ui.SurfaceValue {
+saddle_value(p: gm.Point) {
     ui.SurfaceValue { height: (p.x * p.x - p.y * p.y) / 10 }
 }
 
-roof_value(p: ui.Point) -> ui.SurfaceValue {
+roof_value(p: gm.Point) {
     tint = if p.x < 0 {
-        ui.color(45.0 / 255, 138.0 / 255, 62.0 / 255)
+        gm.color(45.0 / 255, 138.0 / 255, 62.0 / 255)
     } else {
-        ui.color(181.0 / 255, 23.0 / 255, 158.0 / 255)
+        gm.color(181.0 / 255, 23.0 / 255, 158.0 / 255)
     }
     ui.SurfaceValue { height: 4 - abs(p.x) tint: Some(tint) }
 }
 
-no_value(p: ui.Point) -> ui.SurfaceValue {
-    ui.SurfaceValue { height: log(-1.0) }
+no_value(p: gm.Point) {
+    ui.SurfaceValue { height: F32(log(-1.0)) }
 }
 
-surface_label(label: ui.Label, text: Text, size: F64, x: F64, y: F64, w: F64, h: F64) {
-    label.style = ui.Typography { alignment: ui.TextAlignment.Center ink: ui.rgb(27, 31, 36) }
+surface_label(label: ui.Label, text: Text, size: F32, x: F32, y: F32, w: F32, h: F32) {
+    label.style = ui.Typography { alignment: ui.TextAlignment.Center ink: gm.rgb(27, 31, 36) }
     label.set_text(text)
     label.size = size
     label.place.frame(x, y, w, h)
@@ -31,7 +31,7 @@ SurfacePage: ui.View {
 
 SurfacePage {
     setup {
-        set_color(ui.color(1, 1, 1))
+        set_color(gm.color(1, 1, 1))
         plot.place.frame(12, 52, 576, 536)
     }
 }
@@ -83,7 +83,7 @@ SurfaceStillPage: ui.View {
 test surface_still {
     scene = ui.new_test<SurfaceStillPage>("surface_still", 600, 600, 1)?
     scene.probe_count = 96
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     surface_label(scene.root.status, "still pictures of a surface plot, no scene runs", 18, 0, 0, 600, 44)
     surface_label(scene.root.saddle_name, "saddle", 14, 12, 52, 280, 24)
     surface_label(scene.root.empty_name, "no value, only the floor", 14, 304, 52, 280, 24)

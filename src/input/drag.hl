@@ -9,7 +9,7 @@ DragItem {
 }
 
 DropZone {
-    frame: Frame
+    frame: gm.Rect
     accepts_text: Bool = false
 }
 
@@ -19,9 +19,9 @@ DragSession: View {
     use_mouse: Bool = false
     started: F64 = 0
     last_step: F64 = 0
-    origin: Point = Point {}
-    position: Point = Point {}
-    grab: Point = Point {}
+    origin: gm.Point = gm.Point {}
+    position: gm.Point = gm.Point {}
+    grab: gm.Point = gm.Point {}
     over: I64 = -1
     item: DragPayload? = None
     active: Bool = false
@@ -34,7 +34,7 @@ DragSession {
         preview.hidden = true
     }
 
-    watch(next: DragItem?, point: Point, time: F64, from_mouse: Bool) {
+    watch(next: DragItem?, point: gm.Point, time: F64, from_mouse: Bool) {
         started = time
         origin = point
         position = point
@@ -45,7 +45,7 @@ DragSession {
                 item = Some(source.data)
                 preview = source.picture
                 box = preview.bounds
-                preview.place.frame(box.left, box.top, box.width, box.height)
+                preview.place.frame(box.x, box.y, box.width, box.height)
                 preview.hidden = true
                 watching = true
             }
@@ -59,19 +59,19 @@ DragSession {
             Some(source) {
                 active = true
                 preview.hidden = false
-                preview.set_shadow(Shadow { y: 3 radius: 12 tint: color(0, 0, 0).with_alpha(0.5) })
-                grab = Point { x: origin.x - preview.bounds.left y: origin.y - preview.bounds.top }
+                preview.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
+                grab = gm.Point { x: origin.x - preview.bounds.x y: origin.y - preview.bounds.y }
             }
             None {}
         }
     }
 
-    aim(point: Point, zones: [DropZone]) {
+    aim(point: gm.Point, zones: [DropZone]) {
         position = point
-        preview.bounds.left = point.x - grab.x
-        preview.bounds.top = point.y - grab.y
-        preview.place.left = preview.bounds.left
-        preview.place.top = preview.bounds.top
+        preview.bounds.origin.x = point.x - grab.x
+        preview.bounds.origin.y = point.y - grab.y
+        preview.place.left = preview.bounds.x
+        preview.place.top = preview.bounds.y
         over = -1
         item {
             Some(source) {
@@ -94,7 +94,7 @@ DragSession {
         if not active or not box.contains(position.x, position.y) {
             return
         }
-        y = position.y - box.top
+        y = position.y - box.y
         if y < 48 {
             scroll.set_content_offset(scroll.offset + 14 * (1 - y / 48))
         } else if y > box.height - 48 {
@@ -103,7 +103,7 @@ DragSession {
     }
 }
 
-finish_drag(view: T, drop: Bool) -> Bool {
+finish_drag(view: T, drop: Bool) {
     T.type {
         Struct(info) {
             info.method("drag_source") {
@@ -144,7 +144,7 @@ lift_drag(view: T, pointer: Pointer) {
     pointer.target = ""
 }
 
-tick_drag(view: T, pointer: Pointer, time: F64) -> Bool {
+tick_drag(view: T, pointer: Pointer, time: F64) {
     T.type {
         Struct(info) {
             info.method("drag_source") {
@@ -173,7 +173,7 @@ tick_drag(view: T, pointer: Pointer, time: F64) -> Bool {
     false
 }
 
-drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) -> Bool {
+drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) {
     T.type {
         Struct(info) {
             info.method("drag_source") {
@@ -181,13 +181,13 @@ drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) -> Bool {
                     event {
                         Begin(x y) {
                             if not view.drag.active and active_layer(view, pointer).is_empty {
-                                point = Point { x: x y: y }
+                                point = gm.Point { x: x y: y }
                                 next = source.call(view, point)
                                 view.drag.watch(next, point, time, pointer.mouse_input)
                             }
                         }
                         Move(x y) {
-                            point = Point { x: x y: y }
+                            point = gm.Point { x: x y: y }
                             if view.drag.watching and view.drag.origin.distance_squared(point) >= 100 {
                                 if not view.drag.use_mouse {
                                     view.drag.watching = false
@@ -216,7 +216,7 @@ drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) -> Bool {
 }
 
 Test {
-    inject_mouse_touches(sequence: Text) -> Result {
+    inject_mouse_touches(sequence: Text) {
         pointer.mouse_input = true
         result = inject_touches(sequence)
         pointer.mouse_input = false

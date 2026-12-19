@@ -13,9 +13,9 @@ TrayPage {
 
     configure(green: Bool) {
         target.set_color(if green {
-                ui.color(0, 1, 0)
+                gm.color(0, 1, 0)
             } else {
-                ui.color(0, 0, 231.0 / 255)
+                gm.color(0, 0, 231.0 / 255)
         })
         target.place.frame(20, 20, 100, 40)
         target.interaction.touch_enabled = not green
@@ -33,7 +33,7 @@ TrayExample {
     icon: ui.TrayIcon?
     panel: ui.TrayPanel = ui.TrayPanel { width: 300 height: 200 }
     clicks: I64 = 0
-    at: ui.TrayClick = ui.TrayClick { icon: Some(ui.rect(100, 0, 24, 24)) point: ui.Point { x: 112 y: 12 } }
+    at: ui.TrayClick = ui.TrayClick { icon: Some(gm.rect(100, 0, 24, 24)) point: gm.Point { x: 112 y: 12 } }
 }
 
 TrayExample {
@@ -72,8 +72,8 @@ test tray_panel_test {
     hosts = ui.headless_windows<TrayPage>("tray_panel_test", 600, 600)?
     icon = ui.tray_icon("Tray panel test", embed_bytes("tray-right.png"))?
     page = TrayExample { hosts: hosts icon: Some(icon) }
-    frame = page.panel.frame_for(page.at, ui.rect(0, 0, 1200, 1000))
-    expect(ui.same_rect(frame, ui.rect(100, 28, 300, 200)))
+    frame = page.panel.frame_for(page.at, gm.rect(0, 0, 1200, 1000))
+    expect(gm.same_rect(frame, gm.rect(100, 28, 300, 200)))
     page.click(false)?
     i = page.opened?
     number = page.panel.number
@@ -83,7 +83,7 @@ test tray_panel_test {
     expect(canvas.alpha_at(1, 1) == 0)
     back = canvas.alpha_at(200, 150)
     expect(back >= 190 and back <= 210)
-    expect(ui.hl_canvas_rgb(canvas.handle, 70, 40) == ui.rgb(0, 0, 231).packed and canvas.alpha_at(70, 40) == 255)
+    expect(ui.hl_canvas_rgb(canvas.handle, 70, 40) == gm.rgb(0, 0, 231).packed and canvas.alpha_at(70, 40) == 255)
     page.hosts.touches(number, "70 40 b\n70 40 e")?
     expect(page.hosts.windows[i].root.taps == 1)
     page.click(false)?

@@ -1,12 +1,12 @@
 ViewAppearance {
-    background: Color = Color {}
-    radius: F64 = 0
+    background: gm.Color = gm.Color {}
+    radius: F32 = 0
     radii: Corners = Corners {}
-    border: Color = Color {}
-    border_width: F64 = 0
+    border: gm.Color = gm.Color {}
+    border_width: F32 = 0
     border_behind_children: Bool = false
-    blur_radius: F64 = 0
-    opacity: F64 = 1
+    blur_radius: F32 = 0
+    opacity: F32 = 1
     group_opacity: Bool = false
     clips: Bool = true
     clips_shadow: Bool = false
@@ -37,7 +37,7 @@ ViewAppearance {
 }
 
 Gradient {
-    draw_ramp(canvas: Canvas, w: F64, h: F64) {
+    draw_ramp(canvas: Canvas, w: F32, h: F32) {
         canvas.ramp(w, h, self)
     }
 }
@@ -45,7 +45,7 @@ Gradient {
 View {
     dark_theme = appearance.dark_theme
 
-    shadow -> Shadow = appearance.shadow {
+    shadow = appearance.shadow {
         Some(shade) Shadow { x: shade.x y: shade.y radius: shade.radius tint: shade.tint }
         None Shadow {}
     }
@@ -58,17 +58,17 @@ View {
         }
     }
 
-    fill_colors -> ThemeColor = appearance.theme {
+    fill_colors = appearance.theme {
         Some(theme) theme.fill.value_or(fixed_color(appearance.background))
         None fixed_color(appearance.background)
     }
 
-    border_colors -> ThemeColor? = appearance.theme {
+    border_colors = appearance.theme {
         Some(theme) theme.border
         None None
     }
 
-    image_tint -> ThemeColor? = appearance.theme {
+    image_tint = appearance.theme {
         Some(theme) theme.icon
         None None
     }
@@ -116,7 +116,7 @@ View {
 
     set_resizing_image(value: NineSegment) {
         appearance.picture = None
-        appearance.background = Color {}
+        appearance.background = gm.Color {}
         appearance.segments = Some(Heap.new(value))
     }
 
@@ -129,7 +129,7 @@ View {
         appearance.picture = Some(value)
     }
 
-    set_color(fill: Color) {
+    set_color(fill: gm.Color) {
         appearance.theme {
             Some(theme) { theme.fill = None }
             None {}

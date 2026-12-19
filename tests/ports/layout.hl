@@ -6,12 +6,12 @@ AnchorLayoutTest: ui.View {
 
 AnchorLayoutTest {
     setup {
-        top.set_color(ui.color(1, 0, 0))
+        top.set_color(gm.color(1, 0, 0))
         top.place.frame(20, 20, 50, 50)
-        bot.set_color(ui.color(0, 1, 0))
+        bot.set_color(gm.color(0, 1, 0))
         bot.place.frame(20, 0, 50, 50)
         bot.place.bottom = 20
-        target.set_color(ui.color(0, 0, 231.0 / 255))
+        target.set_color(gm.color(0, 0, 231.0 / 255))
         target.place.frame(20, 0, 200, 0)
     }
 
@@ -20,7 +20,7 @@ AnchorLayoutTest {
 
 test anchor_layout_test {
     scene = ui.new_test<AnchorLayoutTest>("anchor_layout_test", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.check_pixels(embed_text("probes/anchor_layout_test-01.txt"))?
 }
 
@@ -30,8 +30,8 @@ FieldHolder: ui.View {
 
 FieldHolder {
     setup {
-        set_color(ui.color(0, 1, 0))
-        field.set_color(ui.color(0, 0, 231.0 / 255))
+        set_color(gm.color(0, 1, 0))
+        field.set_color(gm.color(0, 0, 231.0 / 255))
     }
 }
 
@@ -41,7 +41,7 @@ CenterField: ui.View {
 
 test center_field {
     scene = ui.new_test<CenterField>("center_field", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.root.container.place.all_sides(100)
     scene.root.container.field.place.frame(20, 0, 0, 68)
     scene.root.container.field.place.right = 20
@@ -62,7 +62,7 @@ test center_field {
 
 test min_width {
     scene = ui.new_test<CenterField>("min_width", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.root.container.place.frame(20, 20, 400, 400)
     scene.root.container.field.place.all_sides(150)
     scene.check_pixels(embed_text("probes/min_width-01.txt"))?
@@ -76,9 +76,9 @@ test min_width {
 
 test relative_layout {
     scene = ui.new_test<CenterField>("relative_layout", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
-    scene.root.container.set_color(ui.hex("#0000e7")?)
-    scene.root.container.field.set_color(ui.color(0, 1, 0))
+    scene.root.set_color(gm.hex("#597c95")?)
+    scene.root.container.set_color(gm.hex("#0000e7")?)
+    scene.root.container.field.set_color(gm.color(0, 1, 0))
     scene.root.container.place.frame(50, 50, 200, 200)
     scene.root.container.field.place.relative(0.2, 0.5, 0.4, 0.4)
     scene.check_pixels(embed_text("probes/relative_layout-01.txt"))?
@@ -94,9 +94,9 @@ NearLayout: ui.View {
 
 NearLayout {
     setup {
-        base.set_color(ui.color(0, 1, 0))
+        base.set_color(gm.color(0, 1, 0))
         base.place.frame(20, 20, 50, 80)
-        next.set_color(ui.color(0, 0, 231.0 / 255))
+        next.set_color(gm.color(0, 0, 231.0 / 255))
     }
 
     arrange {
@@ -111,7 +111,7 @@ NearLayout {
 
 test near_layout {
     scene = ui.new_test<NearLayout>("near_layout", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.check_pixels(embed_text("probes/near_layout-01.txt"))?
     scene.root.below = true
     scene.check_pixels(embed_text("probes/near_layout-02.txt"))?

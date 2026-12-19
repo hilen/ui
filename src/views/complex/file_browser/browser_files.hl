@@ -10,7 +10,7 @@ FileEntry {
     modified: I64 = 0
 }
 
-file_extension(name: Text) -> Text {
+file_extension(name: Text) {
     parts = name.split(".")
     if parts.count < 2 or (parts.count == 2 and parts[0].is_empty) {
         return ""
@@ -18,14 +18,14 @@ file_extension(name: Text) -> Text {
     parts[parts.count - 1].lowercase
 }
 
-file_size(bytes: I64) -> Text {
+file_size(bytes: I64) {
     if bytes < 0 {
         return ""
     }
     if bytes < 1000 {
         return "{bytes} B"
     }
-    value = F64(bytes)
+    value = F32(bytes)
     unit = ""
     for next in ["KB" "MB" "GB" "TB" "PB"] {
         if value < 1000 {
@@ -35,9 +35,9 @@ file_size(bytes: I64) -> Text {
         value = value / 1000
     }
     if value >= 99.95 {
-        return "{I64(round(value))} {unit}"
+        return "{I64(roundf(value))} {unit}"
     }
-    digits = I64(round(value * 10))
+    digits = I64(roundf(value * 10))
     "{digits / 10}.{digits % 10} {unit}"
 }
 
@@ -48,7 +48,7 @@ FileEntry {
 
     extension = file_extension(name)
 
-    icon -> I64 {
+    icon {
         if folder {
             return 0
         }
@@ -74,7 +74,7 @@ FileEntry {
         1
     }
 
-    kind -> Text {
+    kind {
         if folder {
             return "Folder"
         }
@@ -110,7 +110,7 @@ MemoryFiles {
 }
 
 MemoryFiles {
-    index(path: Text) -> I64 {
+    index(path: Text) {
         for i = 0..files.count {
             if files[i].path == path {
                 return i
@@ -139,7 +139,7 @@ MemoryFiles {
         }
     }
 
-    list(folder: Text, request: I64) -> FileListing {
+    list(folder: Text, request: I64) {
         result = FileListing { folder: folder.clone() request: request }
         if not fail_next.is_empty {
             result.error = fail_next.clone()
@@ -167,7 +167,7 @@ FileSort {
     Modified
 }
 
-file_before(a: FileEntry, b: FileEntry, key: FileSort, ascending: Bool) -> Bool {
+file_before(a: FileEntry, b: FileEntry, key: FileSort, ascending: Bool) {
     if a.folder != b.folder {
         return a.folder
     }
@@ -190,7 +190,7 @@ file_before(a: FileEntry, b: FileEntry, key: FileSort, ascending: Bool) -> Bool 
     }
 }
 
-has_file_name(names: [Text], value: Text) -> Bool {
+has_file_name(names: [Text], value: Text) {
     for name in names {
         if name == value {
             return true
@@ -199,7 +199,7 @@ has_file_name(names: [Text], value: Text) -> Bool {
     false
 }
 
-parent_folder(path: Text) -> Text {
+parent_folder(path: Text) {
     parts = path.split("/")
     if parts.count > 1 {
         parts.remove(parts.count - 1)

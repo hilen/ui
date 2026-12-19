@@ -4,28 +4,28 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_system_fallback(enabled: Bool)
     hl_emoji_fallback(enabled: Bool) -> Bool
     hl_font_info(data: [U8], value: Text, byte: I64, field: I32) -> CText
-    hl_runs_new(grid: Bool, boxes: Bool, darkening: F64, emoji: Bool) -> RunsHandle
-    hl_runs_add(handle: RunsHandle, start: I64, end: I64, data: [U8], weight: F64)
-    hl_runs_room(handle: RunsHandle, start: I64, end: I64, width: F64, above: F64, below: F64)
+    hl_runs_new(grid: Bool, boxes: Bool, darkening: F32, emoji: Bool) -> RunsHandle
+    hl_runs_add(handle: RunsHandle, start: I64, end: I64, data: [U8], weight: F32)
+    hl_runs_room(handle: RunsHandle, start: I64, end: I64, width: F32, above: F32, below: F32)
     hl_runs_glyph(handle: RunsHandle, glyph: I32)
     hl_runs_drop RunsHandle
-    hl_text_metric(value: Text, data: [U8], width: F64, size: F64, inset: F64, tracking: F64, pitch: F64, wrap: Bool, break_words: Bool, weight: F64, metric: I32, runs: RunsHandle, byte: I64) -> F64
-    hl_canvas_type(handle: CanvasHandle, value: Text, data: [U8], w: F64, h: F64, size: F64, inset: F64, tracking: F64, pitch: F64, align: I32, ink: I32, top: Bool, wrap: Bool, break_words: Bool, weight: F64, start: I64, end: I64, runs: RunsHandle, pass: I32, spread: F64)
+    hl_text_metric(value: Text, data: [U8], width: F32, size: F32, inset: F32, tracking: F32, pitch: F32, wrap: Bool, break_words: Bool, weight: F32, metric: I32, runs: RunsHandle, byte: I64) -> F32
+    hl_canvas_type(handle: CanvasHandle, value: Text, data: [U8], w: F32, h: F32, size: F32, inset: F32, tracking: F32, pitch: F32, align: I32, ink: I32, top: Bool, wrap: Bool, break_words: Bool, weight: F32, start: I64, end: I64, runs: RunsHandle, pass: I32, spread: F32)
 }
 
 TextRoom {
     start: I64
     end: I64
-    width: F64
-    above: F64 = 0
-    below: F64 = 0
+    width: F32
+    above: F32 = 0
+    below: F32 = 0
 }
 
 FontRun {
     start: I64
     end: I64
     font: [U8] = []
-    weight: F64 = 0
+    weight: F32 = 0
     regular: Bool = false
     underline: Bool = false
     struck: Bool = false
@@ -45,13 +45,13 @@ TextAlignment {
 }
 
 Typography {
-    outline: F64 = 0
-    outline_color: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    outline: F32 = 0
+    outline_color: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
     shadow: Shadow = Shadow {}
     system_font: Bool = false
     rooms: [TextRoom] = []
     glyph: I32 = -1
-    weight: F64 = 0
+    weight: F32 = 0
     ellipsis: Ellipsis = Off
     max_lines: I64 = 0
     runs: [TextColor] = []
@@ -59,7 +59,7 @@ Typography {
     fonts: [FontRun] = []
     grid: Bool = false
     boxes: Bool = false
-    darkening: F64 = 0
+    darkening: F32 = 0
     system_emoji: Bool = false
     font: [U8] = []
     inherited: [U8] = []
@@ -67,30 +67,30 @@ Typography {
     top: Bool = false
     multiline: Bool = false
     break_words: Bool = false
-    inset: F64 = 16
-    spacing: F64 = 0
-    line_height: F64 = 0
+    inset: F32 = 16
+    spacing: F32 = 0
+    line_height: F32 = 0
     gradient: Gradient? = None
     theme_ink: ThemeColor? = None
-    ink: Rgb = Rgb { red: 0 green: 0 blue: 0 }
+    ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
 }
 
 Typography {
-    base_has(text: Text, byte: I64) -> Bool {
+    base_has(text: Text, byte: I64) {
         found: Text = hl_font_info(face, text, byte, 0)
         found == "base"
     }
 
-    fallback_name(text: Text, byte: I64) -> Text = hl_font_info(face, text, byte, 1)
+    fallback_name(text: Text, byte: I64) = hl_font_info(face, text, byte, 1)
 
-    fallback_family(text: Text, byte: I64) -> Text = hl_font_info(face, text, byte, 2)
+    fallback_family(text: Text, byte: I64) = hl_font_info(face, text, byte, 2)
 
-    fallback_has(text: Text, byte: I64) -> Bool {
+    fallback_has(text: Text, byte: I64) {
         found: Text = hl_font_info(face, text, byte, 3)
         found == "covered"
     }
 
-    shaping -> Shaping {
+    shaping {
         handle = hl_runs_new(grid, boxes, darkening, system_emoji)
         for room in rooms {
             hl_runs_room(handle, room.start, room.end, room.width, room.above, room.below)
@@ -106,12 +106,12 @@ Typography {
         Shaping { handle: handle }
     }
 
-    metric(value: Text, width: F64, size: F64, index: I32, byte: I64) -> F64 {
+    metric(value: Text, width: F32, size: F32, index: I32, byte: I64) {
         shaped = shaping
         hl_text_metric(value, face, width, size, margin, spacing, line_height, multiline, break_words, weight, index, shaped.handle, byte)
     }
 
-    face -> [U8] = if font.is_empty {
+    face = if font.is_empty {
         inherited.clone()
     } else {
         font.clone()
@@ -119,28 +119,28 @@ Typography {
 
     centered = alignment == TextAlignment.Center or (alignment == TextAlignment.Automatic and system_font)
 
-    margin -> F64 = if centered {
+    margin = if centered {
         0
     } else {
         inset
     }
 
-    fits(value: Text, width: F64, size: F64) -> Bool {
+    fits(value: Text, width: F32, size: F32) {
         if multiline {
             return line_count(value, width, size) <= max_lines
         }
         metric(value, width, size, 0, 0) <= width + 0.01
     }
 
-    line_count(value: Text, width: F64, size: F64) -> I64 {
+    line_count(value: Text, width: F32, size: F32) {
         I64(metric(value, width, size, 2, 0))
     }
 
-    pitch(value: Text, width: F64, size: F64) -> F64 {
+    pitch(value: Text, width: F32, size: F32) {
         metric(value, width, size, 3, 0)
     }
 
-    display(value: Text, width: F64, size: F64) -> Text {
+    display(value: Text, width: F32, size: F32) {
         if value.is_empty or (multiline and max_lines <= 0) or (not multiline and ellipsis == Ellipsis.Off) {
             return value.clone()
         }
@@ -180,7 +180,7 @@ Typography {
         best
     }
 
-    measure(value: Text, width: F64, size: F64) -> Frame {
+    measure(value: Text, width: F32, size: F32) {
         content = if multiline and max_lines > 0 {
             display(value, width, size)
         } else {
@@ -188,15 +188,15 @@ Typography {
         }
         w = metric(content, width, size, 0, 0)
         h = metric(content, width, size, 1, 0)
-        rect(0, 0, w, h)
+        gm.Size { width: w height: h }
     }
 
-    resolved_ink(dark: Bool) -> Rgb = theme_ink {
+    resolved_ink(dark: Bool) = theme_ink {
         Some(pair) pair.resolve(dark).bytes
         None ink
     }
 
-    draw(canvas: Canvas, original: Text, w: F64, h: F64, size: F64, dark: Bool) {
+    draw(canvas: Canvas, original: Text, w: F32, h: F32, size: F32, dark: Bool) {
         value = display(original, w, size)
         if value.is_empty {
             return
@@ -288,23 +288,23 @@ Ellipsis {
 TextColor {
     start: I64
     end: I64
-    light: Rgb
-    dark: Rgb
+    light: gm.Rgb
+    dark: gm.Rgb
 }
 
-text_color(start: I64, end: I64, tint: Rgb) -> TextColor {
+text_color(start: I64, end: I64, tint: gm.Rgb) {
     TextColor { start: start end: end light: tint dark: tint }
 }
 
 FontInheritance {}
 
 FontInheritance {
-    visit_child(child: T, name: Text, index: I64, font: [U8]) -> Void {
+    visit_child(child: T, name: Text, index: I64, font: [U8]) {
         set_default_font(child, font)
     }
 }
 
-set_default_font(view: T, font: [U8]) -> Void {
+set_default_font(view: T, font: [U8]) {
     if T.type == Label.type or T.type == Tile.type or T.type == Button.type {
         view.style.inherited = font.clone()
     }

@@ -3,8 +3,8 @@ import std.text
 
 editor_dark(scene: T) {
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
-    scene.root.set_color(ui.color(0, 0, 0))
-    scene.root.status.set_text_color(ui.rgb(255, 255, 255))
+    scene.root.set_color(gm.color(0, 0, 0))
+    scene.root.status.set_text_color(gm.rgb(255, 255, 255))
     scene.root.status.set_text("the same in the dark theme")
 }
 
@@ -54,7 +54,7 @@ test code_editor_line_grounds {
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
 }
 
-rows_of_mark(editor: ui.CodeEditor, index: I64) -> F64 {
+rows_of_mark(editor: ui.CodeEditor, index: I64) {
     top = editor.point_of(ui.code_pos(index, 0)).y
     next = editor.point_of(ui.code_pos(index + 1, 0)).y
     return (next - top) / editor.pitch
@@ -80,7 +80,7 @@ test code_editor_long_mark {
         Some(_) { expect(false) }
         None {}
     }
-    selection_click(scene, ui.Point { x: 10 + p.x y: 100 + p.y })?
+    selection_click(scene, gm.Point { x: 10 + p.x y: 100 + p.y })?
     scene.next_frame?
     expect(scene.root.editor.cursor.line == 1)
     scene.root.editor.place.frame(10, 100, 380, 490)
@@ -113,7 +113,7 @@ test code_editor_long_file {
     scene.next_frame?
     scene.root.status.set_text("10 000 lines, the first ones on screen")
     tree = ui.inspect_tree(scene.root.editor)
-    labels: I64 = 0
+    labels = 0
     for node in tree.nodes {
         if node.kind == "Label" {
             labels++
@@ -124,7 +124,7 @@ test code_editor_long_file {
     scene.root.status.set_text("the cursor set to line 5000, it scrolls there")
     scene.next_frame?
     tree = ui.inspect_tree(scene.root.editor)
-    numbers: I64 = 0
+    numbers = 0
     for node in tree.nodes {
         if node.kind == "Label" and not node.hidden and node.text == "5000" {
             numbers++

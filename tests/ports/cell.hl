@@ -5,17 +5,17 @@ CellBody: ui.View {
 
 CellBody {
     setup {
-        set_color(ui.color(0, 1, 1))
+        set_color(gm.color(0, 1, 1))
         title.place.frame(10, 10, 0, 50)
         title.place.right = 10
-        title.set_color(ui.color(0, 1, 0))
+        title.set_color(gm.color(0, 1, 0))
         table.place.all_sides(10)
-        table.set_color(ui.color(1, 1, 0))
+        table.set_color(gm.color(1, 1, 0))
     }
 
     arrange {
-        table.bounds.top = title.bounds.bottom + 10
-        table.bounds.height = bounds.height - table.bounds.top - table.place.bottom
+        table.bounds.origin.y = title.bounds.bottom + 10
+        table.bounds.size.height = bounds.height - table.bounds.y - table.place.bottom
     }
 }
 
@@ -28,20 +28,20 @@ CellLayout: ui.View {
 CellLayout {
     setup {
         delete.place.frame(400, 100, 50, 50)
-        delete.set_color(ui.color(1, 1, 1))
-        label.set_color(ui.color(1, 1, 1))
+        delete.set_color(gm.color(1, 1, 1))
+        label.set_color(gm.color(1, 1, 1))
         label.place.frame(50, 100, 0, 200)
         container.place.frame(10, 400, 200, 160)
     }
 
     arrange {
-        label.bounds.width = delete.bounds.left - 10 - label.bounds.left
+        label.bounds.size.width = delete.bounds.x - 10 - label.bounds.x
     }
 }
 
 test cell_layout {
     scene = ui.new_test<CellLayout>("cell_layout", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.root.delete.set_image(ui.image(embed_bytes("delete.png"))?)
     scene.check_pixels(embed_text("probes/cell_layout-01.txt"))?
     scene.check_pixels(embed_text("probes/cell_layout-01.txt"))?

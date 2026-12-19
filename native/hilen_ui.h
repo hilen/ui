@@ -37,36 +37,36 @@ int64_t hl_syntax_part(HlSyntax syntax, int64_t index, int32_t field);
 void hl_syntax_drop(HlSyntax syntax);
 
 typedef void *HlCanvas;
-HlCanvas hl_canvas_new(int32_t width, int32_t height, double w, double h);
+HlCanvas hl_canvas_new(int32_t width, int32_t height, float w, float h);
 void hl_canvas_drop(HlCanvas canvas);
-void hl_canvas_clip(HlCanvas canvas, double x, double y, double w, double h);
-void hl_canvas_scale(HlCanvas canvas, double scale);
-void hl_canvas_translate(HlCanvas canvas, double x, double y);
-void hl_canvas_vertex(HlCanvas canvas, double x, double y, bool first);
+void hl_canvas_clip(HlCanvas canvas, float x, float y, float w, float h);
+void hl_canvas_scale(HlCanvas canvas, float scale);
+void hl_canvas_translate(HlCanvas canvas, float x, float y);
+void hl_canvas_vertex(HlCanvas canvas, float x, float y, bool first);
 typedef void *HlPathRamp;
 HlPathRamp hl_ramp_new(int64_t count);
-void hl_ramp_stop(HlPathRamp handle, double at, double r, double g, double b, double a);
-void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, double x, double y, double u, double v, double grain, double width, int32_t cap, int32_t join, bool even_odd);
-void hl_path_curve(HlCanvas canvas, double x1, double y1, double x2, double y2, double x, double y);
-void hl_path_circle(HlCanvas canvas, double x, double y, double radius);
+void hl_ramp_stop(HlPathRamp handle, float at, float r, float g, float b, float a);
+void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, float x, float y, float u, float v, float grain, float width, int32_t cap, int32_t join, bool even_odd);
+void hl_path_curve(HlCanvas canvas, float x1, float y1, float x2, float y2, float x, float y);
+void hl_path_circle(HlCanvas canvas, float x, float y, float radius);
 void hl_path_close(HlCanvas canvas);
-void hl_path_finish(HlCanvas canvas, double width, int32_t cap, int32_t join, bool even_odd, double r, double g, double b, double alpha);
-void hl_canvas_polygon(HlCanvas canvas, double r, double g, double b, double alpha);
-void hl_exclude_shadow(HlCanvas canvas, double x, double y, double w, double h, double radius, double blur, double alpha);
-void hl_canvas_shadow(HlCanvas canvas, double w, double h, double radius, double dx, double dy,
-                      double blur, double r, double g, double b, double alpha);
-void hl_canvas_shape(HlCanvas ctx, double w, double h, double tl, double tr, double bl, double br,
-                     double border, double r, double g, double b, double alpha);
-void hl_canvas_gradient(HlCanvas ctx, double w, double h, double r, double g, double b, double a,
-                        double r2, double g2, double b2, double a2, double angle, bool radial,
-                        double x, double y, double stop);
-void hl_canvas_opacity(HlCanvas canvas, double opacity, bool group);
+void hl_path_finish(HlCanvas canvas, float width, int32_t cap, int32_t join, bool even_odd, float r, float g, float b, float alpha);
+void hl_canvas_polygon(HlCanvas canvas, float r, float g, float b, float alpha);
+void hl_exclude_shadow(HlCanvas canvas, float x, float y, float w, float h, float radius, float blur, float alpha);
+void hl_canvas_shadow(HlCanvas canvas, float w, float h, float radius, float dx, float dy,
+                      float blur, float r, float g, float b, float alpha);
+void hl_canvas_shape(HlCanvas ctx, float w, float h, float tl, float tr, float bl, float br,
+                     float border, float r, float g, float b, float alpha);
+void hl_canvas_gradient(HlCanvas ctx, float w, float h, float r, float g, float b, float a,
+                        float r2, float g2, float b2, float a2, float angle, bool radial,
+                        float x, float y, float stop);
+void hl_canvas_opacity(HlCanvas canvas, float opacity, bool group);
 void hl_canvas_end_group(HlCanvas canvas);
-void hl_canvas_blur(HlCanvas canvas, double radius);
-void hl_canvas_blur_in_frame(HlCanvas canvas, double radius, double r, double g, double b);
+void hl_canvas_blur(HlCanvas canvas, float radius);
+void hl_canvas_blur_in_frame(HlCanvas canvas, float radius, float r, float g, float b);
 void hl_canvas_restore(HlCanvas canvas);
-void hl_canvas_fill(HlCanvas canvas, double w, double h, double r, double g, double b, double alpha, bool precise);
-void hl_canvas_text(HlCanvas canvas, const char *text, double size, double w, double h, bool button);
+void hl_canvas_fill(HlCanvas canvas, float w, float h, float r, float g, float b, float alpha, bool precise);
+void hl_canvas_text(HlCanvas canvas, const char *text, float size, float w, float h, bool button);
 int32_t hl_canvas_present(HlCanvas canvas, HlSurface surface);
 int32_t hl_canvas_rgb(HlCanvas canvas, int32_t x, int32_t y);
 int32_t hl_canvas_stability(HlCanvas canvas, int32_t x, int32_t y);
@@ -79,12 +79,12 @@ uint8_t hl_png_byte(HlPng data, int64_t index);
 void hl_png_drop(HlPng data);
 int32_t hl_canvas_alpha(HlCanvas canvas, int32_t x, int32_t y);
 int32_t hl_canvas_extent(HlCanvas canvas, bool vertical);
-void hl_canvas_clear(HlCanvas canvas, double w, double h);
+void hl_canvas_clear(HlCanvas canvas, float w, float h);
 bool hl_canvas_matches(HlCanvas first, HlCanvas second);
 bool hl_canvas_png(HlCanvas canvas, const char *path, int32_t x, int32_t y);
 const char *hl_preview_error(void);
 bool hl_preview_probe(int32_t x, int32_t y, int32_t color);
-bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, double x, double y, bool pause);
+bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, float x, float y, bool pause);
 bool hl_defer_failure(void);
 typedef void *HlImage;
 typedef const void *HlVideo;
@@ -120,52 +120,52 @@ void hl_image_retain(HlImage image);
 void hl_image_drop(HlImage image);
 int64_t hl_image_drawn_at(HlImage image);
 int32_t hl_image_dimension(HlImage image, bool vertical);
-void hl_canvas_cut(HlCanvas canvas, HlImage image, double w, double h, bool vertical,
-                   double start, double end, bool flip_x, bool flip_y, bool nearest);
-void hl_canvas_repeat(HlCanvas canvas, HlImage image, double w, double h, double period);
-void hl_canvas_image(HlCanvas canvas, HlImage image, double w, double h, bool flip_x, bool flip_y, bool nearest, int32_t tint);
+void hl_canvas_cut(HlCanvas canvas, HlImage image, float w, float h, bool vertical,
+                   float start, float end, bool flip_x, bool flip_y, bool nearest);
+void hl_canvas_repeat(HlCanvas canvas, HlImage image, float w, float h, float period);
+void hl_canvas_image(HlCanvas canvas, HlImage image, float w, float h, bool flip_x, bool flip_y, bool nearest, int32_t tint);
 typedef void *HlRuns;
 bool hl_font_fallback(const uint8_t *bytes, size_t count);
 void hl_system_fallback(bool enabled);
 bool hl_emoji_fallback(bool enabled);
 const char *hl_font_info(const uint8_t *bytes, size_t count, const char *text, int64_t byte, int32_t field);
 typedef void *HlMath;
-double hl_math_ratio(const uint8_t *data, size_t count);
-HlMath hl_math_new(const char *text, double size, bool display);
-double hl_math_field(HlMath formula, int64_t index, int32_t field);
+float hl_math_ratio(const uint8_t *data, size_t count);
+HlMath hl_math_new(const char *text, float size, bool display);
+float hl_math_field(HlMath formula, int64_t index, int32_t field);
 void hl_math_drop(HlMath formula);
-void hl_runs_room(HlRuns runs, int64_t start, int64_t end, double width, double above, double below);
+void hl_runs_room(HlRuns runs, int64_t start, int64_t end, float width, float above, float below);
 void hl_runs_glyph(HlRuns runs, int32_t glyph);
-HlRuns hl_runs_new(bool grid, bool boxes, double darkening, bool emoji);
-void hl_runs_add(HlRuns runs, int64_t start, int64_t end, const uint8_t *bytes, size_t count, double weight);
+HlRuns hl_runs_new(bool grid, bool boxes, float darkening, bool emoji);
+void hl_runs_add(HlRuns runs, int64_t start, int64_t end, const uint8_t *bytes, size_t count, float weight);
 void hl_runs_drop(HlRuns runs);
-double hl_text_metric(const char *value, const uint8_t *data, size_t count, double width, double size,
-                      double inset, double tracking, double pitch, bool wrap, bool break_words, double weight, int32_t metric, HlRuns runs, int64_t byte);
-void hl_canvas_type(HlCanvas canvas, const char *value, const uint8_t *data, size_t count, double w, double h,
-                    double size, double inset, double tracking, double pitch, int32_t align, int32_t color,
-                    bool top, bool wrap, bool break_words, double weight, int64_t start, int64_t end, HlRuns runs, int32_t pass, double spread);
+float hl_text_metric(const char *value, const uint8_t *data, size_t count, float width, float size,
+                      float inset, float tracking, float pitch, bool wrap, bool break_words, float weight, int32_t metric, HlRuns runs, int64_t byte);
+void hl_canvas_type(HlCanvas canvas, const char *value, const uint8_t *data, size_t count, float w, float h,
+                    float size, float inset, float tracking, float pitch, int32_t align, int32_t color,
+                    bool top, bool wrap, bool break_words, float weight, int64_t start, int64_t end, HlRuns runs, int32_t pass, float spread);
 double hl_monotonic(void);
 typedef void *HlEvents;
 HlEvents hl_events_new(HlWindow window);
 void hl_events_drop(HlEvents handle);
 int32_t hl_events_next(HlEvents handle);
-double hl_events_coord(HlEvents events, bool y);
+float hl_events_coord(HlEvents events, bool y);
 bool hl_events_modifier(HlEvents handle, int32_t key);
 const char *hl_events_key(HlEvents handle, bool physical);
 const char *hl_events_file(HlEvents handle);
 bool hl_events_cursor(HlEvents handle, int32_t icon);
 bool hl_events_mouse(HlEvents handle, bool captured, bool hidden);
-double hl_events_motion(HlEvents events, bool y);
+float hl_events_motion(HlEvents events, bool y);
 typedef void *HlSurfaceScene;
-HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,double x,double y,double z,int64_t count,bool dark);
-void hl_surface_vertex(HlSurfaceScene handle,int64_t i,double x,double y,double z,double nx,double ny,double nz,double r,double g,double b);
+HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,float x,float y,float z,int64_t count,bool dark);
+void hl_surface_vertex(HlSurfaceScene handle,int64_t i,float x,float y,float z,float nx,float ny,float nz,float r,float g,float b);
 void hl_surface_triangle(HlSurfaceScene handle,int64_t i,int64_t j,int64_t k);
 HlImage hl_surface_finish(HlSurfaceScene handle,bool dark);
 typedef void *HlBatch;
 int32_t hl_batch_capacity(void);
 bool hl_batch_supports(int32_t count);
 HlBatch hl_batch_new(int64_t count);
-void hl_batch_rect(HlBatch handle,int64_t index,double x,double y,double w,double h,double r,double g,double b);
-bool hl_batch_finish(HlBatch handle,HlCanvas ctx,int32_t count,bool triangle,double ax,double ay,double bx,double by,double cx,double cy,double r,double g,double b);
+void hl_batch_rect(HlBatch handle,int64_t index,float x,float y,float w,float h,float r,float g,float b);
+bool hl_batch_finish(HlBatch handle,HlCanvas ctx,int32_t count,bool triangle,float ax,float ay,float bx,float by,float cx,float cy,float r,float g,float b);
 bool hl_canvas_near(HlCanvas a,HlCanvas b,int32_t tolerance);
 #endif

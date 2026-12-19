@@ -27,7 +27,7 @@ MarkdownView {
         lead = "\n"
     }
 
-    selected_text -> Text {
+    selected_text {
         first = min(anchor, caret)
         last = max(anchor, caret)
         if first >= last or last > plain.size {
@@ -74,7 +74,7 @@ MarkdownView {
         }
     }
 
-    clipboard_key(key: Text, clipboard: TextClipboard) -> Bool {
+    clipboard_key(key: Text, clipboard: TextClipboard) {
         if not selectable {
             return false
         }
@@ -89,24 +89,24 @@ MarkdownView {
         false
     }
 
-    selection_menu(menu: ContextMenu, point: Point) {
+    selection_menu(menu: ContextMenu, point: gm.Point) {
         menu.panel.interaction.keeps_selection = true
         menu.interaction.keeps_selection = true
         menu.show([
                 MenuItem { title: "Copy" enabled: not selected_text.is_empty }
                 MenuItem { title: "Select All" }
-            ], Point { x: bounds.left + point.x y: bounds.top + point.y })
+            ], gm.Point { x: bounds.x + point.x y: bounds.y + point.y })
     }
 
-    text_position(point: Point) -> I64 {
+    text_position(point: gm.Point) {
         best = 1.0e30
-        result: I64 = 0
+        result = 0
         for part in fragments {
             label = labels[part.row]
             frame = label.bounds
-            local = Point { x: point.x - frame.left y: point.y - frame.top }
-            y = max(0.0, max(frame.top - point.y, point.y - frame.bottom))
-            x = max(0.0, max(frame.left - point.x, point.x - frame.right))
+            local = gm.Point { x: point.x - frame.x y: point.y - frame.y }
+            y = max(F32(0.0), max(frame.y - point.y, point.y - frame.bottom))
+            x = max(F32(0.0), max(frame.x - point.x, point.x - frame.right))
             score = y * 10000 + x
             if score < best {
                 best = score
@@ -116,7 +116,7 @@ MarkdownView {
         result
     }
 
-    select_at(action: PointerAction, point: Point) {
+    select_at(action: PointerAction, point: gm.Point) {
         if action == PointerAction.Began {
             selection_continues = false
             time = monotonic

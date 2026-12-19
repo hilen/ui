@@ -6,7 +6,7 @@ BoxLetters: ui.View {
 }
 
 BoxLetters {
-    show(title: Text, table: Text, font: [U8], size: F64, pitch: F64, darkening: F64) {
+    show(title: Text, table: Text, font: [U8], size: F32, pitch: F32, darkening: F32) {
         markdown_caption(caption, title, 0, 0, 296)
         caption.place.frame(0, 0, 296, 30)
         body.style.font = font.clone()
@@ -16,7 +16,7 @@ BoxLetters {
         body.style.pitch = pitch
         body.style.darkening = darkening
         body.style.breaks = pitch > 0
-        body.set_text_color(ui.color(0, 0, 0))
+        body.set_text_color(gm.color(0, 0, 0))
         if pitch > 0 {
             body.set_text(table)
         } else {
@@ -29,8 +29,8 @@ BoxLetters {
     check_lines(shot: ui.Canvas) -> Result {
         label = body.labels[0]
         w = label.bounds.width
-        x = bounds.left + label.bounds.left + label.style.inset
-        top = bounds.top + body.bounds.top + label.bounds.top
+        x = bounds.x + label.bounds.x + label.style.inset
+        top = bounds.y + body.bounds.y + label.bounds.y
         pitch = label.style.pitch(label.title, w, label.size)
         count = label.style.line_count(label.title, w, label.size)
         start = I64(label.line_metric(w, 7, 1))
@@ -39,11 +39,11 @@ BoxLetters {
         left = I64(ceil(x + label.line_metric(w, 13, 3)))
         right = I64(floor(x + label.line_metric(w, 13, corner)))
         first = I64(ceil(top + pitch / 2))
-        last = I64(floor(top + pitch * (F64(count) - 0.5)))
+        last = I64(floor(top + pitch * (F32(count) - 0.5)))
         low = bar - 2
         high = bar + 3
         for y = first..last + 1 {
-            darkest: I64 = 255
+            darkest = 255
             for col = low..high {
                 pixel = shot.pixel(I32(col), I32(y))?
                 darkest = min(darkest, (I64(pixel.red) + I64(pixel.green) + I64(pixel.blue)) / 3)
@@ -51,7 +51,7 @@ BoxLetters {
             expect(darkest <= 160)
         }
         for col = left..right + 1 {
-            darkest: I64 = 255
+            darkest = 255
             for y = I64(ceil(top))..I64(floor(top + pitch)) {
                 pixel = shot.pixel(I32(col), I32(y))?
                 darkest = min(darkest, (I64(pixel.red) + I64(pixel.green) + I64(pixel.blue)) / 3)
@@ -71,7 +71,7 @@ BoxLetterPairs: ui.View {
 
 test markdown_box_chars {
     scene = ui.new_test<BoxLetterPairs>("markdown_box_chars", 640, 560, 1)?
-    scene.root.set_color(ui.color(1, 1, 1))
+    scene.root.set_color(gm.color(1, 1, 1))
     scene.root.gothic.place.frame(16, 44, 296, 256)
     scene.root.proto.place.frame(328, 44, 296, 256)
     scene.root.tall.place.frame(16, 300, 296, 260)

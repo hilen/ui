@@ -5,10 +5,10 @@ PlacerClearTest: ui.View {
 
 PlacerClearTest {
     setup {
-        target.set_color(ui.color(0, 0, 231.0 / 255))
-        target.place.set_custom(ui.rect(300, 200, 120, 120))
+        target.set_color(gm.color(0, 0, 231.0 / 255))
+        target.place.set_custom(gm.rect(300, 200, 120, 120))
         status.set_text("box: custom rule at 300, 200")
-        status.set_color(ui.color(1, 1, 1))
+        status.set_color(gm.color(1, 1, 1))
         status.place.frame(20, 0, 400, 40)
         status.place.bottom = 20
     }
@@ -16,10 +16,10 @@ PlacerClearTest {
 
 test placer_clear_test {
     scene = ui.new_test<PlacerClearTest>("placer_clear_test", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     scene.capture?
-    expect(scene.root.target.bounds.left == 300)
-    expect(scene.root.target.bounds.top == 200)
+    expect(scene.root.target.bounds.x == 300)
+    expect(scene.root.target.bounds.y == 200)
     scene.root.target.place.clear()
     scene.root.target.place.left = 20
     scene.root.target.place.top = 20
@@ -27,19 +27,19 @@ test placer_clear_test {
     scene.root.target.place.height = 120
     scene.root.status.set_text("box: cleared, then top left 20")
     scene.capture?
-    expect(scene.root.target.bounds.left == 20)
-    expect(scene.root.target.bounds.top == 20)
+    expect(scene.root.target.bounds.x == 20)
+    expect(scene.root.target.bounds.y == 20)
 }
 
 SizedHolder: ui.View {
     child: ui.Container
-    seen: [F64] = []
+    seen: [F32] = []
 }
 
 SizedHolder {
     setup {
-        set_color(ui.color(0, 1, 0))
-        child.set_color(ui.color(0, 0, 231.0 / 255))
+        set_color(gm.color(0, 1, 0))
+        child.set_color(gm.color(0, 0, 231.0 / 255))
         child.place.all_sides(10)
     }
 
@@ -62,7 +62,7 @@ SizeChangedSubviews {
 
 test size_changed_subviews {
     scene = ui.new_test<SizeChangedSubviews>("size_changed_subviews", 600, 600, 1)?
-    scene.root.set_color(ui.hex("#597c95")?)
+    scene.root.set_color(gm.hex("#597c95")?)
     ui.layout(scene.root, 600, 600)
     expect(scene.root.holder.seen.count == 1)
     expect(scene.root.holder.seen[0] == 180)
