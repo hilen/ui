@@ -128,7 +128,7 @@ test text_selection_hold {
     scene.inject_touches("{single.x} {single.y} e")?
     scene.next_frame?
     expect(scene.root.show("long press on single in row 2, then release") == "single")
-    expect(not scene.root.menu.hidden and scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].enabled)
+    expect(not scene.root.menu.hidden and scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].input_enabled)
     scene.check_pixels(embed_text("probes/text_selection_hold-01.txt"))?
     copy = scene.root.menu.rows[0].bounds
     selection_click(scene, gm.Point { x: copy.center_x y: copy.center_y })?

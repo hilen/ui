@@ -72,7 +72,7 @@ test context_menu_test {
     expect(scene.send_click(100, 70, ui.MouseButton.Right)?)
     expect(not scene.root.menu.hidden and scene.root.menu.rows.count == 3)
     expect(scene.root.menu.rows[0].label.title == "Checkout")
-    expect(not scene.root.menu.rows[1].enabled)
+    expect(not scene.root.menu.rows[1].input_enabled)
     expect(scene.root.menu.rows[2].label.title == "Delete branch")
     expect(scene.root.menu.frame.x == 100 and scene.root.menu.frame.y == 70)
     scene.check_pixels(embed_text("probes/context_menu_test-01.txt"))?

@@ -1,5 +1,5 @@
 zoom_input(view: T, path: Text, point: gm.Point, amount: F32, pinch: Bool) {
-    if path.is_empty or view.hidden or not view.enabled {
+    if path.is_empty or view.hidden or not view.input_enabled {
         return false
     }
     T.type {

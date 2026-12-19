@@ -81,7 +81,7 @@ inspect_nodes(view: T, tree: InspectTree, path: Text, x: F32, y: F32, hidden: Bo
             }
             tree.nodes.append(InspectNode {
                     shadow: view.shadow radius: view.appearance.radius ink_box: ink_box
-                    path: path.clone() kind: info.name frame: box hidden: off enabled: view.enabled
+                    path: path.clone() kind: info.name frame: box hidden: off enabled: view.input_enabled
                     text: text fill: view.appearance.background
                     placement: PlacementInfo {
                         left: view.place.left top: view.place.top right: view.place.right bottom: view.place.bottom

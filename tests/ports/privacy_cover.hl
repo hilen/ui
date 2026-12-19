@@ -1,0 +1,62 @@
+SecretModal: ui.View {
+    text: ui.Label
+}
+
+PrivacyPage: ui.View {
+    title: ui.Label
+    balance: ui.Label
+    status: ui.Label
+    overlay: SecretModal
+}
+
+test privacy_cover {
+    scene = ui.new_test<PrivacyPage>("privacy_cover", 600, 600, 1)?
+    scene.clear_color = gm.color(0.1, 0.35, 0.3)
+    scene.root.set_color(gm.color(0.95, 0.85, 0.6))
+    scene.root.title.style = ui.Typography {}
+    scene.root.title.set_text("page")
+    scene.root.title.size = 28
+    scene.root.title.place.frame(20, 20, 560, 60)
+    scene.root.balance.style = ui.Typography {}
+    scene.root.balance.set_text("balance 1.234")
+    scene.root.balance.size = 28
+    scene.root.balance.set_color(gm.color(0.85, 0.3, 0.3))
+    scene.root.balance.place.frame(20, 100, 560, 80)
+    scene.root.status.style = ui.Typography {}
+    scene.root.status.size = 20
+    scene.root.status.place.frame(20, 520, 560, 60)
+    scene.host.privacy_cover = true
+    scene.host.phone = false
+    scene.root.status.set_text("active")
+    scene.root.overlay.interaction.modal = true
+    scene.root.overlay.place.all_sides(0)
+    scene.root.overlay.set_color(gm.color(0, 0, 0).with_alpha(0.25))
+    scene.root.overlay.text.place.frame(120, 220, 360, 160)
+    scene.root.overlay.text.style = ui.Typography {}
+    scene.root.overlay.text.set_color(gm.color(0.3, 0.45, 0.85))
+    scene.root.overlay.text.size = 24
+    scene.root.overlay.text.set_text("modal: send review")
+    scene.check_pixels(embed_text("probes/privacy-active.txt"))?
+    scene.root.status.set_text("desktop, focus lost")
+    ui.update_window_state(scene.root, ui.WindowChange.Focused(false))
+    expect(not scene.host.covered)
+    scene.check_pixels(embed_text("probes/privacy-desktop_focus_lost.txt"))?
+    ui.update_window_state(scene.root, ui.WindowChange.Focused(true))
+    scene.host.phone = true
+    scene.root.status.set_text("phone, resigned active")
+    ui.update_window_state(scene.root, ui.WindowChange.Resumed(false))
+    expect(scene.host.covered)
+    scene.check_pixels(embed_text("probes/privacy-covered.txt"))?
+    scene.root.status.set_text("phone, active again")
+    ui.update_window_state(scene.root, ui.WindowChange.Resumed(true))
+    expect(not scene.host.covered)
+    scene.check_pixels(embed_text("probes/privacy-active_again.txt"))?
+    scene.host.privacy_cover = false
+    scene.root.status.set_text("cover off, resigned active")
+    ui.update_window_state(scene.root, ui.WindowChange.Resumed(false))
+    expect(not scene.host.covered)
+    scene.check_pixels(embed_text("probes/privacy-cover_off.txt"))?
+    scene.root.overlay.hidden = true
+    ui.update_window_state(scene.root, ui.WindowChange.Resumed(true))
+    scene.host.phone = false
+}

@@ -20,17 +20,17 @@ test button_disabled {
     scene.clear_color = gm.hex("#597c95")?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
     scene.root.button.set_color(gm.hex("#3b82f6")?)
-    expect(scene.root.button.enabled)
+    expect(scene.root.button.input_enabled)
     scene.check_pixels(embed_text("probes/button_disabled-01.txt"))?
     scene.inject_touches(embed_text("touches/button_disabled-01.txt"))?
     expect(scene.root.taps == 1)
     scene.root.button.set_enabled(false)
-    expect(not scene.root.button.enabled)
+    expect(not scene.root.button.input_enabled)
     scene.check_pixels(embed_text("probes/button_disabled-02.txt"))?
     scene.inject_touches(embed_text("touches/button_disabled-01.txt"))?
     expect(scene.root.taps == 1)
     scene.root.button.set_enabled(true)
-    expect(scene.root.button.enabled)
+    expect(scene.root.button.input_enabled)
     scene.check_pixels(embed_text("probes/button_disabled-01.txt"))?
     scene.inject_touches(embed_text("touches/button_disabled-01.txt"))?
     expect(scene.root.taps == 2)

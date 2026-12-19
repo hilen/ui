@@ -183,7 +183,7 @@ TitleBarPage: ui.View {
 
 TitleBarPage {
     setup {
-        identity.window.activity.own_title_bar = true
+        identity.window.own_title_bar = true
         strip.place.frame(0, 0, 0, 38)
         strip.place.right = 0
         strip.interaction.touch_enabled = true
@@ -202,11 +202,11 @@ TitleBarPage {
         maximize.place.frame(170, 128, 140, 36)
     }
 
-    strip_pressed { identity.window.activity.dragging_title = true }
+    strip_pressed { identity.window.dragging_title = true }
 
-    minimize_tapped { identity.window.activity.minimized = true }
+    minimize_tapped { identity.window.minimized = true }
 
-    maximize_tapped { identity.window.activity.maximized = not identity.window.activity.maximized }
+    maximize_tapped { identity.window.maximized = not identity.window.maximized }
 
     update {
         while true {
@@ -234,8 +234,8 @@ TitleBarPage {
                 None { break }
             }
         }
-        state.set_text("buttons of the system: none\nmaximized: {identity.window.activity.maximized}, full screen: {identity.window.activity.fullscreen}")
-        maximize.set_text(if identity.window.activity.maximized {
+        state.set_text("buttons of the system: none\nmaximized: {identity.window.maximized}, full screen: {identity.window.fullscreen}")
+        maximize.set_text(if identity.window.maximized {
                 "Restore"
             } else {
                 "Maximize"
@@ -250,9 +250,9 @@ test own_title_bar {
     scene.root.strip.set_theme_fill(colors.row)
     scene.root.buttons.configure(colors)?
     scene.next_frame?
-    own = scene.host.activity.own_title_bar
-    maximized = scene.host.activity.maximized
+    own = scene.host.own_title_bar
+    maximized = scene.host.maximized
     scene.capture?
-    scene.host.activity.own_title_bar = false
+    scene.host.own_title_bar = false
     expect(own and not maximized)
 }

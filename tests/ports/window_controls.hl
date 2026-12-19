@@ -51,9 +51,9 @@ OrientationPage: ui.View {
 
 OrientationPage {
     ask(value: ui.Orientations, text: Text) {
-        identity.window.activity.set_orientations(value)
+        identity.window.set_orientations(value)
         status.set_text(text)
-        expect(identity.window.activity.orientations == value)
+        expect(identity.window.orientations == value)
     }
 }
 
@@ -64,7 +64,7 @@ test screen_orientation {
     scene.root.status.style = ui.Typography { alignment: ui.TextAlignment.Left }
     scene.root.status.size = 32
     scene.root.status.place.frame(20, 20, 560, 60)
-    expect(scene.host.activity.orientations == ui.Orientations.Any)
+    expect(scene.host.orientations == ui.Orientations.Any)
     scene.root.ask(ui.Orientations.Landscape, "landscape")
     scene.capture?
     scene.root.ask(ui.Orientations.Portrait, "portrait")

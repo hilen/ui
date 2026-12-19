@@ -58,7 +58,7 @@ CheckBox {
     }
 
     set_enabled(value: Bool) {
-        enabled = value
+        input_enabled = value
         refresh()
     }
 
@@ -68,7 +68,7 @@ CheckBox {
     }
 
     refresh {
-        palette = if enabled {
+        palette = if input_enabled {
             colors
         } else {
             disabled_colors

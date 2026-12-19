@@ -122,7 +122,7 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
         canvas.fill(w, h, clear)
     }
     canvas.frame = begin_frame
-    if view.identity.window.activity.covered {
+    if view.identity.window.covered {
         return
     }
     canvas.debug_frames = view.identity.window.debug_frames

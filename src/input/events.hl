@@ -91,11 +91,11 @@ Events {
                 path: Text = hl_events_file(handle)
                 dispatch_file(root, Drop(path))
             } else if kind == 15 {
-                update_activity(root, Focused(true))
+                update_window_state(root, Focused(true))
             } else if kind == 16 or kind == 17 {
-                update_activity(root, Visible(kind == 17))
+                update_window_state(root, Visible(kind == 17))
             } else if kind == 10 {
-                update_activity(root, Focused(false))
+                update_window_state(root, Focused(false))
                 clear_hover(root, pointer)
                 capture_mouse(root, false)
                 root.identity.window.modifiers = Modifiers {}

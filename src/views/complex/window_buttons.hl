@@ -4,10 +4,6 @@ Orientations {
     Landscape
 }
 
-AppActivity {
-    set_orientations(value: Orientations) { orientations = value }
-}
-
 WindowAction {
     Minimize
     ToggleMaximize

@@ -50,15 +50,15 @@ MenuRow: View {
 
 MenuRow {
     configure(item: MenuItem, style: MenuStyle, checks: Bool, icons: Bool, mark: Image) {
-        enabled = item.enabled
+        input_enabled = item.enabled
         action = if item.action.is_empty {
             item.title.clone()
         } else {
             item.action.clone()
         }
-        interaction.hover.enabled = enabled
+        interaction.hover.enabled = input_enabled
         appearance.radius = max(F32(0.0), style.radius - 4)
-        ink = if not enabled {
+        ink = if not input_enabled {
             style.disabled
         } else if item.danger {
             style.danger
@@ -269,7 +269,7 @@ ContextMenu {
     }
 
     choose(index: I64) {
-        if index < 0 or index >= rows.count or not rows[index].enabled {
+        if index < 0 or index >= rows.count or not rows[index].input_enabled {
             return
         }
         picked.send(rows[index].action.clone())
@@ -310,7 +310,7 @@ ContextMenu {
         }
         i += delta
         while i >= 0 and i < rows.count {
-            if rows[i].enabled {
+            if rows[i].input_enabled {
                 marked = i
                 break
             }
@@ -322,7 +322,7 @@ ContextMenu {
     arrange {
         hovered = -1
         for i = 0..rows.count {
-            if rows[i].interaction.hover.inside and rows[i].enabled {
+            if rows[i].interaction.hover.inside and rows[i].input_enabled {
                 hovered = i
             }
         }

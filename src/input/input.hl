@@ -176,7 +176,7 @@ target_at(view: T, layer: Text, x: F32, y: F32, w: F32, h: F32) {
 
 wheel_target(view: T) = T.type {
     Struct(info) info.method("can_scroll") {
-        Some(method) view.enabled and method.call(view)
+        Some(method) view.input_enabled and method.call(view)
         None false
     }
     _ false
@@ -361,7 +361,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                     }
                                     view.interaction.pointer_position = gm.Point { x: x - box.x y: y - box.y }
                                     field.get(view).interaction.pointer_position = view.interaction.pointer_position.clone()
-                                    if not field.get(view).enabled {
+                                    if not field.get(view).input_enabled {
                                         return true
                                     }
                                     child.method("press_at") {
@@ -554,7 +554,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                         for i = 0..field.get(view).count {
                                             key = "{field.name}[{i}]"
                                             box = field.get(view)[i].bounds
-                                            if path == key and field.get(view)[i].enabled and not field.get(view)[i].hidden {
+                                            if path == key and field.get(view)[i].input_enabled and not field.get(view)[i].hidden {
                                                 action {
                                                     Began {
                                                         info.method(field.name + "_item_pressed") {

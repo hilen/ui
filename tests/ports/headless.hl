@@ -191,15 +191,15 @@ test app_views_fit_screen {
     scene.next_frame?
     scene.root.fits(scene.safe_area)
     scene.capture?
-    scene.host.activity.set_orientations(ui.Orientations.Landscape)
+    scene.host.set_orientations(ui.Orientations.Landscape)
     scene.root.status.set_text("landscape")
     scene.next_frame?
     scene.root.fits(scene.safe_area)
     scene.capture?
-    scene.host.activity.set_orientations(ui.Orientations.Portrait)
+    scene.host.set_orientations(ui.Orientations.Portrait)
     scene.root.status.set_text("portrait")
     scene.next_frame?
     scene.root.fits(scene.safe_area)
     scene.capture?
-    scene.host.activity.set_orientations(ui.Orientations.Any)
+    scene.host.set_orientations(ui.Orientations.Any)
 }

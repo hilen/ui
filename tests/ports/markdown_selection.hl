@@ -157,7 +157,7 @@ test markdown_selection {
     sleep(0.3).join
     expect(scene.send_click(heading.x, heading.y, ui.MouseButton.Right)?)
     expect(not scene.root.menu.hidden)
-    expect(scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].enabled)
+    expect(scene.root.menu.rows[0].label.title == "Copy" and scene.root.menu.rows[0].input_enabled)
     expect(scene.root.menu.rows[1].label.title == "Select All")
     expect(scene.root.show("right click, the menu has Copy and Select All") == drawn)
     scene.check_pixels(embed_text("probes/markdown_selection-05.txt"))?

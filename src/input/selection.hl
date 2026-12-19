@@ -11,7 +11,7 @@ select_view(view: T, path: Text) {
 }
 
 select_child(view: T, name: Text, path: Text) {
-    active = name == path and view.enabled and not view.hidden
+    active = name == path and view.input_enabled and not view.hidden
     if view.interaction.is_selected != active {
         view.interaction.is_selected = active
         T.type {
@@ -46,7 +46,7 @@ edit_selected(view: T, key: Text, held: Modifiers) {
 }
 
 edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboard) {
-    if view.hidden or not view.enabled {
+    if view.hidden or not view.input_enabled {
         return false
     }
     T.type {
@@ -139,7 +139,7 @@ FieldOrder {
 }
 
 collect_fields(view: T, prefix: Text, order: FieldOrder) {
-    if view.hidden or not view.enabled {
+    if view.hidden or not view.input_enabled {
         return
     }
     T.type {
@@ -180,7 +180,7 @@ collect_fields(view: T, prefix: Text, order: FieldOrder) {
 }
 
 field_path(view: T, path: Text, order: FieldOrder) {
-    if not view.hidden and view.enabled {
+    if not view.hidden and view.input_enabled {
         if T.type == TextField.type {
             if view.interaction.is_selected {
                 order.current = order.paths.count

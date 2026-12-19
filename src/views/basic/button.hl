@@ -30,11 +30,11 @@ Button {
     set_text(value: Text) { title = value }
 
     set_enabled(value: Bool) {
-        if enabled == value {
+        if input_enabled == value {
             return
         }
-        enabled = value
-        if enabled {
+        input_enabled = value
+        if input_enabled {
             normal_fill {
                 Some(pair) { set_theme_fill(pair) }
                 None {}

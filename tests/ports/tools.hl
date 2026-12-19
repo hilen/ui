@@ -84,7 +84,7 @@ test tool_button_test {
     scene.check_pixels(embed_text("probes/tool_button_test-03.txt"))?
     scene.inject_touches(tool_event(save, "e"))?
     expect(scene.root.saves == 1)
-    scene.root.export_stl.enabled = false
+    scene.root.export_stl.input_enabled = false
     stl = scene.root.export_stl.bounds
     scene.inject_touches(tool_event(stl, "b") + "\n" + tool_event(stl, "e"))?
     expect(scene.root.saves == 1)
@@ -184,13 +184,13 @@ test tool_button_icon_tint_test {
     check_icon_tint(scene, true)?
     scene.root.first.on = false
     scene.root.second.on = false
-    scene.root.first.enabled = false
-    scene.root.second.enabled = false
+    scene.root.first.input_enabled = false
+    scene.root.second.input_enabled = false
     scene.root.status.set_text("both disabled: both icons faint")
     scene.check_pixels(embed_text("probes/tool_button_icon_tint_test-03.txt"))?
     check_icon_tint(scene, false)?
-    scene.root.first.enabled = true
-    scene.root.second.enabled = true
+    scene.root.first.input_enabled = true
+    scene.root.second.input_enabled = true
     scene.root.first.icon_tint = None
     scene.root.status.set_text("tint taken away: both icons dark")
     scene.check_pixels(embed_text("probes/tool_button_icon_tint_test-04.txt"))?

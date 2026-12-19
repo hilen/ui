@@ -19,6 +19,9 @@ Layout, drawing, selection and accessibility share [child traversal](src/view/vi
 Use `place` and `bounds` for layout, `geometry` for stacks and depth,
 `appearance` for drawing and `interaction` for input. A window owns its
 [clock, clipboard and input state](src/window/window_state.hl).
+Use `input_enabled` to disable input while keeping a view visible.
+`WindowState` holds focus, visibility and orientation. The root view can
+implement `window_active_changed` to receive changes to `window.active`.
 The [base view](src/view/view.hl) has methods to set the window clear color,
 read the frame time and use the clipboard.
 In a test, use `scene.host.clock` to control time and `scene.replace_root`

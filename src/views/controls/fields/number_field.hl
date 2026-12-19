@@ -62,8 +62,8 @@ NumberField {
             value = number
         }
         value = min(high, max(low, value))
-        minus.enabled = value > low
-        plus.enabled = value < high
+        minus.input_enabled = value > low
+        plus.input_enabled = value < high
         if abs(value) > 9.0e18 / F64(factor) {
             field.set_text("{value}")
             return

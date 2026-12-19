@@ -151,7 +151,7 @@ CalendarPanel {
                 Some(pick) pick.days == date.days
                 None false
             }
-            days[i].enabled = clamp_date(date).days == date.days
+            days[i].input_enabled = clamp_date(date).days == date.days
             days[i].bounds = gm.rect(F32(slot % 7) * w, 64 + F32(slot / 7) * 36, w, days[i].place.height)
         }
     }

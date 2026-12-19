@@ -65,7 +65,7 @@ test check_box_disabled {
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
     scene.root.prepare?
     scene.probe_count = 64
-    expect(not scene.root.disabled_on.enabled)
+    expect(not scene.root.disabled_on.input_enabled)
     scene.check_pixels(embed_text("probes/check_box_disabled-01.txt"))?
     scene.inject_touches(box_tap(315))?
     scene.next_frame?
@@ -77,7 +77,7 @@ test check_box_disabled {
     scene.root.status.set_text("enabled again, a tap turned it off")
     scene.inject_touches(box_tap(315))?
     scene.next_frame?
-    expect(scene.root.disabled_on.enabled)
+    expect(scene.root.disabled_on.input_enabled)
     expect(not scene.root.disabled_on.on)
     scene.check_pixels(embed_text("probes/check_box_disabled-02.txt"))?
     scene.root.status.set_text("dark, the themed boxes follow")

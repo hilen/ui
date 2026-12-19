@@ -48,7 +48,7 @@ ToolButton {
     }
 
     fill {
-        if not enabled {
+        if not input_enabled {
             return gm.Color {}
         }
         if pressed {
@@ -84,7 +84,7 @@ ToolButton {
 
     arrange {
         set_color(fill)
-        ink = if not enabled {
+        ink = if not input_enabled {
             disabled_tint
         } else if on {
             on_tint
@@ -129,7 +129,7 @@ ToolButton {
                 icon.appearance.radius = 0
                 symbol {
                     Some(image) {
-                        color_pair = if enabled {
+                        color_pair = if input_enabled {
                             icon_tint.value_or(ink)
                         } else {
                             ink

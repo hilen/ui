@@ -3,7 +3,7 @@ View {
     place: Placement = Placement {}
     bounds: gm.Rect = gm.Rect {}
     hidden: Bool = false
-    enabled: Bool = true
+    input_enabled: Bool = true
     geometry: ViewGeometry = ViewGeometry {}
     appearance: ViewAppearance = ViewAppearance {}
     interaction: ViewInteraction = ViewInteraction {}

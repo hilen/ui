@@ -1,5 +1,21 @@
+WindowChange {
+    Focused(Bool)
+    Visible(Bool)
+    Resumed(Bool)
+}
+
 WindowState {
-    activity: AppActivity = AppActivity {}
+    orientations: Orientations = Any
+    own_title_bar: Bool = false
+    maximized: Bool = false
+    fullscreen: Bool = false
+    minimized: Bool = false
+    dragging_title: Bool = false
+    focused: Bool = true
+    visible: Bool = true
+    resumed: Bool = true
+    privacy_cover: Bool = false
+    phone: Bool = false
     paused: Bool = false
     debug_frames: Bool = false
     theme_mode: ThemeMode = System
@@ -10,4 +26,40 @@ WindowState {
     modifiers: Modifiers = Modifiers {}
     clipboard: TextClipboard = TextClipboard {}
     clock: FrameClock = FrameClock {}
+}
+
+WindowState {
+    active = focused and visible and resumed
+
+    covered = privacy_cover and phone and not active
+
+    apply(change: WindowChange) {
+        change {
+            Focused(value) { focused = value }
+            Visible(value) { visible = value }
+            Resumed(value) { resumed = value }
+        }
+    }
+
+    set_orientations(value: Orientations) { orientations = value }
+}
+
+update_window_state(view: T, change: WindowChange) {
+    view.ensure_window()
+    before = view.identity.window.active
+    view.identity.window.apply(change)
+    active = view.identity.window.active
+    if before == active {
+        return
+    }
+    hl_screen_active(active)
+    T.type {
+        Struct(info) {
+            info.method("window_active_changed") {
+                Some(callback) callback.call(view, active)
+                None {}
+            }
+        }
+        _ {}
+    }
 }

@@ -146,8 +146,8 @@ test date_field_range_and_position {
     scene.root.date.set_open(true)
     scene.next_frame?
     expect(scene.root.date.calendar.bounds.bottom == -4)
-    expect(not scene.root.date.calendar.days[8].enabled and not scene.root.date.calendar.days[20].enabled)
-    expect(scene.root.date.calendar.days[9].enabled and scene.root.date.calendar.days[19].enabled)
+    expect(not scene.root.date.calendar.days[8].input_enabled and not scene.root.date.calendar.days[20].input_enabled)
+    expect(scene.root.date.calendar.days[9].input_enabled and scene.root.date.calendar.days[19].input_enabled)
     expect(scene.root.date.changes.try_receive.value_or("").is_empty)
     scene.capture?
     tap_calendar_day(scene, 20)?
