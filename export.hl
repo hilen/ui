@@ -445,6 +445,9 @@ DesignView
 DesignPart
 DesignLink
 CameraFrame
+CameraStream
+CameraHandle
+open_camera
 Camera
 CameraView
 Photo

@@ -1,5 +1,37 @@
 import C "hilen_ui" <hilen_ui.h> {
+    CameraHandle = HlCamera
+    hl_camera_open -> CameraHandle?
+    hl_camera_next(handle: CameraHandle) -> ImageHandle?
+    hl_camera_drop CameraHandle
+    hl_camera_error -> CText
     hl_canvas_jpeg(canvas: CanvasHandle) -> PngHandle?
+}
+
+CameraStream {
+    handle: CameraHandle
+    feed: Heap<CameraFrame> = Heap.new(CameraFrame {})
+}
+
+open_camera -> Result<CameraStream> = hl_camera_open {
+    Some(handle) Ok(CameraStream { handle: handle })
+    None Err(hl_camera_error)
+}
+
+CameraStream {
+    drop { hl_camera_drop(handle) }
+
+    camera = Camera { latest: feed.weak }
+
+    next_frame -> Result {
+        hl_camera_next(handle) {
+            Some(frame) {
+                feed.image = Some(Image { handle: frame })
+                feed.number++
+                Ok
+            }
+            None Err(hl_camera_error)
+        }
+    }
 }
 
 PhotoFormat {

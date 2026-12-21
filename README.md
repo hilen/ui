@@ -1,6 +1,7 @@
 # Hilen views
 
-This checkout supports Apple silicon Macs and Linux x86-64.
+This checkout supports Apple silicon Macs, Linux x86-64 and a subset of
+view features in a [browser](https://github.com/hilen/hilen/blob/main/docs/browser.md).
 The [graphics roadmap](https://github.com/hilen/hilen/blob/main/docs/roadmap/graphics.md)
 lists the tested configurations and the remaining browser and device work.
 Version 0.2.0 uses window 0.3.0 and gpu 0.3.0.
@@ -38,6 +39,32 @@ The Linux renderer uses Cairo for the canvas and the shared Rust library
 for text and image processing. Linux rectangle batches support one sample.
 The Linux media service handles SDL media keys and keeps playback state
 inside the app. A camera frame supplied by the app does not open a device.
+
+## Browser views
+
+Use the matching compiler and a binary package built from this checkout.
+The [browser tests](https://github.com/hilen/hilen/tree/main/tests/web)
+use a local registry. A version number alone does not establish that the
+public registry has these changes.
+
+- Use `watch_input` and `Events.pump` to deliver pointer, keyboard, text,
+  clipboard and file drop events. Only committed composition text reaches
+  the field. Copy and cut use the selection. A refused write leaves it intact.
+- Call `Events.choose_file` during a user action. The returned path and
+  paths delivered to `file_dropped` are read-only and expire on window close.
+  `Events.write_clipboard` accepts text or a PNG image. Check both results.
+- `open_video` reads a selected MP4 with browser-supported codecs and a
+  sample time table. Playback uses the default audio track.
+- `open_camera` requests video only. Keep the returned `CameraStream` alive,
+  pass its `camera` to `CameraView.set_camera` and call `next_frame` on the
+  stream to refresh the image. Dropping the stream stops capture.
+- `keep_awake` requests a screen wake lock. Keep the returned guard alive.
+  `screen_awake` reports whether the browser currently holds the lock.
+  A hidden page can lose its lock. An active page requests it again on return.
+
+The file picker, system clipboard writes and camera capture are browser
+services. The native versions of these new calls return an error.
+The in-app clipboard and supplied camera frames work independently.
 
 ## Geometry and colors
 

@@ -253,3 +253,13 @@ bool hl_events_mouse(HlEvents handle, bool captured, bool hidden) {
 const char *hl_events_file(HlEvents handle) {
     return ((Events *)handle)->current.file;
 }
+
+const char *hl_events_pick(HlEvents handle) { return ""; }
+
+bool hl_events_copy(HlEvents handle, const uint8_t *data, size_t count, bool image) {
+    return false;
+}
+
+const char *hl_events_problem(void) {
+    return "browser file and clipboard services are unavailable on this platform";
+}

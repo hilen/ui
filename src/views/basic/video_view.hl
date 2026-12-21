@@ -1,5 +1,6 @@
 import std.math
 import std.thread
+import std.system
 
 import C "hilen_ui" <hilen_ui.h> {
     VideoHandle = HlVideo
@@ -107,7 +108,13 @@ VideoView {
     set_source(path: Text) -> Result {
         transition(VideoState.Loading)
         clip = open_video(path)?
-        if clip.audio_frames > 0 {
+        if platform == "web" {
+            tracks = VideoTracks {}
+            if clip.audio_frames > 0 {
+                tracks.audio.append(TrackInfo { index: 0 language: "" text: false })
+                tracks.selected = 0
+            }
+        } else if clip.audio_frames > 0 {
             tracks.read(path)?
         }
         length = clip.duration

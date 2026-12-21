@@ -32,6 +32,7 @@ $(SDL)/CMakeLists.txt:
 	$(MAKE) -C ../window target/SDL3-3.4.18/CMakeLists.txt
 
 target/%.o: native/%.c native/hilen_ui.h ../window/native/keyboard.h $(SDL)/CMakeLists.txt $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
+	mkdir -p $(@D)
 	$(CC) $(CFLAGS) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -I../window/native -I$(SDL)/include -c $< -o $@
 
 target/release/libui_text.a: Cargo.toml Cargo.lock native/text/Cargo.toml native/text/src/*.rs native/text/src/*/*.rs native/text/src/math/layout/*.rs native/text/*.ttf native/text/*.otf
@@ -65,6 +66,7 @@ target/typeset.o: target/release/libui_text.a Makefile
 	$(CC) -r -nostdlib $(foreach symbol,$(TEXT_SYMBOLS),-Wl,-u,_$(symbol),-exported_symbol,_$(symbol)) $< -o $@
 
 target/%.o: native/%.m native/hilen_ui.h $(GPU)/hilen_gpu.h $(WINDOW)/hilen_window.h
+	mkdir -p $(@D)
 	$(CC) -O2 -fobjc-arc -I$(WINDOW) -I$(GPU) -c $< -o $@
 
 $(LIB): target/common.o target/media.o target/batch.o native/macos.c native/sampling.h native/vector.h native/svg.h native/pixels.h target/typeset.o native/typeset.h target/human.o target/audio.o target/events.o target/shapes.o target/surface.o native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h

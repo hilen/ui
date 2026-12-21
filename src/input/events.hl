@@ -1,3 +1,5 @@
+import std.file
+
 import C "hilen_ui" <hilen_ui.h> {
     EventsHandle = HlEvents
     hl_events_new(window: window.WindowHandle) -> EventsHandle?
@@ -9,6 +11,9 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_events_coord(events: EventsHandle, y: Bool) -> F32
     hl_events_modifier(events: EventsHandle, key: I32) -> Bool
     hl_events_file(handle: EventsHandle) -> CText
+    hl_events_pick(handle: EventsHandle) -> CText
+    hl_events_copy(handle: EventsHandle, data: [U8], image: Bool) -> Bool
+    hl_events_problem -> CText
     hl_events_key(events: EventsHandle, physical: Bool) -> CText
 }
 
@@ -39,6 +44,25 @@ Events {
     }
 
     key(physical: Bool) = hl_events_key(handle, physical)
+
+    choose_file -> Result<Text> {
+        path: Text = hl_events_pick(handle)
+        if path.is_empty {
+            return Err(hl_events_problem)
+        }
+        Ok(path)
+    }
+
+    write_clipboard(data: TextClipboard) -> Result {
+        copied = data.image {
+            Some(picture) hl_events_copy(handle, picture.png, true)
+            None hl_events_copy(handle, data.value.bytes, false)
+        }
+        if not copied {
+            return Err(hl_events_problem)
+        }
+        Ok
+    }
 
     pump(root: T, pointer: Pointer, w: F32, h: F32) -> Result<Bool> {
         root.ensure_window()
@@ -90,6 +114,28 @@ Events {
             } else if kind == 14 {
                 path: Text = hl_events_file(handle)
                 dispatch_file(root, Drop(path))
+            } else if kind == 18 or kind == 19 {
+                path: Text = hl_events_file(handle)
+                clipboard = TextClipboard {}
+                if kind == 18 {
+                    clipboard.value = read_file(path)?
+                } else {
+                    png = read_bytes(path)?
+                    picture = image(png)?
+                    clipboard.image = Some(ClipboardImage { png: png width: picture.width height: picture.height })
+                }
+                root.identity.window.clipboard = clipboard.clone()
+                edit_with_clipboard(root, "v", Modifiers { meta: true }, clipboard)
+            } else if kind == 20 or kind == 21 {
+                clipboard = TextClipboard {}
+                command = Modifiers { meta: true }
+                if edit_with_clipboard(root, "c", command, clipboard) and not clipboard.value.is_empty {
+                    write_clipboard(clipboard)?
+                    root.copy_text(clipboard.value)
+                    if kind == 21 {
+                        edit_with_clipboard(root, "x", command, TextClipboard {})
+                    }
+                }
             } else if kind == 15 {
                 update_window_state(root, Focused(true))
             } else if kind == 16 or kind == 17 {
