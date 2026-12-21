@@ -29,3 +29,6 @@ rustybuzz = { workspace = true }
 unicode-linebreak = { workspace = true }
 url = { workspace = true }
 unicode-width = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+image = { workspace = true }

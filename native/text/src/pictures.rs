@@ -9,21 +9,21 @@ use qoi::{decode_to_vec, encode_to_vec};
 use qrcode::{Color, QrCode};
 use rqrr::PreparedImage;
 
-type Handle = *mut c_void;
-type Data = *const c_void;
+pub(super) type Handle = *mut c_void;
+pub(super) type Data = *const c_void;
 
 unsafe extern "C" {
-    fn CGBitmapContextGetWidth(canvas: Handle) -> usize;
-    fn CGBitmapContextGetHeight(canvas: Handle) -> usize;
-    fn CGBitmapContextGetBytesPerRow(canvas: Handle) -> usize;
-    fn CGBitmapContextGetData(canvas: Handle) -> *const u8;
-    fn CFDataCreate(allocator: Data, bytes: *const u8, count: isize) -> Data;
-    fn CFDataGetLength(data: Data) -> isize;
-    fn CFDataGetBytePtr(data: Data) -> *const u8;
-    fn CFRelease(data: Data);
+    pub(super) fn hl_pixels_width(canvas: Handle) -> usize;
+    pub(super) fn hl_pixels_height(canvas: Handle) -> usize;
+    pub(super) fn hl_pixels_stride(canvas: Handle) -> usize;
+    pub(super) fn hl_pixels_data(canvas: Handle) -> *const u8;
+    pub(super) fn hl_png_copy(bytes: *const u8, count: usize) -> Data;
+    fn hl_png_size(data: Data) -> i64;
+    fn hl_png_bytes(data: Data) -> *const u8;
+    fn hl_png_drop(data: Data);
     fn hl_canvas_encode(canvas: Handle) -> Data;
     fn hl_image_new(bytes: *const u8, count: usize) -> Handle;
-    fn hl_image_raw(bytes: *const u8, count: usize, width: i32, height: i32) -> Handle;
+    pub(super) fn hl_image_raw(bytes: *const u8, count: usize, width: i32, height: i32) -> Handle;
 }
 
 fn raw(pixels: &[u8], width: u32, height: u32) -> Handle {
@@ -36,10 +36,10 @@ fn raw(pixels: &[u8], width: u32, height: u32) -> Handle {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn hl_picture_pack(canvas: Handle, qoi: bool) -> Data {
     let encoded = if qoi {
-        let w = unsafe { CGBitmapContextGetWidth(canvas) };
-        let h = unsafe { CGBitmapContextGetHeight(canvas) };
-        let stride = unsafe { CGBitmapContextGetBytesPerRow(canvas) };
-        let data = unsafe { from_raw_parts(CGBitmapContextGetData(canvas), stride * h) };
+        let w = unsafe { hl_pixels_width(canvas) };
+        let h = unsafe { hl_pixels_height(canvas) };
+        let stride = unsafe { hl_pixels_stride(canvas) };
+        let data = unsafe { from_raw_parts(hl_pixels_data(canvas), stride * h) };
         let mut pixels = Vec::with_capacity(w * h * 4);
         for row in data.chunks_exact(stride) {
             for p in row[..w * 4].chunks_exact(4) {
@@ -58,12 +58,12 @@ unsafe extern "C" fn hl_picture_pack(canvas: Handle, qoi: bool) -> Data {
         if data.is_null() {
             return null();
         }
-        let bytes = unsafe { from_raw_parts(CFDataGetBytePtr(data), CFDataGetLength(data).cast_unsigned()) };
+        let bytes = unsafe { from_raw_parts(hl_png_bytes(data), hl_png_size(data) as usize) };
         let result = STANDARD.encode(bytes);
-        unsafe { CFRelease(data) };
+        unsafe { hl_png_drop(data) };
         result
     };
-    unsafe { CFDataCreate(null(), encoded.as_ptr(), encoded.len().cast_signed()) }
+    unsafe { hl_png_copy(encoded.as_ptr(), encoded.len()) }
 }
 
 #[unsafe(no_mangle)]
@@ -103,13 +103,13 @@ unsafe extern "C" fn hl_qr_matches(canvas: Handle, x: i32, y: i32, side: i32, te
     let (Ok(x), Ok(y), Ok(side)) = (usize::try_from(x), usize::try_from(y), usize::try_from(side)) else {
         return false;
     };
-    let w = unsafe { CGBitmapContextGetWidth(canvas) };
-    let h = unsafe { CGBitmapContextGetHeight(canvas) };
+    let w = unsafe { hl_pixels_width(canvas) };
+    let h = unsafe { hl_pixels_height(canvas) };
     if side < 21 || x + side > w || y + side > h {
         return false;
     }
-    let stride = unsafe { CGBitmapContextGetBytesPerRow(canvas) };
-    let data = unsafe { from_raw_parts(CGBitmapContextGetData(canvas), stride * h) };
+    let stride = unsafe { hl_pixels_stride(canvas) };
+    let data = unsafe { from_raw_parts(hl_pixels_data(canvas), stride * h) };
     let expected = unsafe { CStr::from_ptr(text) }.to_bytes();
     let mut image = PreparedImage::prepare_from_greyscale(side, side, |dx, dy| {
         data[(y + dy) * stride + (x + dx) * 4]

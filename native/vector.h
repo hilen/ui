@@ -1,9 +1,7 @@
 #ifndef HILEN_VECTOR_H
 #define HILEN_VECTOR_H
 
-void *hl_svg_parse(const uint8_t *bytes, size_t count, uint32_t *width, uint32_t *height);
-bool hl_svg_render(const void *tree, uint8_t *pixels, size_t len, uint32_t w, uint32_t h);
-void hl_svg_drop(void *tree);
+#include "svg.h"
 
 static int64_t frame_number;
 

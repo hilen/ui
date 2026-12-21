@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod animation;
 mod system;
 mod color;
 mod effects;

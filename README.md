@@ -1,6 +1,8 @@
 # Hilen views
 
-The [ui package](https://libs.hilen.dev) runs on Apple silicon Macs.
+This checkout supports Apple silicon Macs and Linux x86-64.
+The [graphics roadmap](https://github.com/hilen/hilen/blob/main/docs/roadmap/graphics.md)
+lists the tested configurations and the remaining browser and device work.
 Version 0.2.0 uses window 0.3.0 and gpu 0.3.0.
 Use a [Hilen compiler](https://github.com/hilen/hilen) that supports
 source folders under `src`, generic methods in binary packages, named tests
@@ -32,6 +34,11 @@ ab_glyph draws their outlines. Core Text handles simple system labels.
 The graphics package presents the finished bitmap. Surface plots use a software
 renderer. Rectangle batches and the sample count tests use Metal offscreen.
 
+The Linux renderer uses Cairo for the canvas and the shared Rust library
+for text and image processing. Linux rectangle batches support one sample.
+The Linux media service handles SDL media keys and keeps playback state
+inside the app. A camera frame supplied by the app does not open a device.
+
 ## Geometry and colors
 
 The source package uses `gm` for geometry and colors. Projects that name
@@ -45,8 +52,21 @@ Use `gm.color`, `gm.hex` or `gm.rgb` for colors. Theme colors belong to `ui`.
 
 ## Run the tests
 
-To build from source, keep [window](https://github.com/hilen/window) beside this repo.
-Keep the geometry repository at `../libs/gm` relative to this folder.
+For a source build, keep [window](https://github.com/hilen/window) and
+[gpu](https://github.com/hilen/gpu) beside this repo. Keep geometry at
+`../libs/gm`. On Linux, build the window package first, then the GPU package
+and finally this package with `make package` in each folder. The Linux build
+uses Clang for vector math, Cairo development files, pkg-config and the
+Rust toolchain in `rust-toolchain.toml`. A compiled app needs the Cairo
+runtime and a graphics driver. The Hilen graphics toolchain supplies the
+three native archives.
+
+Build the Linux native test with `make target/test-linux`. Run
+`target/test-linux` on an X11 display with screen saver support. Repeat with
+`SDL_VIDEO_DRIVER=dummy` to check the unsupported display sleep request.
+This test also covers media keys, text pixels, a gradient, SVG replacement
+and a surface plot. The preview and reference image suite below targets macOS.
+
 The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
 Run commands from the root of this repo so the script wrapping test can read its fonts.
 

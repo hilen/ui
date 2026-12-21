@@ -1,5 +1,9 @@
 #include "hilen_ui.h"
+#ifdef __linux__
+#include "linux_simd.h"
+#else
 #include <simd/simd.h>
+#endif
 #include <math.h>
 #include <stdlib.h>
 

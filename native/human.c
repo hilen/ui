@@ -1,6 +1,10 @@
 #include "hilen_ui.h"
 #include "keyboard.h"
+#ifdef __linux__
+#include <cairo.h>
+#else
 #include <CoreGraphics/CoreGraphics.h>
+#endif
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -144,7 +148,7 @@ const char *hl_preview_error(void) {
 }
 
 static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, float x, float y, bool pause) {
-    int pw = CGBitmapContextGetWidth(canvas), ph = CGBitmapContextGetHeight(canvas);
+    int pw = hl_canvas_extent(canvas, false), ph = hl_canvas_extent(canvas, true);
     if (!screen) {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
         if (!SDL_CreateWindowAndRenderer(test, w, h, SDL_WINDOW_HIGH_PIXEL_DENSITY, &screen, &renderer)) {
@@ -165,7 +169,13 @@ static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, flo
     canvas_rect = (SDL_FRect){0, 0, pw, ph};
     SDL_DestroyTexture(frame);
     frame = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STATIC, pw, ph);
+#ifdef __linux__
+    cairo_surface_t *image = cairo_get_target(canvas);
+    cairo_surface_flush(image);
+    if (!frame || !SDL_UpdateTexture(frame, NULL, cairo_image_surface_get_data(image), cairo_image_surface_get_stride(image))) return false;
+#else
     if (!frame || !SDL_UpdateTexture(frame, NULL, CGBitmapContextGetData(canvas), CGBitmapContextGetBytesPerRow(canvas))) return false;
+#endif
     if (pause) {
         char label[48];
         snprintf(label, sizeof(label), "check %u", ++checks);

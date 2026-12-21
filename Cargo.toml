@@ -3,6 +3,7 @@ members = ["native/text"]
 resolver = "3"
 
 [workspace.dependencies]
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg"] }
 ab_glyph = "0.2"
 anyhow = "1.0"
 base64 = "0.23"
