@@ -36,7 +36,25 @@ static void media(void) {
     hl_window_drop(window);
 }
 
+static void scaled_text(float scale) {
+    HlCanvas scaled = hl_canvas_new(240, 120, 240 / scale, 120 / scale);
+    HlCanvas native = hl_canvas_new(240, 120, 240, 120);
+    assert(scaled && native);
+    hl_canvas_text(scaled, "Clutter", 16, 240 / scale, 120 / scale, false);
+    hl_canvas_text(native, "Clutter", 16 * scale, 240, 120, false);
+    int different = 0;
+    for (int y = 0; y < 120; y++)
+        for (int x = 0; x < 240; x++)
+            different += hl_canvas_rgb(scaled, x, y) != hl_canvas_rgb(native, x, y);
+    fprintf(stderr, "%gx text: %d pixels differ from native size\n", scale, different);
+    assert(different == 0);
+    hl_canvas_drop(native);
+    hl_canvas_drop(scaled);
+}
+
 static void drawing(void) {
+    scaled_text(2);
+    scaled_text(1.5);
     HlCanvas canvas = hl_canvas_new(96, 64, 96, 64);
     assert(canvas);
     hl_canvas_fill(canvas, 96, 64, 1, 1, 1, 1, false);

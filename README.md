@@ -36,7 +36,10 @@ The graphics package presents the finished bitmap. Surface plots use a software
 renderer. Rectangle batches and the sample count tests use Metal offscreen.
 
 The Linux renderer uses Cairo for the canvas and the shared Rust library
-for text and image processing. Linux rectangle batches support one sample.
+for text and image processing. It rasterizes text at the canvas pixel
+scale and aligns the mask with the pixel grid. The [Linux drawing test](tests/linux.c)
+compares text at 1.5 and 2 times scale against native-size rendering.
+Linux rectangle batches support one sample.
 The Linux media service handles SDL media keys and keeps playback state
 inside the app. A camera frame supplied by the app does not open a device.
 

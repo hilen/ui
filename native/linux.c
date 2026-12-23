@@ -578,14 +578,22 @@ void hl_canvas_repeat(HlCanvas c, HlImage image, float w, float h, float period)
     cairo_restore(c);
 }
 
+typedef struct GlyphTarget {
+    cairo_t *canvas;
+    double scale, dx, dy;
+} GlyphTarget;
+
 static void glyph(void *ctx, const uint8_t *data, uint32_t w, uint32_t h, float x, float y, float scale) {
+    GlyphTarget *target = ctx;
+    cairo_t *c = target->canvas;
     cairo_surface_t *s = bitmap(w, h);
     if (!s) return;
     rgba(s, data, true);
-    cairo_save(ctx);
-    cairo_translate(ctx, x, y);
-    hl_canvas_image(ctx, s, w * scale, h * scale, false, false, false, -1);
-    cairo_restore(ctx);
+    cairo_save(c);
+    cairo_scale(c, 1 / target->scale, 1 / target->scale);
+    cairo_translate(c, x - target->dx, y - target->dy);
+    hl_canvas_image(c, s, w * scale, h * scale, false, false, false, -1);
+    cairo_restore(c);
     cairo_surface_destroy(s);
 }
 
@@ -595,14 +603,25 @@ void hl_canvas_type(HlCanvas c, const char *value, const uint8_t *data, size_t c
                     HlRuns runs, int32_t pass, float spread) {
     Layer *layer = color < 0 ? save(c) : NULL;
     if (w <= 0 || h <= 0 || w > 32767 || h > 32767) return;
-    int width = ceil(w), height = ceil(h);
+    cairo_matrix_t matrix;
+    cairo_get_matrix(c, &matrix);
+    double scale = hypot(matrix.xx, matrix.yx);
+    if (!(scale > 0) || !isfinite(scale)) return;
+    // Keep the mask on the pixel grid even when the label starts between pixels.
+    double dx = matrix.x0 - floor(matrix.x0), dy = matrix.y0 - floor(matrix.y0);
+    if (w * scale + dx > 32767 || h * scale + dy > 32767) return;
+    int width = ceil(w * scale + dx), height = ceil(h * scale + dy);
     cairo_surface_t *s = bitmap(width, height);
     if (!s) return;
+    cairo_surface_set_device_scale(s, scale, scale);
+    cairo_surface_set_device_offset(s, dx, dy);
     size_t stride = cairo_image_surface_get_stride(s);
     uint8_t *p = cairo_image_surface_get_data(s);
-    HlSurfacePixels target = {p, height * stride, stride, 0, 0, 0, 0, width, height, c, glyph};
-    HlTextStyle style = {w, h, size, inset, tracking, pitch, align, 0xffffff, top, wrap,
-                         break_words, weight, start, end, runs, pass, spread};
+    GlyphTarget glyphs = {c, scale, dx, dy};
+    HlSurfacePixels target = {p, height * stride, stride, dx, dy, 0, 0, width, height, &glyphs, glyph};
+    HlTextStyle style = {w * scale, h * scale, size * scale, inset * scale, tracking * scale,
+                         pitch * scale, align, 0xffffff, top, wrap, break_words, weight,
+                         start, end, runs, pass, spread * scale};
     hl_typeset(value, data, count, &style, &target, 0);
     for (size_t i = 0; i < height * stride; i += 4) p[i + 3] = p[i];
     cairo_surface_mark_dirty(s);
