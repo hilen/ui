@@ -1,0 +1,11 @@
+[package]
+name = "text_input_test"
+
+[dependencies]
+ui = { path = "../.." }
+window = "0.3.0"
+gpu = "0.3.0"
+gm = { path = "../../../libs/gm" }
+
+[profile.debug]
+flags = ["-Inative", "-I../window/native", "-I../gpu/native", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package", "-L../window/target/package", "-L../gpu/target/package"]

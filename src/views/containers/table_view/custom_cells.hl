@@ -1,0 +1,99 @@
+TableCellSlot {
+    index: I64
+    kind: Text
+    position: I64
+    slot: I64 = -1
+    width: F32 = -1
+    dirty: Bool = true
+}
+
+TableView {
+    match_table_cells(requested_cells: [TableCellSlot]) {
+        cell_error = ""
+        old = 0
+        for i = 0..requested_cells.count {
+            index = requested_cells[i].index
+            while old < custom_cells.count and custom_cells[old].index < index {
+                old++
+            }
+            if old < custom_cells.count and custom_cells[old].index == index and custom_cells[old].kind == requested_cells[i].kind {
+                requested_cells[i].slot = custom_cells[old].slot
+                requested_cells[i].dirty = custom_cells[old].dirty
+                requested_cells[i].width = custom_cells[old].width
+            }
+        }
+        custom_cells = requested_cells
+    }
+}
+
+reserve_table_cells<T>(cells: [T], rows: [TableCellSlot], kind: Text, host: Weak<WindowState>) -> Result {
+    for i = 0..cells.count {
+        cells[i].hidden = true
+    }
+    // Reserve every retained slot before recycling one for a new row above it.
+    for row in rows {
+        if row.kind == kind and row.slot >= 0 {
+            cells[row.slot].hidden = false
+        }
+    }
+    free = 0
+    for i = 0..rows.count {
+        if rows[i].kind != kind or rows[i].slot >= 0 {
+            continue
+        }
+        while free < cells.count and not cells[free].hidden {
+            free++
+        }
+        if free == cells.count {
+            cell = build_view<T>(Styles {}, host.clone())?
+            cells.append(cell)
+        }
+        rows[i].slot = free
+        cells[free].hidden = false
+        free++
+    }
+    Ok
+}
+
+arrange_table_cells(table: T) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                info.method(field.name + "_bind_cell") {
+                    Some(bind) {
+                        reserve_table_cells(field.get(table), table.custom_cells, field.name, table.identity.window.clone()) {
+                            Ok {}
+                            Err(reason) { table.cell_error = reason }
+                        }
+                        for i = 0..table.custom_cells.count {
+                            if table.custom_cells[i].kind != field.name or table.custom_cells[i].slot < 0 {
+                                continue
+                            }
+                            slot = table.custom_cells[i].slot
+                            position = table.custom_cells[i].position
+                            box = table.visible[position].bounds
+                            if not table.selection.enabled {
+                                table.visible[position].hidden = true
+                            }
+                            field.get(table)[slot].set_dark(table.dark_theme)
+                            field.get(table)[slot].bounds = box
+                            if table.custom_cells[i].dirty or table.custom_cells[i].width != box.width {
+                                index = table.custom_cells[i].index
+                                bind.call(table, slot, index)
+                                table.custom_cells[i].dirty = false
+                                table.custom_cells[i].width = box.width
+                            }
+                        }
+                    }
+                    None {}
+                }
+            }
+        }
+        _ {}
+    }
+    for row in table.custom_cells {
+        if row.slot < 0 and table.cell_error.is_empty {
+            table.cell_error = "no cell array with a {row.kind}_bind_cell method"
+        }
+    }
+}

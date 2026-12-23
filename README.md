@@ -1,6 +1,6 @@
 # Hilen views
 
-This checkout supports Apple silicon Macs, Linux x86-64 and a subset of
+This checkout supports Apple silicon Macs, Linux arm64 and x86-64 and a subset of
 view features in a [browser](https://github.com/hilen/hilen/blob/main/docs/browser.md).
 The [graphics roadmap](https://github.com/hilen/hilen/blob/main/docs/roadmap/graphics.md)
 lists the tested configurations and the remaining browser and device work.
@@ -29,6 +29,16 @@ The [base view](src/view/view.hl) has methods to set the window clear color,
 read the frame time and use the clipboard.
 In a test, use `scene.host.clock` to control time and `scene.replace_root`
 to keep the window state when changing the root view.
+
+For long tables with variable heights, call `ui.reflow_visible(table)`
+after setting the width. Implement `measure_visible(index)` on the table.
+Update the row and return whether its height changed. Offscreen rows keep
+their estimated heights. Set `keeps_end` to follow the last row.
+
+To share one font across labels and Markdown, keep a `Heap<ui.FontData>`
+on the owner and set each style's `shared_font` to its weak reference.
+The owner must outlive the views. A style's own font takes priority.
+See the [layout and font tests](tests/views/reflow.hl).
 
 The Mac renderer draws into a bitmap. Rustybuzz positions glyphs and
 ab_glyph draws their outlines. Core Text handles simple system labels.

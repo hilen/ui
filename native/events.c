@@ -1,6 +1,54 @@
 #include "hilen_ui.h"
 #include <SDL3/SDL.h>
 #include <stdlib.h>
+#ifdef SDL_PLATFORM_IOS
+#include <dispatch/dispatch.h>
+#include <pthread.h>
+#endif
+
+#if defined(SDL_PLATFORM_LINUX)
+// SDL dispatches the wheel synchronously. XInput motion can have whole deltas too.
+static _Thread_local bool wheel_button;
+
+static bool SDLCALL observe_x11(void *data, XEvent *event) {
+    // XGenericEvent prefix. The SDL package does not require Xlib headers.
+    struct {
+        int type;
+        unsigned long serial;
+        int sent;
+        void *display;
+        int extension, subtype;
+    } raw;
+    SDL_memcpy(&raw, event, sizeof(raw));
+    enum { button_press = 4, generic_event = 35, xi_button_press = 4 };
+    wheel_button = raw.type == button_press ||
+                   (raw.type == generic_event && raw.subtype == xi_button_press);
+    return true;
+}
+#elif defined(SDL_PLATFORM_MACOS)
+#include <objc/message.h>
+#include <objc/runtime.h>
+
+static bool cocoa_wheel_button(void) {
+    id (*get)(id, SEL) = (void *)objc_msgSend;
+    unsigned long (*type)(id, SEL) = (void *)objc_msgSend;
+    BOOL (*precise)(id, SEL) = (void *)objc_msgSend;
+    id app = get((id)objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+    id event = get(app, sel_registerName("currentEvent"));
+    enum { scroll_wheel = 22 };
+    return type(event, sel_registerName("type")) == scroll_wheel &&
+           !precise(event, sel_registerName("hasPreciseScrollingDeltas"));
+}
+#endif
+
+static float wheel_scale(void) {
+#if defined(SDL_PLATFORM_LINUX)
+    if (wheel_button) return 120;
+#elif defined(SDL_PLATFORM_MACOS)
+    if (SDL_IsMainThread() && cocoa_wheel_button()) return 120;
+#endif
+    return 1;
+}
 
 // The window poll also consumes the native mouse and key events.
 typedef struct Input {
@@ -15,6 +63,9 @@ typedef struct Input {
 
 typedef struct Events {
     SDL_WindowID window;
+    HlWindow owner;
+    bool editing;
+    SDL_Rect caret;
     SDL_Cursor *cursor;
     int32_t current_icon;
     bool captured, hidden;
@@ -22,12 +73,36 @@ typedef struct Events {
     Input *first, *last;
     Input current;
     bool failed;
+#ifdef SDL_PLATFORM_IOS
+    bool suspended;
+    SDL_AtomicInt measure;
+    int left, top;
+#endif
 } Events;
 
 static bool SDLCALL observe(void *data, SDL_Event *event) {
     Events *events = data;
     Input input = {0};
     switch (event->type) {
+#ifdef SDL_PLATFORM_IOS
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            if (event->tfinger.windowID != events->window || event->tfinger.touchID == SDL_MOUSE_TOUCHID) return true;
+            input.kind = event->type == SDL_EVENT_FINGER_DOWN ? 24 :
+                event->type == SDL_EVENT_FINGER_MOTION ? 25 : event->type == SDL_EVENT_FINGER_UP ? 26 : 27;
+            input.x = event->tfinger.x;
+            input.y = event->tfinger.y;
+            if (SDL_asprintf(&input.file, "%llu", (unsigned long long)event->tfinger.fingerID) < 0) input.file = NULL;
+            break;
+        case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
+        case SDL_EVENT_WINDOW_RESIZED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            if (event->window.windowID != events->window) return true;
+            SDL_SetAtomicInt(&events->measure, 1);
+            return true;
+#endif
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
             if (event->button.windowID != events->window) return true;
@@ -48,14 +123,16 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
             input.kind = 13;
             input.dx = event->pinch.scale;
             break;
-        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_MOUSE_WHEEL: {
             if (event->wheel.windowID != events->window) return true;
             input.kind = 12;
             input.x = event->wheel.mouse_x;
             input.y = event->wheel.mouse_y;
-            input.dx = event->wheel.x;
-            input.dy = event->wheel.y;
+            float scale = wheel_scale();
+            input.dx = event->wheel.x * scale;
+            input.dy = event->wheel.y * scale;
             break;
+        }
         case SDL_EVENT_MOUSE_MOTION:
             if (event->motion.windowID != events->window) return true;
             input.kind = 3;
@@ -71,6 +148,18 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
             input.key = event->key.key;
             input.held = event->key.mod;
             input.code = event->key.scancode;
+            break;
+        case SDL_EVENT_TEXT_INPUT:
+            if (event->text.windowID != events->window || !event->text.text) return true;
+            input.kind = 22;
+            input.file = SDL_strdup(event->text.text);
+            break;
+        case SDL_EVENT_TEXT_EDITING:
+            if (event->edit.windowID != events->window) return true;
+            input.kind = 23;
+            input.file = SDL_strdup(event->edit.text ? event->edit.text : "");
+            input.x = event->edit.start;
+            input.y = event->edit.length;
             break;
         case SDL_EVENT_DROP_FILE:
             if (event->drop.windowID != events->window || !event->drop.data) return true;
@@ -93,7 +182,8 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
     }
     SDL_LockMutex(events->lock);
     Input *node = malloc(sizeof(*node));
-    if (node && (input.kind != 14 || input.file)) {
+    bool needs_text = input.kind == 14 || (input.kind >= 22 && input.kind <= 27);
+    if (node && (!needs_text || input.file)) {
         *node = input;
         if (events->last) events->last->next = node;
         else events->first = node;
@@ -108,6 +198,13 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
 }
 
 HlEvents hl_events_new(HlWindow window) {
+#ifdef SDL_PLATFORM_IOS
+    if (!pthread_main_np()) {
+        __block HlEvents result;
+        dispatch_sync(dispatch_get_main_queue(), ^{ result = hl_events_new(window); });
+        return result;
+    }
+#endif
     SDL_Window **windows = SDL_GetWindows(NULL);
     if (!windows) return NULL;
     SDL_WindowID id = 0;
@@ -120,18 +217,56 @@ HlEvents hl_events_new(HlWindow window) {
     Events *events = calloc(1, sizeof(*events));
     if (!events) return NULL;
     events->window = id;
+    events->owner = window;
+#ifdef SDL_PLATFORM_IOS
+    SDL_SetAtomicInt(&events->measure, 1);
+#endif
+    hl_window_retain(window);
     events->lock = SDL_CreateMutex();
     if (!events->lock || !SDL_AddEventWatch(observe, events)) {
         SDL_DestroyMutex(events->lock);
+        hl_window_drop(window);
         free(events);
         return NULL;
     }
+#if defined(SDL_PLATFORM_LINUX)
+    if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "x11") == 0)
+        SDL_SetX11EventHook(observe_x11, NULL);
+#endif
     return events;
+}
+
+bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t height) {
+    Events *events = handle;
+#ifndef SDL_PLATFORM_IOS
+    SDL_Window *window = SDL_GetWindowFromID(events->window);
+    if (!window) return !enabled;
+#endif
+    if (events->editing != enabled) {
+#ifdef SDL_PLATFORM_IOS
+        if (!hl_window_text_input(events->owner, enabled)) return false;
+#else
+        if (!(enabled ? SDL_StartTextInput(window) : SDL_StopTextInput(window))) return false;
+#endif
+        events->editing = enabled;
+        events->caret.h = 0;
+    }
+    SDL_Rect area = {x, y, 1, height > 0 ? height : 1};
+    if (!enabled || SDL_RectsEqual(&area, &events->caret)) return true;
+#ifdef SDL_PLATFORM_IOS
+    if (!hl_window_text_input_area(events->owner, area.x + events->left, area.y + events->top, area.w, area.h, 0)) return false;
+#else
+    if (!SDL_SetTextInputArea(window, &area, 0)) return false;
+#endif
+    events->caret = area;
+    return true;
 }
 
 void hl_events_drop(HlEvents handle) {
     Events *events = handle;
     SDL_RemoveEventWatch(observe, events);
+    if (events->editing) hl_events_edit(handle, false, 0, 0, 0);
+    hl_window_drop(events->owner);
     SDL_free(events->current.file);
     if (events->hidden) SDL_ShowCursor();
     if (events->cursor) SDL_DestroyCursor(events->cursor);
@@ -147,6 +282,26 @@ void hl_events_drop(HlEvents handle) {
 
 int32_t hl_events_next(HlEvents handle) {
     Events *events = handle;
+#ifdef SDL_PLATFORM_IOS
+    bool suspended = hl_window_suspended(events->owner);
+    if (suspended != events->suspended) {
+        events->suspended = suspended;
+        SDL_SetAtomicInt(&events->measure, 1);
+        return suspended ? 28 : 29;
+    }
+    if (!suspended && SDL_SetAtomicInt(&events->measure, 0)) {
+        SDL_free(events->current.file);
+        events->current = (Input){.kind = 30};
+        events->left = hl_window_safe_inset(events->owner, 0);
+        events->top = hl_window_safe_inset(events->owner, 1);
+        events->current.x = events->left;
+        events->current.y = events->top;
+        events->current.dx = hl_window_safe_inset(events->owner, 2);
+        events->current.dy = hl_window_safe_inset(events->owner, 3);
+        events->caret.h = 0;
+        return 30;
+    }
+#endif
     SDL_LockMutex(events->lock);
     Input *node = events->first;
     if (node) {
@@ -210,6 +365,9 @@ const char *hl_events_key(HlEvents handle, bool physical) {
 }
 
 bool hl_events_cursor(HlEvents handle, int32_t icon) {
+#ifdef SDL_PLATFORM_IOS
+    return true;
+#endif
     Events *events = handle;
     if (events->current_icon == icon) return true;
     SDL_SystemCursor which;

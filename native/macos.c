@@ -4,7 +4,10 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <ImageIO/ImageIO.h>
+#include <TargetConditionals.h>
+#if !TARGET_OS_IOS
 #include <IOKit/pwr_mgt/IOPMLib.h>
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -505,6 +508,7 @@ void hl_canvas_scale(HlCanvas canvas, float scale) {
     CGContextScaleCTM(canvas, scale, scale);
 }
 
+#if !TARGET_OS_IOS
 __asm__(".linker_option \"-framework\", \"IOKit\"");
 
 static IOPMAssertionID display_hold = kIOPMNullAssertionID;
@@ -543,6 +547,8 @@ void hl_screen_active(bool active) {
     app_active = active;
     apply_display_hold();
 }
+
+#endif
 
 int64_t hl_image_drawn_at(HlImage image) {
     return ((Texture *)image)->drawn_at;

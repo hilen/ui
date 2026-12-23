@@ -185,7 +185,7 @@ Test {
             if parts.count == 4 {
                 events = read_touches("{parts[0]} {parts[1]} {parts[2]}")?
                 time = input_time
-                dispatch_contact(root, contacts, parts[3], events[0], F32(width) / zoom, F32(height) / zoom, time)
+                contact_input(root, contacts, pointer, parts[3], events[0], F32(width) / zoom, F32(height) / zoom, time)
                 events[0] {
                     End(x y) { show(x, y)? }
                     _ {}

@@ -114,3 +114,37 @@ visible-ports: package
 		-Ltarget/package -L"$$packages"/window/0.3.0 \
 		-L"$$packages"/gpu/0.3.0 \
 		-lhilen_gpu -lhilen_ui -lhilen_window -lm -o target/visible-ports
+
+.PHONY: package-ios package-ios-simulator
+package-ios:
+	$(MAKE) ios-archive IOS_TARGET=ios IOS_SDK=iphoneos RUST_TARGET=aarch64-apple-ios
+package-ios-simulator:
+	$(MAKE) ios-archive IOS_TARGET=ios-simulator IOS_SDK=iphonesimulator IOS_SUFFIX=-simulator RUST_TARGET=aarch64-apple-ios-sim
+
+ifdef IOS_TARGET
+IOS_DIR = target/$(IOS_TARGET)
+IOS_CC = xcrun --sdk $(IOS_SDK) clang -target arm64-apple-ios16.0$(IOS_SUFFIX)
+IOS_FLAGS = -O2 -I../window/target/$(IOS_TARGET) -I../gpu/target/$(IOS_TARGET) -I../window/native -I$(SDL)/include
+IOS_HEADERS = $(wildcard native/*.h) ../window/target/$(IOS_TARGET)/hilen_window.h ../gpu/target/$(IOS_TARGET)/hilen_gpu.h Makefile
+IOS_OBJECTS = $(addprefix $(IOS_DIR)/,common.o macos.o ios.o media.o batch.o human.o audio.o events.o shapes.o surface.o typeset.o)
+.PHONY: ios-archive
+ios-archive: $(IOS_DIR)/libhilen_ui.a target/package/LICENSE.txt
+	cp target/package/LICENSE.txt $(IOS_DIR)/
+
+$(IOS_DIR)/%.o: native/%.c $(IOS_HEADERS)
+	mkdir -p $(@D)
+	$(IOS_CC) $(IOS_FLAGS) -std=c23 -c $< -o $@
+
+$(IOS_DIR)/%.o: native/%.m $(IOS_HEADERS)
+	mkdir -p $(@D)
+	$(IOS_CC) $(IOS_FLAGS) -fobjc-arc -c $< -o $@
+
+$(IOS_DIR)/typeset.o: Cargo.toml Cargo.lock native/text/Cargo.toml $(shell find native/text/src -name '*.rs') native/text/*.ttf native/text/*.otf Makefile
+	mkdir -p $(@D)
+	IPHONEOS_DEPLOYMENT_TARGET=16.0 cargo build --locked --release -p ui-text --target $(RUST_TARGET)
+	$(IOS_CC) -r -nostdlib $(foreach symbol,$(TEXT_SYMBOLS),-Wl,-u,_$(symbol),-exported_symbol,_$(symbol)) target/$(RUST_TARGET)/release/libui_text.a -o $@
+
+$(IOS_DIR)/libhilen_ui.a: $(IOS_OBJECTS)
+	/usr/bin/libtool -static -o $@ $^
+	cp native/hilen_ui.h $(@D)/
+endif

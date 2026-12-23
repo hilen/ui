@@ -16,6 +16,10 @@ WindowState {
     resumed: Bool = true
     privacy_cover: Bool = false
     phone: Bool = false
+    safe_left: F32 = 0
+    safe_top: F32 = 0
+    safe_right: F32 = 0
+    safe_bottom: F32 = 0
     paused: Bool = false
     debug_frames: Bool = false
     theme_mode: ThemeMode = System

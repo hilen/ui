@@ -7,6 +7,7 @@ TableItem {
 }
 
 TableRow {
+    cell: Text = ""
     markdown: Bool = false
     annotation: Text = ""
     annotation_ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
@@ -81,6 +82,8 @@ TableView: View {
     prose: [MarkdownView] = []
     readers: [MarkdownView] = []
     indices: [I64] = []
+    custom_cells: [TableCellSlot] = []
+    cell_error: Text = ""
     sections: [I64] = []
     pinned: [Label] = []
     pinned_indices: [I64] = []
@@ -124,6 +127,7 @@ TableView {
     }
 
     reload_data {
+        custom_cells = []
         if items.is_empty {
             measure_rows()
             return
@@ -182,6 +186,10 @@ TableView {
                 ready.append(loaded[i])
             }
         }
+        for i = 0..custom_cells.count {
+            custom_cells[i].index -= remove
+            custom_cells[i].dirty = true
+        }
         rows = remaining
         items = kept
         loaded = ready
@@ -192,6 +200,7 @@ TableView {
     }
 
     set_source(count: I64, height: F32, make: (I64, I64) -> TableRow) {
+        custom_cells = []
         rows = []
         items = []
         loaded = []
@@ -207,6 +216,7 @@ TableView {
     }
 
     reload(data: [TableRow]) {
+        custom_cells = []
         sources = []
         items = []
         loaded = []
@@ -229,14 +239,23 @@ TableView {
         if index < 0 or index >= rows.count {
             return
         }
+        for i = 0..custom_cells.count {
+            if custom_cells[i].index == index {
+                custom_cells[i].dirty = true
+            }
+        }
         changed = rows[index].pinned != row.pinned
-        delta = row.height - rows[index].height
+        old_height = rows[index].height
+        delta = row.height - old_height
         rows[index] = row
         if changed {
             measure_rows()
             return
         }
         if index % columns == 0 and delta != 0 {
+            if not custom_cells.is_empty and starts[index / columns] + offset + old_height <= 0 {
+                offset -= delta
+            }
             for i = index / columns + 1..starts.count {
                 starts[i] += delta
             }
@@ -555,6 +574,7 @@ TableView {
                     0
             })
         }
+        requested_cells: [TableCellSlot] = []
         count = 0
         used = 0
         while line < end and (prefetch_lines > 0 or line_top(line) + offset < bounds.height) {
@@ -587,6 +607,9 @@ TableView {
                         rows[index].height = height
                         loaded[index] = true
                     }
+                    if not rows[index].cell.is_empty {
+                        requested_cells.append(TableCellSlot { index: index kind: rows[index].cell.clone() position: count })
+                    }
                     show_table_row(visible[count], rows[index])
                     if selection.enabled {
                         show_text(count, rows[index])
@@ -594,6 +617,9 @@ TableView {
                 } else {
                     make = sources[0].clone()
                     row = make(index, columns)
+                    if not row.cell.is_empty {
+                        requested_cells.append(TableCellSlot { index: index kind: row.cell.clone() position: count })
+                    }
                     show_table_row(visible[count], row)
                     if selection.enabled {
                         show_text(count, row)
@@ -622,6 +648,7 @@ TableView {
         while regions.count > used {
             regions.remove(regions.count - 1)
         }
+        match_table_cells(requested_cells)
         if move.active {
             position_move()
         }

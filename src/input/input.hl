@@ -858,6 +858,10 @@ Contact {
 }
 
 dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F32, h: F32, time: F64) {
+    contact_input(view, contacts, Pointer {}, id, event, w, h, time)
+}
+
+contact_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touch, w: F32, h: F32, time: F64) {
     slot = contacts.count
     for i = 0..contacts.count {
         if contacts[i].id == id {
@@ -918,9 +922,18 @@ dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F32, h
         }
         return
     }
+    event {
+        End(_ _) {
+            contacts[slot].pointer.waiting = taps.waiting.clone()
+            dispatch_touch(view, contacts[slot].pointer, event, w, h, time)
+            taps.waiting = contacts[slot].pointer.waiting.clone()
+            contacts.remove(slot)
+            return
+        }
+        _ {}
+    }
     dispatch_touch(view, contacts[slot].pointer, event, w, h, time)
     event {
-        End(_ _) { contacts.remove(slot) }
         Cancel { contacts.remove(slot) }
         _ {}
     }

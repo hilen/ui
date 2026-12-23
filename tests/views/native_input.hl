@@ -1,0 +1,66 @@
+InputPage: ui.View {
+    field: ui.TextField
+    other: ui.TextField
+}
+
+InputPage {
+    setup {
+        field.place.frame(8, 8, 200, 36)
+        other.place.frame(8, 52, 200, 36)
+    }
+}
+
+test native_composition {
+    scene = ui.new_test<InputPage>("native_composition", 240, 100, 1)?
+    ui.select_view(scene.root, "field")
+    scene.root.field.set_text("abc")
+    scene.root.field.selection_anchor = 1
+    scene.root.field.caret = 2
+    ui.text_input(scene.root, ui.TextInput { preview: true value: "日本" start: 1 length: 1 })
+    scene.next_frame?
+    expect(scene.root.field.text == "abc")
+    expect(scene.root.field.label.title == "a日本c")
+    expect(scene.root.field.marked_start == 3 and scene.root.field.marked_end == 6)
+    ui.native_key(scene.root, "Enter", "Enter", ui.Modifiers {})
+    expect(scene.root.field.interaction.is_selected)
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "日本語" })
+    expect(scene.root.field.text == "a日本語c")
+    ui.text_input(scene.root, ui.TextInput { preview: true value: "x" })
+    ui.select_view(scene.root, "other")
+    expect(scene.root.field.marked.is_empty)
+    expect(scene.root.field.text == "a日本語c")
+}
+
+test native_key_and_commit {
+    scene = ui.new_test<InputPage>("native_key_and_commit", 240, 100, 1)?
+    ui.select_view(scene.root, "field")
+    ui.native_key(scene.root, "a", "a", ui.Modifiers {})
+    expect(scene.root.field.text.is_empty)
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "a" })
+    expect(scene.root.field.text == "a")
+    ui.native_key(scene.root, "a", "a", ui.Modifiers { control: true })
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "Ž" })
+    expect(scene.root.field.text == "Ž")
+    ui.native_key(scene.root, "Backspace", "Backspace", ui.Modifiers {})
+    expect(scene.root.field.text.is_empty)
+}
+
+test native_preview_cancel_and_secure_input {
+    scene = ui.new_test<InputPage>("native_preview_cancel", 240, 100, 1)?
+    ui.select_view(scene.root, "field")
+    scene.root.field.secure = true
+    scene.root.field.set_text("ab")
+    ui.text_input(scene.root, ui.TextInput { preview: true value: "日本" start: 0 })
+    scene.next_frame?
+    expect(scene.root.field.label.title == ui.masked_text("ab日本"))
+    ui.text_input(scene.root, ui.TextInput { preview: true })
+    scene.next_frame?
+    expect(scene.root.field.text == "ab")
+    expect(scene.root.field.label.title == ui.masked_text("ab"))
+    ui.select_view(scene.root, "other")
+    scene.root.other.digits_only = true
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "1a" })
+    expect(scene.root.other.text.is_empty)
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "12" })
+    expect(scene.root.other.text == "12")
+}

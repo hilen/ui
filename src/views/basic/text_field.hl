@@ -42,6 +42,9 @@ TextField: View {
     cursor_line: Container
     bar: Container
     text: Text = ""
+    marked: Text = ""
+    marked_start: I64 = 0
+    marked_end: I64 = 0
     placeholder: Text = ""
     caret: I64 = 0
     selection_anchor: I64 = -1
@@ -78,6 +81,7 @@ TextField {
     is_placeholding = text.is_empty and not placeholder.is_empty
 
     selection_changed(active: Bool) {
+        marked = ""
         selection_anchor = -1
         if active {
             caret = text.size
@@ -103,6 +107,7 @@ TextField {
     }
 
     set_text(value: Text) {
+        marked = ""
         selection_anchor = -1
         text = value
         caret = text.size
@@ -123,6 +128,7 @@ TextField {
     on_change(action: Text -> Bool) { changes.append(action) }
 
     replace_range(first: I64, last: I64, replacement: Text) {
+        marked = ""
         start = text_boundary(text, first)
         end = text_boundary(text, last)
         if end < start {
@@ -169,6 +175,34 @@ TextField {
             return ""
         }
         text.part(selection_start, selection_end - 1).clone()
+    }
+
+    input_text(value: Text, commit: Bool, start: I64, length: I64) {
+        marked = ""
+        if commit {
+            if digits_only {
+                for byte in value.bytes {
+                    if byte < '0' or byte > '9' {
+                        return
+                    }
+                }
+            }
+            if not value.is_empty {
+                insert_text(value)
+            }
+            return
+        }
+        marked = value
+        marked_start = 0
+        while start > 0 and marked_start < marked.size {
+            marked_start = next_boundary(marked, marked_start)
+            start = start - 1
+        }
+        marked_end = marked_start
+        while length > 0 and marked_end < marked.size {
+            marked_end = next_boundary(marked, marked_end)
+            length = length - 1
+        }
     }
 
     insert_text(value: Text) {
@@ -413,7 +447,26 @@ TextField {
     }
 
     arrange {
-        if is_placeholding {
+        if not marked.is_empty and interaction.is_selected {
+            preview = marked.clone()
+            if selection_start > 0 {
+                preview = text.part(0, selection_start - 1) + preview
+            }
+            if selection_end < text.size {
+                preview += text.part(selection_end, text.size - 1)
+            }
+            label.set_theme_ink(ink)
+            if secure {
+                label.set_text(masked_text(preview))
+            } else {
+                label.set_text(preview)
+                first = selection_start + marked_start
+                last = selection_start + marked_end
+                if last > first {
+                    label.style.backgrounds.append(text_color(first, last, gm.rgb(184, 210, 255)))
+                }
+            }
+        } else if is_placeholding {
             label.set_text(placeholder.clone())
             label.set_theme_ink(hint)
         } else {
@@ -424,7 +477,7 @@ TextField {
                 label.set_text(text.clone())
             }
         }
-        if interaction.is_selected and selection_start != selection_end {
+        if interaction.is_selected and marked.is_empty and selection_start != selection_end {
             first = selection_start
             last = selection_end
             if secure {
@@ -444,7 +497,19 @@ TextField {
             return
         }
         byte = caret
-        if secure and caret > 0 {
+        if not marked.is_empty and interaction.is_selected {
+            byte = selection_start + marked_start
+            if secure and byte > 0 {
+                before = ""
+                if marked_start > 0 {
+                    before = marked.part(0, marked_start - 1).clone()
+                }
+                if selection_start > 0 {
+                    before = text.part(0, selection_start - 1) + before
+                }
+                byte = masked_text(before).size
+            }
+        } else if secure and caret > 0 {
             byte = masked_text(text.part(0, caret - 1)).size
         }
         pitch = label.style.pitch("M", bounds.width, label.size)

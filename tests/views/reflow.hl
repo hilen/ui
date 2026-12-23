@@ -1,0 +1,67 @@
+WrappingTable: ui.TableView {
+    visited: [I64] = []
+}
+
+WrappingTable {
+    measure_visible(index: I64) {
+        visited.append(index)
+        if rows[index].height == 40 {
+            return false
+        }
+        rows[index].height = 40
+        true
+    }
+}
+
+test visible_row_reflow {
+    table = ui.create<WrappingTable>()?
+    table.bounds = gm.rect(0, 0, 300, 100)
+    rows: [ui.TableRow] = []
+    for i = 0..200 {
+        rows.append(ui.TableRow { height: 20 })
+    }
+    table.reload(rows)
+    table.set_content_offset(-1005)
+    ui.reflow_visible(table)
+    expect(table.visited.count == 3 and table.visited[0] == 50)
+    expect(table.starts[50] + table.offset == -5)
+    table.visited = []
+    table.keeps_end = true
+    table.scroll_to_bottom()
+    ui.reflow_visible(table)
+    expect(table.at_end and table.visited.count == 3)
+    expect(table.visited[0] == 199 and table.visited[2] == 197)
+    expect(table.extent + table.offset == table.bounds.height)
+}
+
+FontPage: ui.View {
+    caption: ui.Label
+    body: ui.MarkdownView
+}
+
+test shared_font_render {
+    scene = ui.new_test<FontPage>("shared font", 300, 100, 1)?
+    scene.root.caption.place.frame(0, 0, 300, 40)
+    scene.root.caption.set_text("Wide W and thin i")
+    scene.root.caption.style.system_font = false
+    scene.root.body.place.frame(0, 40, 300, 60)
+    scene.root.body.set_text("Plain and **bold**")
+    face = Heap.new(ui.FontData { bytes: embed_bytes("../../native/text/RobotoMono.ttf") })
+    scene.root.caption.style.shared_font = face.weak
+    scene.root.body.style.shared_font = face.weak
+    shared = scene.render?
+    expect(scene.root.body.labels[0].style.shared_font.alive)
+    scene.root.caption.style.font = face.bytes.clone()
+    scene.root.caption.style.shared_font = Weak.empty
+    scene.root.body.style.font = face.bytes.clone()
+    scene.root.body.style.shared_font = Weak.empty
+    scene.root.body.stale = true
+    owned = scene.render?
+    for y = 0..100 {
+        for x = 0..300 {
+            first = shared.pixel(I32(x), I32(y))?
+            second = owned.pixel(I32(x), I32(y))?
+            expect(first.packed == second.packed)
+        }
+    }
+}

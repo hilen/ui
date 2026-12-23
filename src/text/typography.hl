@@ -44,7 +44,12 @@ TextAlignment {
     Right
 }
 
+FontData {
+    bytes: [U8]
+}
+
 Typography {
+    shared_font: Weak<FontData> = Weak.empty
     outline: F32 = 0
     outline_color: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
     shadow: Shadow = Shadow {}
@@ -76,17 +81,33 @@ Typography {
 }
 
 Typography {
+    font_info(text: Text, byte: I64, field: I32) {
+        if font.is_empty {
+            shared_font.get {
+                Some(source) {
+                    return hl_font_info(source.bytes, text, byte, field)
+                }
+                None {}
+            }
+        }
+        hl_font_info(if font.is_empty {
+                inherited
+            } else {
+                font
+            }, text, byte, field)
+    }
+
     base_has(text: Text, byte: I64) {
-        found: Text = hl_font_info(face, text, byte, 0)
+        found: Text = font_info(text, byte, 0)
         found == "base"
     }
 
-    fallback_name(text: Text, byte: I64) = hl_font_info(face, text, byte, 1)
+    fallback_name(text: Text, byte: I64) = font_info(text, byte, 1)
 
-    fallback_family(text: Text, byte: I64) = hl_font_info(face, text, byte, 2)
+    fallback_family(text: Text, byte: I64) = font_info(text, byte, 2)
 
     fallback_has(text: Text, byte: I64) {
-        found: Text = hl_font_info(face, text, byte, 3)
+        found: Text = font_info(text, byte, 3)
         found == "covered"
     }
 
@@ -108,13 +129,27 @@ Typography {
 
     metric(value: Text, width: F32, size: F32, index: I32, byte: I64) {
         shaped = shaping
-        hl_text_metric(value, face, width, size, margin, spacing, line_height, multiline, break_words, weight, index, shaped.handle, byte)
+        if font.is_empty {
+            shared_font.get {
+                Some(source) {
+                    return hl_text_metric(value, source.bytes, width, size, margin, spacing, line_height, multiline, break_words, weight, index, shaped.handle, byte)
+                }
+                None {}
+            }
+        }
+        hl_text_metric(value, if font.is_empty {
+                inherited
+            } else {
+                font
+            }, width, size, margin, spacing, line_height, multiline, break_words, weight, index, shaped.handle, byte)
     }
 
-    face = if font.is_empty {
-        inherited.clone()
-    } else {
+    face = if not font.is_empty {
         font.clone()
+    } else if shared_font.alive {
+        shared_font.bytes.clone()
+    } else {
+        inherited.clone()
     }
 
     centered = alignment == TextAlignment.Center or (alignment == TextAlignment.Automatic and system_font)
@@ -201,10 +236,27 @@ Typography {
         if value.is_empty {
             return
         }
-        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
+        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and shared_font.alive == false and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
             canvas.text(value, size, w, h, false)
             return
         }
+        if font.is_empty {
+            shared_font.get {
+                Some(source) {
+                    draw_face(canvas, value, w, h, size, dark, source.bytes)
+                    return
+                }
+                None {}
+            }
+        }
+        draw_face(canvas, value, w, h, size, dark, if font.is_empty {
+                inherited
+            } else {
+                font
+        })
+    }
+
+    draw_face(canvas: Canvas, value: Text, w: F32, h: F32, size: F32, dark: Bool, data: [U8]) {
         align: I32 = alignment {
             Automatic if system_font {
                 1
@@ -222,20 +274,20 @@ Typography {
             } else {
                 span.light
             }
-            hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 1, 0)
+            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 1, 0)
         }
         if shadow.tint.alpha > 0 {
             canvas.translate(shadow.x, shadow.y)
             canvas.fade(canvas.opacity * shadow.tint.alpha, false)
-            hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, shadow.tint.bytes.packed, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, -shadow.radius)
+            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, shadow.tint.bytes.packed, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, -shadow.radius)
             canvas.restore()
         }
         if outline > 0 {
-            hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, outline_color.packed, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, outline)
+            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, outline_color.packed, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, outline)
         }
         gradient {
             Some(ramp) {
-                hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, -1, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, 0)
+                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, -1, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, 0)
                 ramp.draw_ramp(canvas, w, h)
                 canvas.restore()
                 return
@@ -245,18 +297,18 @@ Typography {
         at = 0
         for run in runs {
             if run.start > at {
-                hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, resolved_ink(dark).packed, top, multiline, break_words, weight, at, run.start, shaped.handle, 0, 0)
+                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, resolved_ink(dark).packed, top, multiline, break_words, weight, at, run.start, shaped.handle, 0, 0)
             }
             tint = if dark {
                 run.dark
             } else {
                 run.light
             }
-            hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, run.start, run.end, shaped.handle, 0, 0)
+            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, run.start, run.end, shaped.handle, 0, 0)
             at = run.end
         }
         if at < value.size {
-            hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, resolved_ink(dark).packed, top, multiline, break_words, weight, at, value.size, shaped.handle, 0, 0)
+            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, resolved_ink(dark).packed, top, multiline, break_words, weight, at, value.size, shaped.handle, 0, 0)
         }
         for span in fonts {
             tint = resolved_ink(dark)
@@ -270,10 +322,10 @@ Typography {
                 }
             }
             if span.underline {
-                hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 2, 0)
+                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 2, 0)
             }
             if span.struck {
-                hl_canvas_type(canvas.handle, value, face, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 3, 0)
+                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 3, 0)
             }
         }
     }

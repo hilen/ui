@@ -1,0 +1,156 @@
+ReplyCell: ui.View {
+    action: ui.Button
+    label: ui.Label
+    message: I64 = -1
+    taps: I64 = 0
+}
+
+ReplyCell {
+    setup {
+        action.place.frame(0, 0, 80, 36)
+        label.place.frame(85, 0, 100, 36)
+    }
+
+    action_tapped {
+        taps++
+        label.set_text("clicked {message}")
+    }
+}
+
+ChatTable: ui.TableView {
+    replies: [ReplyCell] = []
+    notes: [ui.Label] = []
+    bound: [I64] = []
+}
+
+ChatTable {
+    replies_bind_cell(slot: I64, index: I64) {
+        replies[slot].message = index
+        replies[slot].label.set_text(rows[index].title.clone())
+        bound.append(index)
+    }
+
+    notes_bind_cell(slot: I64, index: I64) {
+        notes[slot].set_text("note {index}")
+        bound.append(index)
+    }
+}
+
+ChatTableTest: ui.View {
+    table: ChatTable
+}
+
+test custom_table_cells {
+    scene = ui.new_test<ChatTableTest>("custom_table_cells", 200, 120, 1)?
+    scene.root.table.place.all_sides(0)
+    data: [ui.TableRow] = []
+    for i = 0..100 {
+        data.append(ui.TableRow { cell: "replies" height: 40 title: "message {i}" })
+    }
+    scene.root.table.reload(data)
+    scene.next_frame?
+    expect(scene.root.table.replies.count == 3)
+    expect(scene.root.table.bound.count == 3)
+    scene.inject_touches("30 55 b\n30 55 e")?
+    expect(scene.root.table.replies[1].label.title == "clicked 1")
+    scene.root.table.bound = []
+    scene.inject_wheel(0, -40)
+    scene.next_frame?
+    expect(scene.root.table.bound.count == 1 and scene.root.table.bound[0] == 3)
+    expect(scene.root.table.replies.count == 3)
+    expect(scene.root.table.replies[1].label.title == "clicked 1")
+    expect(scene.root.table.replies[1].bounds.y == 0)
+    scene.inject_touches("30 95 b\n30 95 e")?
+    expect(scene.root.table.replies[0].label.title == "clicked 3")
+    scene.root.table.bound = []
+    scene.root.table.reload_cell(2, ui.TableRow { cell: "notes" height: 55 })
+    scene.next_frame?
+    expect(scene.root.table.bound.count == 1 and scene.root.table.bound[0] == 2)
+    expect(scene.root.table.notes[0].title == "note 2")
+    expect(scene.root.table.replies[2].hidden and scene.root.table.replies[0].bounds.y == 95)
+}
+
+test custom_table_scroll {
+    scene = ui.new_test<ChatTableTest>("custom_table_scroll", 200, 120, 1)?
+    scene.root.table.place.all_sides(0)
+    scene.root.table.keeps_end = true
+    rows: [ui.TableRow] = []
+    for i = 0..50 {
+        rows.append(ui.TableRow { cell: "replies" height: 40 })
+    }
+    scene.root.table.reload(rows)
+    scene.next_frame?
+    expect(scene.root.table.at_end and scene.root.table.indices[0] == 47)
+    scene.root.table.set_content_offset(-410)
+    scene.next_frame?
+    expect(scene.root.table.indices[0] == 10)
+    scene.root.table.bound = []
+    scene.root.table.append_rows([ui.TableRow { cell: "notes" height: 60 }])
+    scene.root.table.reload_cell(49, ui.TableRow { cell: "replies" height: 90 })
+    scene.next_frame?
+    expect(scene.root.table.offset == -410 and scene.root.table.bound.is_empty)
+    scene.root.table.reload_cell(3, ui.TableRow { cell: "replies" height: 70 })
+    scene.next_frame?
+    expect(scene.root.table.offset == -440 and scene.root.table.bound.is_empty)
+    scene.root.table.drop_first_cells(4)
+    scene.next_frame?
+    expect(scene.root.table.indices[0] == 6 and scene.root.table.visible[0].bounds.y == -10)
+    scene.root.table.scroll_to_bottom()
+    scene.next_frame?
+    expect(scene.root.table.notes.count == 1 and scene.root.table.notes[0].bounds.y == 60)
+    scene.root.table.reload_cell(46, ui.TableRow { cell: "notes" height: 85 })
+    scene.next_frame?
+    expect(scene.root.table.notes[0].bounds.y == 35 and scene.root.table.at_end)
+    scene.root.table.reload([])
+    scene.next_frame?
+    expect(scene.root.table.notes[0].hidden and scene.root.table.indices.is_empty)
+}
+
+reply_item(height: F32, text: Text) {
+    ui.TableItem {
+        measure: height
+        build: ui.TableRow { height: b cell: "replies" title: text.clone() }
+    }
+}
+
+test custom_table_items {
+    scene = ui.new_test<ChatTableTest>("custom_table_items", 200, 120, 1)?
+    scene.root.table.place.all_sides(0)
+    scene.root.table.reload_items([reply_item(50, "one") reply_item(70, "two") reply_item(40, "three")])
+    scene.next_frame?
+    expect(scene.root.table.replies.count == 2 and not scene.root.table.loaded[2])
+    expect(scene.root.table.visible[0].hidden and scene.root.table.cell_error.is_empty)
+    scene.root.table.bound = []
+    scene.root.table.reload_item(1, reply_item(90, "growing"))
+    scene.root.table.append_items([reply_item(60, "four")])
+    scene.next_frame?
+    expect(scene.root.table.bound.count == 1 and scene.root.table.bound[0] == 1)
+    expect(scene.root.table.replies[1].label.title == "growing")
+    expect(scene.root.table.replies[1].bounds.height == 90)
+    scene.root.table.scroll_to_bottom()
+    scene.next_frame?
+    expect(scene.root.table.replies[0].label.title == "three")
+    expect(scene.root.table.replies[2].label.title == "four")
+    scene.root.table.reload([ui.TableRow { height: 40 title: "plain" }])
+    scene.next_frame?
+    expect(not scene.root.table.visible[0].hidden and scene.root.table.visible[0].title == "plain")
+    for cell in scene.root.table.replies { expect(cell.hidden) }
+}
+
+test custom_table_source {
+    scene = ui.new_test<ChatTableTest>("custom_table_source", 200, 120, 1)?
+    scene.root.table.place.all_sides(0)
+    scene.root.table.set_source(1000000, 40, ui.TableRow { height: 40 cell: "notes" })
+    scene.next_frame?
+    scene.root.table.scroll_to_bottom()
+    scene.next_frame?
+    expect(scene.root.table.rows.is_empty and scene.root.table.notes.count == 3)
+    expect(scene.root.table.notes[2].title == "note 999999")
+    scene.root.table.bound = []
+    scene.root.table.place.frame(0, 0, 180, 120)
+    scene.next_frame?
+    expect(scene.root.table.notes[0].bounds.width == 180 and scene.root.table.bound.count == 3)
+    scene.root.table.reload([ui.TableRow { cell: "missing" height: 40 title: "fallback" }])
+    scene.next_frame?
+    expect(not scene.root.table.cell_error.is_empty and not scene.root.table.visible[0].hidden)
+}

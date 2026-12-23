@@ -152,6 +152,11 @@ void hl_canvas_type(HlCanvas canvas, const char *value, const uint8_t *data, siz
 double hl_monotonic(void);
 typedef void *HlEvents;
 HlEvents hl_events_new(HlWindow window);
+#ifdef __wasm__
+static inline bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t height) { return true; }
+#else
+bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t height);
+#endif
 void hl_events_drop(HlEvents handle);
 int32_t hl_events_next(HlEvents handle);
 float hl_events_coord(HlEvents events, bool y);

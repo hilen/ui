@@ -1,9 +1,11 @@
 import std.file
+import std.system
 
 import C "hilen_ui" <hilen_ui.h> {
     EventsHandle = HlEvents
     hl_events_new(window: window.WindowHandle) -> EventsHandle?
     hl_events_drop EventsHandle
+    hl_events_edit(handle: EventsHandle, enabled: Bool, x: I32, y: I32, height: I32) -> Bool
     hl_events_cursor(handle: EventsHandle, icon: I32) -> Bool
     hl_events_mouse(handle: EventsHandle, captured: Bool, hidden: Bool) -> Bool
     hl_events_motion(events: EventsHandle, y: Bool) -> F32
@@ -17,7 +19,11 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_events_key(events: EventsHandle, physical: Bool) -> CText
 }
 
-Events { handle: EventsHandle }
+Events {
+    handle: EventsHandle
+    synced: Bool = false
+    contacts: [Contact] = []
+}
 
 Events {
     drop { hl_events_drop(handle) }
@@ -64,7 +70,29 @@ Events {
         Ok
     }
 
-    pump(root: T, pointer: Pointer, w: F32, h: F32) -> Result<Bool> {
+    sync_text(root: T) -> Result {
+        if platform == "web" {
+            return Ok
+        }
+        input = TextInput {}
+        if root.identity.window.active {
+            text_input(root, input)
+        }
+        if not hl_events_edit(handle, input.active, I32(input.caret.x), I32(input.caret.y), I32(input.caret.height)) {
+            return Err("cannot update native text input")
+        }
+        synced = true
+        Ok
+    }
+
+    cancel_contacts(root: T, w: F32, h: F32, time: F64) {
+        while not contacts.is_empty {
+            id = contacts[0].id.clone()
+            dispatch_contact(root, contacts, id, Cancel, w, h, time)
+        }
+    }
+
+    pump(root: T, pointer: Pointer, width: F32, height: F32) -> Result<Bool> {
         root.ensure_window()
         dirty = false
         while true {
@@ -76,9 +104,43 @@ Events {
                 break
             }
             time = monotonic
+            state = root.identity.window.clone()
+            w = width - state.safe_left - state.safe_right
+            h = height - state.safe_top - state.safe_bottom
             x = hl_events_coord(handle, false)
             y = hl_events_coord(handle, true)
-            if kind == 1 {
+            if kind <= 7 or kind == 12 {
+                x -= state.safe_left
+                y -= state.safe_top
+            }
+            if kind == 30 {
+                state.phone = true
+                state.safe_left = x
+                state.safe_top = y
+                state.safe_right = hl_events_motion(handle, false)
+                state.safe_bottom = hl_events_motion(handle, true)
+            } else if kind == 28 or kind == 29 {
+                if kind == 28 {
+                    cancel_contacts(root, w, h, time)
+                }
+                update_window_state(root, Resumed(kind == 29))
+            } else if kind >= 24 and kind <= 27 {
+                if state.resumed {
+                    id: Text = hl_events_file(handle)
+                    x = x * width - state.safe_left
+                    y = y * height - state.safe_top
+                    touch: Touch = if kind == 24 {
+                        Begin(x y)
+                    } else if kind == 25 {
+                        Move(x y)
+                    } else if kind == 26 {
+                        End(x y)
+                    } else {
+                        Cancel
+                    }
+                    contact_input(root, contacts, pointer, id, touch, w, h, time)
+                }
+            } else if kind == 1 {
                 pointer.mouse_input = true
                 dispatch_touch(root, pointer, Begin(x y), w, h, time)
             } else if kind == 2 {
@@ -109,7 +171,16 @@ Events {
                 }
                 root.identity.window.modifiers = held
                 if kind == 8 {
-                    dispatch_key(root, key(false), key(true), held)
+                    if platform == "web" {
+                        dispatch_key(root, key(false), key(true), held)
+                    } else {
+                        native_key(root, key(false), key(true), held)
+                    }
+                }
+            } else if kind == 22 or kind == 23 {
+                if root.identity.window.active {
+                    value: Text = hl_events_file(handle)
+                    text_input(root, TextInput { commit: kind == 22 preview: kind == 23 value: value start: I64(x) length: I64(y) })
                 }
             } else if kind == 14 {
                 path: Text = hl_events_file(handle)
@@ -141,6 +212,8 @@ Events {
             } else if kind == 16 or kind == 17 {
                 update_window_state(root, Visible(kind == 17))
             } else if kind == 10 {
+                cancel_contacts(root, w, h, time)
+                text_input(root, TextInput { preview: true })
                 update_window_state(root, Focused(false))
                 clear_hover(root, pointer)
                 capture_mouse(root, false)
@@ -156,6 +229,9 @@ Events {
                 clear_hover(root, pointer)
             }
             dirty = true
+        }
+        if dirty or not synced {
+            sync_text(root)?
         }
         Ok(dirty)
     }

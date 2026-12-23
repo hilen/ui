@@ -1,0 +1,65 @@
+TextInput {
+    commit: Bool = false
+    preview: Bool = false
+    value: Text = ""
+    start: I64 = -1
+    length: I64 = 0
+    active: Bool = false
+    composing: Bool = false
+    caret: gm.Rect = gm.Rect {}
+}
+
+TextInput {
+    visit_child(child: T, name: Text, index: I64, parent: gm.Point) {
+        if active or child.hidden or not child.input_enabled {
+            return
+        }
+        at = gm.Point { x: parent.x + child.bounds.x y: parent.y + child.bounds.y }
+        if T.type == TextField.type {
+            if child.interaction.is_selected {
+                active = true
+                if commit or preview {
+                    child.input_text(value.clone(), commit, start, length)
+                }
+                composing = not child.marked.is_empty
+                caret = child.cursor_line.bounds.clone()
+            }
+        } else if T.type == CodeEditor.type {
+            if child.interaction.is_selected {
+                active = true
+                if commit and not value.is_empty {
+                    child.apply_edit("type", value.clone(), CodePos {}, CodePos {}, 0)
+                }
+                caret = child.caret_line.bounds.clone()
+            } else {
+                visit_children(child, self, at)
+                if commit and child.search.query.interaction.is_selected {
+                    child.run_search()
+                }
+                return
+            }
+        } else {
+            visit_children(child, self, at)
+            return
+        }
+        if active {
+            caret.origin.x += at.x
+            caret.origin.y += at.y
+        }
+    }
+}
+
+text_input(root: T, input: TextInput) {
+    visit_children(root, input, gm.Point {})
+}
+
+native_key(root: T, key: Text, physical: Text, held: Modifiers) {
+    input = TextInput {}
+    text_input(root, input)
+    if input.active and not held.command {
+        if input.composing or not key.is_empty and next_boundary(key, 0) == key.size {
+            return true
+        }
+    }
+    dispatch_key(root, key, physical, held)
+}

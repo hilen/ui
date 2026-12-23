@@ -1,0 +1,28 @@
+ContactPage: ui.View {
+    button: ui.Button
+    singles: I64 = 0
+    doubles: I64 = 0
+}
+
+ContactPage {
+    setup {
+        button.place.frame(0, 0, 100, 50)
+        button.interaction.touch_enabled = true
+    }
+
+    button_single { singles++ }
+    button_double { doubles++ }
+}
+
+test contact_taps_survive_finger_lift {
+    scene = ui.new_test<ContactPage>("contact_taps", 100, 50, 1)?
+    scene.host.clock.enter_stepped()
+    scene.inject_touches("50 25 b first\n50 25 e first")?
+    expect(scene.root.singles == 0)
+    expect(scene.pointer.waiting.count == 1)
+    scene.step_frames(30)?
+    expect(scene.root.singles == 1)
+    scene.inject_touches("50 25 b next\n50 25 e next\n50 25 b last\n50 25 e last")?
+    scene.step_frames(30)?
+    expect(scene.root.singles == 1 and scene.root.doubles == 1)
+}

@@ -1,3 +1,6 @@
+import std.file
+import std.json
+import std.system
 import std.time
 import std.thread
 
@@ -347,8 +350,23 @@ redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
     if w <= 0 or h <= 0 {
         return Ok(false)
     }
-    canvas = new_canvas(screen.pixel_width, screen.pixel_height, w, h)?
-    paint(view, canvas, w, h)
+    view.ensure_window()
+    state = view.identity.window.clone()
+    width = w - state.safe_left - state.safe_right
+    height = h - state.safe_top - state.safe_bottom
+    pixels = screen.pixel_width
+    rows = screen.pixel_height
+    if pixels <= 0 or rows <= 0 or width <= 0 or height <= 0 {
+        return Ok(false)
+    }
+    canvas = new_canvas(pixels, rows, w, h)?
+    if state.phone {
+        canvas.clip(state.safe_left, state.safe_top, width, height)
+    }
+    paint(view, canvas, width, height)
+    if state.phone {
+        canvas.restore()
+    }
     canvas.present(surface)
 }
 
@@ -359,9 +377,34 @@ new_canvas(width: I32, height: I32, w: F32, h: F32) -> Result<Canvas> {
     }
 }
 
+DesktopTheme {
+    dark: Bool
+}
+
+desktop_dark(path: Text, fallback: Bool) {
+    if not path.is_empty {
+        read_file(path) {
+            Ok(raw) {
+                from_json<DesktopTheme>(raw) {
+                    Ok(theme) {
+                        return theme.dark
+                    }
+                    Err(_) {}
+                }
+            }
+            Err(_) {}
+        }
+    }
+    fallback
+}
+
 run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     host = Heap.new(WindowState {})
     root = build_view<T>(Styles {}, host.weak)?
+    theme_path = env("MOONFLOE_THEME").value_or("")
+    gtk_dark = env("GTK_THEME").value_or("").ends_with(":dark")
+    set_system_dark(root, desktop_dark(theme_path.clone(), gtk_dark))
+    next_theme = monotonic + 1
     screen = window.open(title, width, height, true)?
     device = gpu.request_device?
     start = now
@@ -381,6 +424,14 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     dirty = true
     started = now
     while seconds <= 0 or now - started < seconds {
+        if not theme_path.is_empty and monotonic >= next_theme {
+            next_theme = monotonic + 1
+            dark = desktop_dark(theme_path.clone(), host.system_dark)
+            if dark != host.system_dark {
+                set_system_dark(root, dark)
+                dirty = true
+            }
+        }
         event = screen.poll
         if event == window.Event.Close {
             break
@@ -391,18 +442,29 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
         if events.pump(root, pointer, F32(screen.width), F32(screen.height))? {
             dirty = true
         }
+        if not host.resumed {
+            host.clock.seconds = monotonic
+            sleep(0.016).join
+            continue
+        }
+        for i = 0..events.contacts.count {
+            if process_pending(root, events.contacts[i].pointer, monotonic) {
+                dirty = true
+            }
+        }
         if process_pending(root, pointer, monotonic) {
             dirty = true
         }
         if not host.paused and (dirty or continuous(root)) {
             advance_frame(root)
             if not pointer.hit.path.is_empty {
-                layout(root, F32(screen.width), F32(screen.height))
+                layout(root, F32(screen.width) - host.safe_left - host.safe_right, F32(screen.height) - host.safe_top - host.safe_bottom)
                 refresh_hover(root, pointer, false)
             }
             events.sync_mouse(host.mouse)?
             events.set_cursor(pointer.hit.cursor)?
             dirty = not redraw(root, screen, surface)?
+            events.sync_text(root)?
         } else {
             host.clock.seconds = monotonic
         }

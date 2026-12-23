@@ -201,6 +201,10 @@ arrange_children(view: T) {
                 Some(method) method.call(view)
                 None {}
             }
+            info.method("match_table_cells") {
+                Some(_) arrange_table_cells(view)
+                None {}
+            }
             children = StackChildren { width: view.bounds.width cursor: view.geometry.stack.padding }
             parent_stack = view.geometry.stack.clone()
             visit_children(view, children, parent_stack)

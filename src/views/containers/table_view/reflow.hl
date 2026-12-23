@@ -1,0 +1,35 @@
+import std.math
+
+reflow_visible<T>(table: T) {
+    if table.rows.is_empty or table.cell_width <= 0 or table.bounds.height <= 0 {
+        return
+    }
+    pinned_end = table.keeps_end and table.at_end
+    first = table.line_at(-table.offset)
+    top = table.starts[first] + table.offset
+    changed = false
+    line = first
+    remaining = table.bounds.height - top
+    if pinned_end {
+        line = table.line_count - 1
+        remaining = table.bounds.height
+    }
+    while line >= 0 and line < table.line_count and remaining > 0 {
+        index = line * table.columns
+        for i = index..min(index + table.columns, table.rows.count) {
+            changed = table.measure_visible(i) or changed
+        }
+        remaining -= table.rows[index].height + table.spacing
+        if pinned_end {
+            line--
+        } else {
+            line++
+        }
+    }
+    if changed {
+        table.measure_rows()
+        if not pinned_end {
+            table.set_content_offset(top - table.starts[first])
+        }
+    }
+}

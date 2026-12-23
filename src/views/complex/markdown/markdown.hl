@@ -12,6 +12,7 @@ import C "hilen_ui" <hilen_ui.h> {
 }
 
 MarkdownStyle {
+    shared_font: Weak<FontData> = Weak.empty
     size: F32 = 14
     code_size: F32 = 13
     mono: [U8] = []
@@ -159,6 +160,13 @@ MarkdownView {
         hl_md_drop(doc)
     }
 
+    math_ratio {
+        if style.font.is_empty and style.shared_font.alive {
+            return hl_math_ratio(style.shared_font.bytes)
+        }
+        hl_math_ratio(style.font)
+    }
+
     make_label(block: MarkdownBlock) {
         label = Label { size: style.size }
         label.set_text(block.text.clone())
@@ -168,7 +176,10 @@ MarkdownView {
         label.style.inset = style.inset
         label.style.boxes = style.breaks
         label.style.darkening = style.darkening
-        label.style.font = style.font.clone()
+        label.style.shared_font = style.shared_font.clone()
+        if block.kind != 1 and block.kind != 2 {
+            label.style.font = style.font.clone()
+        }
         label.style.line_height = style.pitch
         if block.kind == 1 {
             label.size = roundf(style.size * style.scales[block.level - 1])
@@ -180,9 +191,10 @@ MarkdownView {
             label.size = style.code_size
             label.style.inset = 16
             label.style.line_height = 0
-            label.style.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
             if not style.mono.is_empty {
                 label.style.font = style.mono.clone()
+            } else if style.shared_font.alive == false {
+                label.style.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
             }
             label.style.boxes = true
             label.style.break_words = true
@@ -197,7 +209,7 @@ MarkdownView {
             }
             if span.flags % 4 == 2 {
                 source = block.text.part(span.start + 1, span.end - 2)
-                size = label.size * hl_math_ratio(style.font) * style.math_scale
+                size = label.size * math_ratio * style.math_scale
                 formula = MathView { darkening: style.math_darkening }
                 if formula.set_latex(source, size, false, ink) {
                     label.style.rooms.append(TextRoom {
@@ -221,9 +233,10 @@ MarkdownView {
             }
             run.struck = span.flags % 32 >= 16
             run.underline = span.flags >= 32
-            label.style.fonts.append(run.clone())
-            if run.underline or span.flags % 4 == 1 or span.flags % 4 == 3 {
-                pair = if run.underline {
+            underline = run.underline
+            label.style.fonts.append(run)
+            if underline or span.flags % 4 == 1 or span.flags % 4 == 3 {
+                pair = if underline {
                     link
                 } else if span.flags % 4 == 1 {
                     inline_code
@@ -265,7 +278,7 @@ MarkdownView {
                 y = layout_table(i + 1, block.next, block.level, left + style.inset, y, max(F32(40.0), width - 2 * style.inset))
             } else if block.kind == 9 {
                 room = max(F32(40.0), width - 2 * style.inset)
-                size = style.size * hl_math_ratio(style.font) * style.math_scale
+                size = style.size * math_ratio * style.math_scale
                 formula = MathView { darkening: style.math_darkening }
                 valid = formula.set_latex(block.text, size, true, ink)
                 if valid and formula.width > room {

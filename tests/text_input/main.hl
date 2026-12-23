@@ -1,0 +1,22 @@
+import C <input_fixture.h> {
+    send_composition -> Bool
+}
+
+Typing: ui.View {
+    field: ui.TextField
+}
+
+test commit_through_native_queue {
+    screen = window.open("Text", 320, 100, false)?
+    events = ui.watch_input(screen)?
+    scene = ui.new_test<Typing>("typing", 320, 100, 1)?
+    ui.select_view(scene.root, "field")
+    events.pump(scene.root, scene.pointer, 320, 100)?
+    expect(send_composition)
+    expect(events.pump(scene.root, scene.pointer, 320, 100)?)
+    expect(scene.root.field.text == "日本語")
+    expect(scene.root.field.marked.is_empty)
+    ui.select_view(scene.root, "")
+    events.sync_text(scene.root)?
+    expect(not send_composition)
+}

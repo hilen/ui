@@ -413,12 +413,23 @@ static void rounded(cairo_t *c, double w, double h, double tl, double tr, double
 void hl_canvas_shape(HlCanvas c, float w, float h, float tl, float tr, float bl, float br,
                      float border, float r, float g, float b, float alpha) {
     rounded(c, w, h, tl, tr, bl, br);
+    if (border <= 0 || alpha <= 0) {
+        cairo_clip(c);
+        return;
+    }
     cairo_clip_preserve(c);
-    if (border > 0) {
-        cairo_set_line_width(c, border * 2);
-        cairo_set_source_rgba(c, r, g, b, alpha);
-        cairo_stroke(c);
-    } else cairo_new_path(c);
+    cairo_set_line_width(c, border * 2);
+    cairo_set_source_rgba(c, r, g, b, alpha);
+    cairo_stroke(c);
+    if (2 * border >= fmin(w, h)) {
+        cairo_rectangle(c, 0, 0, 0, 0);
+    } else {
+        cairo_translate(c, border, border);
+        rounded(c, w - 2 * border, h - 2 * border,
+                tl - border, tr - border, bl - border, br - border);
+        cairo_translate(c, -border, -border);
+    }
+    cairo_clip(c);
 }
 
 void hl_canvas_gradient(HlCanvas c, float w, float h, float r, float g, float b, float a,
