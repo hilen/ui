@@ -3,10 +3,21 @@
 #include "svg.h"
 #include "typeset.h"
 #include <cairo.h>
+#include <SDL3/SDL.h>
+#include <hilen_window_linux.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+bool hl_ui_resize_preview(HlWindow window, bool enabled) {
+    return hl_window_resize_preview(window, enabled);
+}
+
+bool hl_ui_wait_input(int32_t milliseconds) {
+    SDL_WaitEventTimeout(NULL, milliseconds);
+    return true;
+}
 
 static cairo_surface_t *bitmap(int w, int h) {
     if (w <= 0 || h <= 0) return NULL;

@@ -1,0 +1,64 @@
+import std.cli
+import std.file
+import std.json
+import std.thread
+import std.time
+
+Options {
+    folder: Text
+    width: I64
+    height: I64
+    steps: Named<I64> = 1
+    dx: Named<I64> = 0
+    dy: Named<I64> = 0
+}
+
+Size {
+    width: I64
+    height: I64
+}
+
+request(folder: Text, size: Size) -> Result<Text> {
+    if size.width <= 0 or size.height <= 0 or size.width > 4096 or size.height > 4096 {
+        return Err("Window dimensions must be between 1 and 4096")
+    }
+    path = folder + "/resize"
+    reply = folder + "/reply"
+    if file_exists(path) or file_exists(reply) {
+        return Err("Inspector has an outstanding request or reply")
+    }
+    write_file(path + ".tmp", json(size))?
+    rename(path + ".tmp", path)?
+    started = now
+    while not file_exists(reply) {
+        if now - started > 5 {
+            return Err("No reply from the running window in {folder}")
+        }
+        sleep(0.002).join
+    }
+    raw = read_file(reply)?
+    remove_file(reply)?
+    if not raw.starts_with(`{`) {
+        return Err(raw)
+    }
+    Ok(raw)
+}
+
+run_resize -> Result {
+    options: Options = cli()?
+    if options.steps < 1 or options.steps > 1000 {
+        return Err("Expected 1 to 1000 steps")
+    }
+    for i = 0..options.steps {
+        size = Size {
+            width: options.width + i * options.dx
+            height: options.height + i * options.dy
+        }
+        print(request(options.folder, size)?)
+    }
+    Ok
+}
+
+main {
+    run_resize?
+}

@@ -6,6 +6,8 @@ import std.thread
 
 import C "hilen_ui" <hilen_ui.h> {
     CanvasHandle = HlCanvas
+    hl_ui_resize_preview(handle: window.WindowHandle, enabled: Bool) -> Bool
+    hl_ui_wait_input(milliseconds: I32) -> Bool
     hl_canvas_new(width: I32, height: I32, w: F32, h: F32) -> CanvasHandle?
     hl_canvas_drop CanvasHandle
     hl_canvas_clip(handle: CanvasHandle, x: F32, y: F32, w: F32, h: F32)
@@ -345,6 +347,10 @@ draw_child(view: T, canvas: Canvas) {
 }
 
 redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
+    draw_window(view, screen, surface, LiveInspector { folder: "" }, false)
+}
+
+draw_window(view: T, screen: window.Window, surface: gpu.Surface, inspector: LiveInspector, resizing: Bool) -> Result<Bool> {
     w = F32(screen.width)
     h = F32(screen.height)
     if w <= 0 or h <= 0 {
@@ -359,6 +365,15 @@ redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
     if pixels <= 0 or rows <= 0 or width <= 0 or height <= 0 {
         return Ok(false)
     }
+    if hl_ui_resize_preview(screen.handle, resizing and pixels > screen.width and rows > screen.height) {
+        pixels = screen.width
+        rows = screen.height
+    }
+    if inspector.pending {
+        inspector.pixels = pixels
+        inspector.rows = rows
+        inspector.started = monotonic
+    }
     canvas = new_canvas(pixels, rows, w, h)?
     if state.phone {
         canvas.clip(state.safe_left, state.safe_top, width, height)
@@ -366,6 +381,9 @@ redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
     paint(view, canvas, width, height)
     if state.phone {
         canvas.restore()
+    }
+    if inspector.pending {
+        inspector.painted = monotonic
     }
     canvas.present(surface)
 }
@@ -406,6 +424,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     set_system_dark(root, desktop_dark(theme_path.clone(), gtk_dark))
     next_theme = monotonic + 1
     screen = window.open(title, width, height, true)?
+    inspector = LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
     device = gpu.request_device?
     start = now
     while not device.ready? {
@@ -421,9 +440,21 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     events = watch_input(screen)?
     pointer = Pointer {}
     host.clock.exit_stepped()
+    T.type {
+        Struct(info) {
+            info.method("window_opened") {
+                Some(opened) opened.call(root)
+                None {}
+            }
+        }
+        _ {}
+    }
     dirty = true
+    last_resize = monotonic - 1
+    resizing = false
     started = now
     while seconds <= 0 or now - started < seconds {
+        frame_start = monotonic
         if not theme_path.is_empty and monotonic >= next_theme {
             next_theme = monotonic + 1
             dark = desktop_dark(theme_path.clone(), host.system_dark)
@@ -432,11 +463,28 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
                 dirty = true
             }
         }
+        if not inspector.folder.is_empty {
+            inspector.poll(screen) {
+                Ok {}
+                Err(why) {
+                    print("Inspector disabled: {why}")
+                    inspector.folder = ""
+                    inspector.pending = false
+                }
+            }
+        }
         event = screen.poll
         if event == window.Event.Close {
             break
         }
-        if event == window.Event.Redraw or event == window.Event.Resized {
+        if event == window.Event.Resized {
+            resizing = frame_start - last_resize < 0.08
+            last_resize = frame_start
+        } else if resizing and frame_start - last_resize >= 0.08 {
+            resizing = false
+            dirty = true
+        }
+        if event == window.Event.Redraw or event == window.Event.Resized or inspector.pending {
             dirty = true
         }
         if events.pump(root, pointer, F32(screen.width), F32(screen.height))? {
@@ -463,12 +511,28 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
             }
             events.sync_mouse(host.mouse)?
             events.set_cursor(pointer.hit.cursor)?
-            dirty = not redraw(root, screen, surface)?
+            dirty = not draw_window(root, screen, surface, inspector, resizing)?
+            if inspector.pending and not dirty {
+                inspector.complete(screen, root) {
+                    Ok {}
+                    Err(why) {
+                        print("Inspector disabled: {why}")
+                        inspector.folder = ""
+                    }
+                }
+            }
             events.sync_text(root)?
         } else {
             host.clock.seconds = monotonic
         }
-        sleep(0.016).join
+        if platform == "linux" {
+            remaining = 0.016 - (monotonic - frame_start)
+            if remaining > 0 {
+                hl_ui_wait_input(I32(remaining * 1000) + 1)
+            }
+        } else if event != window.Event.Resized or dirty {
+            sleep(0.016).join
+        }
     }
     Ok
 }

@@ -36,6 +36,23 @@ static void media(void) {
     hl_window_drop(window);
 }
 
+static void resize_input(void) {
+    HlWindow window = hl_window_open("Resize", 320, 240, false);
+    assert(window);
+    hl_window_poll(window);
+    if (strcmp(SDL_GetCurrentVideoDriver(), "dummy")) {
+        hl_window_drop(window);
+        return;
+    }
+    assert(!hl_ui_resize_preview(window, true));
+    assert(hl_window_resize(window, 420, 300));
+    hl_ui_wait_input(16);
+    assert(hl_window_poll(window) == 2);
+    int w, h;
+    assert(hl_window_pixels(window, &w, &h) && w == 420 && h == 300);
+    hl_window_drop(window);
+}
+
 static void scaled_text(float scale) {
     HlCanvas scaled = hl_canvas_new(240, 120, 240 / scale, 120 / scale);
     HlCanvas native = hl_canvas_new(240, 120, 240, 120);
@@ -93,6 +110,7 @@ static void drawing(void) {
 }
 
 int main(void) {
+    resize_input();
     media();
     drawing();
     puts("media keys, display sleep handling, text, gradients, icons and surface passed");

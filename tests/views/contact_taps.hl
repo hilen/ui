@@ -11,6 +11,7 @@ ContactPage {
     }
 
     button_single { singles++ }
+
     button_double { doubles++ }
 }
 

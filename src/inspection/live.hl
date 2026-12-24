@@ -1,0 +1,91 @@
+import std.file
+import std.json
+import std.system
+
+ResizeRequest {
+    width: I32
+    height: I32
+}
+
+ResizeReport {
+    content: Text
+    width: I32
+    height: I32
+    pixels: I32
+    rows: I32
+    paint_ms: F64
+    present_ms: F64
+}
+
+LiveInspector {
+    folder: Text
+    pending: Bool = false
+    requested: F64 = 0
+    started: F64 = 0
+    painted: F64 = 0
+    pixels: I32 = 0
+    rows: I32 = 0
+}
+
+LiveInspector {
+    reply(value: Text) -> Result {
+        write_file(folder + "/reply.tmp", value)?
+        rename(folder + "/reply.tmp", folder + "/reply")
+    }
+
+    resize(screen: window.Window, raw: Text) -> Result {
+        size = from_json<ResizeRequest>(raw)?
+        if size.width <= 0 or size.height <= 0 or size.width > 4096 or size.height > 4096 {
+            return Err("Window dimensions must be between 1 and 4096")
+        }
+        screen.resize(size.width, size.height)?
+        requested = monotonic
+        pending = true
+        Ok
+    }
+
+    poll(screen: window.Window) -> Result {
+        if pending {
+            if monotonic - requested > 3 {
+                pending = false
+                reply("No frame presented within three seconds")?
+            }
+            return Ok
+        }
+        path = folder + "/resize"
+        if file_exists(path) {
+            raw = read_file(path)?
+            remove_file(path)?
+            resize(screen, raw) {
+                Ok {}
+                Err(why) {
+                    reply(why)?
+                }
+            }
+        }
+        Ok
+    }
+
+    complete(screen: window.Window, view: T) -> Result {
+        elapsed = monotonic - painted
+        pending = false
+        content = ""
+        T.type {
+            Struct(info) {
+                info.method("inspect_content") {
+                    Some(describe) {
+                        content = describe.call(view)
+                    }
+                    None {}
+                }
+            }
+            _ {}
+        }
+        reply(json(ResizeReport {
+                    content: content
+                    width: screen.width height: screen.height
+                    pixels: pixels rows: rows
+                    paint_ms: (painted - started) * 1000 present_ms: elapsed * 1000
+        }))
+    }
+}

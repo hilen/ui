@@ -37,6 +37,13 @@ int64_t hl_syntax_part(HlSyntax syntax, int64_t index, int32_t field);
 void hl_syntax_drop(HlSyntax syntax);
 
 typedef void *HlCanvas;
+#if defined(__linux__) && !defined(__ANDROID__)
+bool hl_ui_resize_preview(HlWindow window, bool enabled);
+bool hl_ui_wait_input(int32_t milliseconds);
+#else
+static inline bool hl_ui_resize_preview(HlWindow window, bool enabled) { return false; }
+static inline bool hl_ui_wait_input(int32_t milliseconds) { return false; }
+#endif
 HlCanvas hl_canvas_new(int32_t width, int32_t height, float w, float h);
 void hl_canvas_drop(HlCanvas canvas);
 void hl_canvas_clip(HlCanvas canvas, float x, float y, float w, float h);

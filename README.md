@@ -25,6 +25,8 @@ Use `place` and `bounds` for layout, `geometry` for stacks and depth,
 Use `input_enabled` to disable input while keeping a view visible.
 `WindowState` holds focus, visibility and orientation. The root view can
 implement `window_active_changed` to receive changes to `window.active`.
+Implement `window_opened` on the root to run once when the native window
+and input handlers are ready. Headless view tests skip this hook.
 The [base view](src/view/view.hl) has methods to set the window clear color,
 read the frame time and use the clipboard.
 In a test, use `scene.host.clock` to control time and `scene.replace_root`
@@ -50,8 +52,24 @@ for text and image processing. It rasterizes text at the canvas pixel
 scale and aligns the mask with the pixel grid. The [Linux drawing test](tests/linux.c)
 compares text at 1.5 and 2 times scale against native-size rendering.
 Linux rectangle batches support one sample.
+On scaled Wayland displays with a viewport, rapid size changes use one
+pixel per logical unit during the drag. The window returns to the display
+resolution after 80 ms without another resize.
 The Linux media service handles SDL media keys and keeps playback state
 inside the app. A camera frame supplied by the app does not open a device.
+
+## Inspect a running window
+
+Set `HILEN_INSPECT_DIR` to an empty private directory for one app instance.
+Use the [resize tool](tools/resize) with that directory, a width and a height
+in logical units. Use `--steps`, `--dx` and `--dy` to repeat the resize with
+an increment on each axis. The tool waits for each frame before asking for
+the next size.
+
+Each reply reports the logical size, buffer size, painting time and
+presentation call time. The root can implement `inspect_content` to include
+a short description of the current view. Test a real corner drag separately
+to include the compositor and pointer events.
 
 ## Browser views
 

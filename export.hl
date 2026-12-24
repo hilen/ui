@@ -16,6 +16,12 @@ CanvasHandle
 run
 paint
 redraw
+draw_window
+hl_ui_resize_preview
+hl_ui_wait_input
+LiveInspector
+ResizeRequest
+ResizeReport
 new_canvas
 Test
 new_test
