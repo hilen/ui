@@ -147,10 +147,14 @@ TableView {
         }
         if action == PointerAction.Began {
             selection = TableSelection { enabled: true finger: point last: frame_seconds }
-            if not drag_enabled {
+            if not drag_enabled or identity.window.alive and identity.window.mouse_input {
+                velocity = 0
+                held = false
+                dragging = false
                 selection.tracking = true
                 selection.from = text_hit(point)
                 selection.to = selection.from
+                return true
             }
         } else if action == PointerAction.Secondary and drag_enabled and held and not dragging {
             hit = text_hit(point)

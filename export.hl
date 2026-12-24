@@ -93,6 +93,7 @@ key_lower
 Keymap
 run_bindings
 dispatch_key
+dispatch_input
 Events
 EventsHandle
 watch_input
@@ -200,6 +201,8 @@ TextField
 select_view
 select_child
 edit_selected
+edit_input
+system_paste
 text_boundary
 next_boundary
 masked_text

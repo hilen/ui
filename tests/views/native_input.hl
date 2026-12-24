@@ -64,3 +64,38 @@ test native_preview_cancel_and_secure_input {
     ui.text_input(scene.root, ui.TextInput { commit: true value: "12" })
     expect(scene.root.other.text == "12")
 }
+
+SelectionPage: ui.View {
+    table: WrappingTable
+    field: ui.TextField
+}
+
+test native_mouse_selects_touch_scrolls {
+    scene = ui.new_test<SelectionPage>("mouse_selection", 400, 280, 1)?
+    scene.root.table.place.frame(0, 0, 400, 200)
+    scene.root.field.place.frame(0, 210, 400, 48)
+    scene.root.table.set_text_selectable(true)?
+    scene.root.table.drag_enabled = true
+    rows: [ui.TableRow] = []
+    for i = 0..20 {
+        rows.append(ui.TableRow { title: "Row {i} sample" height: 40 inset_left: 8 inset_y: 8 })
+    }
+    scene.root.table.reload(rows)
+    scene.next_frame?
+    scene.inject_mouse_touches("8 30 b\n180 100 m\n180 100 e")?
+    scene.next_frame?
+    expect(scene.root.table.offset == 0)
+    expect(scene.root.table.selected_text.contains("Row 1 sample"))
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_key("c")
+    expect(scene.root.clipboard_text == scene.root.table.selected_text)
+    ui.select_view(scene.root, "field")
+    scene.inject_key("v")
+    expect(scene.root.field.text.contains("Row 1 sample"))
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_wheel(0, -60)
+    expect(scene.root.table.offset == -60)
+    scene.inject_touches("110 150 b\n110 90 m\n110 90 e")?
+    expect(scene.root.table.offset < -60)
+    expect(scene.root.table.selected_text.is_empty)
+}

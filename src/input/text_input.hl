@@ -68,5 +68,5 @@ native_key(root: T, key: Text, physical: Text, held: Modifiers) {
             return true
         }
     }
-    dispatch_key(root, key, physical, held)
+    dispatch_input(root, key, physical, held, true)
 }

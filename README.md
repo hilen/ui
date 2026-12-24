@@ -38,6 +38,16 @@ and can implement `drag_position_changed` to follow the pointer.
 Vertical movement and a long press leave this drag inactive.
 Set `finger_scroll` to keep finger movement available for scrolling.
 
+On a table with `set_text_selectable(true)`, the mouse selects text
+across rows. Set `drag_enabled` to let a finger scroll the same table.
+The wheel still scrolls while mouse selection is enabled.
+
+Native copy and paste shortcuts use [clipboard](https://github.com/hilen/clipboard).
+Text fields paste text first. If the clipboard has an image instead,
+a nonsecure field with an `image_pasted` listener receives the picture.
+See the [native paste example](tests/clipboard/main.hl). Injected test
+keys use the window's in-memory clipboard.
+
 Wheel input uses 60 points per detected notch. On Wayland a fractional
 delta starts a continuous gesture. Whole deltas within 150 ms of the
 previous gesture event keep the same scale. Zoom also reaches views
@@ -105,8 +115,8 @@ public registry has these changes.
   `screen_awake` reports whether the browser currently holds the lock.
   A hidden page can lose its lock. An active page requests it again on return.
 
-The file picker, system clipboard writes and camera capture are browser
-services. The native versions of these new calls return an error.
+The file picker, `Events.write_clipboard` and camera capture are browser
+services. Native keyboard shortcuts use the desktop clipboard library.
 The in-app clipboard and supplied camera frames work independently.
 
 ## Geometry and colors
@@ -124,7 +134,7 @@ Use `gm.color`, `gm.hex` or `gm.rgb` for colors. Theme colors belong to `ui`.
 
 For a source build, keep [window](https://github.com/hilen/window) and
 [gpu](https://github.com/hilen/gpu) beside this repo. Keep geometry at
-`../libs/gm`. On Linux, build the window package first, then the GPU package
+`../libs/gm` and clipboard at `../libs/clipboard`. On Linux, build the window package first, then the GPU package
 and finally this package with `make package` in each folder. The Linux build
 uses Clang for vector math, Cairo development files, pkg-config and the
 Rust toolchain in `rust-toolchain.toml`. A compiled app needs the Cairo

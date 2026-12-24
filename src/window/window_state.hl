@@ -26,6 +26,7 @@ WindowState {
     system_dark: Bool = false
     clear_light: gm.Color = gm.Color {}
     clear_dark: gm.Color = gm.Color {}
+    mouse_input: Bool = false
     mouse: MouseState = MouseState {}
     modifiers: Modifiers = Modifiers {}
     clipboard: TextClipboard = TextClipboard {}

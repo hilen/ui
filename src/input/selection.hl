@@ -32,15 +32,55 @@ select_child(view: T, name: Text, path: Text) {
     }
 }
 
-edit_selected(view: T, key: Text, held: Modifiers) {
-    view.ensure_window()
-    clipboard = TextClipboard {}
-    if held.command and key_lower(key) == "v" {
-        clipboard = view.identity.window.clipboard.clone()
+system_paste(data: TextClipboard, accept_image: Bool) {
+    clipboard.read_text {
+        Ok(text) {
+            data.value = text
+            return true
+        }
+        Err(_) {}
     }
-    handled = edit_with_clipboard(view, key, held, clipboard)
-    if handled and not clipboard.value.is_empty and key_lower(key) != "v" {
-        view.copy_text(clipboard.value)
+    if accept_image {
+        clipboard.read_image {
+            Ok(png) {
+                image(png) {
+                    Ok(picture) {
+                        data.image = Some(ClipboardImage { png: png width: picture.width height: picture.height })
+                        return true
+                    }
+                    Err(_) {}
+                }
+            }
+            Err(_) {}
+        }
+    }
+    false
+}
+
+edit_selected(view: T, key: Text, held: Modifiers) {
+    edit_input(view, key, held, false)
+}
+
+edit_input(view: T, key: Text, held: Modifiers, native: Bool) {
+    view.ensure_window()
+    data = TextClipboard {}
+    paste = held.command and key_lower(key) == "v"
+    if paste {
+        if native {
+            data.system = true
+        } else {
+            data = view.identity.window.clipboard.clone()
+        }
+    }
+    handled = edit_with_clipboard(view, key, held, data)
+    if handled and not paste and not data.value.is_empty {
+        if native {
+            clipboard.write_text(data.value.clone()) {
+                Ok {}
+                Err(reason) { eprint(reason) }
+            }
+        }
+        view.copy_text(data.value)
     }
     handled
 }
@@ -66,34 +106,30 @@ edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboar
                     return true
                 }
             }
-            if T.type == CodeEditor.type and view.interaction.is_selected and held.meta {
-                if view.clipboard_key(key_lower(key), clipboard) {
-                    return true
-                }
-            }
-            if T.type == TableView.type and view.interaction.is_selected and held.command {
-                if view.clipboard_key(key_lower(key), clipboard) {
-                    return true
-                }
-            }
-            if T.type == MarkdownView.type and view.interaction.is_selected and held.command {
-                return view.clipboard_key(key_lower(key), clipboard)
-            }
-            if T.type == Label.type and view.interaction.is_selected and held.command {
-                return view.clipboard_key(key_lower(key), clipboard)
-            }
-            info.method("edit_key") {
-                Some(edit) {
-                    if view.interaction.is_selected {
-                        if T.type == TextField.type and held.command {
-                            if view.clipboard_key(key_lower(key), clipboard) {
+            if view.interaction.is_selected {
+                if held.command {
+                    info.method("clipboard_key") {
+                        Some(handle) {
+                            if clipboard.system {
+                                pictures = false
+                                if T.type == TextField.type {
+                                    pictures = not view.image_pasted.is_empty and not view.secure
+                                }
+                                if not system_paste(clipboard, pictures) {
+                                    return true
+                                }
+                            }
+                            if handle.call(view, key_lower(key), clipboard) {
                                 return true
                             }
                         }
-                        return edit.call(view, key, held)
+                        None {}
                     }
                 }
-                None {}
+                info.method("edit_key") {
+                    Some(edit) { return edit.call(view, key, held) }
+                    None {}
+                }
             }
             for field in info.fields {
                 field.type {

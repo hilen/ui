@@ -3,6 +3,7 @@ name = "ui"
 version = "0.2.0"
 
 [dependencies]
+clipboard = { path = "../libs/clipboard" }
 gm = { path = "../libs/gm" }
 window = "0.3.0"
 gpu = "0.3.0"

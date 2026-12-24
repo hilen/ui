@@ -680,6 +680,7 @@ link_clicked(view: T, link: Text) {
 }
 
 begin_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F32, time: F64) {
+    view.identity.window.mouse_input = pointer.mouse_input
     pointer.position = gm.Point { x: x y: y }
     hint_for(view, HoverHit {}, pointer.position, false)
     focus_pointer(view, pointer.position, true)

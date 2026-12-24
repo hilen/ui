@@ -130,6 +130,10 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) {
 }
 
 dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) {
+    dispatch_input(view, key, physical, held, false)
+}
+
+dispatch_input(view: T, key: Text, physical: Text, held: Modifiers, native: Bool) {
     view.ensure_window()
     if key == "Escape" and finish_drag(view, false) {
         return true
@@ -183,10 +187,10 @@ dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) {
     if key == "Tab" and tab_field(view, held.shift) {
         return true
     }
-    if edit_selected(view, key, held) {
+    if edit_input(view, key, held, native) {
         return true
     }
-    if fallback and held.command and edit_selected(view, physical, held) {
+    if fallback and held.command and edit_input(view, physical, held, native) {
         return true
     }
     ran = run_bindings(view, key, active, false)

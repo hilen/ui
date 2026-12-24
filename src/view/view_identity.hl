@@ -1,4 +1,5 @@
 TextClipboard {
+    system: Bool = false
     image: ClipboardImage? = None
     value: Text = ""
 }

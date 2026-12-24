@@ -1,0 +1,36 @@
+import std.thread
+
+PasteWindow: ui.View {
+    field: ui.TextField
+    pictures: Channel<ui.ClipboardImage> = Channel.new
+}
+
+PasteWindow {
+    setup {
+        field.place.all_sides(20)
+        field.set_text("Clipboard test")
+        queue = pictures.clone()
+        field.image_pasted.append(queue.send(a))
+    }
+
+    window_opened {
+        ui.select_view(self, "field")
+    }
+
+    update {
+        pictures.try_receive {
+            Some(picture) {
+                eprint("Pasted image {picture.width}x{picture.height}, {picture.png.count} bytes")
+            }
+            None {}
+        }
+        if field.text == "Clipboard testClipboard test" {
+            eprint("Pasted text")
+            field.clear()
+        }
+    }
+}
+
+main {
+    ui.run<PasteWindow>("Clipboard input", 420, 240, 15)?
+}
