@@ -32,6 +32,18 @@ read the frame time and use the clipboard.
 In a test, use `scene.host.clock` to control time and `scene.replace_root`
 to keep the window state when changing the root view.
 
+For horizontal reordering, set `DragSession.horizontal_threshold` to the
+distance in points that starts a drag. The owner draws the moving item
+and can implement `drag_position_changed` to follow the pointer.
+Vertical movement and a long press leave this drag inactive.
+Set `finger_scroll` to keep finger movement available for scrolling.
+
+Wheel input uses 60 points per detected notch. On Wayland a fractional
+delta starts a continuous gesture. Whole deltas within 150 ms of the
+previous gesture event keep the same scale. Zoom also reaches views
+inside arrays. Surface plots combine camera changes into one render per
+frame. They restore full detail on release or after 100 ms without movement.
+
 For long tables with variable heights, call `ui.reflow_visible(table)`
 after setting the width. Implement `measure_visible(index)` on the table.
 Update the row and return whether its height changed. Offscreen rows keep

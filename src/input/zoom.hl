@@ -28,6 +28,26 @@ zoom_input(view: T, path: Text, point: gm.Point, amount: F32, pinch: Bool) {
                             None {}
                         }
                     }
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        for i = 0..field.get(view).count {
+                                            prefix = "{field.name}[{i}]."
+                                            if path.starts_with(prefix) {
+                                                box = field.get(view)[i].bounds
+                                                local = gm.Point { x: point.x - box.x y: point.y - box.y }
+                                                return zoom_input(field.get(view)[i], path.part(prefix.size, path.size - 1), local, amount, pinch)
+                                            }
+                                        }
+                                    }
+                                    None {}
+                                }
+                            }
+                            _ {}
+                        }
+                    }
                     _ {}
                 }
             }

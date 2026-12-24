@@ -57,7 +57,14 @@ native_key(root: T, key: Text, physical: Text, held: Modifiers) {
     input = TextInput {}
     text_input(root, input)
     if input.active and not held.command {
-        if input.composing or not key.is_empty and next_boundary(key, 0) == key.size {
+        if input.composing {
+            return true
+        }
+        if not key.is_empty and next_boundary(key, 0) == key.size {
+            if held.alt {
+                root.identity.window.modifiers = held
+                run_bindings(root, key, held, true)
+            }
             return true
         }
     }

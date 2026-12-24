@@ -41,15 +41,6 @@ static bool cocoa_wheel_button(void) {
 }
 #endif
 
-static float wheel_scale(void) {
-#if defined(SDL_PLATFORM_LINUX)
-    if (wheel_button) return 120;
-#elif defined(SDL_PLATFORM_MACOS)
-    if (SDL_IsMainThread() && cocoa_wheel_button()) return 120;
-#endif
-    return 1;
-}
-
 // The window poll also consumes the native mouse and key events.
 typedef struct Input {
     int kind;
@@ -73,12 +64,36 @@ typedef struct Events {
     Input *first, *last;
     Input current;
     bool failed;
+#ifdef SDL_PLATFORM_LINUX
+    bool wayland;
+    Uint64 continuous_until;
+#endif
 #ifdef SDL_PLATFORM_IOS
     bool suspended;
     SDL_AtomicInt measure;
     int left, top;
 #endif
 } Events;
+
+static float wheel_scale(Events *events, const SDL_MouseWheelEvent *wheel) {
+#if defined(SDL_PLATFORM_LINUX)
+    if (!events->wayland) return wheel_button ? 60 : 1;
+    // SDL divides Wayland finger motion by ten and drops the axis source.
+    // Keep whole deltas inside a continuous gesture at the same scale.
+    if (wheel->x != SDL_truncf(wheel->x) || wheel->y != SDL_truncf(wheel->y) ||
+        wheel->timestamp < events->continuous_until) {
+        events->continuous_until = wheel->timestamp + SDL_MS_TO_NS(150);
+        return 10;
+    }
+    return 60;
+#elif defined(SDL_PLATFORM_MACOS)
+    return SDL_IsMainThread() && cocoa_wheel_button() ? 60 : 10;
+#elif defined(SDL_PLATFORM_WINDOWS)
+    return 60;
+#else
+    return 1;
+#endif
+}
 
 static bool SDLCALL observe(void *data, SDL_Event *event) {
     Events *events = data;
@@ -128,9 +143,6 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
             input.kind = 12;
             input.x = event->wheel.mouse_x;
             input.y = event->wheel.mouse_y;
-            float scale = wheel_scale();
-            input.dx = event->wheel.x * scale;
-            input.dy = event->wheel.y * scale;
             break;
         }
         case SDL_EVENT_MOUSE_MOTION:
@@ -181,6 +193,11 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
         default: return true;
     }
     SDL_LockMutex(events->lock);
+    if (input.kind == 12) {
+        float scale = wheel_scale(events, &event->wheel);
+        input.dx = event->wheel.x * scale;
+        input.dy = event->wheel.y * scale;
+    }
     Input *node = malloc(sizeof(*node));
     bool needs_text = input.kind == 14 || (input.kind >= 22 && input.kind <= 27);
     if (node && (!needs_text || input.file)) {
@@ -218,6 +235,9 @@ HlEvents hl_events_new(HlWindow window) {
     if (!events) return NULL;
     events->window = id;
     events->owner = window;
+#ifdef SDL_PLATFORM_LINUX
+    events->wayland = SDL_strcmp(SDL_GetCurrentVideoDriver(), "wayland") == 0;
+#endif
 #ifdef SDL_PLATFORM_IOS
     SDL_SetAtomicInt(&events->measure, 1);
 #endif

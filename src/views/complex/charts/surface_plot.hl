@@ -163,11 +163,18 @@ SurfacePlotView: View {
     previous: gm.Point = gm.Point {}
     dragging: Bool = false
     dirty: Bool = true
+    moved: Bool = false
+    refine_at: F64 = 0
     rendered_dark: Bool = false
 }
 
 SurfacePlotView {
-    setup { interaction.touch_enabled = true }
+    setup {
+        interaction.touch_enabled = true
+        preview.place.all_sides(0)
+    }
+
+    can_scroll = interaction.touch_enabled
 
     set_function(sample: gm.Point -> SurfaceValue) {
         mesh = surface_mesh(sample, 10, 80)
@@ -180,6 +187,11 @@ SurfacePlotView {
         if action == PointerAction.Began {
             previous = point
             dragging = false
+        } else if action == PointerAction.Ended and dragging {
+            dragging = false
+            moved = false
+            refine_at = 0
+            dirty = true
         }
         if action != PointerAction.Moved {
             return
@@ -189,7 +201,7 @@ SurfacePlotView {
         if dragging {
             camera.yaw = camera.yaw - dx * 0.008
             camera.pitch = min(F32(1.56), max(F32(-1.56), camera.pitch + dy * 0.008))
-            dirty = true
+            moved = true
         } else {
             if dx * dx + dy * dy < 36 {
                 return
@@ -206,7 +218,20 @@ SurfacePlotView {
             expf(-amount * 0.002)
         }
         camera.distance = max(F32(0.1), camera.distance * factor)
-        dirty = true
+        moved = true
+    }
+
+    wants_frames = moved or refine_at > 0 and frame_seconds >= refine_at
+
+    update {
+        if moved {
+            moved = false
+            refine_at = frame_seconds + 0.1
+            dirty = true
+        } else if refine_at > 0 and frame_seconds >= refine_at {
+            refine_at = 0
+            dirty = true
+        }
     }
 
     arrange {
@@ -215,14 +240,18 @@ SurfacePlotView {
         if w <= 0 or h <= 0 {
             return
         }
-        if preview.bounds.width != w or preview.bounds.height != h {
+        if size_updated {
             dirty = true
         }
-        preview.bounds = gm.rect(0, 0, w, h)
         if not dirty and rendered_dark == dark_theme {
             return
         }
-        mesh.picture(camera, I32(w), I32(h), dark_theme) {
+        if refine_at > 0 {
+            scale = min(F32(1), 480 / max(w, h))
+            w = w * scale
+            h = h * scale
+        }
+        mesh.picture(camera, max(I32(1), I32(w)), max(I32(1), I32(h)), dark_theme) {
             Ok(image) {
                 preview.set_image(image)
                 rendered_dark = dark_theme

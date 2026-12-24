@@ -15,6 +15,7 @@ DropZone {
 
 DragSession: View {
     finger_scroll: Bool = false
+    horizontal_threshold: F32 = 0
     watching: Bool = false
     use_mouse: Bool = false
     started: F64 = 0
@@ -58,7 +59,7 @@ DragSession {
         item {
             Some(source) {
                 active = true
-                preview.hidden = false
+                preview.hidden = horizontal_threshold > 0
                 preview.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
                 grab = gm.Point { x: origin.x - preview.bounds.x y: origin.y - preview.bounds.y }
             }
@@ -149,7 +150,7 @@ tick_drag(view: T, pointer: Pointer, time: F64) {
         Struct(info) {
             info.method("drag_source") {
                 Some(_) {
-                    if view.drag.watching and time - view.drag.started >= 0.4 {
+                    if view.drag.watching and view.drag.horizontal_threshold == 0 and time - view.drag.started >= 0.4 {
                         lift_drag(view, pointer)
                         view.drag.last_step = time
                         return true
@@ -188,7 +189,13 @@ drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) {
                         }
                         Move(x y) {
                             point = gm.Point { x: x y: y }
-                            if view.drag.watching and view.drag.origin.distance_squared(point) >= 100 {
+                            threshold = view.drag.horizontal_threshold
+                            moved = if threshold > 0 {
+                                x - view.drag.origin.x >= threshold or view.drag.origin.x - x >= threshold
+                            } else {
+                                view.drag.origin.distance_squared(point) >= 100
+                            }
+                            if view.drag.watching and moved {
                                 if not view.drag.use_mouse {
                                     view.drag.watching = false
                                     return false
@@ -200,10 +207,19 @@ drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) {
                                 pointer.position = point
                                 zones = view.drop_zones
                                 view.drag.aim(point, zones)
+                                info.method("drag_position_changed") {
+                                    Some(callback) callback.call(view, point)
+                                    None {}
+                                }
                                 return true
                             }
                         }
-                        End(_ _) { return finish_drag(view, true) }
+                        End(x y) {
+                            if view.drag.active and view.drag.horizontal_threshold > 0 {
+                                view.drag.aim(gm.Point { x: x y: y }, view.drop_zones)
+                            }
+                            return finish_drag(view, true)
+                        }
                         Cancel { return finish_drag(view, false) }
                     }
                 }
