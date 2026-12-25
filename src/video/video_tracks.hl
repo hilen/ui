@@ -20,12 +20,20 @@ TrackRequest {
     track: I32
 }
 
-open_track(request: TrackRequest) -> Result<VideoClip> = hl_video_open(request.path, request.track) {
-    Some(handle) Ok(VideoClip { path: request.path.clone() handle: handle })
-    None Err("cannot open audio track {request.track}")
+open_track(request: TrackRequest) -> Result<VideoClip> {
+    clip = open_video(request.path)?
+    if request.track < 0 {
+        return Ok(clip)
+    }
+    clip.pcm = video_bytes("ffmpeg", ["-nostdin" "-v" "error" "-i" request.path.clone() "-map" "0:{request.track}" "-ar" "48000" "-ac" "2" "-f" "s16le" "-"])?
+    Ok(clip)
 }
 
 video_output(tool: Text, arguments: [Text]) -> Result<Text> {
+    Text.from_bytes(video_bytes(tool, arguments)?)
+}
+
+video_bytes(tool: Text, arguments: [Text]) -> Result<[U8]> {
     child = Child.launch(tool, arguments, ProcessOptions { input: "null" errors: "inherit" })?
     bytes: [U8] = []
     while true {
@@ -38,7 +46,7 @@ video_output(tool: Text, arguments: [Text]) -> Result<Text> {
     if child.wait.join? != 0 {
         return Err("{tool} failed")
     }
-    Text.from_bytes(bytes)
+    Ok(bytes)
 }
 
 subtitle_time(value: Text) -> Result<F64> {

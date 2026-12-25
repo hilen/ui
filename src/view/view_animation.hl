@@ -95,11 +95,20 @@ Motion {
 }
 
 continuous(view: T) {
+    if view.identity.window.alive {
+        host = view.identity.window.clone()
+        if host.dispatch.wait_seconds(1, host.dispatch_time) <= 0 {
+            return true
+        }
+        if host.tree_changed or host.keyboard.moving or not host.animations.is_empty or requested_frames(host) {
+            return true
+        }
+    }
     continuous_in(view, gm.rect(0, 0, view.bounds.width, view.bounds.height), false)
 }
 
 continuous_in(view: T, area: gm.Rect, bounded: Bool) {
-    if view.hidden {
+    if view.layout_hidden {
         return false
     }
     clip = area
@@ -137,49 +146,41 @@ continuous_in(view: T, area: gm.Rect, bounded: Bool) {
                 }
                 None {}
             }
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                if continuous_in(field.get(view), clip, limited) {
-                                    return true
-                                }
-                            }
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            if continuous_in(field.get(view)[i], clip, limited) {
-                                                return true
-                                            }
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
         }
         _ {}
     }
-    false
+    check = FrameCheck { limited: limited }
+    visit_children(view, check, clip)
+    check.running
+}
+
+FrameCheck {
+    limited: Bool
+    running: Bool = false
+}
+
+FrameCheck {
+    visit_child(child: T, name: Text, index: I64, area: gm.Rect) {
+        if not running {
+            running = continuous_in(child, area, limited)
+        }
+    }
+}
+
+DynamicUpdate {}
+
+DynamicUpdate {
+    visit_child(child: T, name: Text, index: I64, host: Weak<WindowState>) {
+        update_frame(child, host.clone());
+    }
 }
 
 update_frame(view: T, host: Weak<WindowState>) {
+    collect_removed(view)
     if not view.identity.window.alive {
         view.identity.window = host.clone()
     }
-    if view.hidden {
+    if view.layout_hidden {
         return false
     }
     finished = false
@@ -265,13 +266,22 @@ update_frame(view: T, host: Weak<WindowState>) {
         }
         _ {}
     }
+    visit_dynamic(view, DynamicUpdate {}, host)
     finished
 }
 
 advance_frame(view: T) {
     view.ensure_window()
     host = view.identity.window.clone()
+    host.tree_changed = false
     host.clock.tick()
+    invoke_dispatched(host.clone())
+    update_content(view, host)
+}
+
+update_content(view: T, host: Weak<WindowState>) {
+    commit_animations(host.clone())
+    host.keyboard.advance(host.clock.seconds)
     while not host.clock.pending_links.is_empty {
         link = OpenedLink { url: host.clock.pending_links[0].url.clone() }
         if not deliver_link(view, link) {
@@ -292,7 +302,11 @@ LoopAnimation {
 LoopAnimation {
     phase {
         value = elapsed / period
-        F32(value - floor(value))
+        part = F32(value - floor(value))
+        if part >= 1 {
+            return F32(0)
+        }
+        part
     }
 
     advance_loop(delta: F64) -> F32? {
@@ -348,9 +362,15 @@ View {
     }
 
     run_loop(period: F64, changes: [F32]) {
+        run_loop_at(period, changes, 0)
+    }
+
+    stop_loop { run_loop(0, []) }
+
+    run_loop_at(period: F64, changes: [F32], phase: F64) {
         if period > 0 {
             ensure_animation()
-            animation!.cycle = LoopAnimation { period: period changes: changes }
+            animation!.cycle = LoopAnimation { period: period changes: changes elapsed: (phase - floor(phase)) * period }
         } else {
             animation {
                 Some(state) { state.cycle = LoopAnimation { period: 0 } }
@@ -383,6 +403,11 @@ View {
             Some(state) { state.repeats.append(action) }
             None {}
         }
+        warn_endless()
+    }
+
+    warn_endless {
+        ensure_animation()
         if not animation!.endless_warned {
             animation!.endless_warned = true
             eprint("a repeating animation keeps drawing frames, use run_loop")

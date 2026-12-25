@@ -1,0 +1,79 @@
+import std.event
+
+ViewEvents {
+    measured: gm.Size = gm.Size {}
+    size_changed: UIEvent<gm.Size> = UIEvent {}
+    theme_changed: UIEvent<Bool> = UIEvent {}
+    detached: Event = Event {}
+    children: [Weak<ViewIdentity>] = []
+}
+
+View {
+    lifecycle = weak_view.lifecycle
+}
+
+WeakView {
+    lifecycle -> Weak<ViewEvents> {
+        expect(alive)
+        link.lifecycle {
+            Some(_) {}
+            None {
+                link.lifecycle = Some(Heap.new(ViewEvents { measured: link.frame.size }))
+                bind_lifecycle()
+            }
+        }
+        link.lifecycle!.weak
+    }
+
+    bind_lifecycle {
+        if link.parent.alive {
+            parent = superview.lifecycle
+            parent.children.retain { a.alive and a.attached }
+            parent.children.append(link.clone())
+        }
+    }
+
+    detach {
+        pending: [Event] = []
+        invalidate(pending)
+        for event in pending {
+            event.trigger()
+        }
+    }
+
+    invalidate(pending: [Event]) -> Void {
+        if not link.alive or not link.attached {
+            return
+        }
+        link.attached = false
+        link.parent = Weak.empty
+        link.lifecycle {
+            Some(_) {
+                children = link.lifecycle!.children.clone()
+                detached = link.lifecycle!.detached.clone()
+                link.lifecycle = None
+                for child in children {
+                    view = WeakView { link: child.clone() }
+                    view.invalidate(pending)
+                }
+                pending.append(detached)
+            }
+            None {}
+        }
+    }
+}
+
+ViewIdentity {
+    notify_size(size: gm.Size) {
+        lifecycle {
+            Some(_) {
+                if lifecycle!.measured != size {
+                    lifecycle!.measured = size
+                    changed = lifecycle!.size_changed.clone()
+                    changed.trigger(size)
+                }
+            }
+            None {}
+        }
+    }
+}

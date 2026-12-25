@@ -18,6 +18,8 @@ Shortcut {
     Alt
     AltShift
     App
+    Super
+    Control
 }
 
 Binding {
@@ -50,6 +52,12 @@ Binding {
         } else if key != value {
             return false
         }
+        if combo == Shortcut.Super {
+            return held.meta
+        }
+        if combo == Shortcut.Control {
+            return held.control
+        }
         if combo == Shortcut.App {
             if platform == "macos" {
                 return held.meta
@@ -76,6 +84,14 @@ ViewInteraction {
         }
     }
 
+    add(key: Text, combo: Shortcut, action: Text) {
+        bind(key, combo, action, false)
+    }
+
+    take(key: Text, combo: Shortcut, action: Text) {
+        bind(key, combo, action, true)
+    }
+
     add_key(key: Text, combo: Shortcut, action: Text) {
         bind(key, combo, action, false)
     }
@@ -92,7 +108,56 @@ Pointer {
     }
 }
 
+KeyRoute {
+    key: Text
+    held: Modifiers
+    taking: Bool
+    taken_only: Bool = false
+    back: Bool = false
+    handled: Bool = false
+}
+
+KeyRoute {
+    visit_child(child: T, name: Text, index: I64, layer: Text) {
+        if layer.is_empty or layer == child_name(name, index) {
+            route(child)
+        }
+    }
+
+    route(view: T) -> Void {
+        if view.layout_hidden or not view.input_enabled or not view.identity.attached {
+            return
+        }
+        layer = input_layer(view)
+        if back {
+            if handled {
+                return
+            }
+            visit_children(view, self, layer)
+            if not handled {
+                handled = back_action(view)
+            }
+            return
+        }
+        if taken_only {
+            if T.type == TextField.type and view.interaction.is_selected and not handled {
+                handled = view.take_press(key)
+            }
+        } else if owner_bindings(view, key, held, taking) {
+            handled = true
+        }
+        visit_children(view, self, layer)
+    }
+}
+
 run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) {
+    route = KeyRoute { key: key.clone() held: held.clone() taking: taking }
+    route.route(view)
+    apply_focus_request(view)
+    route.handled
+}
+
+owner_bindings(view: T, key: Text, held: Modifiers, taking: Bool) {
     T.type {
         Struct(info) {
             info.method("key_action") {
@@ -135,10 +200,29 @@ dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) {
 
 dispatch_input(view: T, key: Text, physical: Text, held: Modifiers, native: Bool) {
     view.ensure_window()
+    view.identity.window.modifiers = held
+    restore_modal_focus(view)
+    apply_focus_request(view)
+    taken = KeyRoute { key: key.clone() held: held.clone() taking: false taken_only: true }
+    taken.route(view)
+    if taken.handled {
+        return true
+    }
+    active = held.clone()
+    if key == "Control" {
+        active.control = false
+    } else if key == "Meta" {
+        active.meta = false
+    } else if key == "Alt" {
+        active.alt = false
+    }
+    fallback = not physical.is_empty and key != physical and (key.size > 1 or (physical.byte(0) >= '0' and physical.byte(0) <= '9'))
+    if run_bindings(view, key, active, true) or (fallback and run_bindings(view, physical, active, true)) {
+        return true
+    }
     if key == "Escape" and finish_drag(view, false) {
         return true
     }
-    view.identity.window.modifiers = held
     if key == "Escape" and view.identity.window.mouse.captured {
         capture_mouse(view, false)
         return true
@@ -161,24 +245,13 @@ dispatch_input(view: T, key: Text, physical: Text, held: Modifiers, native: Bool
             }
             return true
         }
-        layer = active_layer(view, Pointer {})
-        if dismiss_modal(view, layer) {
+        back = KeyRoute { key: key.clone() held: held.clone() taking: false back: true }
+        back.route(view)
+        if back.handled {
             return true
         }
     }
-    if navigation_key(view, key) {
-        return true
-    }
-    active = held.clone()
-    if key == "Control" {
-        active.control = false
-    } else if key == "Meta" {
-        active.meta = false
-    } else if key == "Alt" {
-        active.alt = false
-    }
-    fallback = not physical.is_empty and key != physical and (key.size > 1 or (physical.byte(0) >= '0' and physical.byte(0) <= '9'))
-    if run_bindings(view, key, active, true) or (fallback and run_bindings(view, physical, active, true)) {
+    if input_layer(view).is_empty and navigation_key(view, key) {
         return true
     }
     if key == "Tab" and edit_selected(view, key, held) {
@@ -187,15 +260,22 @@ dispatch_input(view: T, key: Text, physical: Text, held: Modifiers, native: Bool
     if key == "Tab" and tab_field(view, held.shift) {
         return true
     }
+    layer = input_layer(view)
+    ran = run_bindings(view, key, active, false)
+    if not ran and fallback {
+        ran = run_bindings(view, physical, active, false)
+    }
+    if layer != input_layer(view) {
+        return true
+    }
     if edit_input(view, key, held, native) {
         return true
     }
     if fallback and held.command and edit_input(view, physical, held, native) {
         return true
     }
-    ran = run_bindings(view, key, active, false)
-    if not ran and fallback {
-        ran = run_bindings(view, physical, active, false)
+    if not input_layer(view).is_empty {
+        return ran
     }
     T.type {
         Struct(info) {

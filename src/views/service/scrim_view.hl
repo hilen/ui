@@ -1,9 +1,9 @@
-ScrimView: View {
+DialogLayer: View {
     palette: DialogStyle? = None
     alert: Alert
 }
 
-ScrimView {
+DialogLayer {
     setup {
         hidden = true
         interaction.modal = true
@@ -41,19 +41,53 @@ ScrimView {
     modal_closed { alert.hidden }
 
     dismiss {
-        alert.cancel_button_tapped()
         hidden = true
+        alert.cancel_button_tapped()
     }
 
-    ask(message: Text, cancel: Text, accept: Text, destructive: Bool) -> Result {
-        present(message, true)?
+    outside_tap { dismiss() }
+
+    destructive {
+        palette {
+            Some(style) { alert.ok_button.style.theme_ink = Some(style.destructive) }
+            None { alert.ok_button.style.theme_ink = Some(fixed_color(gm.color(1, F32(59) / 255, F32(48) / 255))) }
+        }
+    }
+
+    options(cancel: Text, accept: Text) {
         alert.ok_button.set_text(accept)
         alert.cancel_button.set_text(cancel)
-        if destructive {
-            palette {
-                Some(style) { alert.ok_button.style.theme_ink = Some(style.destructive) }
-                None { alert.ok_button.style.theme_ink = Some(fixed_color(gm.hex("#ff3b30")?)) }
+    }
+
+    callback(action: Bool -> Void) { alert.completion.val(action) }
+
+    on_yes(action: () -> Void) {
+        callback { yes in
+            if yes {
+                action()
             }
+        }
+    }
+}
+
+Question: DialogLayer {}
+
+Question {
+    ask(message: Text) -> Result {
+        present(message, true)?
+        alert.previous_focus = identity.window.suspend_focus
+        Ok
+    }
+}
+
+ScrimView: DialogLayer {}
+
+ScrimView {
+    ask(message: Text, cancel: Text, accept: Text, destructive: Bool) -> Result {
+        present(message, true)?
+        options(cancel, accept)
+        if destructive {
+            self.destructive()
         }
         Ok
     }

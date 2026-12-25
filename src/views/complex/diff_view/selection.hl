@@ -1,0 +1,188 @@
+import std.math
+import std.text
+
+DiffClip: View {
+    label: Label
+}
+
+DiffClip {
+    arrange {
+        label.bounds = label.view_frame(bounds.width, bounds.height)
+    }
+}
+
+diff_word_range(text: Text, byte: I64) {
+    start = min(byte, text.size)
+    end = start
+    while start > 0 {
+        previous = text_boundary(text, start - 1)
+        if text.byte(previous) != 95 and not text.part(previous, start - 1).is_alphanumeric {
+            break
+        }
+        start = previous
+    }
+    while end < text.size {
+        next = next_boundary(text, end)
+        if text.byte(end) != 95 and not text.part(end, next - 1).is_alphanumeric {
+            break
+        }
+        end = next
+    }
+    LabelRange { anchor: start caret: end }
+}
+
+DiffPanel {
+    selection_changed(active: Bool) {
+        if not active {
+            clear_selection()
+        }
+    }
+
+    clear_selection {
+        selection = TableSelection {}
+        laid = -1
+    }
+
+    sel_text(index: I64, right: Bool) {
+        if index < 0 or index >= rows.count {
+            return ""
+        }
+        row = rows[index]
+        if row.left == -1 and row.right == -1 {
+            return hunks[row.hunk].header(-1)
+        }
+        i = if right {
+            row.right
+        } else {
+            row.left
+        }
+        if i < 0 {
+            return ""
+        }
+        hunks[row.hunk].lines[i].text.clone()
+    }
+
+    selected_text {
+        start = selection.start
+        end = selection.end
+        if start.index < 0 or not start.before(end) {
+            return ""
+        }
+        parts: [Text] = []
+        for i = start.index..=end.index {
+            text = sel_text(i, right_half)
+            span = cell_range(i, 0, text.size, start, end)
+            if span.anchor < span.caret {
+                parts.append(text.part(span.anchor, span.caret - 1).clone())
+            } else {
+                parts.append("")
+            }
+        }
+        parts.join("\n")
+    }
+
+    clipboard_key(key: Text, clipboard: TextClipboard) {
+        if key == "c" and selection.start.before(selection.end) {
+            clipboard.value = selected_text
+            return true
+        }
+        false
+    }
+
+    row_at(y: F32) {
+        if rows.is_empty {
+            return -1
+        }
+        if pinned >= 0 and y < 52 {
+            return pinned
+        }
+        target = max(F32(0), min(bounds.height - 32.1, y - 32) - offset)
+        lo = 0
+        hi = rows.count
+        while lo < hi {
+            mid = (lo + hi) / 2
+            if rows[mid].top <= target {
+                lo = mid + 1
+            } else {
+                hi = mid
+            }
+        }
+        max(0, lo - 1)
+    }
+
+    position_at(point: gm.Point) {
+        index = row_at(point.y)
+        if index < 0 {
+            return LogPosition {}
+        }
+        row = rows[index]
+        heading = row.left == -1 and row.right == -1
+        x = point.x - 100
+        if not heading {
+            x -= offset_x
+            if split {
+                x += 40
+                if right_half {
+                    x -= bounds.width / 2
+                }
+            }
+        }
+        probe = Label {}
+        probe.style = Typography { alignment: Left font: font.clone() }
+        probe.title = sel_text(index, right_half)
+        probe.size = if heading {
+            F32(11)
+        } else {
+            F32(12)
+        }
+        probe.bounds = gm.rect(0, 0, max(bounds.width, text_width), 18)
+        LogPosition { index: index byte: probe.byte_at(gm.Point { x: x y: 9 }) }
+    }
+
+    press_at(action: PointerAction, point: gm.Point) {
+        if action == PointerAction.Began {
+            clear_selection()
+            if point.y <= 32 or rows.is_empty {
+                return
+            }
+            stamp = if stepped_time {
+                frame_seconds
+            } else {
+                monotonic
+            }
+            if stamp - clicks.last < 0.4 and point.distance_squared(clicks.point) < 36 {
+                clicks.clicks = clicks.clicks % 3 + 1
+            } else {
+                clicks.clicks = 1
+            }
+            clicks.last = stamp
+            clicks.point = point
+            right_half = split and point.x >= bounds.width / 2
+            hit = position_at(point)
+            selection.from = hit
+            selection.to = hit
+            selection.tracking = clicks.clicks == 1
+            if clicks.clicks == 2 {
+                range = diff_word_range(sel_text(hit.index, right_half), hit.byte)
+                selection.from.byte = range.anchor
+                selection.to.byte = range.caret
+            } else if clicks.clicks == 3 {
+                selection.from.byte = 0
+                selection.to.byte = sel_text(hit.index, right_half).size
+            }
+        } else if action == PointerAction.Moved and selection.tracking {
+            selection.to = position_at(point)
+            laid = -1
+        } else if action == PointerAction.Ended or action == PointerAction.Cancelled {
+            selection.tracking = false
+            if selection.from == selection.to {
+                clear_selection()
+            }
+        }
+    }
+
+    mark_selection(label: Label, index: I64) {
+        span = cell_range(index, 0, label.title.size, selection.start, selection.end)
+        log_range(label, span.anchor, span.caret)
+    }
+}

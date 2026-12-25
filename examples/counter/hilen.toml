@@ -2,4 +2,4 @@
 name = "counter"
 
 [dependencies]
-ui = "0.2.0"
+ui = { path = "../.." }

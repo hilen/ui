@@ -141,8 +141,8 @@ finish_drag(view: T, drop: Bool) {
 lift_drag(view: T, pointer: Pointer) {
     view.drag.lift()
     pointer.holding = false
-    deliver_pointer(view, pointer.target, Ended, pointer.position.x, pointer.position.y)
-    pointer.target = ""
+    last = pointer.position.clone()
+    cancel_pointer(view, pointer, last.x, last.y)
 }
 
 tick_drag(view: T, pointer: Pointer, time: F64) {

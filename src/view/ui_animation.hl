@@ -1,0 +1,138 @@
+import std.event
+import std.math
+
+Animation {
+    start: F32 = 0
+    end: F32 = 0
+    duration: F64 = 0
+}
+
+Animation {
+    value_at(elapsed: F64) {
+        if duration <= 0 {
+            return F32(0)
+        }
+        cycles = max(F64(0), elapsed) / duration
+        fraction = cycles - 2 * floor(cycles / 2)
+        start + (end - start) * F32(min(fraction, 2 - fraction))
+    }
+}
+
+UIAnimation {
+    action: F32 -> Void
+    range: Animation = Animation {}
+    on_finish: OnceEvent = OnceEvent {}
+    repeats: Bool = false
+}
+
+ui_animation(action: F32 -> Void) = UIAnimation { action: action }
+
+UIAnimation {
+    animation(value: Animation) {
+        built = self.clone()
+        built.range = value
+        built
+    }
+
+    repeat {
+        built = self.clone()
+        built.repeats = true
+        built
+    }
+}
+
+RunningAnimation {
+    owner: WeakView
+    effect: UIAnimation
+    started: F64? = None
+    elapsed: F64 = 0
+}
+
+FrameRequest {
+    owner: WeakView
+    wanted: () -> Bool
+}
+
+requested_frames(host: Weak<WindowState>) {
+    if host.frame_requests.is_empty {
+        return false
+    }
+    host.frame_requests.retain { a.owner.alive }
+    for request in host.frame_requests.clone() {
+        if request.owner.alive and request.wanted() {
+            return true
+        }
+    }
+    false
+}
+
+commit_animations(host: Weak<WindowState>) {
+    if host.animations.is_empty {
+        return
+    }
+    running = host.animations.clone()
+    host.animations = []
+    kept: [RunningAnimation] = []
+    for item in running {
+        if not item.owner.alive {
+            continue
+        }
+        elapsed = item.started {
+            Some(start) if not host.clock.stepped {
+                max(F64(0), host.clock.seconds - start)
+            } else {
+                host.clock.elapsed
+            }
+            None item.elapsed + host.clock.elapsed
+        }
+        if item.effect.repeats or elapsed + 1e-10 < item.effect.range.duration {
+            item.effect.action(item.effect.range.value_at(elapsed))
+            retained = item.clone()
+            retained.started = None
+            retained.elapsed = elapsed
+            kept.append(retained)
+        } else {
+            if item.effect.range.duration > 0 {
+                item.effect.action(item.effect.range.end)
+            }
+            if item.owner.alive {
+                item.effect.on_finish.trigger()
+            }
+        }
+    }
+    for added in host.animations {
+        kept.append(added.clone())
+    }
+    host.animations = kept
+    host.tree_changed = true
+}
+
+View {
+    add_animation(effect: UIAnimation) {
+        ensure_window()
+        host = identity.window.clone()
+        if effect.repeats {
+            warn_endless()
+        }
+        item = RunningAnimation { owner: weak_view effect: effect }
+        if not host.clock.stepped {
+            item.started = Some(monotonic)
+        }
+        host.animations.append(item)
+    }
+
+    animate_range(start: F32, end: F32, seconds: F64, action: F32 -> Void) {
+        effect = UIAnimation { action: action range: Animation { start: start end: end duration: seconds } }
+        done = effect.on_finish.clone()
+        add_animation(effect)
+        done
+    }
+
+    keep_frames_while(wanted: () -> Bool) {
+        ensure_window()
+        host = identity.window.clone()
+        owner = weak_view
+        host.frame_requests.retain { a.owner.alive and not a.owner.same_view(owner) }
+        host.frame_requests.append(FrameRequest { owner: weak_view wanted: wanted })
+    }
+}

@@ -1,0 +1,289 @@
+import std.math
+
+test native_photo_contract {
+    data: [U8] = [255 0 0 255 0 255 0 255]
+    png = photo.encode_photo(data.clone(), 2, 1, false)?
+    expect(png.width == 2 and png.height == 1 and png.bytes[0] == 137)
+    fitted = photo.fit_photo(png.bytes, 1)?
+    expect(fitted.width == 1 and fitted.height == 1)
+    jpeg = photo.encode_photo(data, 2, 1, true)?
+    expect(jpeg.bytes[0] == 255 and jpeg.bytes[1] == 216)
+}
+
+test native_editor {
+    editor = ui.create<ui.CodeEditor>()?
+    style = editor.style
+    style.text_size = 18
+    editor.set_style(style)
+    expect(editor.style.text_size == 18)
+    editor.set_text("one\ntwo")
+    start = ui.code_pos(1, 0)
+    editor.replace(start, ui.code_pos(1, 3), "three")
+    expect(editor.text == "one\nthree")
+    editor.apply_edit("undo", "", start, start, 0)
+    expect(editor.text == "one\ntwo")
+    editor.apply_edit("snippet", "$\{1:name} = $\{1:name}$0", start, ui.code_pos(1, 3), 0)
+    expect(editor.selected_text == "name")
+    editor.apply_edit("type", "x", start, start, 0)
+    expect(editor.line(1) == "x = x")
+    expect(editor.find("x", 0)?.count == 2)
+    highlighter = ui.code_highlighter("main.rs", true)?
+    expect(highlighter.runs("let x = 4; // note").count >= 3)
+    expect(highlighter.scopes.count == 1 and highlighter.scopes[0].comment)
+}
+
+test native_text_pixels {
+    canvas = ui.new_canvas(180, 60, 180, 60)?
+    canvas.fill(180, 60, gm.color(1, 1, 1))
+    style = ui.Typography {}
+    style.draw(canvas, "Hilen", 180, 60, 24, false)
+    ink = 0
+    for y = 0..60 {
+        for x = 0..180 {
+            if canvas.pixel(I32(x), I32(y))?.packed != 16777215 {
+                ink++
+            }
+        }
+    }
+    expect(ink > 60)
+    for qoi in [true false] {
+        frame = canvas.pack(qoi)?
+        restored = frame.unpack?
+        for y = 0..60 {
+            for x = 0..180 {
+                expect(restored.pixel(I32(x), I32(y))? == canvas.pixel(I32(x), I32(y))?)
+            }
+        }
+    }
+}
+
+// FFmpeg Neon keeps one fractional bit for the final sum. SSSE3 truncates each term.
+[arch: arm64] VIDEO_RED = gm.rgb(232, 76, 59)
+[arch: arm64] VIDEO_BLUE = gm.rgb(51, 152, 217)
+[not arch: arm64] VIDEO_RED = gm.rgb(231, 75, 59)
+[not arch: arm64] VIDEO_BLUE = gm.rgb(50, 151, 217)
+
+test native_video_pixels {
+    av1 = ui.open_video("../libs/video/fixtures/av1.mp4")?
+    expect(av1.decoder == "libdav1d")
+    clip = ui.open_video("../libs/video/fixtures/colors.mp4")?
+    expect(clip.count == 4 and clip.duration == 4)
+    canvas = ui.new_canvas(128, 128, 128, 128)?
+    ui.draw_image(canvas, clip.frame(0, 0, 0)?, 128, 128, ui.ImageMode.Fill, false, false)
+    expect(canvas.pixel(10, 10)? == VIDEO_RED)
+    ui.draw_image(canvas, clip.frame(2, 0, 0)?, 128, 128, ui.ImageMode.Fill, false, false)
+    expect(canvas.pixel(10, 10)? == VIDEO_BLUE)
+}
+
+test native_formula {
+    view = ui.create<ui.MathView>()?
+    ink = ui.fixed_color(gm.color(0, 0, 0))
+    expect(view.set_styled_latex("\\frac\{x^2}\{y}", 24, true, ink))
+    size = view.set_latex("\\frac\{x^2}\{y}", true, 24)?
+    expect(size == view.formula_size and view.baseline == view.ascent)
+    expect(view.rules.count == 1 and view.glyphs.count == 3)
+    expect(view.width > 0 and view.formula_height > 24)
+    expect(not view.set_styled_latex("\\frac\{x}", 24, true, ink))
+}
+
+test native_markdown {
+    body = ui.create<ui.MarkdownView>()?
+    body.set_text(embed_text("../ports/markdown_math-text.txt"))
+    expect(body.height_for_width(608) > 0)
+    expect(body.formulas.count == 6)
+    body.set_text("**Bold** and [link](https://example.com)")
+    expect(body.height_for_width(300) > 0)
+    expect(body.links.count == 1 and body.labels.count == 1)
+    expect(not body.labels[0].style.fonts.is_empty)
+}
+
+test native_images {
+    gif = ui.create<ui.AnimatedImage>()?
+    gif.set_gif(embed_bytes("../ports/rooster.gif"))?
+    expect(gif.frame_count == 33)
+    expect(not gif.advance_image(gif.delays[0]))
+    expect(gif.current_frame == 1)
+    gif.loop_count = 1
+    gif.show_frame(32)
+    expect(gif.advance_image(gif.delays[32]))
+    expect(not gif.playing)
+    code = ui.create<ui.QrCodeView>()?
+    code.set_text("Banda")?
+    picture = code.appearance.picture.clone() else {
+        expect(false)
+        return
+    }
+    canvas = ui.new_canvas(256, 256, 256, 256)?
+    ui.draw_image(canvas, picture, 256, 256, ui.ImageMode.Fill, false, false)
+    expect(canvas.reads_code(0, 0, 256, "Banda"))
+}
+
+test native_linked_edits {
+    editor = ui.create<ui.CodeEditor>()?
+    start = ui.CodePos {}
+    editor.insert_snippet(start, start, "$\{1:T} = $\{1:T}$0")
+    for ch in ["f" "6" "4"] { editor.apply_edit("type", ch, start, start, 0) }
+    expect(editor.text == "f64 = f64")
+    editor.act("backspace", false)
+    expect(editor.text == "f6 = f6")
+    editor.replace_kept(start, ui.code_pos(0, 2), "f64", -1)
+    expect(editor.text == "f64 = f64")
+    editor.undo()
+    expect(editor.text == "f6 = f6")
+    editor.undo()
+    expect(editor.text == "f64 = f64")
+    editor.undo()
+    expect(editor.text == "f = f")
+}
+
+test native_structured_math {
+    view = ui.create<ui.MathView>()?
+    matrix = view.set_latex("\\begin\{pmatrix}a&b\\\\c&d\\end\{pmatrix}", true, 20)?
+    expect(view.glyphs.count == 6 and matrix.height > 40)
+    cases = view.set_latex("\\begin\{cases}x&x>0\\\\0&\\text\{otherwise}\\end\{cases}", true, 18)?
+    expect(cases.height > 36)
+    tall = view.set_latex("\\left[\\frac\{x}\{2}\\right]", true, 18)?
+    expect(view.rules.count == 1)
+    plain = view.set_latex("\\left[x\\right]", true, 18)?
+    expect(tall.height > plain.height)
+    bigger = view.set_latex("\\left[\\frac\{x}\{2}\\right]", true, 20)?
+    expect(bigger.height > 36)
+    expect(abs(tall.height * 20 - bigger.height * 18) < 0.01)
+    view.set_latex("\\mathbb\{R} + \\hat\{x}", false, 18)?
+    expect(view.glyphs[0].title == "ℝ" and view.glyphs.count == 4)
+    display = view.set_latex("\\sum_\{i=0}^n", true, 18)?
+    inline = view.set_latex("\\sum_\{i=0}^n", false, 18)?
+    expect(display.height > inline.height)
+    for invalid in ["\\begin\{matrix}a&b\\end\{cases}" "\\left(x" "x^1^2"] {
+        view.set_latex(invalid, true, 18) {
+            Ok(_) { expect(false) }
+            Err(_) { expect(view.glyphs.is_empty) }
+        }
+    }
+}
+
+test native_editor_boundaries {
+    editor = ui.create<ui.CodeEditor>()?
+    editor.set_text("    let a = 1;\n    // more")
+    editor.set_comments("main.rs")
+    editor.set_cursor(ui.code_pos(0, 14))
+    editor.act("delete left", false)
+    expect(editor.line(0) == "    let a = 1")
+    editor.act("join", false)
+    expect(editor.text == "    let a = 1 more")
+    editor.undo()
+    editor.act("delete left", false)
+    expect(editor.line(0) == "    let a = ")
+}
+
+test native_caption_pixels {
+    canvas = ui.new_canvas(640, 40, 640, 40)?
+    canvas.fill(640, 40, gm.color(1, 1, 1))
+    canvas.translate(16, 12)
+    style = ui.Typography { top: true alignment: ui.TextAlignment.Left }
+    style.draw(canvas, "inline formulas, 2 display formulas, 1 broken formula as code", 608, 20, 13, false)
+    canvas.restore()
+    probes = ui.read_probes(embed_text("../ports/probes/markdown_math-01.txt"))?
+    checked = 0
+    misses = 0
+    for point in probes {
+        if point.y >= 32 {
+            continue
+        }
+        actual = canvas.pixel(point.x, point.y)?
+        if ui.hl_color_difference(actual.packed, point.color.packed) > 45 {
+            print("{point.x} {point.y} expected {point.color.red} got {actual.red}")
+            misses++
+        }
+        checked++
+    }
+    expect(checked > 10 and misses == 0)
+}
+
+NativeFormulaPage: ui.View {
+    body: ui.MarkdownView
+}
+
+test native_formula_lines {
+    scene = ui.new_test<NativeFormulaPage>("formula lines", 420, 340, 1)?
+    scene.root.body.set_text(embed_text("../ports/markdown_tall_formula-text.txt"))
+    for width in [388 240 320] {
+        height = scene.root.body.height_for_width(F32(width))
+        scene.root.body.place.frame(0, 0, F32(width), height)
+        scene.next_frame?
+        expect(scene.root.body.formulas.count == 4)
+        matched = 0
+        for line in scene.root.body.labels {
+            for i = 0..line.style.line_count(line.title, line.bounds.width, line.size) {
+                w = line.bounds.width
+                baseline = line.bounds.y + line.line_metric(w, 9, i) + line.line_metric(w, 10, i)
+                top = line.bounds.y + line.line_metric(w, 11, i)
+                bottom = top + line.line_metric(w, 12, i)
+                for formula in scene.root.body.formulas {
+                    if line.title != "•" and abs(formula.bounds.y + formula.ascent - baseline) < 0.5 {
+                        expect(formula.bounds.y >= top - 0.01)
+                        expect(formula.bounds.bottom <= bottom + 0.01)
+                        expect(formula.bounds.right <= scene.root.body.bounds.width + 0.01)
+                        matched++
+                    }
+                }
+            }
+        }
+        expect(matched == 4)
+    }
+}
+
+test native_video_ramp {
+    clip = ui.open_video("tests/ports/video/ramp_silent.mp4")?
+    canvas = ui.new_canvas(320, 180, 320, 180)?
+    for i = 50..56 {
+        ui.draw_image(canvas, clip.display_image(i)?, 320, 180, ui.ImageMode.Fill, false, false)
+        pixel = canvas.pixel(160, 90)?
+        luma = (I64(pixel.green) * 219 + 127) / 255
+        expect((luma + 1) / 3 == i)
+    }
+}
+
+test native_formula_pixels {
+    errors = 0
+    for tall in [false true] {
+        width: I32 = 640
+        height: I32 = 420
+        data = embed_text("../ports/markdown_math-text.txt")
+        probes = embed_text("../ports/probes/markdown_math-01.txt")
+        if tall {
+            width = 420
+            height = 340
+            data = embed_text("../ports/markdown_tall_formula-text.txt")
+            probes = embed_text("../ports/probes/markdown_tall_formula-01.txt")
+        }
+        scene = ui.new_test<NativeFormulaPage>("formula pixels", width, height, 1)?
+        scene.root.set_color(gm.color(1, 1, 1))
+        scene.root.body.set_color(gm.hex("#e8f0fe")?)
+        scene.root.body.set_text_color(gm.color(0, 0, 0))
+        scene.root.body.set_text(data)
+        w = F32(width - 32)
+        h = scene.root.body.height_for_width(w)
+        scene.root.body.place.frame(16, 40, w, h)
+        canvas = scene.render?
+        misses = 0
+        for point in ui.read_probes(probes)? {
+            if point.y < 40 {
+                continue
+            }
+            actual = canvas.pixel(point.x, point.y)?
+            if ui.hl_color_difference(actual.packed, point.color.packed) > 45 {
+                if misses < 12 {
+                    print("{point.x} {point.y} expected {point.color.red} got {actual.red}")
+                }
+                misses++
+            }
+        }
+        if misses > 0 {
+            print("{misses} differences at {w}x{h}")
+            for formula in scene.root.body.formulas { print(formula.bounds) }
+        }
+        errors += misses
+    }
+    expect(errors == 0)
+}

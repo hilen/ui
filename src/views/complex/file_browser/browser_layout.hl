@@ -352,7 +352,7 @@ FileBrowser {
 FileBrowser {
     arrange_path {
         submitted.try_receive {
-            Some(value) { open(value) }
+            Some(value) { submit_path(value) }
             None {}
         }
         editing_path = editing_path and path_field.interaction.is_selected
@@ -365,6 +365,9 @@ FileBrowser {
             return
         }
         parts = folder.split("/")
+        if folder == "/" {
+            parts = ["/"]
+        }
         if parts.is_empty {
             return
         }
@@ -411,7 +414,12 @@ FileBrowser {
                     widths[k]
             })
             crumbs.append(word.clone())
-            crumb_paths.append(path.clone())
+            if k == 0 and path.is_empty and folder.starts_with("/") {
+                word = "/"
+                crumb_paths.append("/")
+            } else {
+                crumb_paths.append(path.clone())
+            }
             box = gm.rect(x, 12, width, 20)
             crumb_boxes.append(box)
             caption(word, box, 13, if k + 1 == parts.count {

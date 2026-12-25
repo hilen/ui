@@ -4,7 +4,7 @@ name = "text_input_test"
 [dependencies]
 ui = { path = "../.." }
 window = "0.3.0"
-gpu = "0.3.0"
+gpu = { path = "../../../gpu" }
 gm = { path = "../../../libs/gm" }
 
 [profile.debug]

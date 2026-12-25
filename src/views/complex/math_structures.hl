@@ -1,0 +1,206 @@
+import std.math
+import std.text
+
+MathRow {
+    cells: [MathHandle] = []
+    ascent: F32 = 0
+    depth: F32 = 0
+}
+
+Latex {
+    math_fence(inner: MathHandle, left: Text, right: Text, size: F32) -> Result<MathHandle> {
+        result = MathHandle {}
+        axis = metric(5, size)
+        half = max(inner.ascent - axis, inner.depth + axis)
+        extent = max(half * 1.802, 2 * half - size * 0.5)
+        if not left.is_empty and left != "." {
+            fence = stretch(left, size, extent, true)?
+            y = (fence.ascent - fence.depth) / 2 - axis
+            result.place_box(fence, 0, y)
+        }
+        result.place_box(inner, result.width, 0)
+        if not right.is_empty and right != "." {
+            fence = stretch(right, size, extent, true)?
+            y = (fence.ascent - fence.depth) / 2 - axis
+            result.place_box(fence, result.width, y)
+        }
+        Ok(result)
+    }
+}
+
+Latex {
+    command {
+        name = ""
+        while at < chars.count and peek.size == 1 and ('a' <= peek.byte(0) <= 'z' or 'A' <= peek.byte(0) <= 'Z') {
+            name += take
+        }
+        if name.is_empty and at < chars.count {
+            name = take
+        }
+        name
+    }
+
+    ahead {
+        if peek != "\\" {
+            return ""
+        }
+        saved = at
+        at++
+        name = command
+        at = saved
+        name
+    }
+
+    group_text -> Result<Text> {
+        skip()
+        if take != "\{" {
+            return Err("expected a group")
+        }
+        depth = 1
+        text = ""
+        while at < chars.count {
+            ch = take
+            if ch == "\\" and at < chars.count {
+                text += take
+                continue
+            }
+            if ch == "\{" {
+                depth++
+            } else if ch == "}" {
+                depth--
+                if depth == 0 {
+                    return Ok(text)
+                }
+            }
+            text += ch
+        }
+        Err("unclosed group")
+    }
+
+    delimiter -> Result<Text> {
+        skip()
+        if at >= chars.count {
+            return Err("expected delimiter")
+        }
+        ch = take
+        if ch != "\\" {
+            if not "()[]|.<>".contains(ch) {
+                return Err("invalid delimiter")
+            }
+            return Ok(ch)
+        }
+        name = command
+        if not symbols.contains(name) {
+            return Err("unknown delimiter")
+        }
+        Ok(symbols[name].clone())
+    }
+
+    fenced(size: F32, level: I64) -> Result<MathHandle> {
+        left = delimiter?
+        inner = sequence(size, false, level)?
+        if ahead != "right" {
+            return Err("missing right delimiter")
+        }
+        at += 6
+        right = delimiter?
+        math_fence(inner, left, right, size)
+    }
+
+    matrix(size: F32, level: I64) -> Result<MathHandle> {
+        kind = group_text?
+        brackets: [Text: Text] = [
+            "matrix": ".." "pmatrix": "()" "bmatrix": "[]" "Bmatrix": "\{}"
+            "vmatrix": "||" "Vmatrix": "‖‖" "cases": "\{." "aligned": ".."
+            "gathered": ".." "smallmatrix": ".." "array": ".."
+        ]
+        if not brackets.contains(kind) {
+            return Err("unknown math environment {kind}")
+        }
+        align = ""
+        if kind == "array" {
+            align = group_text?
+        }
+        cell_size = size
+        if kind == "smallmatrix" {
+            cell_size = max(F32(1), size * 0.7)
+        }
+        saved_display = display
+        display = kind == "aligned"
+        rows: [MathRow] = []
+        widths: [F32] = []
+        row = MathRow {}
+        while true {
+            cell = sequence(cell_size, false, level)?
+            column = row.cells.count
+            if column == widths.count {
+                widths.append(0)
+            }
+            widths[column] = max(widths[column], cell.width)
+            row.ascent = max(cell_size * 0.85, max(row.ascent, cell.ascent))
+            row.depth = max(cell_size * 0.35, max(row.depth, cell.depth))
+            row.cells.append(cell)
+            if peek == "&" {
+                at++
+                continue
+            }
+            rows.append(row)
+            row = MathRow {}
+            if peek != "\\" {
+                return Err("missing end of {kind}")
+            }
+            at++
+            marker = command
+            if marker == "end" {
+                if group_text? != kind {
+                    return Err("mismatched math environments")
+                }
+                break
+            }
+            if marker != "\\" and marker != "cr" {
+                return Err("expected a row separator")
+            }
+        }
+        display = saved_display
+        gap = cell_size * 0.2
+        if kind == "aligned" {
+            gap = cell_size * 0.25
+        }
+        y = -rows[0].ascent
+        result = MathHandle {}
+        for line in rows {
+            y += line.ascent
+            x: F32 = 0
+            for i = 0..line.cells.count {
+                cell = line.cells[i]
+                space = widths[i] - cell.width
+                offset = space / 2
+                if kind == "cases" or (kind == "aligned" and i % 2 == 1) or (i < align.size and align.byte(i) == 'l') {
+                    offset = 0
+                } else if kind == "aligned" or (i < align.size and align.byte(i) == 'r') {
+                    offset = space
+                }
+                result.place_box(cell, x + offset, y)
+                x += widths[i]
+                if i + 1 < line.cells.count {
+                    if kind != "aligned" {
+                        x += cell_size
+                    } else if i % 2 == 1 {
+                        x += cell_size * 2
+                    }
+                }
+            }
+            y += line.depth + gap
+        }
+        centered = MathHandle {}
+        shift = (result.ascent - result.depth) / 2 - metric(5, size)
+        if brackets[kind] == ".." {
+            centered.place_box(result, 0, shift)
+            return Ok(centered)
+        }
+        centered.place_box(result, cell_size * 0.2, shift)
+        centered.width += cell_size * 0.2
+        sides = brackets[kind].characters
+        math_fence(centered, sides[0], sides[1], size)
+    }
+}

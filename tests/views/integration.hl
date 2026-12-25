@@ -1,0 +1,87 @@
+import std.event
+
+IntegrationPage {
+    Editor(Heap<InputPanel>)
+    History(Heap<MessagesView>)
+}
+
+IntegrationStack: ui.NavigationStack {
+    children: ui.Children<IntegrationPage> = ui.Children {}
+}
+
+IntegrationRoot: ui.View {
+    nav: IntegrationStack
+    prompt: Prompt
+}
+
+test integration_table_return {
+    scene = ui.new_test<IntegrationRoot>("table return", 200, 120, 1)?
+    scene.root.nav.place.all_sides(0)
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    editor = ui.with_view(scene.root.nav, ui.new<InputPanel>()?)?
+    editor.field.focus()
+    scene.type_text("draft")
+    expect(editor.field.text == "draft")
+    page = ui.push_view(scene.root.nav, ui.new<MessagesView>()?)?
+    scene.next_frame?
+    scene.type_text("hidden")
+    expect(editor.field.text == "draft")
+    shown = page.table.cells.visible_cells
+    reply = shown[2].cell.downcast_view<ReplyCell>()!
+    scene.inject_touches("30 95 b\n30 95 e")?
+    expect(reply.taps == 1 and page.messages.selected == -1)
+    target = reply.clone()
+    done = reply.animate_range(1, 0, 0.8) { value in
+        cell = target.clone()
+        cell.appearance.opacity = value
+    }
+    done.sub { expect(false) }
+    scene.step_frames(12)?
+    expect(reply.appearance.opacity == 0.75)
+    scene.inject_touches("30 95 b")?
+    page.table.scroll_to_row(4)
+    scene.next_frame?
+    scene.inject_touches("30 95 e")?
+    expect(not shown[2].current and reply.taps == 1)
+    scene.inject_touches("120 55 b\n120 55 e")?
+    expect(page.messages.selected == 5)
+    scene.inject_touches("4 75 b\n50 75 m")?
+    scene.next_frame?
+    expect(not editor.hidden)
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("Enter")
+    expect(editor.other.text.is_empty)
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_touches("45 75 m\n45 75 e")?
+    scene.step_frames(30)?
+    expect(editor.hidden)
+    removed = page.weak_view
+    scene.inject_key("Escape")
+    scene.step_frames(60)?
+    expect(not removed.alive and not reply.alive)
+    expect(not ui.continuous(scene.root))
+    editor.field.focus()
+    scene.type_text("!")
+    expect(editor.field.text == "draft!")
+}
+
+test integration_binding_order {
+    scene = ui.new_test<IntegrationRoot>("binding order", 240, 120, 1)?
+    scene.root.nav.place.all_sides(0)
+    scene.next_frame?
+    editor = ui.with_view(scene.root.nav, ui.new<InputPanel>()?)?
+    scene.root.copy_text("draft")
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("v")
+    expect(editor.field.text == "draft")
+    scene.inject_modifiers(ui.Modifiers {})
+    ui.show_modally_with_input<Prompt, Text, PromptResult>(scene.root.prompt, "edit") { expect(a.value_or("") == "") }?
+    scene.root.prompt.body.can_cancel = true
+    scene.next_frame?
+    scene.type_text("hidden")
+    scene.inject_key("Escape")
+    scene.next_frame?
+    scene.type_text("!")
+    expect(editor.field.text == "draft!")
+}

@@ -58,6 +58,26 @@ reserve_table_cells<T>(cells: [T], rows: [TableCellSlot], kind: Text, host: Weak
 arrange_table_cells(table: T) {
     T.type {
         Struct(info) {
+            info.field("cells") {
+                Some(store) {
+                    store.type {
+                        Struct(kind) {
+                            kind.field("owned_views") {
+                                Some(_) {
+                                    if not table.data_source.is_empty {
+                                        arrange_registered(table)
+                                        return
+                                    }
+                                    table.cells.clear_cells()
+                                }
+                                None {}
+                            }
+                        }
+                        _ {}
+                    }
+                }
+                None {}
+            }
             for field in info.fields {
                 info.method(field.name + "_bind_cell") {
                     Some(bind) {

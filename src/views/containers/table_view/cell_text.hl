@@ -1,0 +1,153 @@
+import std.math
+import std.text
+
+CellText {
+    slot: I64 = -1
+    frame: gm.Rect = gm.Rect {}
+    parts: [Text] = []
+    child_index: I64 = 0
+    hit: Bool = false
+    point: gm.Point = gm.Point {}
+    distance: F32 = -1
+    byte: I64 = 0
+    paint: Bool = false
+    row: I64 = -1
+    start: LogPosition = LogPosition {}
+    end: LogPosition = LogPosition {}
+}
+
+CellText {
+    visit_child(child: T, name: Text, index: I64, origin: gm.Point) -> Void {
+        if child.hidden or T.type == Button.type {
+            return
+        }
+        box = child.bounds
+        box.origin.x += origin.x
+        box.origin.y += origin.y
+        if T.type == Label.type {
+            if not child.text_range.enabled {
+                return
+            }
+        } else if T.type == MarkdownView.type {
+            if not child.selectable {
+                return
+            }
+            if slot < 0 {
+                h = child.height_for_width(max(F32(1.0), box.width))
+            }
+        } else {
+            visit_children(child, self, box.origin)
+            return
+        }
+        part = parts.count
+        if T.type == Label.type {
+            parts.append(child.title.clone())
+        } else if T.type == MarkdownView.type {
+            parts.append(child.plain.clone())
+        }
+        if paint {
+            span = cell_range(row, part, parts[part].size, start, end)
+            if T.type == Label.type {
+                child.text_range.continues = span.continues
+                log_range(child, span.anchor, span.caret)
+            } else if T.type == MarkdownView.type {
+                child.anchor = span.anchor
+                child.caret = span.caret
+                child.selection_continues = span.continues
+                child.paint_range()
+            }
+        }
+        if hit {
+            dx = max(F32(0.0), max(box.x - point.x, point.x - box.right))
+            dy = max(F32(0.0), max(box.y - point.y, point.y - box.bottom))
+            d = dx * dx + dy * dy
+            if distance < 0 or d < distance {
+                distance = d
+                child_index = part
+                local = gm.Point { x: point.x - box.x y: point.y - box.y }
+                if T.type == Label.type {
+                    byte = child.byte_at(local)
+                } else if T.type == MarkdownView.type {
+                    byte = child.text_position(local)
+                }
+            }
+        }
+    }
+}
+
+read_cell_text<T, U>(source: Weak<T>, registry: Weak<CellRegistry<U>>, index: I64, query: CellText) {
+    if not registry.alive {
+        return query
+    }
+    slot = query.slot
+    if slot < 0 {
+        registry.preferred = -1
+        registry.picked = -1
+        registry.frame = query.frame
+        setup_data_row(source, index, registry.clone()) {
+            Ok(view) {
+                slot = registry.picked
+                if slot < 0 or not view.same_view(registry.pool.owned_views[slot].view) {
+                    return query
+                }
+            }
+            Err(_) { return query }
+        }
+    }
+    visit_slot(registry.pool.owned_views[slot].weak, query, "", gm.Point {})
+    if query.slot < 0 {
+        visit_slot(registry.pool.owned_views[slot].weak, PlaceCell { remove: true }, "", gm.Rect {})
+    }
+    query
+}
+
+TableView {
+    read_row(index: I64, query: CellText) {
+        for row in custom_cells {
+            if row.index == index and not row.dirty {
+                query.slot = row.slot
+                break
+            }
+        }
+        if query.slot < 0 {
+            size = height_at(index)
+            query.frame = gm.rect(0, 0, cell_width, size)
+        }
+        read = data_source[0].read_text.clone()
+        read(index, query)
+    }
+
+    paint_cell_text {
+        if data_source.is_empty or not selection.enabled {
+            return
+        }
+        if selection.tracking and selection.moved {
+            follow_text()
+        }
+        start = selection.start
+        end = selection.end
+        for row in custom_cells {
+            if row.slot < 0 {
+                continue
+            }
+            query = CellText { paint: true row: row.index start: start end: end }
+            read_row(row.index, query);
+        }
+    }
+}
+
+cell_range(row: I64, part: I64, size: I64, start: LogPosition, end: LogPosition) {
+    first = LogPosition { index: row child: part }
+    last = LogPosition { index: row child: part byte: size }
+    if last.before(start) or end.before(first) {
+        return LabelRange {}
+    }
+    range = LabelRange { caret: size continues: last.before(end) }
+    if row == start.index and part == start.child {
+        range.anchor = min(size, start.byte)
+    }
+    if row == end.index and part == end.child {
+        range.caret = min(size, end.byte)
+    }
+    range
+}

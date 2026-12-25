@@ -1,6 +1,16 @@
 import std.math
 
+PageSource {
+    page_beside: (Text, Bool) -> Text?
+    make_page: Text -> Page = Page {}
+    make_owned: [Text -> Result<OwnedPage>] = []
+    page_made: [(Text, WeakView) -> Void] = []
+    page_dropped: [(Text, WeakView) -> Void] = []
+    will_turn: [Text -> Void] = []
+}
+
 Page: View {
+    key: Text = ""
     index: I64 = 0
     slot: I64 = 0
     labels: [Label] = []
@@ -8,6 +18,7 @@ Page: View {
 }
 
 PageTurn {
+    key: Text = ""
     index: I64
     completed: Bool
 }
@@ -17,8 +28,20 @@ PageSample {
     time: F64
 }
 
+PageEntry {
+    link: WeakView
+    key: Text = ""
+    index: I64
+    slot: I64
+    owned: OwnedPage? = None
+}
+
 PageView: View {
+    entries: [PageEntry] = []
     pages: [Page] = []
+    page_error: Text = ""
+    keyed: [PageSource] = []
+    next_index: I64 = 0
     sources: [I64 -> Page] = []
     will_turn: [I64 -> Bool] = []
     turned: [PageTurn -> Bool] = []
@@ -50,8 +73,98 @@ PageView {
 
     set_source(total: I64, make: I64 -> Page) {
         clear()
+        keyed = []
         count = total
         sources = [make]
+    }
+
+    set_page_source(source: PageSource) {
+        clear()
+        sources = []
+        count = 0
+        keyed = [source]
+    }
+
+    stack_input_layer {
+        for entry in entries {
+            if entry.slot == 0 {
+                entry.owned {
+                    Some(content) { return content.layer.clone() }
+                    None {}
+                }
+            }
+        }
+        ""
+    }
+
+    set_spacing(value: F32) { spacing = value }
+
+    page -> Text? {
+        for item in entries {
+            if item.slot == 0 {
+                return Some(item.key.clone())
+            }
+        }
+        None
+    }
+
+    rename_page(key: Text) {
+        stop_motion()
+        drop_others(false)
+        if not entries.is_empty {
+            entries[0].key = key.clone()
+            if not pages.is_empty {
+                pages[0].key = key
+            }
+        }
+    }
+
+    add_key(key: Text, slot: I64) {
+        for source in keyed {
+            page_error = ""
+            next_index++
+            if source.make_owned.is_empty {
+                item = source.make_page(key.clone())
+                item.index = next_index
+                item.slot = slot
+                item.key = key.clone()
+                item.identity.parent = identity.weak
+                item.identity.window = identity.window.clone()
+                entries.append(PageEntry { link: item.weak_view key: key.clone() index: next_index slot: slot })
+                pages.append(item)
+            } else {
+                make = source.make_owned[0].clone()
+                make(key.clone()) {
+                    Err(reason) {
+                        page_error = reason
+                        return
+                    }
+                    Ok(content) {
+                        entries.append(PageEntry {
+                                link: content.view.clone() key: key.clone()
+                                index: next_index slot: slot owned: Some(content)
+                        })
+                    }
+                }
+            }
+            if slot == 0 {
+                current = next_index
+            }
+            link = entries[entries.count - 1].link.clone()
+            entries[entries.count - 1].owned {
+                Some(content) content.made(key.clone())
+                None {}
+            }
+            for callback in source.page_made {
+                callback(key.clone(), link.clone())
+            }
+            if slot != 0 {
+                announced = true
+                for callback in source.will_turn {
+                    callback(key.clone())
+                }
+            }
+        }
     }
 
     step = bounds.width + spacing
@@ -61,9 +174,15 @@ PageView {
     wants_frames = gliding or wheeling
 
     arrange {
-        for i = 0..pages.count {
-            x = offset + F32(pages[i].slot) * step
-            pages[i].bounds = gm.rect(x, 0, bounds.width, bounds.height)
+        for i = 0..entries.count {
+            x = offset + F32(entries[i].slot) * step
+            box = gm.rect(x, 0, bounds.width, bounds.height)
+            entries[i].owned {
+                Some(content) content.position(box)
+                None {
+                    pages[i].bounds = box
+                }
+            }
         }
     }
 
@@ -72,6 +191,7 @@ PageView {
             page = make(index)
             page.index = index
             page.slot = slot
+            entries.append(PageEntry { link: page.weak_view index: index slot: slot })
             pages.append(page)
             for callback in made {
                 callback(index)
@@ -86,22 +206,45 @@ PageView {
     }
 
     drop_others(all: Bool) {
-        i = pages.count
-        while i > 0 {
-            i = i - 1
-            if all or pages[i].slot != 0 {
-                for callback in dropped {
-                    callback(pages[i].index)
+        i = 0
+        while i < entries.count {
+            if not all and entries[i].slot == 0 {
+                i++
+                continue
+            }
+            entry = entries.remove(i)
+            entry.owned {
+                Some(content) content.dropped(entry.key.clone())
+                None {}
+            }
+            for source in keyed {
+                for callback in source.page_dropped {
+                    callback(entry.key.clone(), entry.link.clone())
                 }
-                pages.remove(i)
+            }
+            entry.owned {
+                Some(_) entry.link.remove_from_superview()
+                None {
+                    entry.link.detach()
+                    pages.remove(i);
+                }
+            }
+            for callback in dropped {
+                callback(entry.index)
             }
         }
     }
 
     clear {
-        drop_others(true)
+        stop_motion()
         current = 0
+        drop_others(true)
+    }
+
+    stop_motion {
         offset = 0
+        raw = 0
+        samples = []
         announced = false
         gliding = false
         moving = false
@@ -109,7 +252,25 @@ PageView {
         pressed = false
     }
 
-    set_page(index: I64) {
+    set_key(value: Text) {
+        if current != 0 and page.value_or("") == value {
+            stop_motion()
+            drop_others(false)
+            return
+        }
+        clear()
+        add_key(value, 0)
+    }
+
+    set_page(value: T) {
+        if T.type == Text.type {
+            set_key(value)
+        } else {
+            set_index(value)
+        }
+    }
+
+    set_index(index: I64) {
         if current == index or index < 1 or index > count {
             return
         }
@@ -119,12 +280,21 @@ PageView {
     }
 
     neighbor(slot: I64) {
-        for page in pages {
+        for page in entries {
             if page.slot == slot {
                 return page.index
             }
         }
         0
+    }
+
+    contains_key(key: Text) {
+        for entry in entries {
+            if entry.key == key {
+                return true
+            }
+        }
+        false
     }
 
     shift(value: F32) {
@@ -137,20 +307,47 @@ PageView {
             }
             index = neighbor(slot)
             if index == 0 {
-                index = current + slot
-                if index < 1 or index > count {
+                if keyed.is_empty {
+                    index = current + slot
+                    if index >= 1 and index <= count {
+                        add(index, slot)
+                    } else {
+                        index = 0
+                    }
+                } else {
+                    open = page.value_or("")
+                    next = keyed[0].page_beside(open, slot > 0)
+                    next {
+                        Some(key) {
+                            // A reorder can put a live page on the other side of the open page.
+                            if not contains_key(key) {
+                                add_key(key, slot)
+                                index = neighbor(slot)
+                            }
+                        }
+                        None {}
+                    }
+                }
+                if index == 0 {
                     pull = abs(offset)
-                    offset = -F32(slot) * (1 - 1 / (pull * 0.55 / step + 1)) * step
+                    width = bounds.width
+                    if width > 0 {
+                        offset = -F32(slot) * (1 - 1 / (pull * 0.55 / width + 1)) * width
+                    } else {
+                        offset = 0
+                    }
                     return
                 }
-                add(index, slot)
             }
             if abs(offset) <= step / 2 {
                 return
             }
             current = index
-            for i = 0..pages.count {
-                pages[i].slot = pages[i].slot - slot
+            for i = 0..entries.count {
+                entries[i].slot = entries[i].slot - slot
+                if not pages.is_empty {
+                    pages[i].slot = entries[i].slot
+                }
             }
             distance = F32(slot) * step
             offset += distance
@@ -163,12 +360,43 @@ PageView {
         }
     }
 
-    turn_to(index: I64, forward: Bool) {
+    turn_key(value: Text, forward: Bool) {
+        if current == 0 or page.value_or("") == value {
+            set_key(value)
+            return
+        }
+        position = offset
+        stop_motion()
+        offset = position
+        first = current
+        drop_others(false)
+        slot = if forward {
+            1
+        } else {
+            -1
+        }
+        add_key(value, slot)
+        if neighbor(slot) != 0 {
+            glide(slot)
+        } else {
+            offset = 0
+        }
+    }
+
+    turn_to(value: T, forward: Bool) {
+        if T.type == Text.type {
+            turn_key(value, forward)
+        } else {
+            turn_index(value, forward)
+        }
+    }
+
+    turn_index(index: I64, forward: Bool) {
         if current == index or index < 1 or index > count {
             return
         }
         if current == 0 {
-            set_page(index)
+            set_index(index)
             return
         }
         first = current
@@ -186,6 +414,11 @@ PageView {
         glide_time = frame_seconds
         glide_from = offset
         glide_to = -F32(slot) * step
+        if abs(glide_from - glide_to) < 0.5 {
+            shift(glide_to)
+            finish()
+            return
+        }
         gliding = true
     }
 
@@ -196,7 +429,7 @@ PageView {
         if announced {
             announced = false
             for callback in turned {
-                callback(PageTurn { index: current completed: current != first })
+                callback(PageTurn { key: page.value_or("") index: current completed: current != first })
             }
         }
     }
@@ -221,7 +454,7 @@ PageView {
     }
 
     begin_motion {
-        if not gliding {
+        if not gliding and not announced {
             first = current
         }
         gliding = false
@@ -257,7 +490,7 @@ PageView {
     }
 
     wheel_by(dx: F32, dy: F32) {
-        if abs(dx) <= abs(dy) {
+        if current == 0 or abs(dx) <= abs(dy) {
             return
         }
         if not wheeling {
@@ -273,6 +506,9 @@ PageView {
             return false
         }
         if action == PointerAction.Began {
+            if identity.window.alive and not identity.window.drag_scrolling {
+                return false
+            }
             begin_motion()
             wheeling = false
             moving = false
@@ -298,7 +534,7 @@ PageView {
             return true
         } else if action == PointerAction.Ended and pressed {
             pressed = false
-            if moving or offset != 0 {
+            if moving or offset != 0 or announced {
                 release(frame_seconds)
             }
             return moving

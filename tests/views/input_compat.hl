@@ -1,0 +1,355 @@
+import std.event
+import std.thread
+
+InputPanel: ui.View {
+    field: ui.TextField
+    other: ui.TextField
+}
+
+test input_change_and_submit {
+    scene = ui.new_test<InputPanel>("change", 200, 100, 1)?
+    trace: Channel<Text> = Channel.new()
+    changed = trace.clone()
+    ended = trace.clone()
+    submitted = trace.clone()
+    scene.root.field.changed.val { changed.send(a.clone()); }
+    scene.root.field.editing_ended.val { ended.send("end {a}"); }
+    scene.root.field.submitted.val { submitted.send("submit {a}"); }
+    scene.root.field.set_text("draft")
+    scene.root.field.clear()
+    expect(trace.try_receive.value_or("") == "draft")
+    expect(trace.try_receive.value_or("missing") == "")
+    ui.select_view(scene.root, "field")
+    scene.type_text("a")
+    scene.inject_key("Enter")
+    expect(trace.try_receive.value_or("") == "a")
+    expect(trace.try_receive.value_or("") == "end a")
+    expect(trace.try_receive.value_or("") == "submit a")
+    expect(not scene.root.field.editing)
+}
+
+InputPanel {
+    setup {
+        interaction.add("v", ui.Shortcut.Command, "paste")
+        interaction.take("Enter", ui.Shortcut.Command, "send")
+        interaction.take("Enter", ui.Shortcut.Alt, "decline")
+        interaction.add("ArrowLeft", ui.Shortcut.Super, "super")
+    }
+
+    key_action(action: Text) {
+        if action == "paste" {
+            field.focus()
+        } else if action != "decline" {
+            other.set_text(action)
+            return true
+        }
+        false
+    }
+}
+
+InputHost: ui.View {
+    panel: InputPanel
+    children: [ui.Container] = []
+    overlay: ui.Container
+}
+
+test input_key_owner {
+    scene = ui.new_test<InputHost>("keys", 240, 120, 1)?
+    scene.root.copy_text("draft")
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_key("v")
+    expect(scene.root.panel.field.text == "draft")
+    scene.inject_key("Enter")
+    expect(scene.root.panel.other.text == "send" and scene.root.panel.field.editing)
+    scene.root.panel.other.clear()
+    messages: Channel<Text> = Channel.new
+    keys = messages.clone()
+    scene.root.panel.field.key_taken.val { keys.send(a.clone()); }
+    scene.root.panel.field.take_keys(["Enter" "Tab" "Escape" "ArrowLeft"])
+    for key in ["Enter" "Tab" "Escape" "ArrowLeft"] {
+        scene.inject_key(key)
+        expect(messages.try_receive.value_or("") == key)
+        expect(scene.root.panel.field.editing and scene.root.panel.field.caret == 5)
+    }
+    expect(scene.root.panel.other.text.is_empty)
+    scene.root.panel.field.release_keys()
+    scene.inject_modifiers(ui.Modifiers { alt: true })
+    scene.inject_key("Enter")
+    expect(not scene.root.panel.field.editing)
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.panel.other.text.is_empty)
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("ArrowLeft")
+    expect(scene.root.panel.other.text == "super")
+    scene.root.panel.hidden = true
+    scene.root.panel.other.clear()
+    scene.inject_key("Enter")
+    expect(scene.root.panel.other.text.is_empty)
+}
+
+test input_touch_reorder {
+    scene = ui.new_test<InputHost>("capture", 240, 120, 1)?
+    card = ui.create<ui.Container>()?
+    card.place.frame(20, 10, 100, 50)
+    card.enable_touch()
+    events: Channel<Text> = Channel.new
+    moves = events.clone()
+    begins = events.clone()
+    ends = events.clone()
+    taps = events.clone()
+    stream = card.touch
+    stream.began.val { begins.send("begin"); }
+    stream.moved.val { moves.send("move"); }
+    stream.ended.val { ends.send("end"); }
+    stream.up_inside.sub(scene.root.lifecycle) { taps.send("tap"); }
+    ui.add_subview(scene.root, card)
+    scene.root.overlay.place.frame(20, 10, 100, 50)
+    scene.root.overlay.enable_touch_low_priority()
+    scene.inject_touches("30 20 b")?
+    expect(events.try_receive.value_or("") == "begin")
+    other = ui.create<ui.Container>()?
+    other.place.frame(130, 10, 100, 50)
+    other.enable_touch()
+    scene.root.children.insert(0, other)
+    scene.inject_touches("180 25 m\n40 20 e")?
+    expect(events.try_receive.value_or("") == "move")
+    expect(events.try_receive.value_or("") == "end")
+    expect(events.try_receive.value_or("") == "tap")
+    expect(scene.root.children[1].interaction.pointer_position.x == 20)
+    scene.root.overlay.enable_touch_high_priority()
+    scene.inject_touches("30 20 b\n30 20 e")?
+    expect(events.try_receive.value_or("").is_empty)
+}
+
+InputPanel {
+    file_dropped(path: Text) { other.set_text(path) }
+}
+
+InputLayer: ui.ModalLayer {
+    box: InputPanel
+}
+
+LayerHost: ui.View {
+    page: InputPanel
+    form: InputLayer
+    ring: ui.KeyFocus
+}
+
+test input_layers_and_focus {
+    scene = ui.new_test<LayerHost>("layers", 300, 180, 1)?
+    previous = scene.root.page.field.weak_view
+    expect(ui.focus_view(scene.root, previous))
+    scene.root.form.present(200, 140, 0.3, true)
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("Enter")
+    expect(scene.root.form.box.other.text == "send")
+    expect(scene.root.page.other.text.is_empty)
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "behind" })
+    expect(scene.root.page.field.text.is_empty)
+    scene.inject_file(ui.FileEvent.Drop("one"))
+    expect(scene.root.form.box.other.text == "one")
+    expect(scene.root.page.other.text.is_empty)
+    expect(not ui.focus_view(scene.root, previous))
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.inject_key("Tab")
+    expect(scene.root.form.box.field.is_editing)
+    scene.root.form.hidden = true
+    expect(ui.focus_view(scene.root, previous))
+    expect(scene.root.page.field.is_editing and not scene.root.form.box.field.is_editing)
+    scene.root.ring.frames = [gm.rect(0, 0, 50, 20)]
+    scene.root.ring.focus(0)
+    scene.root.ring.set_enabled(false)
+    expect(scene.root.ring.hidden and not scene.root.ring.move_key("Tab", false))
+}
+
+test input_secondary_and_cancel {
+    scene = ui.new_test<InputHost>("secondary", 240, 120, 1)?
+    scene.root.overlay.place.frame(20, 10, 100, 50)
+    scene.root.overlay.enable_touch()
+    scene.root.overlay.enable_hover()
+    scene.root.overlay.set_keeps_selection(true)
+    ui.select_view(scene.root, "panel.field")
+    log: Channel<Text> = Channel.new
+    second = log.clone()
+    cancel = log.clone()
+    taps = log.clone()
+    within = log.clone()
+    owner = scene.root.lifecycle
+    events = scene.root.overlay.touch
+    events.secondary.val(owner) {
+        expect(a.position.x == 10)
+        second.send("menu");
+    }
+    events.cancelled.sub { cancel.send("cancel"); }
+    events.up_inside.sub(owner) { taps.send("tap"); }
+    events.hover_within.val(owner) {
+        if a {
+            within.send("enter");
+        }
+    }
+    scene.host.clock.enter_stepped()
+    scene.inject_touches("30 20 m\n30 20 b")?
+    expect(log.try_receive.value_or("") == "enter")
+    expect(scene.root.overlay.local_point(scene.root.cursor_position).x == 10)
+    scene.step_frames(35)?
+    scene.inject_touches("30 20 e")?
+    expect(log.try_receive.value_or("") == "menu")
+    expect(log.try_receive.value_or("") == "cancel")
+    expect(scene.root.panel.field.editing)
+    expect(scene.send_click(30, 20, ui.MouseButton.Right)?)
+    expect(log.try_receive.value_or("") == "menu")
+    scene.inject_touches("30 20 b")?
+    scene.inject([ui.Touch.Cancel])?
+    expect(log.try_receive.value_or("") == "cancel")
+    expect(log.try_receive.value_or("").is_empty)
+}
+
+test input_mobile_and_secure {
+    scene = ui.new_test<InputPanel>("mobile", 200, 100, 1)?
+    ui.select_view(scene.root, "field")
+    scene.root.field.label.style.multiline = true
+    scene.root.field.set_submit_on_enter(true)
+    scene.root.field.unselect()
+    scene.host.phone = true
+    scene.root.field.focus()
+    scene.next_frame?
+    expect(not scene.root.field.editing)
+    scene.root.field.focus_with_keyboard()
+    scene.inject_key("Enter")
+    expect(scene.root.field.text == "\n")
+    scene.host.phone = false
+    scene.inject_modifiers(ui.Modifiers { shift: true })
+    scene.inject_key("Enter")
+    expect(scene.root.field.text == "\n\n")
+    scene.root.field.secure = true
+    log: Channel<Text> = Channel.new
+    changed = log.clone()
+    scene.root.field.changed.val { changed.send(a.clone()); }
+    scene.root.field.set_text("Ža")
+    expect(log.try_receive.value_or("") == ui.masked_text("Ža"))
+    scene.root.field.selection_anchor = 0
+    scene.root.copy_text("existing")
+    scene.inject_modifiers(ui.Modifiers { control: true })
+    scene.inject_key("c")
+    expect(scene.root.clipboard_text == "existing")
+}
+
+test input_pinch_capture {
+    scene = ui.new_test<InputHost>("pinch", 300, 180, 1)?
+    card = ui.create<ui.Container>()?
+    card.place.frame(20, 10, 100, 100)
+    card.enable_touch()
+    card.enable_pinch()
+    log: Channel<ui.Pinch> = Channel.new
+    steps = log.clone()
+    card.touch.pinch.val(scene.root.lifecycle) { steps.send(a); }
+    ui.add_subview(scene.root, card)
+    expect(scene.inject_pinch(70, 60, 2))
+    first = log.try_receive!
+    expect(first.center.x == 50 and first.scale == 2 and first.shift.x == 0)
+    scene.inject_touches("30 20 b 1\n90 20 b 2\n150 20 m 2\n150 20 e 2\n30 20 e 1")?
+    second = log.try_receive!
+    expect(second.center.x == 70 and second.scale == 2 and second.shift.x == 30)
+}
+
+test input_removed_card {
+    scene = ui.new_test<InputHost>("removed", 200, 120, 1)?
+    taps: Atomic<I64> = Atomic.new(0)
+    for i = 0..2 {
+        card = ui.create<ui.Container>()?
+        card.place.frame(10 + F32(i) * 90, 10, 80, 60)
+        count = taps.clone()
+        card.on_tap(count.add(1) >= 0)
+        ui.add_subview(scene.root, card);
+    }
+    scene.inject_touches("20 20 b")?
+    ui.remove_subview(scene.root, 0)?
+    scene.root.children[0].place.frame(10, 10, 80, 60)
+    scene.inject_touches("20 20 e")?
+    expect(taps.load == 0)
+    scene.inject_touches("20 20 b\n20 20 e")?
+    expect(taps.load == 1)
+}
+
+InputScroll: ui.View {
+    list: ui.ScrollView
+}
+
+test input_drag_policy {
+    scene = ui.new_test<InputScroll>("scroll", 200, 120, 1)?
+    scene.root.list.place.all_sides(0)
+    scene.root.list.set_content_size(200, 400)
+    card = ui.create<ui.Container>()?
+    card.place.frame(0, 0, 180, 110)
+    card.enable_touch()
+    log: Channel<Text> = Channel.new
+    cancelled = log.clone()
+    moved = log.clone()
+    card.touch.cancelled.sub { cancelled.send("cancel"); }
+    card.touch.moved.sub { moved.send("move"); }
+    scene.root.list.content.items.append(card)
+    scene.host.set_drag_scrolling(false)
+    scene.inject_touches("30 90 b\n30 60 m\n30 60 e")?
+    expect(log.try_receive.value_or("") == "move")
+    expect(scene.root.list.offset == 0)
+    scene.host.set_drag_scrolling(true)
+    scene.inject_touches("30 90 b\n30 60 m\n30 40 m\n30 40 e")?
+    expect(log.try_receive.value_or("") == "cancel")
+    expect(log.try_receive.value_or("").is_empty)
+    expect(scene.root.list.offset < 0)
+}
+
+test input_passing_shortcut_order {
+    scene = ui.new_test<InputPanel>("passing", 200, 120, 1)?
+    scene.root.interaction.add("Enter", ui.Shortcut.Plain, "binding")
+    trace: Channel<Text> = Channel.new
+    binding = trace.clone()
+    submit = trace.clone()
+    scene.root.other.changed.val { binding.send(a.clone()); }
+    scene.root.field.submitted.sub { submit.send("submitted"); }
+    scene.root.field.focus()
+    scene.inject_key("Enter")
+    expect(trace.try_receive.value_or("") == "binding")
+    expect(trace.try_receive.value_or("") == "submitted")
+    scene.root.copy_text("one")
+    expect(ui.dispatch_key(scene.root, "м", "v", ui.Modifiers { control: true }))
+    expect(scene.root.field.text == "one")
+    scene.root.field.take_keys(["Escape"])
+    scene.root.field.take_keys(["Enter"])
+    scene.inject_key("Escape")
+    expect(not scene.root.field.editing)
+}
+
+test input_dynamic_events {
+    scene = ui.new_test<DynamicPanel>("dynamic", 180, 120, 1)?
+    button = scene.root.children.add_view<ui.Button>()?
+    button.place.tl(10).size(80, 30)
+    button.enable_touch()
+    events = button.touch
+    owner = scene.root.lifecycle
+    link = button.weak_view
+    taps: Atomic<I64> = Atomic.new(0)
+    count = taps.clone()
+    events.up_inside.sub(owner) {
+        count.add(1)
+        link.remove_from_superview()
+    }
+    scene.inject_touches("30 20 b\n30 20 e")?
+    expect(taps.load == 1)
+    scene.next_frame?
+    expect(not button.alive)
+}
+
+test input_overflow_behind_sibling {
+    scene = ui.new_test<InputHost>("overflow", 240, 120, 1)?
+    scene.root.panel.place.frame(0, 0, 240, 40)
+    scene.root.panel.appearance.clips = false
+    scene.root.panel.field.place.frame(0, 40, 100, 50)
+    scene.root.panel.field.enable_touch()
+    scene.root.overlay.place.frame(0, 50, 100, 30)
+    scene.root.overlay.interaction.touch_enabled = true
+    scene.next_frame?
+    expect(ui.hit_path(scene.root, "", 20, 45, 240, 120, false) == "panel.field")
+    expect(ui.hit_path(scene.root, "", 20, 55, 240, 120, false) == "overlay")
+}

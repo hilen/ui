@@ -34,9 +34,11 @@ View {
     view_frame(w: F32, h: F32) = place.resolve(w, h)
 
     set_clear_color(value: gm.Color) {
-        ensure_window()
-        identity.window.clear_light = value
-        identity.window.clear_dark = value
+        set_dynamic_clear_color(value, value)
+    }
+
+    set_theme_clear_color(value: ThemeColor) {
+        set_dynamic_clear_color(value.light, value.dark)
     }
 
     set_dynamic_clear_color(light: gm.Color, dark: gm.Color) {

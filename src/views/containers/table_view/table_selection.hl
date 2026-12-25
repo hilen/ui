@@ -41,6 +41,9 @@ TableView {
     }
 
     text_row(index: I64) {
+        if not data_source.is_empty {
+            return TableRow { height: height_at(index) title: read_row(index, CellText {}).parts.join("\n") }
+        }
         if not sources.is_empty {
             make = sources[0].clone()
             return make(index, columns)
@@ -53,6 +56,10 @@ TableView {
     }
 
     row_text(index: I64) {
+        if not data_source.is_empty {
+            result = read_row(index, CellText {})
+            return result.parts.join("\n")
+        }
         row = text_row(index)
         if not row.markdown {
             return row.title.clone()
@@ -60,6 +67,22 @@ TableView {
         readers[0].set_text(row.title)
         h = readers[0].height_for_width(max(F32(40.0), cell_width))
         readers[0].plain.clone()
+    }
+
+    row_parts(index: I64) -> [Text] {
+        if data_source.is_empty {
+            return [row_text(index)]
+        }
+        result = read_row(index, CellText {})
+        result.parts
+    }
+
+    part_text(hit: LogPosition) {
+        parts = row_parts(hit.index)
+        if hit.child < parts.count {
+            return parts[hit.child].clone()
+        }
+        ""
     }
 
     selected_text {
@@ -70,21 +93,18 @@ TableView {
         }
         parts: [Text] = []
         for i = start.index..end.index + 1 {
-            line = row_text(i)
-            first = if i == start.index {
-                start.byte
-            } else {
-                0
-            }
-            last = if i == end.index {
-                min(end.byte, line.size)
-            } else {
-                line.size
-            }
-            if last > first {
-                parts.append(line.part(first, last - 1).clone())
-            } else {
-                parts.append("")
+            lines = row_parts(i)
+            for part = 0..lines.count {
+                if i == start.index and part < start.child or i == end.index and part > end.child {
+                    continue
+                }
+                line = lines[part]
+                span = cell_range(i, part, line.size, start, end)
+                if span.caret > span.anchor {
+                    parts.append(line.part(span.anchor, span.caret - 1).clone())
+                } else {
+                    parts.append("")
+                }
             }
         }
         parts.join("\n")
@@ -96,7 +116,8 @@ TableView {
         }
         if key == "a" {
             selection.from = LogPosition { index: 0 }
-            selection.to = LogPosition { index: row_count - 1 byte: row_text(row_count - 1).size }
+            parts = row_parts(row_count - 1)
+            selection.to = LogPosition { index: row_count - 1 child: max(0, parts.count - 1) byte: parts.last.value_or("").size }
             return true
         }
         if key == "c" {
@@ -109,6 +130,10 @@ TableView {
     text_hit(point: gm.Point) {
         local = gm.Point { x: point.x y: max(F32(1.0), min(point.y, bounds.height - 1)) }
         index = index_at(local)
+        if index >= 0 and not data_source.is_empty {
+            result = read_row(index, CellText { hit: true point: local })
+            return LogPosition { index: index child: result.child_index byte: result.byte }
+        }
         for i = 0..indices.count {
             if indices[i] != index {
                 continue
@@ -131,7 +156,7 @@ TableView {
             return
         }
         if selection.by_word {
-            range = selection_around(row_text(hit.index), hit.byte, false)
+            range = selection_around(part_text(hit), hit.byte, false)
             hit.byte = if hit.before(selection.from) {
                 range.first
             } else {
@@ -159,9 +184,9 @@ TableView {
         } else if action == PointerAction.Secondary and drag_enabled and held and not dragging {
             hit = text_hit(point)
             if hit.index >= 0 {
-                range = selection_around(row_text(hit.index), hit.byte, false)
-                selection.from = LogPosition { index: hit.index byte: range.first }
-                selection.to = LogPosition { index: hit.index byte: range.last_byte }
+                range = selection_around(part_text(hit), hit.byte, false)
+                selection.from = LogPosition { index: hit.index child: hit.child byte: range.first }
+                selection.to = LogPosition { index: hit.index child: hit.child byte: range.last_byte }
                 selection.tracking = true
                 selection.by_word = true
                 held = false

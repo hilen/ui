@@ -7,7 +7,15 @@ create_styled<T>(styles: Styles) -> Result<T> {
     Ok(root)
 }
 
-build_view<T>(styles: Styles, host: Weak<WindowState>) -> Result<T> = T.type {
+build_view<T>(styles: Styles, host: Weak<WindowState>) -> Result<T> {
+    made = draft_view<T>()?
+    initialize_view(made, styles, host, Weak.empty)?
+    Ok(made)
+}
+
+new<T> -> Result<Heap<T>> = Ok(Heap.new(draft_view<T>()?))
+
+draft_view<T> -> Result<T> = T.type {
     Struct(info) {
         info.method("view_frame") {
             Some(_) {}
@@ -26,7 +34,7 @@ build_view<T>(styles: Styles, host: Weak<WindowState>) -> Result<T> = T.type {
                         None { continue }
                     }
                     child.method("view_frame") {
-                        Some(_) draft.set(field, build_view(styles.clone(), host.clone())?)
+                        Some(_) draft.set(field, draft_view()?)
                         None {}
                     }
                 }
@@ -34,19 +42,48 @@ build_view<T>(styles: Styles, host: Weak<WindowState>) -> Result<T> = T.type {
             }
         }
         draft.build {
-            Some(made) {
-                made.identity.window = host.clone()
-                for field in info.fields {
-                    field.type {
-                        Struct(child) {
-                            child.method("identify") {
-                                Some(_) field.get(made).identify("{info.name}.{field.name}: {child.name}")
-                                None {}
+            Some(made) Ok(made)
+            None Err("missing required field in {info.name}")
+        }
+    }
+    _ refuse("expected a view")
+}
+
+initialize_view<T>(made: T, styles: Styles, host: Weak<WindowState>, parent: Weak<ViewIdentity>) -> Result {
+    made.identity.window = host.clone()
+    made.place.book.owner = made.identity.weak
+    made.identity.parent = parent
+    made.identity.lifecycle {
+        Some(_) made.weak_view.bind_lifecycle()
+        None {}
+    }
+    link = made.identity.weak
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("owned_views") {
+                            Some(_) {
+                                field.get(made).parent = link.clone()
+                                field.get(made).parent_z = made.geometry.z_position
+                                field.get(made).styles = styles.clone()
                             }
+                            None {}
                         }
-                        _ {}
+                        child.method("identify") {
+                            Some(_) {
+                                initialize_view(field.get(made), styles.clone(), host.clone(), link.clone())?
+                                field.get(made).identify("{info.name}.{field.name}: {child.name}")
+                            }
+                            None {}
+                        }
                     }
+                    _ {}
                 }
+            }
+            if not made.identity.initialized {
+                made.identity.initialized = true
                 info.method("setup") {
                     Some(setup) setup.call(made)
                     None {}
@@ -55,10 +92,9 @@ build_view<T>(styles: Styles, host: Weak<WindowState>) -> Result<T> = T.type {
                     Some(apply) apply.call(made, styles)?
                     None {}
                 }
-                Ok(made)
             }
-            None Err("missing required field in {info.name}")
         }
+        _ refuse("expected a view")
     }
-    _ refuse("expected a view")
+    Ok
 }

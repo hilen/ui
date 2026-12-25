@@ -1,0 +1,198 @@
+import std.math
+
+import C <decoder_name.h> {
+    ui_display_scaler Frame -> Scaler?
+    ui_wide Frame -> Bool
+    ui_full Frame -> Bool
+    ui_bt2020 Frame -> Bool
+    ui_pq Frame -> Bool
+    ui_hlg Frame -> Bool
+    ui_sample(frame: Frame, plane: I32, x: I32, y: I32) -> F32
+}
+
+import C <math.h> {
+    powf(value: F32, power: F32) -> F32
+}
+
+VideoClip {
+    display_image(index: I64) -> Result<Image> {
+        if index < 0 or index >= count {
+            return Err("frame out of range")
+        }
+        stream = open_decoder(path, false)?
+        stamp = source.ticks[index]
+        if index > 0 and stamp > source.ticks[index - 1] {
+            if av_seek_frame(stream.input, stream.index, stamp, vid_backward) < 0 {
+                return Err("cannot seek to video frame {index}")
+            }
+            avcodec_flush_buffers(stream.codec)
+            while stream.next? {
+                if vid_pts(stream.frame) >= stamp {
+                    break
+                }
+            }
+        } else {
+            for i = 0..index + 1 {
+                if not stream.next? {
+                    return Err("unexpected end of video")
+                }
+            }
+        }
+        if vid_pts(stream.frame) != stamp {
+            return Err("missing video frame {index}")
+        }
+        stream.display_image()
+    }
+}
+
+Decoder {
+    display_image -> Result<Image> {
+        w = vid_width(frame)
+        h = vid_height(frame)
+        size = I64(w) * I64(h) * 4
+        if w <= 0 or h <= 0 or size > 268435456 {
+            return Err("unsupported frame dimensions")
+        }
+        if ui_wide(frame) {
+            return wide_image(frame, w, h)
+        }
+        bytes: [U8] = []
+        bytes.reserve(size)
+        for i = 0..size { bytes.append(0) }
+        scaler = ui_display_scaler(frame) else {
+            return Err("cannot create display scaler")
+        }
+        if vid_colors(scaler, frame) < 0 {
+            sws_freeContext(scaler)
+            return Err("unsupported video color space")
+        }
+        rows = vid_scale(scaler, frame, w, h, bytes)
+        sws_freeContext(scaler)
+        if rows != h {
+            return Err("incomplete frame")
+        }
+        frame_image(bytes, w, h)
+    }
+}
+
+video_neighbor(x: I32, last: I32) -> I32 {
+    if x % 2 == 0 {
+        return max(I32(0), x / 2 - 1)
+    }
+    min(last, x / 2 + 1)
+}
+
+chroma_sample(frame: Frame, plane: I32, x: I32, y: I32, nx: I32, ny: I32, span: F32) {
+    a = ui_sample(frame, plane, x / 2, y / 2)
+    b = ui_sample(frame, plane, nx, y / 2)
+    c = ui_sample(frame, plane, x / 2, ny)
+    d = ui_sample(frame, plane, nx, ny)
+    ((9 * a + 3 * b + 3 * c + d) / 16 - 512) / span
+}
+
+pq_light(signal: F32) {
+    p = powf(max(signal, F32(0)), 1.0 / 78.84375)
+    powf(max(F32(0), p - 0.8359375) / (18.8515625 - 18.6875 * p), 16384.0 / 2610)
+}
+
+light_pq(light: F32) {
+    p = powf(max(light, F32(0)), 2610.0 / 16384)
+    powf((0.8359375 + 18.8515625 * p) / (1 + 18.6875 * p), 78.84375)
+}
+
+hlg_light(signal: F32) {
+    if signal <= 0.5 {
+        return signal * signal / 3
+    }
+    (expf((signal - 0.55991073) / 0.17883277) + 0.28466892) / 12
+}
+
+tone_scale(brightest: F32) -> F32 {
+    if brightest <= 0 {
+        return 0
+    }
+    source = light_pq(0.1)
+    peak = light_pq(0.0203) / source
+    knee = peak * 1.5 - 0.5
+    e = min(F32(1), light_pq(brightest) / source)
+    if e > knee {
+        t = (e - knee) / (1 - knee)
+        e = knee + t * (1 - t) * (1 - t) * (1 - knee) + (peak - knee) * t * t * (3 - 2 * t)
+    }
+    pq_light(e * source) / (0.0203 * brightest)
+}
+
+video_unit(v: F32) = max(F32(0), min(F32(1), v))
+
+video_byte(v: F32) = U8(roundf(video_unit(v) * 255))
+
+wide_image(frame: Frame, w: I32, h: I32) -> Result<Image> {
+    black: F32 = 64
+    range: F32 = 876
+    span: F32 = 896
+    if ui_full(frame) {
+        black = 0
+        range = 1023
+        span = 1023
+    }
+    wide = ui_bt2020(frame)
+    pq = ui_pq(frame)
+    hlg = ui_hlg(frame)
+    bytes: [U8] = []
+    bytes.reserve(I64(w) * I64(h) * 4)
+    for row = 0..I64(h) {
+        y = I32(row)
+        ny = video_neighbor(y, (h - 1) / 2)
+        for col = 0..I64(w) {
+            x = I32(col)
+            nx = video_neighbor(x, (w - 1) / 2)
+            luma = (ui_sample(frame, 0, x, y) - black) / range
+            u = chroma_sample(frame, 1, x, y, nx, ny, span)
+            v = chroma_sample(frame, 2, x, y, nx, ny, span)
+            r = luma + v * 1.5748
+            g = luma - u * 0.187324 - v * 0.468124
+            b = luma + u * 1.8556
+            if wide {
+                r = luma + v * 1.4746
+                g = luma - u * 0.164553 - v * 0.571353
+                b = luma + u * 1.8814
+            }
+            if pq {
+                r = pq_light(r)
+                g = pq_light(g)
+                b = pq_light(b)
+            } else if hlg {
+                r = hlg_light(r)
+                g = hlg_light(g)
+                b = hlg_light(b)
+                gain = powf(max(F32(0.000001), r * 0.2627 + g * 0.678 + b * 0.0593), 0.2) * 0.1
+                r *= gain
+                g *= gain
+                b *= gain
+            } else if wide {
+                r = powf(video_unit(r), 2.4)
+                g = powf(video_unit(g), 2.4)
+                b = powf(video_unit(b), 2.4)
+            }
+            if pq or hlg {
+                gain = tone_scale(max(r, max(g, b)))
+                r *= gain
+                g *= gain
+                b *= gain
+            }
+            if wide or pq or hlg {
+                red = r * 1.6605 - g * 0.5876 - b * 0.0728
+                green = g * 1.1329 - r * 0.1246 - b * 0.0083
+                blue = b * 1.1187 - r * 0.0182 - g * 0.1006
+                r = powf(video_unit(red), 1.0 / 2.4)
+                g = powf(video_unit(green), 1.0 / 2.4)
+                b = powf(video_unit(blue), 1.0 / 2.4)
+            }
+            bytes.append(video_byte(r))
+            bytes.append(video_byte(g))
+            bytes.append(video_byte(b))
+            bytes.append(255)
+        }
+    }
+    frame_image(bytes, w, h)
+}

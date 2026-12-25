@@ -144,43 +144,20 @@ NavigationView {
         false
     }
 
+    release_swipe {
+        if position > bounds.width / 2 or last_move >= 8 {
+            pop()
+        } else {
+            slide(0, false)
+        }
+    }
+
     scroll_gesture(action: PointerAction, point: gm.Point) {
-        if sliding {
+        enabled = not vertical
+        if track_back_swipe(self, action, point.clone(), enabled) {
             return true
         }
-        if action == PointerAction.Began {
-            dragging = false
-            watching = depth > 1 and point.x <= 24 and not vertical
-            origin = point
-            last_move = 0
-        } else if action == PointerAction.Moved and watching {
-            dx = point.x - origin.x
-            dy = abs(point.y - origin.y)
-            if not dragging {
-                if dx >= 10 and dx > dy {
-                    dragging = true
-                } else if dy >= 10 or dx <= -10 {
-                    watching = false
-                }
-            }
-            if dragging {
-                next = min(bounds.width, max(F32(0.0), dx))
-                last_move = next - position
-                position = next
-                return true
-            }
-        } else if action == PointerAction.Ended {
-            watching = false
-            if dragging {
-                dragging = false
-                if position > bounds.width / 2 or last_move >= 8 {
-                    pop()
-                } else {
-                    slide(0, false)
-                }
-                return true
-            }
-        } else if action == PointerAction.Tap and depth > 1 {
+        if action == PointerAction.Tap and depth > 1 {
             back = pages[depth - 1].back.bounds
             if not pages[depth - 1].back.hidden and back.contains(point.x, point.y) {
                 pop()
@@ -191,14 +168,91 @@ NavigationView {
     }
 }
 
+track_back_swipe(nav: T, action: PointerAction, point: gm.Point, enabled: Bool) {
+    if nav.sliding {
+        return true
+    }
+    if action == PointerAction.Began {
+        nav.dragging = false
+        nav.watching = enabled and nav.depth > 1 and point.x <= 24
+        nav.origin = point
+        nav.last_move = 0
+    } else if action == PointerAction.Moved and nav.watching {
+        dx = point.x - nav.origin.x
+        dy = abs(point.y - nav.origin.y)
+        if not nav.dragging {
+            if dx >= 10 and dx > dy {
+                nav.dragging = true
+            } else if dy >= 10 or dx <= -10 {
+                nav.watching = false
+            }
+        }
+        if nav.dragging {
+            next = min(nav.bounds.width, max(F32(0), dx))
+            nav.last_move = next - nav.position
+            nav.position = next
+            return true
+        }
+    } else if action == PointerAction.Ended {
+        nav.watching = false
+        if nav.dragging {
+            nav.dragging = false
+            nav.release_swipe()
+            return true
+        }
+    }
+    false
+}
+
+back_action(view: T) {
+    T.type {
+        Struct(info) {
+            info.method("dismiss") {
+                Some(dismiss) {
+                    if view.interaction.modal {
+                        dismiss.call(view)
+                        return true
+                    }
+                    if T.type == DrawerShell.type and not view.modal_closed {
+                        dismiss.call(view)
+                        return true
+                    }
+                }
+                None {}
+            }
+            info.method("release_swipe") {
+                Some(_) {
+                    if view.depth > 1 {
+                        return view.navigate("Escape")
+                    }
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    view.interaction.modal
+}
+
 navigation_key(view: T, key: Text) {
+    if not active_layer(view, Pointer {}).is_empty {
+        return false
+    }
     T.type {
         Struct(info) {
             for field in info.fields {
-                if field.type == NavigationView.type {
-                    if not field.get(view).hidden and field.get(view).navigate(key) {
-                        return true
+                field.type {
+                    Struct(child) {
+                        child.method("release_swipe") {
+                            Some(_) {
+                                if not field.get(view).hidden and field.get(view).navigate(key) {
+                                    return true
+                                }
+                            }
+                            None {}
+                        }
                     }
+                    _ {}
                 }
             }
         }
@@ -223,7 +277,7 @@ finish_replacement(parent: T) {
         last = parent.children.count - 1
         if not parent.children[last].animating {
             parent.children[last].place.all_sides(0)
-            parent.children.remove(0)
+            parent.children.remove(0);
         }
     }
 }

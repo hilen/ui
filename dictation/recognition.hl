@@ -1,0 +1,83 @@
+import std.text
+import std.thread
+import std.system
+
+Voice {
+    engine: speech.Vosk
+    second_pass: speech.Model
+    samples: [U8] = []
+    previous: Text = ""
+}
+
+load_voice(folder: Text) -> Result<Voice> {
+    model = speech.load_model(model_path(folder), speech_library)?
+    engine = model.start(16000)?
+    path = env("VOSK_REFINER").value_or("")
+    if not path.is_empty {
+        other = speech.load_model(path, speech_library)?
+        return Ok(Voice { engine: engine second_pass: other })
+    }
+    Ok(Voice { engine: engine second_pass: model })
+}
+
+sentence_text(text: Text) {
+    value = text.trim
+    if value.is_empty {
+        return ""
+    }
+    chars = value.characters
+    chars[0] = chars[0].uppercase
+    result = chars.join("")
+    if not ".?!".contains(chars[chars.count - 1]) {
+        result += "."
+    }
+    result
+}
+
+Voice {
+    complete(event: speech.Transcript, updates: Channel<SpeechUpdate>) -> Result {
+        previous = ""
+        if not updates.send(SpeechUpdate { kind: 2 sentence: event.sentence text: event.text.clone() }) {
+            return Err("speech stream closed")
+        }
+        data = samples.clone()
+        samples = []
+        if data.is_empty or event.text.is_empty {
+            return Ok
+        }
+        pass = second_pass.start(16000)?
+        heard = pass.feed(data)?
+        last = pass.finish()?
+        text = last.text.clone()
+        if heard.final {
+            text = heard.text + " " + text
+        }
+        if text.trim.is_empty {
+            text = event.text
+        }
+        if not updates.send(SpeechUpdate { kind: 3 sentence: event.sentence text: sentence_text(text) }) {
+            return Err("speech stream closed")
+        }
+        Ok
+    }
+
+    feed(data: [U8], updates: Channel<SpeechUpdate>) -> Result {
+        for byte in data { samples.append(byte) }
+        event = engine.feed(data)?
+        if event.final {
+            return complete(event, updates)
+        }
+        if event.text != previous {
+            previous = event.text.clone()
+            if not updates.send(SpeechUpdate { kind: 1 sentence: event.sentence text: event.text }) {
+                return Err("speech stream closed")
+            }
+        }
+        Ok
+    }
+
+    finish(updates: Channel<SpeechUpdate>) -> Result {
+        result = engine.finish()?
+        complete(result, updates)
+    }
+}

@@ -14,6 +14,7 @@ MouseButton {
 }
 
 PendingTap {
+    owner: WeakView
     path: Text
     position: gm.Point
     at: F64
@@ -25,6 +26,9 @@ Pointer {
     pressed_link: Text = ""
     hit: HoverHit = HoverHit {}
     position: gm.Point = gm.Point {}
+    stream: Weak<ViewTouchEvents> = Weak.empty
+    transient: Bool = false
+    owner: WeakView = WeakView { link: Weak.empty }
     target: Text = ""
     origin: gm.Point = gm.Point {}
     began: F64 = 0
@@ -110,7 +114,9 @@ collect_touches(view: T) {
         }
         _ {}
     }
-    names
+    dynamic = DynamicTouches { names: names }
+    visit_dynamic(view, dynamic, "")
+    dynamic.names
 }
 
 touch_layers(view: T) {
@@ -183,11 +189,19 @@ wheel_target(view: T) = T.type {
 }
 
 HitTarget {
+    modal: Bool = false
+    backdrop: Bool = false
+    cell_text: Bool = false
     sideways: Bool = false
     link: Text = ""
     path: Text = ""
+    owner: WeakView = WeakView { link: Weak.empty }
+    stream: Weak<ViewTouchEvents> = Weak.empty
+    transient: Bool = false
+    low: Bool = false
     high: Bool = false
     registered: F64 = 0
+    outside_parent: Bool = false
     keep: Bool = false
 }
 
@@ -198,11 +212,24 @@ HitTarget {
         if T.type == NumberView.type {
             inside = point.x >= box.x and point.y >= box.y and point.x <= box.right and point.y <= box.bottom
         }
-        if child.hidden or (not inside and child.appearance.clips) {
+        if child.layout_hidden or (not inside and child.appearance.clips) {
             return
         }
         local = gm.Point { x: point.x - box.x y: point.y - box.y }
         nested = find_target(child, "", child_point(child, local), scrolling)
+        T.type {
+            Struct(info) {
+                info.method("capture_row") {
+                    Some(_) {
+                        if nested.cell_text and not child.data_source.is_empty {
+                            nested = HitTarget {}
+                        }
+                    }
+                    None {}
+                }
+            }
+            _ {}
+        }
         if nested.path.is_empty {
             if not inside {
                 return
@@ -218,6 +245,19 @@ HitTarget {
                 if T.type == TabRow.type and not child.accepts(local) {
                     return
                 }
+                nested.owner = child.weak_view
+                nested.transient = not child.identity.initialized and child.has_taps and not child.has_touch_events
+                child.interaction.events {
+                    Some(events) { nested.stream = events.weak }
+                    None {}
+                }
+                nested.low = child.interaction.low_priority
+                nested.backdrop = child.interaction.backdrop
+                if T.type == Label.type {
+                    nested.cell_text = child.text_range.enabled and not child.has_taps
+                } else if T.type == MarkdownView.type {
+                    nested.cell_text = child.selectable
+                }
                 nested.high = child.interaction.high_priority
                 nested.keep = child.interaction.keeps_selection
                 nested.registered = child.interaction.touch_time
@@ -226,10 +266,8 @@ HitTarget {
         } else {
             nested.path = name + "." + nested.path
         }
-        if high and not nested.high {
-            return
-        }
-        if high == nested.high and registered > nested.registered {
+        nested.modal = nested.modal or child.interaction.modal
+        if not path.is_empty and precedes(nested) {
             return
         }
         if T.type == ScrollView.type {
@@ -241,7 +279,30 @@ HitTarget {
         if nested.link.is_empty {
             nested.link = child.identity.link.clone()
         }
+        nested.outside_parent = not inside
         self = nested
+    }
+
+    precedes(other: HitTarget) {
+        if modal or other.modal {
+            return not other.modal
+        }
+        if backdrop != other.backdrop {
+            return other.backdrop
+        }
+        if high != other.high {
+            return high
+        }
+        if low != other.low {
+            return other.low
+        }
+        if outside_parent {
+            return false
+        }
+        if low {
+            return registered <= other.registered
+        }
+        registered > other.registered
     }
 }
 
@@ -299,11 +360,14 @@ find_target(view: T, layer: Text, point: gm.Point, scrolling: Bool) {
         }
         _ {}
     }
+    if layer.is_empty {
+        visit_dynamic(view, target, DynamicHit { point: point scrolling: scrolling })
+    }
     target
 }
 
 hit_path(view: T, layer: Text, x: F32, y: F32, w: F32, h: F32, scrolling: Bool) {
-    if view.hidden or x < 0 or y < 0 or x >= w or y >= h {
+    if view.layout_hidden or x < 0 or y < 0 or x >= w or y >= h {
         return ""
     }
     hit = find_target(view, layer, gm.Point { x: x y: y }, scrolling)
@@ -315,6 +379,7 @@ PointerAction {
     Began
     Moved
     Ended
+    Cancelled
     Tap
     Secondary
     Single
@@ -324,7 +389,74 @@ PointerAction {
 }
 
 deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
-    if path.is_empty or view.hidden {
+    taps = PointerTaps {}
+    step = if action == PointerAction.Cancelled {
+        PointerAction.Ended
+    } else {
+        action
+    }
+    handled = route_pointer(view, path, step, x, y, taps)
+    finish_pointer(taps, action, handled)
+}
+
+finish_pointer(taps: PointerTaps, action: PointerAction, handled: Bool) {
+    if taps.events.alive and taps.events.deliver(action, taps.point) {
+        handled = true
+    }
+    // Release every view borrow before a tap can remove its owner.
+    for callback in taps.actions {
+        callback(taps.point)
+    }
+    handled
+}
+
+PointerTaps {
+    intercepted: Bool = false
+    events: Weak<ViewTouchEvents> = Weak.empty
+    actions: [gm.Point -> Bool] = []
+    point: gm.Point = gm.Point {}
+}
+
+PointerTaps {
+    observe(child: T, local: gm.Point) {
+        child.interaction.pointer_position = local
+        child.interaction.events {
+            Some(stream) {
+                events = stream.weak
+                point = local
+            }
+            None {}
+        }
+    }
+
+    capture(child: T, local: gm.Point) {
+        T.type {
+            Struct(info) {
+                info.method("capture_row") {
+                    Some(capture) {
+                        if capture.call(child, local, self) {
+                            return true
+                        }
+                    }
+                    None {}
+                }
+            }
+            _ {}
+        }
+        child.interaction.taps {
+            Some(handlers) {
+                actions = handlers.actions.clone()
+                point = local
+                return true
+            }
+            None {}
+        }
+        false
+    }
+}
+
+route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: PointerTaps) -> Bool {
+    if path.is_empty or view.layout_hidden {
         return false
     }
     T.type {
@@ -341,7 +473,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                     }
                                     prefix = field.name + "."
                                     if path.starts_with(prefix) {
-                                        return deliver_pointer(field.get(view), path.part(prefix.size, path.size - 1), action, x, y)
+                                        return route_pointer(field.get(view), path.part(prefix.size, path.size - 1), action, x, y, taps)
                                     }
                                 }
                                 child.method("scroll_gesture") {
@@ -349,6 +481,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                         if path == field.name or path.starts_with(field.name + ".") {
                                             local = gm.Point { x: x - box.x y: y - box.y }
                                             if handle.call(field.get(view), action, local) {
+                                                taps.intercepted = true
                                                 return true
                                             }
                                         }
@@ -364,6 +497,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                     if not field.get(view).input_enabled {
                                         return true
                                     }
+                                    taps.observe(field.get(view), view.interaction.pointer_position)
                                     child.method("press_at") {
                                         Some(press) press.call(field.get(view), action, view.interaction.pointer_position)
                                         None {}
@@ -405,6 +539,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                         None {}
                                     }
                                     action {
+                                        Cancelled { return false }
                                         Wheel { return false }
                                         Began {
                                             if field.type == TextField.type {
@@ -455,7 +590,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                                 }
                                                 None {}
                                             }
-                                            if field.get(view).fire_tap(view.interaction.pointer_position) {
+                                            if taps.capture(field.get(view), view.interaction.pointer_position) {
                                                 return true
                                             }
                                             child.method("pick_at") {
@@ -540,7 +675,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                 if path.starts_with(prefix) {
                                     tail = path.part(prefix.size, path.size - 1)
                                     local = child_point(field.get(view), gm.Point { x: x - box.x y: y - box.y })
-                                    return deliver_pointer(field.get(view), tail, action, local.x, local.y)
+                                    return route_pointer(field.get(view), tail, action, local.x, local.y, taps)
                                 }
                             }
                             None {}
@@ -554,7 +689,26 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                         for i = 0..field.get(view).count {
                                             key = "{field.name}[{i}]"
                                             box = field.get(view)[i].bounds
-                                            if path == key and field.get(view)[i].input_enabled and not field.get(view)[i].hidden {
+                                            local = gm.Point { x: x - box.x y: y - box.y }
+                                            if action != PointerAction.Wheel and (path == key or path.starts_with(key + ".")) {
+                                                child.method("scroll_gesture") {
+                                                    Some(scroll) {
+                                                        if scroll.call(field.get(view)[i], action, local) {
+                                                            taps.intercepted = true
+                                                            return true
+                                                        }
+                                                    }
+                                                    None {}
+                                                }
+                                            }
+                                            if path == key and field.get(view)[i].input_enabled and not field.get(view)[i].layout_hidden {
+                                                if action != PointerAction.Wheel {
+                                                    taps.observe(field.get(view)[i], local)
+                                                    child.method("press_at") {
+                                                        Some(press) press.call(field.get(view)[i], action, local)
+                                                        None {}
+                                                    }
+                                                }
                                                 action {
                                                     Began {
                                                         info.method(field.name + "_item_pressed") {
@@ -575,7 +729,7 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                                             }
                                                             None {}
                                                         }
-                                                        return field.get(view)[i].fire_tap(point)
+                                                        return taps.capture(field.get(view)[i], point)
                                                     }
                                                     _ { return false }
                                                 }
@@ -584,9 +738,10 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
                                             if path.starts_with(prefix) {
                                                 tail = path.part(prefix.size, path.size - 1)
                                                 if action == PointerAction.Wheel {
-                                                    return deliver_pointer(field.get(view)[i], tail, action, x, y)
+                                                    return route_pointer(field.get(view)[i], tail, action, x, y, taps)
                                                 }
-                                                return deliver_pointer(field.get(view)[i], tail, action, x - box.x, y - box.y)
+                                                point = child_point(field.get(view)[i], local)
+                                                return route_pointer(field.get(view)[i], tail, action, point.x, point.y, taps)
                                             }
                                         }
                                     }
@@ -602,22 +757,86 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
         }
         _ {}
     }
-    false
+    delivery = DynamicPointer { path: path.clone() action: action x: x y: y }
+    visit_dynamic(view, delivery, taps)
+    delivery.handled
+}
+
+CapturePath {
+    original: [Text] = []
+    depth: I64 = 0
+    for_focus: Bool = false
+    layer: Text = ""
+    owner: WeakView
+    path: Text = ""
+}
+
+CapturePath {
+    visit_child(child: T, name: Text, index: I64, prefix: Text) {
+        if not path.is_empty or child.layout_hidden {
+            return
+        }
+        part = child_name(name, index)
+        // Array indices can move. A different owned slot key means a new binding.
+        if child.identity.dynamic and not original.is_empty and (depth >= original.count or original[depth] != part) {
+            return
+        }
+        if for_focus and (not child.input_enabled or (not layer.is_empty and layer != part)) {
+            return
+        }
+        here = prefix + part
+        if child.weak_view.same_view(owner) {
+            path = here
+        } else {
+            previous = layer.clone()
+            if for_focus {
+                layer = input_layer(child)
+            }
+            depth++
+            visit_children(child, self, here + ".")
+            depth -= 1
+            layer = previous
+        }
+    }
+}
+
+capture_path(view: T, path: Text, owner: WeakView) {
+    if path.is_empty or not owner.alive {
+        return ""
+    }
+    if not path.contains("[") {
+        return path.clone()
+    }
+    search = CapturePath { owner: owner.clone() original: path.split(".") }
+    visit_children(view, search, "")
+    search.path
+}
+
+cancel_pointer(view: T, pointer: Pointer, x: F32, y: F32) {
+    path = capture_path(view, pointer.target, pointer.owner)
+    pointer.target = ""
+    pointer.holding = false
+    deliver_pointer(view, path, Cancelled, x, y)
 }
 
 process_pending(view: T, pointer: Pointer, time: F64) {
+    if not pointer.transient or pointer.owner.alive {
+        pointer.target = capture_path(view, pointer.target, pointer.owner)
+    }
     changed = tick_drag(view, pointer, time)
     if pointer.holding and time - pointer.began >= 0.5 {
         pointer.holding = false
         if deliver_pointer(view, pointer.target, Secondary, pointer.origin.x, pointer.origin.y) {
-            pointer.target = ""
+            last = pointer.position.clone()
+            cancel_pointer(view, pointer, last.x, last.y)
             changed = true
         } else {
             current_layer = active_layer(view, pointer)
             hit = hover_at(view, current_layer, pointer.origin, "")
             if not hit.tip.is_empty {
                 hint_for(view, hit, pointer.origin, true)
-                pointer.target = ""
+                last = pointer.position.clone()
+                cancel_pointer(view, pointer, last.x, last.y)
                 changed = true
             }
         }
@@ -625,7 +844,8 @@ process_pending(view: T, pointer: Pointer, time: F64) {
     while not pointer.waiting.is_empty and time - pointer.waiting[0].at >= 0.25 {
         first = pointer.waiting[0].clone()
         pointer.waiting.remove(0)
-        if deliver_pointer(view, first.path, Single, first.position.x, first.position.y) {
+        pending_path = capture_path(view, first.path, first.owner)
+        if deliver_pointer(view, pending_path, Single, first.position.x, first.position.y) {
             changed = true
         }
     }
@@ -634,6 +854,7 @@ process_pending(view: T, pointer: Pointer, time: F64) {
 
 register_tap(view: T, pointer: Pointer, path: Text, x: F32, y: F32, time: F64) {
     tapped = deliver_pointer(view, path, Tap, x, y)
+    path = capture_path(view, path, pointer.owner)
     if not deliver_pointer(view, path, Waits, x, y) {
         return tapped
     }
@@ -641,7 +862,7 @@ register_tap(view: T, pointer: Pointer, path: Text, x: F32, y: F32, time: F64) {
     index = pointer.waiting.count
     while index > 0 {
         index = index - 1
-        if pointer.waiting[index].path == path {
+        if pointer.waiting[index].owner.same_view(pointer.owner) and capture_path(view, pointer.waiting[index].path, pointer.owner) == path {
             if pointer.waiting[index].position.distance_squared(position) < 36 {
                 pointer.waiting.remove(index)
                 deliver_pointer(view, path, Double, x, y)
@@ -650,7 +871,7 @@ register_tap(view: T, pointer: Pointer, path: Text, x: F32, y: F32, time: F64) {
             break
         }
     }
-    pointer.waiting.append(PendingTap { path: path position: position at: time })
+    pointer.waiting.append(PendingTap { owner: pointer.owner.clone() path: path position: position at: time })
     true
 }
 
@@ -687,7 +908,7 @@ begin_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F
     close_lists(view, pointer.position, false)
     hear_button(view, MouseButton.Left)
     hit = HitTarget {}
-    if not view.hidden and x >= 0 and y >= 0 and x < w and y < h {
+    if not view.layout_hidden and x >= 0 and y >= 0 and x < w and y < h {
         hit = find_target(view, layer, pointer.position, false)
     }
     pointer.pressed_link = ""
@@ -697,6 +918,9 @@ begin_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F
         pointer.holding = false
         return true
     }
+    pointer.transient = hit.transient
+    pointer.stream = hit.stream.clone()
+    pointer.owner = hit.owner.clone()
     pointer.target = hit.path.clone()
     if not hit.keep {
         select_view(view, pointer.target)
@@ -734,14 +958,27 @@ end_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F32
     pointer.target = ""
     pointer.holding = false
     released = deliver_pointer(view, target, Ended, x, y)
-    if hit {
-        return register_tap(view, pointer, target, x, y, time) or released
+    if hit and pointer.transient and not pointer.owner.alive {
+        return deliver_pointer(view, target, Tap, x, y) or released
+    }
+    if hit and pointer.owner.alive {
+        path = capture_path(view, target, pointer.owner)
+        return register_tap(view, pointer, path, x, y, time) or released
     }
     return released
 }
 
 dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F32, h: F32, time: F64) {
+    if pointer.transient and not pointer.owner.alive {
+        pointer.transient = false
+    }
     layout(view, w, h)
+    event {
+        Begin(x y) { view.identity.window.mouse.position = gm.Point { x: x y: y } }
+        Move(x y) { view.identity.window.mouse.position = gm.Point { x: x y: y } }
+        End(x y) { view.identity.window.mouse.position = gm.Point { x: x y: y } }
+        Cancel {}
+    }
     changed = process_pending(view, pointer, time)
     if drag_touch(view, pointer, event, time) {
         return true
@@ -761,14 +998,22 @@ dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F32, h: F32, time: F6
             if pointer.origin.distance_squared(gm.Point { x: x y: y }) > 100 {
                 pointer.holding = false
             }
-            return deliver_pointer(view, pointer.target, Moved, x, y) or changed
+            taps = PointerTaps {}
+            handled = route_pointer(view, pointer.target, Moved, x, y, taps)
+            if taps.intercepted and pointer.stream.alive {
+                stream = pointer.stream.clone()
+                pointer.stream = Weak.empty
+                pointer.holding = false
+                box = pointer.owner.absolute_frame
+                stream.deliver(Cancelled, gm.Point { x: x - box.x y: y - box.y });
+            }
+            return finish_pointer(taps, Moved, handled) or changed
         }
         Cancel {
             pointer.pressed_link = ""
             pointer.locked_cursor = None
-            deliver_pointer(view, pointer.target, Ended, pointer.position.x, pointer.position.y)
-            pointer.target = ""
-            pointer.holding = false
+            last = pointer.position.clone()
+            cancel_pointer(view, pointer, last.x, last.y)
         }
         End(x y) {
             return end_touch(view, pointer, layer, x, y, w, h, time) or changed
@@ -791,9 +1036,11 @@ hear_button(view: T, button: MouseButton) {
 
 click(view: T, pointer: Pointer, x: F32, y: F32, w: F32, h: F32, button: MouseButton, time: F64) {
     if button == MouseButton.Left {
-        dispatch_touch(view, pointer, Begin(x y), w, h, time)
-        return dispatch_touch(view, pointer, End(x y), w, h, time)
+        pressed = dispatch_touch(view, pointer, Begin(x y), w, h, time)
+        return dispatch_touch(view, pointer, End(x y), w, h, time) or pressed
     }
+    view.ensure_window()
+    view.identity.window.mouse.position = gm.Point { x: x y: y }
     hear_button(view, button)
     if button == MouseButton.Middle {
         layout(view, w, h)
@@ -852,6 +1099,7 @@ read_touches(sequence: Text) -> Result<[Touch]> {
 }
 
 Contact {
+    zoom_owner: WeakView = WeakView { link: Weak.empty }
     surface: Text = ""
     pinching: Bool = false
     id: Text
@@ -875,18 +1123,22 @@ contact_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touc
             layout(view, w, h)
             layer = active_layer(view, Pointer {})
             path = target_at(view, layer, x, y, w, h)
-            surface = hit_path(view, layer, x, y, w, h, true)
-            if path != surface and not path.starts_with(surface + ".") {
-                surface = ""
-            }
             for i = 0..contacts.count {
-                if not surface.is_empty and contacts[i].surface == surface and not contacts[i].pinching {
+                if contacts.count == 1 and not contacts[i].pinching {
                     first = contacts[i].pointer.position
-                    if pair_zoom(view, surface, first, first, 1) {
+                    middle = gm.Point { x: (x + first.x) / 2 y: (y + first.y) / 2 }
+                    zoom = find_pinch(view, layer, middle)
+                    surface = zoom.path.clone()
+                    held = contacts[i].pointer.target.clone()
+                    accepts = path.is_empty or path == surface or path.starts_with(surface + ".")
+                    free = held.is_empty or held == surface or held.starts_with(surface + ".")
+                    if accepts and free and not surface.is_empty and pair_zoom(view, surface, middle, middle, 1) {
+                        contacts[i].surface = surface.clone()
+                        contacts[i].zoom_owner = zoom.owner.clone()
                         dispatch_touch(view, contacts[i].pointer, Cancel, w, h, time)
                         contacts[i].pinching = true
                         second = Pointer { position: gm.Point { x: x y: y } }
-                        contacts.append(Contact { id: id surface: surface pinching: true pointer: second })
+                        contacts.append(Contact { id: id surface: surface zoom_owner: zoom.owner.clone() pinching: true pointer: second })
                         return
                     }
                 }
@@ -895,7 +1147,7 @@ contact_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touc
                 }
             }
             if slot == contacts.count {
-                contacts.append(Contact { id: id surface: surface })
+                contacts.append(Contact { id: id })
             }
         }
         _ {}
@@ -912,7 +1164,10 @@ contact_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touc
                 for i = 0..contacts.count {
                     if i != slot and contacts[i].pinching and contacts[i].surface == contacts[slot].surface {
                         fixed = contacts[i].pointer.position
-                        move_pair(view, contacts[slot].surface, old, next, fixed)
+                        current = capture_path(view, contacts[slot].surface, contacts[slot].zoom_owner)
+                        if not current.is_empty {
+                            move_pair(view, current, old, next, fixed)
+                        }
                         break
                     }
                 }
@@ -937,5 +1192,110 @@ contact_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touc
     event {
         Cancel { contacts.remove(slot) }
         _ {}
+    }
+}
+
+DynamicHit {
+    point: gm.Point
+    scrolling: Bool
+}
+
+HitTarget {
+    visit_child(child: T, name: Text, index: I64, hit: DynamicHit) {
+        consider(child, name.clone(), hit.point, hit.scrolling, false)
+    }
+}
+
+DynamicPointer {
+    path: Text
+    action: PointerAction
+    x: F32
+    y: F32
+    handled: Bool = false
+}
+
+DynamicPointer {
+    visit_child(child: T, name: Text, index: I64, taps: PointerTaps) {
+        prefix = name + "."
+        if handled or child.layout_hidden or (path != name and not path.starts_with(prefix)) {
+            return
+        }
+        local = gm.Point { x: x - child.bounds.x y: y - child.bounds.y }
+        if action == PointerAction.Wheel {
+            if path == name {
+                handled = deliver_wheel(child, x, y)
+            } else {
+                handled = route_pointer(child, path.part(prefix.size, path.size - 1), action, x, y, taps)
+            }
+            return
+        }
+        T.type {
+            Struct(info) {
+                info.method("scroll_gesture") {
+                    Some(scroll) {
+                        if scroll.call(child, action, local) {
+                            taps.intercepted = true
+                            handled = true
+                            return
+                        }
+                    }
+                    None {}
+                }
+                if path != name {
+                    point = child_point(child, local)
+                    handled = route_pointer(child, path.part(prefix.size, path.size - 1), action, point.x, point.y, taps)
+                    return
+                }
+                if not child.input_enabled {
+                    handled = true
+                    return
+                }
+                taps.observe(child, local)
+                info.method("press_at") {
+                    Some(press) press.call(child, action, local)
+                    None {}
+                }
+                if action == PointerAction.Began {
+                    handled = T.type == TextField.type
+                    info.method("toggle_on_press") {
+                        Some(toggle) {
+                            selected = toggle.call(child)
+                            handled = true
+                        }
+                        None {}
+                    }
+                }
+                if action == PointerAction.Tap {
+                    handled = taps.capture(child, local)
+                    if not handled {
+                        info.method("toggle_on_tap") {
+                            Some(toggle) {
+                                selected = toggle.call(child)
+                                handled = true
+                            }
+                            None {}
+                        }
+                    }
+                }
+            }
+            _ {}
+        }
+    }
+}
+
+DynamicTouches {
+    names: [Text] = []
+}
+
+DynamicTouches {
+    visit_child(child: T, name: Text, index: I64, context: Text) {
+        if not child.layout_hidden and not child.interaction.modal {
+            if child.interaction.touch_enabled {
+                names.append(child.identity.view_label.clone())
+            }
+            for label in collect_touches(child) {
+                names.append(label.clone())
+            }
+        }
     }
 }

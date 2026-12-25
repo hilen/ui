@@ -2,55 +2,61 @@ import std.math
 import std.thread
 import std.system
 
-import C "hilen_ui" <hilen_ui.h> {
-    VideoHandle = HlVideo
-    hl_video_open(path: Text, track: I32) -> VideoHandle?
-    hl_video_drop VideoHandle
-    hl_video_retain VideoHandle
-    hl_video_decoder VideoHandle -> CText
-    hl_video_info(handle: VideoHandle, field: I32) -> F64
-    hl_video_frame(handle: VideoHandle, index: I64, width: I32, height: I32) -> ImageHandle?
+import C <decoder_name.h> {
+    ui_decoder_name Text -> CText
 }
+
+VideoHandle = video.VideoClip
 
 VideoClip {
     path: Text
-    handle: VideoHandle
+    source: video.VideoClip
+    pcm: [U8] = []
 }
 
-open_video(path: Text) -> Result<VideoClip> = hl_video_open(path, -1) {
-    Some(handle) Ok(VideoClip { path: path.clone() handle: handle })
-    None Err("cannot open video {path}")
+open_video(path: Text) -> Result<VideoClip> {
+    clip = video.open_video(path)?
+    Ok(VideoClip { path: path.clone() source: clip })
 }
 
 VideoClip {
-    clone { hl_video_retain(handle) }
+    width = source.width
 
-    drop { hl_video_drop(handle) }
+    height = source.height
 
-    width = I32(hl_video_info(handle, 0))
+    frame_rate = source.frame_rate
 
-    height = I32(hl_video_info(handle, 1))
+    duration = source.duration
 
-    frame_rate = hl_video_info(handle, 2)
+    count = source.count
 
-    duration = hl_video_info(handle, 3)
+    audio_frames = source.audio_frames
 
-    count = I64(hl_video_info(handle, 4))
-
-    audio_frames = I64(hl_video_info(handle, 5))
-
-    decoder = hl_video_decoder(handle)
+    decoder = ui_decoder_name(source.decoder)
 
     frame(index: I64, w: I32, h: I32) -> Result<Image> {
-        factor: F32 = if w <= 0 or h <= 0 {
-            1.0
-        } else {
-            min(F32(1), min(F32(w) / F32(width), F32(h) / F32(height)))
+        picture = source.frame(index, w, h)?
+        frame_image(picture.rgba, picture.width, picture.height)
+    }
+
+    sound_bytes -> Result<[U8]> {
+        if not pcm.is_empty or audio_frames == 0 {
+            return Ok(pcm.clone())
         }
-        hl_video_frame(handle, index, I32(roundf(factor * F32(width))), I32(roundf(factor * F32(height)))) {
-            Some(data) Ok(Image { handle: data })
-            None Err("cannot read video frame {index}")
+        audio = source.audio?
+        channels = I64(audio.channels)
+        rate = I64(audio.sample_rate)
+        bytes: [U8] = []
+        bytes.reserve(audio_frames * 48000 / rate * 4)
+        for i = 0..audio_frames * 48000 / rate {
+            offset = i * rate / 48000 * channels
+            for channel = 0..2 {
+                sample = I64(audio.samples[offset + channel % channels]) + 65536
+                bytes.append(U8(sample % 256))
+                bytes.append(U8(sample / 256 % 256))
+            }
         }
+        Ok(bytes)
     }
 }
 
@@ -209,7 +215,7 @@ VideoView {
                 at = max(0, I64(floor((position + slack - cursor) * rate + 1e-8)))
                 index = min(pieces[i].clip.count - 1, start + min(count - 1, at))
                 if displayed_piece != i or displayed_frame != index {
-                    frame = pieces[i].clip.frame(index, 0, 0)?
+                    frame = pieces[i].clip.display_image(index)?
                     set_image(frame)
                     displayed_piece = i
                     displayed_frame = index
@@ -271,9 +277,46 @@ VideoView {
         if value <= 0 or value == speed {
             return
         }
-        speed = value
+        speed = min(4.0, max(0.5, value))
         if is_playing {
             start_audio()
         }
+    }
+}
+
+VideoView {
+    set_volume(value: F64) {
+        volume = value
+        if is_playing {
+            start_audio()
+        }
+    }
+
+    set_mode(mode: ImageMode) { appearance.image_mode = mode }
+
+    set_loop(value: Bool) { looping = value }
+
+    audio_tracks = tracks.audio.clone()
+
+    audio_track -> I32? {
+        if tracks.selected < 0 {
+            return None
+        }
+        Some(tracks.selected)
+    }
+
+    set_audio_track(index: I32) { select_audio(index) }
+
+    subtitle_tracks = tracks.subtitles.clone()
+
+    set_subtitle_track(index: I32?) -> Result { select_subtitles(index) }
+
+    set_subtitle_file(path: Text) -> Result { subtitle_file(path) }
+
+    subtitle -> Text? {
+        if tracks.line.is_empty {
+            return None
+        }
+        Some(tracks.line.clone())
     }
 }

@@ -83,6 +83,20 @@ ScrollView {
         style_scroll_bar(horizontal)
     }
 
+    content_offset = offset
+
+    content_offset_x = offset_x
+
+    set_keeps_end(value: Bool) { keeps_end = value }
+
+    set_content_height(height: F32) { requested_height = height }
+
+    set_content_width(width: F32) { requested_width = width }
+
+    set_content_offset_x(value: F32) {
+        offset_x = scroll_offset(value, content.bounds.width, bounds.width)
+    }
+
     set_content_size(width: F32, height: F32) {
         requested_width = width
         requested_height = height
@@ -106,6 +120,11 @@ ScrollView {
     }
 
     arrange {
+        measure_content()
+        position_content(content.bounds.width, content.bounds.height)
+    }
+
+    measure_content {
         width = if requested_width > 0 {
             requested_width
         } else {
@@ -117,6 +136,10 @@ ScrollView {
             arrange_children(content)
             height = content.geometry.content_height
         }
+        content.bounds = gm.rect(0, 0, width, height)
+    }
+
+    position_content(width: F32, height: F32) {
         if keeps_end and at_end {
             offset = bounds.height - height
         }
@@ -185,6 +208,9 @@ ScrollView {
             h = horizontal.bounds
             sideways = not horizontal.hidden and point.y >= bounds.height - 14 and point.x >= h.x and point.x <= h.right
             bar_drag = sideways or (not vertical.hidden and point.x >= bounds.width - 14 and point.y >= v.y and point.y <= v.bottom)
+            if identity.window.alive and not identity.window.drag_scrolling and not bar_drag {
+                held = false
+            }
         } else if action == PointerAction.Moved and held {
             dx = point.x - previous.x
             dy = point.y - previous.y
@@ -268,4 +294,36 @@ TableView {
         draw_child(bar, canvas)
         draw_child(horizontal, canvas)
     }
+}
+
+ScrollChildren {
+    bottom: F32 = 0
+    shift: Bool = false
+}
+
+ScrollChildren {
+    visit_child(child: T, name: Text, index: I64, content: gm.Rect) {
+        if shift {
+            child.bounds.origin.x += content.x
+            child.bounds.origin.y += content.y
+            child.geometry.scroll_shift = content.origin
+        } else {
+            resolve_child(child, content)
+            if not child.layout_hidden {
+                bottom = max(bottom, child.bounds.bottom)
+            }
+        }
+    }
+}
+
+arrange_scroll_children(view: T) {
+    view.measure_content()
+    measure = ScrollChildren {}
+    visit_dynamic(view, measure, view.content.bounds)
+    height = view.content.bounds.height
+    if view.requested_height <= 0 {
+        height = max(height, measure.bottom)
+    }
+    view.position_content(view.content.bounds.width, height)
+    visit_dynamic(view, ScrollChildren { shift: true }, view.content.bounds)
 }

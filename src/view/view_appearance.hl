@@ -1,3 +1,5 @@
+import std.math
+
 ViewAppearance {
     background: gm.Color = gm.Color {}
     radius: F32 = 0
@@ -15,6 +17,7 @@ ViewAppearance {
     flip_x: Bool = false
     flip_y: Bool = false
     dark_theme: Bool = false
+    theme_pending: Bool = false
     shadow: Heap<Shadow>? = None
     gradient: Heap<Gradient>? = None
     segments: Heap<NineSegment>? = None
@@ -128,6 +131,32 @@ View {
         appearance.segments = None
         appearance.picture = Some(value)
     }
+
+    set_border_color(value: gm.Color) {
+        appearance.theme {
+            Some(theme) { theme.border = None }
+            None {}
+        }
+        appearance.border = value
+    }
+
+    set_border_width(width: F32) { appearance.border_width = width }
+
+    set_corner_radius(radius: F32) {
+        appearance.radii = Corners {}
+        appearance.radius = radius
+    }
+
+    set_corner_radii(radii: Corners) {
+        appearance.radius = 0
+        appearance.radii = radii
+    }
+
+    set_opacity(value: F32) { appearance.opacity = min(F32(1), max(F32(0), value)) }
+
+    set_group_opacity(value: Bool) { appearance.group_opacity = value }
+
+    set_hidden(value: Bool) { hidden = value }
 
     set_color(fill: gm.Color) {
         appearance.theme {

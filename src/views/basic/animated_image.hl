@@ -1,24 +1,12 @@
-import C "hilen_ui" <hilen_ui.h> {
-    FramesHandle = HlFrames
-    hl_frames_new(bytes: [U8]) -> FramesHandle?
-    hl_frames_drop FramesHandle
-    hl_frames_count(source: FramesHandle) -> I64
-    hl_frame_delay(source: FramesHandle, index: I64) -> F64
-    hl_frame_image(source: FramesHandle, index: I64) -> ImageHandle?
-}
-
+FramesHandle = images.Animation
 GifSource { handle: FramesHandle }
 
-GifSource {
-    drop { hl_frames_drop(handle) }
-}
-
-gif_source(bytes: [U8]) -> Result<GifSource> = hl_frames_new(bytes) {
-    Some(handle) Ok(GifSource { handle: handle })
-    None Err("cannot open gif")
+gif_source(bytes: [U8]) -> Result<GifSource> {
+    Ok(GifSource { handle: images.animation(bytes)? })
 }
 
 AnimatedImage: View {
+    frame_key: Text = ""
     frames: [Image] = []
     delays: [F64] = []
     current_frame: I64 = 0
@@ -30,20 +18,24 @@ AnimatedImage: View {
 
 AnimatedImage {
     set_gif(bytes: [U8]) -> Result {
-        source = gif_source(bytes)?
-        count = hl_frames_count(source.handle)
-        if count == 0 {
-            return Err("gif has no frames")
-        }
+        set_gif_keyed(bytes, "")
+    }
+
+    is_playing = playing
+
+    set_mode(mode: ImageMode) { appearance.image_mode = mode }
+
+    set_loop(count: I64) { loop_count = count }
+
+    set_gif_keyed(bytes: [U8], key: Text) -> Result {
+        source = images.animation(bytes)?
         decoded: [Image] = []
         times: [F64] = []
-        for i = 0..count {
-            hl_frame_image(source.handle, i) {
-                Some(handle) { decoded.append(Image { handle: handle }) }
-                None { return Err("cannot decode gif frame {i}") }
-            }
-            times.append(hl_frame_delay(source.handle, i))
+        for frame in source.frames {
+            decoded.append(raw_image(frame.picture.rgba, frame.picture.width, frame.picture.height)?)
+            times.append(F64(frame.delay_ms) / 1000)
         }
+        frame_key = key
         frames = decoded
         delays = times
         loops_done = 0

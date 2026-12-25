@@ -38,8 +38,9 @@ int main(int argc, char **argv) {
     unsigned errors = 0;
     setvbuf(stdout, NULL, _IOLBF, 0);
     for (unsigned i = 0; i < count; i++) {
-        if (!hl_font_fallback(NULL, 0) || !hl_emoji_fallback(false)) return 1;
-        hl_system_fallback(false);
+        if (!ui_store_face(NULL, 0)) return 1;
+        ui_color_fonts(false);
+        ui_system_fonts(false);
         hl_suite_begin(i + 1, count, tests[i].name);
         printf("%u / %u %s\n", i + 1, count, tests[i].name);
         bool passed = run_case(i);

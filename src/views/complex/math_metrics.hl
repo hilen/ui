@@ -1,0 +1,238 @@
+import std.math
+import std.text
+
+Latex {
+    metric(key: I32, size: F32) = faces.entries[0].constant(key) * size / faces.entries[0].units
+
+    smaller(size: F32) {
+        if size < root_size {
+            return max(F32(1), root_size * faces.entries[0].constant(1) / 100)
+        }
+        max(F32(1), root_size * faces.entries[0].constant(0) / 100)
+    }
+
+    atom_box(value: Text, size: F32) -> Result<MathHandle> {
+        if value.characters.count == 1 {
+            return stretch(value, size, 0, true)
+        }
+        result = MathHandle {}
+        for ch in value.characters {
+            glyph = stretch(ch, size, 0, true)?
+            result.place_box(glyph, result.width, 0)
+        }
+        Ok(result)
+    }
+
+    stretch(ch: Text, size: F32, extent: F32, vertical: Bool) -> Result<MathHandle> {
+        if ch.is_empty {
+            return Err("missing symbol")
+        }
+        font = faces.entries[0]
+        unit = size / font.units
+        id = font.identifier(ts_code(ch, 0, I32(ch.size)))
+        if extent > 0 {
+            id = font.variant(id, extent / unit, vertical)
+        }
+        width = font.advance(id) * unit
+        above = font.edge(id, false) * unit
+        below = font.edge(id, true) * unit
+        part = MathPart {
+            text: ch.clone() glyph: I32(id) size: size width: width
+            height: (font.ascent + font.descent) * size / faces.size
+            rise: font.ascent * size / faces.size
+        }
+        Ok(MathHandle {
+                parts: [part] width: width ascent: above depth: below
+                single: true italic: font.italic(id) * unit accent: font.accent(id) * unit
+        })
+    }
+
+    attach(base: MathHandle, upper: MathHandle, lower: MathHandle, limits: Bool, operator: Bool, size: F32) {
+        if upper.parts.is_empty and lower.parts.is_empty {
+            return base
+        }
+        box = MathHandle {}
+        if limits {
+            width = max(base.width, max(upper.width, lower.width))
+            box.place_box(base, (width - base.width) / 2, 0)
+            if not upper.parts.is_empty {
+                gap = max(metric(18, size) + upper.depth, metric(19, size))
+                box.place_box(upper, (width - upper.width + base.italic) / 2, -base.ascent - gap)
+            }
+            if not lower.parts.is_empty {
+                gap = max(metric(20, size) + lower.ascent, metric(21, size))
+                box.place_box(lower, (width - lower.width - base.italic) / 2, base.depth + gap)
+            }
+            box.width = width
+            return box
+        }
+        box.place_box(base, 0, 0)
+        up = metric(11, size)
+        if cramped {
+            up = metric(12, size)
+        }
+        down = metric(8, size)
+        if not base.single or operator {
+            up = max(up, base.ascent - metric(14, smaller(size)))
+            down = max(down, base.depth + metric(10, smaller(size)))
+        }
+        up = max(up, upper.depth + metric(13, size))
+        down = max(down, lower.ascent - metric(9, size))
+        if not upper.parts.is_empty and not lower.parts.is_empty {
+            missing = metric(15, size) - (up - upper.depth - lower.ascent + down)
+            if missing > 0 {
+                lift = max(F32(0), min(missing, metric(16, size) - up + upper.depth))
+                up += lift
+                down += missing - lift
+            }
+        }
+        x = base.width + base.italic
+        if operator {
+            x = base.width
+        }
+        if not upper.parts.is_empty {
+            box.place_box(upper, x, -up)
+        }
+        if not lower.parts.is_empty {
+            box.place_box(lower, x - base.italic, down)
+        }
+        box.width += metric(17, size)
+        box
+    }
+
+    fraction(name: Text, size: F32, level: I64) -> Result<MathHandle> {
+        large = name == "dfrac" or name == "cfrac" or (display and name != "tfrac")
+        saved_display = display
+        saved_cramped = cramped
+        display = false
+        child = smaller(size)
+        shift: I32 = 0
+        if large {
+            child = size
+            shift = 1
+        }
+        num = argument(child, level + 1)?
+        cramped = true
+        den = argument(child, level + 1)?
+        cramped = saved_cramped
+        display = saved_display
+        pad = size * 0.12
+        inner = max(num.width, den.width)
+        width = inner + pad * 2
+        box = MathHandle {}
+        axis = metric(5, size)
+        thickness = metric(38, size)
+        up = max(metric(32 + shift, size), axis + thickness / 2 + metric(36 + shift, size) + num.depth)
+        down = max(metric(34 + shift, size), den.ascent - axis + thickness / 2 + metric(39 + shift, size))
+        if name == "binom" {
+            up = metric(22 + shift, size)
+            down = metric(24 + shift, size)
+            add = max(F32(0), metric(26 + shift, size) - up + num.depth - down + den.ascent) / 2
+            up += add
+            down += add
+        }
+        box.place_box(num, (width - num.width) / 2, -up)
+        box.place_box(den, (width - den.width) / 2, down)
+        box.width = width
+        if name == "binom" {
+            return math_fence(box, "(", ")", size)
+        }
+        box.rule(pad, -axis - thickness / 2, inner, thickness)
+        Ok(box)
+    }
+}
+
+math_class(ch: Text, name: Text) {
+    if ["," ";" "!" " " "quad" "qquad"].contains(name) {
+        return "glue"
+    }
+    if ["frac" "tfrac" "dfrac" "cfrac" "binom" "left" "begin"].contains(name) {
+        return "inner"
+    }
+    if ["sin" "cos" "tan" "cot" "log" "ln" "exp" "lim" "min" "max" "sup" "inf" "det" "gcd" "sum" "prod" "int" "iint" "iiint" "oint" "coprod" "bigcup" "bigcap" "operatorname"].contains(name) {
+        return "op"
+    }
+    if ["+" "-" "*" "−"].contains(ch) or ["pm" "mp" "times" "div" "cdot" "cup" "cap" "oplus" "otimes"].contains(name) {
+        return "bin"
+    }
+    if ["=" "<" ">" ":"].contains(ch) or ["le" "leq" "ge" "geq" "in" "ne" "neq" "sim" "to" "approx" "equiv"].contains(name) {
+        return "rel"
+    }
+    if ch == "(" or ch == "[" {
+        return "open"
+    }
+    if ch == ")" or ch == "]" {
+        return "close"
+    }
+    if ch == "," or ch == ";" {
+        return "punct"
+    }
+    "ord"
+}
+
+math_spacing(left: Text, right: Text, size: F32, script: Bool) -> F32 {
+    if (["ord" "close" "inner"].contains(left) and right == "op") or (left == "op" and (right == "ord" or right == "op")) {
+        return size / 6
+    }
+    if script {
+        return 0
+    }
+    if (["ord" "op" "close"].contains(left) and right == "inner") or left == "punct" or (left == "inner" and ["ord" "open" "punct" "inner"].contains(right)) {
+        return size / 6
+    }
+    before = ["ord" "op" "close" "inner"].contains(left)
+    after = ["ord" "op" "open" "inner"].contains(right)
+    if (before and right == "bin") or (left == "bin" and after) {
+        return size * 4 / 18
+    }
+    if (before and right == "rel") or (left == "rel" and after) {
+        return size * 5 / 18
+    }
+    0
+}
+
+Latex {
+    radical(size: F32, level: I64) -> Result<MathHandle> {
+        skip()
+        degree = MathHandle {}
+        if peek == "[" {
+            at++
+            while at < chars.count and peek != "]" {
+                part = argument(smaller(smaller(size)), level + 1)?
+                degree.place_box(part, degree.width, 0)
+            }
+            if take != "]" or degree.parts.is_empty {
+                return Err("invalid root degree")
+            }
+        }
+        old = cramped
+        cramped = true
+        body = argument(size, level + 1)?
+        cramped = old
+        gap = metric(49, size)
+        if display {
+            gap = metric(50, size)
+        }
+        thick = metric(51, size)
+        target = body.ascent + body.depth + gap + thick
+        sign = stretch("√", size, target, true)?
+        total = sign.ascent + sign.depth
+        gap += max(F32(0), total - target) / 2
+        top = body.ascent + gap + thick
+        x: F32 = 0
+        box = MathHandle {}
+        if not degree.parts.is_empty {
+            before = metric(53, size)
+            raise = faces.entries[0].constant(55) * total / 100
+            box.place_box(degree, before, total - top - raise - degree.depth)
+            x = max(F32(0), before + degree.width + metric(54, size))
+        }
+        box.place_box(sign, x, sign.ascent - top)
+        x += sign.width
+        box.place_box(body, x, 0)
+        box.rule(x, -top, body.width, thick)
+        box.ascent = max(box.ascent, top + metric(52, size))
+        box.width = x + body.width
+        Ok(box)
+    }
+}

@@ -1,0 +1,15 @@
+PhotoData {
+    bytes: [U8]
+    width: I32
+    height: I32
+}
+
+fit_photo(bytes: [U8], limit: I32) -> Result<PhotoData> {
+    data = images.fit_photo(bytes, limit)?
+    Ok(PhotoData { bytes: data.bytes width: data.width height: data.height })
+}
+
+encode_photo(bytes: [U8], width: I32, height: I32, jpeg: Bool) -> Result<PhotoData> {
+    data = images.encode_photo(bytes, width, height, jpeg)?
+    Ok(PhotoData { bytes: data.bytes width: data.width height: data.height })
+}

@@ -1,0 +1,11 @@
+[package]
+name = "dispatch_test"
+
+[dependencies]
+gm = { path = "../../../libs/gm" }
+ui = { path = "../.." }
+gpu = { path = "../../../gpu" }
+window = "0.3.0"
+
+[profile.debug]
+flags = ["-Inative", "-Ltarget/package"]

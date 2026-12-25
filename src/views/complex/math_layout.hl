@@ -1,0 +1,285 @@
+import std.math
+import std.text
+
+math_face = embed_bytes("../../../native/text/LatinModernMath.otf")
+
+math_x_height(data: [U8]) -> Result<F32> {
+    set = typeset.Fonts { size: 100 }
+    set.add(data)?
+    Ok(set.entries[0].x_height)
+}
+
+math_face_ratio(data: [U8]) -> F32 {
+    font = if data.is_empty {
+        default_face
+    } else {
+        data
+    }
+    math_x_height(font) {
+        Err(_) { return 1 }
+        Ok(height) {
+            math_x_height(math_face) {
+                Err(_) { return 1 }
+                Ok(base) {
+                    if base <= 0 {
+                        return 1
+                    }
+                    return min(F32(1.3), max(F32(1), height / base))
+                }
+            }
+        }
+    }
+}
+
+MathPart {
+    glyph: I32 = -1
+    text: Text = ""
+    size: F32 = 0
+    x: F32 = 0
+    y: F32 = 0
+    width: F32
+    height: F32
+    rise: F32 = 0
+}
+
+MathHandle {
+    italic: F32 = 0
+    accent: F32 = 0
+    single: Bool = false
+    parts: [MathPart] = []
+    width: F32 = 0
+    ascent: F32 = 0
+    depth: F32 = 0
+}
+
+MathHandle {
+    place_box(box: MathHandle, x: F32, y: F32) {
+        for part in box.parts {
+            positioned = part.clone()
+            positioned.x += x
+            positioned.y += y
+            parts.append(positioned)
+        }
+        width = max(width, x + box.width)
+        ascent = max(ascent, box.ascent - y)
+        depth = max(depth, box.depth + y)
+    }
+
+    rule(x: F32, y: F32, length: F32, thickness: F32) {
+        parts.append(MathPart { x: x y: y width: length height: thickness })
+        ascent = max(ascent, -y)
+        depth = max(depth, y + thickness)
+        width = max(width, x + length)
+    }
+}
+
+Latex {
+    faces: typeset.Fonts = typeset.Fonts { size: 100 }
+    root_size: F32
+    cramped: Bool = false
+    display: Bool
+    chars: [Text]
+    symbols: [Text: Text] = math_symbols
+    at: I64 = 0
+    alphabet: Text = "mathit"
+}
+
+Latex {
+    peek {
+        if at >= chars.count {
+            return ""
+        }
+        chars[at].clone()
+    }
+
+    take {
+        value = peek
+        at++
+        value
+    }
+
+    skip {
+        while at < chars.count and peek.is_whitespace { at++ }
+    }
+
+    sequence(size: F32, group: Bool, level: I64) -> Result<MathHandle> {
+        box = MathHandle {}
+        skip()
+        previous = ""
+        single = true
+        while at < chars.count and peek != "}" {
+            name = ahead
+            if peek == "&" or name == "end" or name == "\\" or name == "cr" or name == "right" {
+                break
+            }
+            kind = math_class(peek, name)
+            if kind == "bin" and ["" "bin" "op" "rel" "open" "punct"].contains(previous) {
+                kind = "ord"
+            }
+            atom = argument(size, level + 1)?
+            skip()
+            limits = display and ["sum" "prod" "lim" "min" "max" "bigcup" "bigcap" "coprod" "sup" "inf"].contains(name)
+            if ahead == "limits" {
+                limits = true
+                at += 7
+                skip()
+            } else if ahead == "nolimits" {
+                limits = false
+                at += 9
+                skip()
+            }
+            upper = MathHandle {}
+            lower = MathHandle {}
+            script = smaller(size)
+            saved_display = display
+            saved_cramped = cramped
+            display = false
+            while peek == "^" or peek == "_" or peek == "'" {
+                marker = take
+                cramped = saved_cramped or marker == "_"
+                if marker == "'" {
+                    upper.place_box(atom_box("′", script)?, upper.width, 0)
+                } else if marker == "^" {
+                    if not upper.parts.is_empty {
+                        return Err("duplicate superscript")
+                    }
+                    upper = argument(script, level + 1)?
+                } else {
+                    if not lower.parts.is_empty {
+                        return Err("duplicate subscript")
+                    }
+                    lower = argument(script, level + 1)?
+                }
+                skip()
+            }
+            display = saved_display
+            cramped = saved_cramped
+            body = attach(atom, upper, lower, limits, kind == "op", size)
+            if kind == "glue" {
+                box.width += body.width
+                continue
+            }
+            if not previous.is_empty {
+                box.width += math_spacing(previous, kind, size, size < root_size)
+                single = false
+            }
+            x = box.width
+            box.place_box(body, x, 0)
+            if single {
+                box.italic = body.italic
+                box.accent = body.accent
+            } else {
+                box.italic = 0
+            }
+            box.width += body.italic
+            previous = kind
+        }
+        if single {
+            box.width -= box.italic
+        }
+        if group {
+            if peek != "}" {
+                return Err("unclosed formula group")
+            }
+            at++
+        }
+        Ok(box)
+    }
+
+    argument(size: F32, level: I64) -> Result<MathHandle> {
+        skip()
+        if level > 64 or at >= chars.count {
+            return Err("missing or deeply nested formula argument")
+        }
+        ch = take
+        if ch == "\{" {
+            return sequence(size, true, level)
+        }
+        if ch == "}" or ch == "^" or ch == "_" {
+            return Err("invalid formula argument")
+        }
+        if ch != "\\" {
+            return atom_box(math_character(ch, alphabet), size)
+        }
+        name = command
+        box = MathHandle {}
+        if name == "left" {
+            return fenced(size, level)
+        }
+        if name == "begin" {
+            return matrix(size, level)
+        }
+        if ["mathbb" "mathbf" "mathsf" "mathit" "mathcal" "mathscr" "mathfrak" "mathtt" "mathrm" "boldsymbol"].contains(name) {
+            saved = alphabet.clone()
+            alphabet = name
+            inner = argument(size, level + 1)?
+            alphabet = saved
+            return Ok(inner)
+        }
+        if ["hat" "widehat" "check" "widecheck" "tilde" "widetilde" "bar" "vec" "overrightarrow" "overleftarrow" "dot" "ddot" "dddot" "acute" "grave" "breve" "mathring"].contains(name) {
+            inner = argument(size, level + 1)?
+            target: F32 = 0
+            if name.starts_with("wide") or name.starts_with("over") {
+                target = inner.width
+            }
+            mark = stretch(symbols[name], size, target, false)?
+            attach_x = inner.width / 2
+            if inner.accent != 0 {
+                attach_x = inner.accent
+            }
+            box.place_box(inner, 0, 0)
+            box.place_box(mark, attach_x - mark.accent, -max(F32(0), inner.ascent - metric(6, size)))
+            box.width = inner.width
+            box.italic = inner.italic
+            return Ok(box)
+        }
+        if ["frac" "tfrac" "dfrac" "cfrac" "binom"].contains(name) {
+            return fraction(name, size, level)
+        }
+        if name == "sqrt" {
+            return radical(size, level)
+        }
+        if name == "underline" or name == "overline" {
+            inner = argument(size, level + 1)?
+            box.place_box(inner, 0, 0)
+            if name == "overline" {
+                box.rule(0, -inner.ascent - metric(43, size) - metric(44, size), inner.width, metric(44, size))
+                box.ascent += metric(45, size)
+            } else {
+                box.rule(0, inner.depth + metric(46, size), inner.width, metric(47, size))
+                box.depth += metric(48, size)
+            }
+            return Ok(box)
+        }
+        if name == "text" or name == "operatorname" {
+            value = group_text?
+            return atom_box(value, size)
+        }
+        if ["," "!" ";" " " "quad" "qquad"].contains(name) {
+            box.width = size / 6
+            if name == "quad" or name == "qquad" {
+                box.width = size
+                if name == "qquad" {
+                    box.width *= 2
+                }
+            } else if name == "!" {
+                box.width = -size / 6
+            }
+            return Ok(box)
+        }
+        if not symbols.contains(name) {
+            return Err("unknown formula command {name}")
+        }
+        if ["sum" "prod" "int" "iint" "iiint" "oint" "bigcup" "bigcap" "coprod"].contains(name) {
+            target: F32 = 0
+            if display {
+                target = metric(3, size)
+            }
+            sign = stretch(symbols[name], size, target, true)?
+            box.place_box(sign, 0, (sign.ascent - sign.depth) / 2 - metric(5, size))
+            box.italic = sign.italic
+            return Ok(box)
+        }
+        atom_box(symbols[name], size)
+    }
+}

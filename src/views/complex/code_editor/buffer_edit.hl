@@ -1,0 +1,447 @@
+import std.text
+import std.math
+
+pair_end(ch: Text) {
+    if ch == "(" {
+        return ")"
+    }
+    if ch == "[" {
+        return "]"
+    }
+    if ch == "\{" {
+        return "}"
+    }
+    if ch == "\"" or ch == "'" or ch == chr_tick {
+        return ch.clone()
+    }
+    ""
+}
+
+chr_tick = "`"
+
+EditorBuffer {
+    word_edge(pos: I64, forward: Bool) {
+        i = pos
+        if forward {
+            limit = line_end(location(pos).line)
+            if pos == limit {
+                return editor_next(state.value, pos)
+            }
+            while i < limit and state.value.byte(i) <= 32 { i++ }
+            word = word_at(state.value, i)
+            while i < limit and state.value.byte(i) > 32 and word_at(state.value, i) == word {
+                i = editor_next(state.value, i)
+            }
+        } else {
+            begin = starts[location(pos).line]
+            if pos == begin {
+                return editor_previous(state.value, pos)
+            }
+            while i > begin and state.value.byte(i - 1) <= 32 { i-- }
+            word = word_at(state.value, i - 1)
+            while i > begin and state.value.byte(i - 1) > 32 and word_at(state.value, i - 1) == word {
+                i = editor_previous(state.value, i)
+            }
+        }
+        i
+    }
+
+    stop_at(index: I64) {
+        if index < 0 or index >= stops.count {
+            active = -1
+            stops = []
+            return
+        }
+        active = index
+        select(stops[index].start, stops[index].end)
+        if stops[index].number == 0 {
+            active = -1
+            stops = []
+        }
+    }
+
+    snippet(a: I64, b: I64, value: Text) {
+        stops = []
+        out = ""
+        at = 0
+        padding = indent(location(a).line)
+        while at < value.size {
+            next = editor_next(value, at)
+            ch = editor_slice(value, at, next)
+            at = next
+            if ch != "$" or at == value.size {
+                out += ch
+                if ch == "\n" {
+                    out += padding
+                }
+                continue
+            }
+            braces = value.byte(at) == 123
+            if braces {
+                at++
+            }
+            number = 0
+            while at < value.size and 48 <= value.byte(at) <= 57 {
+                number = number * 10 + I64(value.byte(at)) - 48
+                at++
+            }
+            start = a + out.size
+            if braces {
+                if at < value.size and value.byte(at) == 58 {
+                    at++
+                }
+                first = at
+                while at < value.size and value.byte(at) != 125 { at++ }
+                out += editor_slice(value, first, at)
+                at++
+            }
+            stops.append(EditorStop { number: number start: start end: a + out.size })
+        }
+        saved = stops.clone()
+        stops = []
+        change(a, b, out, false)
+        stops = saved.sorted_by(a.number < b.number)
+        if not stops.is_empty and stops[0].number == 0 {
+            last = stops[0]
+            stops.remove(0)
+            stops.append(last)
+        }
+        stop_at(0)
+    }
+
+    apply(action: Text, value: Text, first: CodePos, last: CodePos, argument: I64) {
+        join_typing = joining == action and not selected
+        joining = ""
+        if action != "vertical" {
+            goal = -1
+        }
+        if action == "set" {
+            state = EditorState { value: value.replace("{letter(13)}\n", "\n").replace(letter(13), "\n") }
+            past = []
+            future = []
+            edits = []
+            stops = []
+            active = -1
+            rebuild()
+            search.refresh(lines, location(0))
+            return
+        }
+        if action == "undo" or action == "redo" {
+            if action == "undo" and not past.is_empty {
+                future.append(state.clone())
+                state = past[past.count - 1].clone()
+                past.remove(past.count - 1)
+            } else if action == "redo" and not future.is_empty {
+                past.append(state.clone())
+                state = future[future.count - 1].clone()
+                future.remove(future.count - 1)
+            } else {
+                return
+            }
+            active = -1
+            stops = []
+            rebuild()
+            search.refresh(lines, location(state.pos))
+            return
+        }
+        before = state.clone()
+        old = version
+        editing_stop = active >= 0 and left >= stops[active].start and right <= stops[active].end
+        if active >= 0 and (action == "keep" or action == "replace" or action == "joined") {
+            editing_stop = offset(first) >= stops[active].start and offset(last) <= stops[active].end
+        }
+        perform(action, value, first, last, argument)
+        if old != version {
+            if editing_stop and active >= 0 and action != "snippet" and action != "joined snippet" {
+                mirror()
+            }
+            if (action == "type" or action == "backspace" or action == "delete") and before.pos == before.anchor and not selected {
+                joining = action.clone()
+            }
+            joined = (action == "joined" or action == "joined snippet") and argument == old
+            if past.is_empty or not (joined or join_typing) {
+                past.append(before)
+            }
+            future = []
+            search.refresh(lines, location(state.pos))
+        }
+        if action == "type" and old == version and join_typing {
+            joining = action.clone()
+        }
+        if active >= 0 and (left < stops[active].start or right > stops[active].end) {
+            active = -1
+            stops = []
+        }
+    }
+
+    perform(action: Text, value: Text, first: CodePos, last: CodePos, arg: I64) {
+        a = offset(first)
+        b = offset(last)
+        extend = arg != 0
+        pos = state.pos
+        i = row
+        begin = starts[i]
+        end = line_end(i)
+        prev = editor_previous(state.value, pos)
+        next = editor_next(state.value, pos)
+        prior = editor_slice(state.value, prev, pos)
+        following = editor_slice(state.value, pos, next)
+        padding = indent(i)
+        step = ""
+        for j = 0..tabs { step += " " }
+        if action == "search" {
+            search = BufferSearch { query: value.clone() flags: arg }
+            search.refresh(lines, location(pos))
+        } else if action == "lookup" {
+            lookup = BufferSearch { query: value.clone() flags: arg }
+            lookup.refresh(lines, location(pos))
+        } else if action == "close search" {
+            search = BufferSearch {}
+        } else if action == "step" and not search.hits.is_empty {
+            n = search.hits.count
+            search.current = (search.current + n + arg) % n
+        } else if action == "replace match" or action == "replace matches" {
+            for j = 0..search.hits.count {
+                k = search.hits.count - j - 1
+                hit = search.hits[k]
+                if action == "replace matches" or k == search.current {
+                    change(starts[hit.line] + hit.start, starts[hit.line] + hit.end, value, false)
+                }
+            }
+        } else if action == "file" or action == "comments" {
+            if action == "file" {
+                pairs = true
+                language = value.lowercase
+            }
+            prefix = ""
+            for ext in [".rs" ".hl" ".cpp" ".c" ".js" ".ts" ".java" ".scad" ".swift"] {
+                if value.ends_with(ext) {
+                    prefix = "//"
+                }
+            }
+            if value.lowercase.ends_with(".md") or value.ends_with(".mdx") or value.ends_with(".markdown") {
+                prefix = "<!--"
+            }
+            for ext in [".py" ".sh" ".rb" ".toml" ".yaml" ".yml"] {
+                if value.ends_with(ext) {
+                    prefix = "#"
+                }
+            }
+            if value.ends_with("Cargo.lock") or value.ends_with("Pipfile") or value.ends_with("uv.lock") {
+                prefix = "#"
+            }
+            if value.ends_with(".sql") or value.ends_with(".lua") {
+                prefix = "--"
+            }
+        } else if action == "no pairs" {
+            pairs = false
+        } else if action == "tab width" {
+            tabs = max(1, arg)
+        } else if action == "move" {
+            move(a, extend)
+        } else if action == "select" {
+            select(a, b)
+        } else if action == "word" {
+            l = a
+            r = a
+            while word_at(state.value, l - 1) { l-- }
+            while word_at(state.value, r) { r++ }
+            select(l, r)
+        } else if action == "line" {
+            k = location(a).line
+            select(starts[k], after(k))
+        } else if action == "all" {
+            select(0, state.value.size)
+        } else if action == "lines" {
+            select(starts[location(left).line], after(location(right).line))
+        } else if action == "left" or action == "right" {
+            if selected and not extend {
+                if action == "left" {
+                    move(left, false)
+                } else {
+                    move(right, false)
+                }
+            } else if action == "left" {
+                move(prev, extend)
+            } else {
+                move(next, extend)
+            }
+        } else if action == "vertical" {
+            if goal < 0 {
+                goal = editor_columns(editor_slice(lines[i], 0, pos - begin))
+            }
+            dest = min(lines.count - 1, max(0, i + arg))
+            column = 0
+            byte = 0
+            for ch in lines[dest].characters {
+                if column >= goal {
+                    break
+                }
+                if ch.byte(0) == 9 {
+                    column = (column / 4 + 1) * 4
+                } else {
+                    column += editor_columns(ch)
+                }
+                byte += ch.size
+            }
+            move(starts[dest] + byte, first.line != 0)
+        } else if action == "home" {
+            home = begin + padding.size
+            if pos == home {
+                home = begin
+            }
+            move(home, extend)
+        } else if action == "end" {
+            move(end, extend)
+        } else if action == "first" {
+            move(0, extend)
+        } else if action == "last" {
+            move(state.value.size, extend)
+        } else if action == "word left" or action == "word right" {
+            move(word_edge(pos, action == "word right"), extend)
+        } else if action == "insert" {
+            insert(value)
+        } else if action == "type" {
+            mate = pair_end(value)
+            if language.ends_with(".rs") {
+                if value == "'" or (not selected and value == chr_tick) {
+                    mate = ""
+                } else if value == "*" and prior == "/" {
+                    mate = " */"
+                } else if value == "<" and selected {
+                    mate = ">"
+                }
+            } else if language.ends_with(".md") or language.ends_with(".markdown") {
+                if value == "<" {
+                    mate = ">"
+                } else if ["\"" "'" chr_tick "*" "~"].contains(value) {
+                    mate = ""
+                    if selected {
+                        mate = value.clone()
+                    }
+                }
+            }
+            if not selected and not following.is_empty and not following.is_whitespace and not ";:.,=}])>".contains(following) {
+                mate = ""
+            }
+            for span in scopes {
+                if span.start < pos - begin and pos - begin < span.end {
+                    mate = ""
+                }
+            }
+            if pairs and not selected and value == following and ")]}\"'".contains(value) {
+                move(next, false)
+            } else if pairs and not mate.is_empty {
+                start = left
+                text = read(-2)
+                insert(value + text + mate)
+                select(start + value.size, start + value.size + text.size)
+            } else {
+                insert(value)
+            }
+        } else if action == "enter" {
+            if pairs and not following.is_empty and pair_end(prior) == following {
+                insert("\n" + padding + step + "\n" + padding)
+                move(pos + 1 + padding.size + tabs, false)
+            } else if prior == "\{" or prior == "[" or prior == "(" {
+                insert("\n" + padding + step)
+            } else {
+                insert("\n" + padding)
+            }
+        } else if action == "above" {
+            change(begin, begin, padding + "\n", false)
+            move(begin + padding.size, false)
+        } else if action == "below" {
+            change(end, end, "\n" + padding, false)
+        } else if action == "backspace" or action == "delete" or action == "delete left" or action == "delete right" {
+            if selected {
+                insert("")
+            } else if action == "backspace" and not following.is_empty and pair_end(prior) == following {
+                change(prev, next, "", false)
+            } else if action == "backspace" {
+                change(prev, pos, "", false)
+            } else if action == "delete" {
+                change(pos, next, "", false)
+            } else if action == "delete left" {
+                change(word_edge(pos, false), pos, "", false)
+            } else {
+                change(pos, word_edge(pos, true), "", false)
+            }
+        } else if action == "delete start" {
+            change(begin, pos, "", false)
+        } else if action == "delete end" or action == "kill" {
+            stop = end
+            if action == "kill" {
+                if pos == end {
+                    stop = after(i)
+                }
+                killed = editor_slice(state.value, pos, stop)
+            }
+            change(pos, stop, "", false)
+        } else if action == "yank" {
+            insert(killed.clone())
+        } else if action == "tab" or action == "outdent" {
+            if active >= 0 {
+                k = active
+                if action == "tab" {
+                    while k < stops.count and stops[k].number == stops[active].number { k++ }
+                } else {
+                    k = max(0, k - 1)
+                    while k > 0 and stops[k - 1].number == stops[k].number { k-- }
+                }
+                stop_at(k)
+            } else if action == "tab" and not selected {
+                insert(editor_slice(step, (pos - begin) % tabs, tabs))
+            } else {
+                line_action(action, extend, step)
+            }
+        } else if action == "stop" {
+            active = -1
+            stops = []
+            move(pos, false)
+        } else if action == "replace" or action == "keep" or action == "joined" {
+            change(min(a, b), max(a, b), value, action != "replace")
+        } else if action == "queue" {
+            edits.append(BufferEdit { start: a end: b value: value.clone() })
+        } else if action == "apply" {
+            for edit in edits.sorted_by(a.start > b.start) {
+                change(edit.start, edit.end, edit.value, true)
+            }
+            edits = []
+        } else if action == "snippet" or action == "joined snippet" {
+            snippet(a, b, value)
+        } else if action == "cut" or action == "copy" {
+            line_clip = not selected
+            if line_clip {
+                copied = lines[i] + "\n"
+                if action == "cut" {
+                    if i + 1 == lines.count {
+                        copied = lines[i].clone()
+                    }
+                    change(begin, after(i), "", false)
+                }
+            } else {
+                copied = read(-2)
+                if action == "cut" {
+                    insert("")
+                }
+            }
+        } else if action == "paste" {
+            if line_clip and copied == value and not selected {
+                change(begin, begin, value, true)
+            } else {
+                insert(value)
+            }
+        } else if action == "transpose" and pos > begin and lines[i].size > 1 {
+            middle = pos
+            if pos == end {
+                middle = prev
+            }
+            l = editor_previous(state.value, middle)
+            r = editor_next(state.value, middle)
+            change(l, r, editor_slice(state.value, middle, r) + editor_slice(state.value, l, middle), false)
+        } else {
+            line_action(action, extend, step)
+        }
+    }
+}

@@ -71,7 +71,7 @@ inspect_nodes(view: T, tree: InspectTree, path: Text, x: F32, y: F32, hidden: Bo
             if T.type == TextField.type {
                 text = view.text.clone()
             }
-            off = hidden or view.hidden
+            off = hidden or view.layout_hidden
             ink_box = box
             if T.type == Label.type {
                 if tree.measure_ink and view.style.centered and not view.style.multiline {
@@ -172,6 +172,7 @@ inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> 
                 tree = inspect_tree(view)
                 box = tree.target(path)?
                 pointer.position = gm.Point { x: box.center_x y: box.center_y }
+                view.identity.window.mouse.position = pointer.position.clone()
                 refresh_hover(view, pointer, true)
             }
             if wait_ms > 0 {

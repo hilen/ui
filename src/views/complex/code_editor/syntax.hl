@@ -1,10 +1,4 @@
-import C "hilen_ui" <hilen_ui.h> {
-    SyntaxHandle = HlSyntax
-    hl_syntax_new(name: Text, file: Bool) -> SyntaxHandle?
-    hl_syntax_parse(handle: SyntaxHandle, text: Text) -> I64
-    hl_syntax_part(handle: SyntaxHandle, index: I64, field: I32) -> I64
-    hl_syntax_drop SyntaxHandle
-}
+SyntaxHandle = syntax.CodeHighlighter
 
 CodeScope {
     start: I64
@@ -13,7 +7,7 @@ CodeScope {
 }
 
 CodeHighlighter {
-    handle: SyntaxHandle?
+    handle: syntax.CodeHighlighter
     palette: [ThemeColor]
     scopes: [CodeScope] = []
 }
@@ -35,43 +29,35 @@ syntax_palette -> Result<[ThemeColor]> {
 
 code_highlighter(name: Text, file: Bool) -> Result<CodeHighlighter> {
     Ok(CodeHighlighter {
-            handle: hl_syntax_new(name, file)
+            handle: syntax.code_highlighter(name, file)?
             palette: syntax_palette?
     })
 }
 
 CodeHighlighter {
-    drop {
-        handle {
-            Some(parser) { hl_syntax_drop(parser) }
-            None {}
-        }
-    }
-
     runs(text: Text) {
         colors: [TextColor] = []
         scopes = []
-        handle {
-            Some(parser) {
-                count = hl_syntax_parse(parser, text)
-                for i = 0..count {
-                    pair = palette[hl_syntax_part(parser, i, 2)]
-                    colors.append(TextColor {
-                            start: hl_syntax_part(parser, i, 0)
-                            end: hl_syntax_part(parser, i, 1)
-                            light: pair.light.bytes
-                            dark: pair.dark.bytes
-                    })
-                }
-                for i = 0..hl_syntax_part(parser, 0, 3) {
-                    scopes.append(CodeScope {
-                            start: hl_syntax_part(parser, i, 4)
-                            end: hl_syntax_part(parser, i, 5)
-                            comment: hl_syntax_part(parser, i, 6) == 0
-                    })
-                }
+        for token in handle.display_runs(text) {
+            index = token.kind {
+                Comment 0
+                String 1
+                Number 2
+                Constant 3
+                Keyword 4
+                Function 5
+                Parameter 6
+                Type 6
+                Inserted 7
+                Deleted 8
             }
-            None {}
+            pair = palette[index]
+            colors.append(TextColor {
+                    start: token.start end: token.end light: pair.light.bytes dark: pair.dark.bytes
+            })
+        }
+        for span in handle.scopes {
+            scopes.append(CodeScope { start: span.start end: span.end comment: span.comment })
         }
         colors
     }

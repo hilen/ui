@@ -68,7 +68,7 @@ side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) {
                     event {
                         Begin(x y) {
                             pointer.swipe = SideSwipe {}
-                            if layer.is_empty {
+                            if layer.is_empty and view.identity.window.drag_scrolling {
                                 point = gm.Point { x: x y: y }
                                 hit = find_target(view, layer, point, false)
                                 if not hit.sideways {
@@ -81,8 +81,7 @@ side_swipe(view: T, pointer: Pointer, event: Touch, layer: Text) {
                             if pointer.swipe.move(gm.Point { x: x y: y }) {
                                 if not was_active {
                                     pointer.holding = false
-                                    deliver_pointer(view, pointer.target, Ended, x, y)
-                                    pointer.target = ""
+                                    cancel_pointer(view, pointer, x, y)
                                 }
                                 notify.call(view, SwipeEvent.Moved(pointer.swipe.offset))
                                 return true

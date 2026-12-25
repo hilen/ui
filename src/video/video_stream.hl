@@ -28,7 +28,7 @@ start_transfer(url: Text, headers: [Text]) -> Result<VideoTransfer> {
     }
     file = temp_path(false)?
     args = ["-q" "--silent" "--fail" "--max-time" "30" "--proto" "=http,https" "--globoff" "--no-buffer" "--header" "@-" "--output" file.clone() "--" url.clone()]
-    child = start_process("/usr/bin/curl", args)?
+    child = start_process("curl", args)?
     if not fields.is_empty {
         child.write(fields.bytes).join?
     }

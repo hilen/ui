@@ -133,30 +133,46 @@ Label {
         if not text_range.enabled or not interaction.is_selected or (text_range.anchor == text_range.caret and not text_range.continues) {
             return
         }
-        pitch = style.pitch(title, bounds.width, size)
-        top = text_top
-        for line = 0..style.line_count(title, bounds.width, size) {
-            start = I64(style.metric(title, bounds.width, size, 7, line))
-            end = I64(style.metric(title, bounds.width, size, 8, line))
-            if text_range.first > end or text_range.last_byte <= start {
+        shaped = style.shape(title, style.face, bounds.width, size) {
+            Ok(value) value
+            Err(_) { return }
+        }
+        top: F32 = 0
+        if not style.top {
+            top = (bounds.height - shaped.layout.measurement.height) / 2
+        }
+        for line = 0..shaped.layout.lines.count {
+            row = shaped.layout.lines[line]
+            start = row.start
+            end = row.end
+            if text_range.first > end or text_range.last_byte < start {
                 continue
             }
             first = max(start, text_range.first)
             last = min(end, text_range.last_byte)
-            left = row_left(line)
-            right = left
-            if first > start {
-                left += style.metric(title.part(start, first - 1), bounds.width, size, 5, first - start)
+            left = style.margin
+            if style.centered {
+                left = (bounds.width - row.width) / 2
+            } else if style.alignment == TextAlignment.Right {
+                left = bounds.width - style.margin - row.width
             }
-            if last > start {
-                right += style.metric(title.part(start, last - 1), bounds.width, size, 5, last - start)
+            right = left
+            for run in row.runs {
+                for item in run.glyphs {
+                    if item.cluster < first {
+                        left += item.advance
+                    }
+                    if item.cluster < last {
+                        right += item.advance
+                    }
+                }
             }
             if (end < title.size and title.byte(end) == 10 and text_range.last_byte > end) or (end == title.size and text_range.continues) {
-                right += pitch * 0.3
+                right += shaped.pitch * 0.3
             }
             if right > left {
-                canvas.translate(left, top + F32(line) * pitch)
-                hl_canvas_fill(canvas.handle, right - left, pitch, 0.2, 0.5, 1, 0.35, false)
+                canvas.translate(left, top + shaped.tops[line])
+                hl_canvas_fill(canvas.handle, right - left, shaped.heights[line], 0.2, 0.5, 1, 0.35, false)
                 canvas.restore()
             }
         }

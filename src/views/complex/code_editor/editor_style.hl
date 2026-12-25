@@ -1,0 +1,132 @@
+CodeEditorStyle {
+    text_size: F32
+    font: Weak<FontData> = Weak.empty
+    line_spacing: F32
+    padding: F32
+    background: ThemeColor
+    selection: ThemeColor
+    find_bar: ThemeColor
+    find_field: ThemeColor
+    find_text: ThemeColor
+    find_toggle: ThemeColor
+    list: ThemeColor
+    list_border: ThemeColor
+    list_selected: ThemeColor
+    text: ThemeColor
+    gutter: ThemeColor
+    line_number: ThemeColor
+    caret: ThemeColor
+    highlight: ThemeColor
+    mark: ThemeColor
+    mark_line: ThemeColor
+    warning: ThemeColor
+    warning_line: ThemeColor
+    note: ThemeColor
+    note_line: ThemeColor
+    inlay: ThemeColor
+    inlay_ground: ThemeColor
+    find_match: ThemeColor
+    find_current: ThemeColor
+}
+
+CodeSelection {
+    start: CodePos
+    end: CodePos
+}
+
+CodeEditor {
+    selection -> CodeSelection? {
+        if not has_selection {
+            return None
+        }
+        Some(CodeSelection { start: start end: end })
+    }
+
+    focus {
+        if layout_hidden or not weak_view.alive {
+            return
+        }
+        if identity.window.alive {
+            identity.window.focus_request = identity.weak
+        } else if not interaction.is_selected {
+            interaction.is_selected = true
+            selection_changed(true)
+        }
+    }
+
+    style {
+        CodeEditorStyle {
+            text_size: size
+            font: measure.style.shared_font.clone()
+            line_spacing: spacing
+            padding: padding
+            background: fill_colors
+            selection: selection_tint
+            find_bar: search.fill_colors
+            find_field: search.query.fill_colors
+            find_text: search.query.ink
+            find_toggle: search.on
+            list: palette[17]
+            list_border: palette[18]
+            list_selected: palette[19]
+            text: palette[0]
+            gutter: palette[1]
+            line_number: palette[2]
+            caret: palette[3]
+            highlight: palette[4]
+            mark: palette[5]
+            mark_line: palette[6]
+            warning: palette[7]
+            warning_line: palette[8]
+            note: palette[9]
+            note_line: palette[10]
+            inlay: palette[11]
+            inlay_ground: palette[12]
+            find_match: palette[13]
+            find_current: palette[14]
+        }
+    }
+
+    set_style(value: CodeEditorStyle) {
+        size = value.text_size
+        spacing = value.line_spacing
+        padding = value.padding
+        selection_tint = value.selection
+        measured_version = -1
+        measure.style.shared_font = value.font.clone()
+        if value.font.alive {
+            measure.style.font = []
+        } else {
+            measure.style.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
+        }
+        set_theme_fill(value.background)
+        palette[17] = value.list
+        palette[18] = value.list_border
+        palette[19] = value.list_selected
+        palette[0] = value.text
+        palette[1] = value.gutter
+        palette[2] = value.line_number
+        palette[3] = value.caret
+        palette[4] = value.highlight
+        palette[5] = value.mark
+        palette[6] = value.mark_line
+        palette[7] = value.warning
+        palette[8] = value.warning_line
+        palette[9] = value.note
+        palette[10] = value.note_line
+        palette[11] = value.inlay
+        palette[12] = value.inlay_ground
+        palette[13] = value.find_match
+        palette[14] = value.find_current
+        gutter_fill.set_theme_fill(value.gutter)
+        caret_line.set_theme_fill(value.caret)
+        search.set_theme_fill(value.find_bar)
+        search.on = value.find_toggle
+        search.query.set_theme_fill(value.find_field)
+        search.replacement.set_theme_fill(value.find_field)
+        search.query.ink = value.find_text
+        search.replacement.ink = value.find_text
+        search.count.set_theme_ink(value.line_number)
+        for i = 0..search.toggles.count { search.toggles[i].set_theme_ink(value.find_text) }
+    }
+}

@@ -1,0 +1,175 @@
+PlacerRoot: ui.View {
+    head: ui.View
+    bar: ui.View
+    body: ui.View
+}
+
+test placer_chain {
+    root = ui.create<PlacerRoot>()?
+    saved = root.head.place.tl(10).w(20)
+    saved.h(30).center_x()
+    root.bar.place.below(root.head, 4).h(12)
+    root.body.place.l(1).anchor(ui.Anchor.Right, root.bar, 5).tb(2)
+    ui.layout(root, 100, 80)
+    expect(root.head.bounds == gm.rect(40, 10, 20, 30))
+    expect(root.bar.bounds == gm.rect(40, 44, 20, 12))
+    expect(root.body.bounds == gm.rect(1, 2, 34, 76))
+    saved.w(0)
+    ui.layout(root, 200, 80)
+    expect(root.head.bounds == gm.rect(100, 10, 0, 30))
+    expect(root.bar.bounds.x == 100)
+}
+
+test placer_row {
+    root = ui.create<PlacerRoot>()?
+    root.place.stack_hor().padding(4).all(2).hide_overflow()
+    root.head.place.size(30, 10)
+    root.bar.place.size(20, 20)
+    root.body.place.size(10, 10)
+    ui.layout(root, 60, 100)
+    expect(root.head.bounds == gm.rect(4, 9, 30, 10))
+    expect(root.bar.bounds == gm.rect(36, 4, 20, 20))
+    expect(root.body.layout_hidden)
+    root.bar.hidden = true
+    ui.layout(root, 100, 100)
+    expect(root.bar.layout_hidden and not root.body.layout_hidden)
+    expect(root.body.bounds.x == 36 and root.bounds.height == 18)
+}
+
+test placer_wrap {
+    root = ui.create<PlacerRoot>()?
+    root.head.place.tr(0).size(28, 16)
+    root.bar.place.size(40, 20)
+    root.body.place.size(40, 10)
+    root.place.all_wrap().all(4).wrap_around(root.head)
+    ui.layout(root, 100, 90)
+    expect(root.bar.bounds == gm.rect(0, 0, 40, 20))
+    expect(root.body.bounds == gm.rect(0, 24, 40, 10))
+    expect(root.bounds.height == 34)
+    ui.layout(root, 130, 90)
+    expect(root.body.bounds.x == 44 and root.bounds.height == 20)
+    root.head.place.clear().tl(0).size(30, 20)
+    ui.layout(root, 60, 90)
+    expect(root.bar.bounds.y == 24 and root.body.bounds.y == 48)
+}
+
+test placer_tiles {
+    root = ui.create<PlacerRoot>()?
+    root.place.all_ver().padding(3).all(2)
+    ui.layout(root, 50, 100)
+    expect(root.bar.bounds == gm.rect(3, 35, 44, 30))
+    root.place.clear().all_hor()
+    ui.layout(root, 100, 50)
+    expect(root.body.bounds == gm.rect(67, 3, 30, 44))
+    root.place.clear().distribute_ratio([1 2 1])
+    ui.layout(root, 80, 60)
+    expect(root.bar.bounds == gm.rect(20, 0, 40, 60))
+}
+
+PlacerPage: ui.View {
+    panel: PlacerRoot
+    footer: ui.View
+}
+
+test placer_keyboard {
+    scene = ui.new_test<PlacerPage>("placer_keyboard", 200, 300, 1)?
+    scene.host.safe_top = 10
+    scene.root.panel.place.t(40).lr(0).h(200)
+    scene.root.panel.head.place.lr(0).b_keyboard(4).h(20)
+    scene.root.panel.body.place.tlr(2).anchor(ui.Anchor.Bot, scene.root.panel.head, 6)
+    scene.host.clock.enter_stepped()
+    scene.host.keyboard.show(300, 210, 0, 0)
+    scene.step_frames(16)?
+    expect(scene.root.panel.head.bounds.y == 136)
+    expect(scene.root.panel.body.bounds.bottom == 130)
+    scene.root.panel.place.h(100)
+    scene.next_frame?
+    expect(scene.root.panel.head.bounds.y == 76)
+    scene.host.keyboard.hide(300, scene.host.clock.seconds)
+    scene.root.panel.place.h(200)
+    scene.step_frames(16)?
+    expect(scene.root.panel.head.bounds.y == 176)
+}
+
+test placer_nested {
+    page = ui.create<PlacerPage>()?
+    page.panel.place.tlr(0).stack_ver().padding(3).all(2)
+    page.panel.bar.hidden = true
+    page.panel.head.place.h(10)
+    page.panel.body.place.h(20)
+    page.footer.place.below(page.panel, 4).h(8)
+    ui.layout(page, 100, 90)
+    expect(page.panel.body.bounds == gm.rect(3, 15, 94, 20))
+    expect(page.footer.bounds == gm.rect(0, 42, 100, 8))
+}
+
+test placer_custom {
+    root = ui.create<PlacerRoot>()?
+    root.head.place.size(60, 20).max_width(40).center().custom { box in
+        gm.rect(box.x + 1, box.y, box.width, box.height)
+    }
+    root.bar.place.at_right(root.head, -3).h(10)
+    root.body.place.relative_size(root.bar, 0.5).between(root.head, root.bar)
+    ui.layout(root, 100, 80)
+    expect(root.head.bounds == gm.rect(31, 30, 40, 20))
+    expect(root.bar.bounds == gm.rect(68, 35, 40, 10))
+    expect(root.body.bounds == gm.rect(59.5, 37.5, 20, 5))
+    root.head.place.clear()
+    root.head.bounds = gm.rect(1, 2, 3, 4)
+    ui.layout(root, 140, 80)
+    expect(root.head.bounds == gm.rect(1, 2, 3, 4))
+}
+
+test placer_edit {
+    root = ui.create<PlacerRoot>()?
+    saved = root.head.place.placer
+    saved.size(20, 10).br(-4)
+    saved.edit_rule(0).set_offset(30)
+    expect(saved.view.alive and saved.edit_rule(0).offset == 30)
+    root.bar.place.size(10, 10).between_super(root.head, ui.Anchor.Left)
+    root.body.place.relative_x(0.25).relative_y(0.5).same_size(root.head)
+    ui.layout(root, 100, 100)
+    expect(root.head.bounds == gm.rect(84, 74, 20, 30))
+    expect(root.bar.bounds == gm.rect(37, 84, 10, 10))
+    expect(root.body.bounds == gm.rect(25, 50, 20, 30))
+    saved.clear().size(10, 0).center_x_offset(-5).center_y_offset(10)
+    ui.layout(root, 100, 100)
+    expect(root.head.bounds == gm.rect(40, 60, 10, 0))
+    root.head.place.frame(0, 0, 0, 0)
+    ui.layout(root, 100, 100)
+    expect(root.head.bounds == gm.rect(0, 0, 0, 0))
+}
+
+PlacerList: ui.View {
+    children: [ui.View] = []
+}
+
+test placer_array {
+    root = ui.create<PlacerList>()?
+    root.place.stack_ver().all(4)
+    for i = 0..3 {
+        item = ui.View {}
+        item.place.h(F32(i) * 10)
+        root.children.append(item)
+    }
+    ui.layout(root, 40, 100)
+    expect(root.bounds.height == 38)
+    expect(root.children[2].bounds == gm.rect(0, 18, 40, 20))
+    root.place.clear()
+    root.children[0].place.tr(0).size(5, 5)
+    root.children[1].place.below(root.children[0], 5)
+    ui.layout(root, 40, 100)
+    expect(root.children[1].bounds == gm.rect(35, 10, 5, 5))
+    ui.remove_subview(root, 0)?
+    ui.layout(root, 60, 100)
+    expect(root.children[0].bounds == gm.rect(35, 10, 5, 5))
+}
+
+test placer_released {
+    root = ui.create<PlacerList>()?
+    root.children.append(ui.View {})
+    saved = root.children[0].place.t(5)
+    expect(saved.alive)
+    ui.remove_subview(root, 0)?
+    expect(not saved.alive and not saved.view.alive)
+}

@@ -1,4 +1,5 @@
 import std.math
+import std.event
 import std.thread
 
 MenuAlign {
@@ -118,6 +119,7 @@ ContextMenu: View {
     tail: DrawingView
     lines: [Container] = []
     rows: [MenuRow] = []
+    selection: OnceEvent<Text> = OnceEvent {}
     picked: Channel<Text> = Channel.new
     marked: I64 = -1
     keyboard_mark: Bool = false
@@ -146,7 +148,41 @@ ContextMenu {
 
     modal_closed = hidden
 
-    dismiss { hidden = true }
+    dismiss {
+        hidden = true
+        selection.remove_subscribers()
+    }
+
+    on_pick(action: Text -> Void) { selection.val(action) }
+
+    local_anchor(anchor: gm.Rect) {
+        frame = weak_view.absolute_frame
+        gm.rect(anchor.x - frame.x, anchor.y - frame.y, anchor.width, anchor.height)
+    }
+
+    show_at_cursor(items: [MenuItem]) {
+        point = identity.window.mouse.position
+        origin = local_anchor(gm.rect(point.x, point.y, 0, 0)).origin
+        show(items, origin)
+    }
+
+    show_above_frame(items: [MenuItem], anchor: gm.Rect, align: MenuAlign) {
+        local = local_anchor(anchor)
+        attached(items, local, align, true)
+    }
+
+    show_below_frame(items: [MenuItem], anchor: gm.Rect, align: MenuAlign) {
+        local = local_anchor(anchor)
+        attached(items, local, align, false)
+    }
+
+    show_above(items: [MenuItem], anchor: T, align: MenuAlign) {
+        show_above_frame(items, anchor.weak_view.absolute_frame, align)
+    }
+
+    show_below(items: [MenuItem], anchor: T, align: MenuAlign) {
+        show_below_frame(items, anchor.weak_view.absolute_frame, align)
+    }
 
     outside_tap { dismiss() }
 
@@ -159,6 +195,8 @@ ContextMenu {
     }
 
     open(items: [MenuItem], anchor: gm.Rect, align: MenuAlign, over: Bool, attached: Bool) {
+        selection.remove_subscribers()
+        keyboard_mark = false
         hidden = false
         marked = -1
         pointer_away = false
@@ -269,11 +307,16 @@ ContextMenu {
     }
 
     choose(index: I64) {
-        if index < 0 or index >= rows.count or not rows[index].input_enabled {
+        if hidden or index < 0 or index >= rows.count or not rows[index].input_enabled {
             return
         }
-        picked.send(rows[index].action.clone())
-        dismiss()
+        action = rows[index].action.clone()
+        hidden = true
+        if selection.has_subscribers {
+            selection.trigger(action)
+        } else {
+            picked.send(action)
+        }
     }
 
     panel_tapped {
@@ -298,6 +341,7 @@ ContextMenu {
         if key != "ArrowDown" and key != "ArrowUp" {
             return false
         }
+        keyboard_mark = true
         pointer_away = false
         delta = if key == "ArrowDown" {
             1
@@ -329,6 +373,9 @@ ContextMenu {
         if hovered != hovered_row {
             if hovered >= 0 or (not keyboard_mark and hovered_row == marked) {
                 marked = hovered
+            }
+            if hovered >= 0 {
+                keyboard_mark = false
             }
             hovered_row = hovered
         }

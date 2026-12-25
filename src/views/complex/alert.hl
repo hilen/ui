@@ -1,3 +1,5 @@
+import std.event
+
 DialogScroll: View {
     label: Label
     bar: Container
@@ -29,6 +31,8 @@ DialogScroll {
 }
 
 Alert: View {
+    previous_focus: Weak<ViewIdentity> = Weak.empty
+    completion: OnceEvent<Bool> = OnceEvent {}
     scroll: DialogScroll
     separator: Container
     button_separator: Container
@@ -53,6 +57,7 @@ Alert {
     prepare(message: Text, ask: Bool) -> Result {
         question = ask
         hidden = false
+        completion.remove_subscribers()
         answer = None
         appearance.radius = 14
         set_theme_fill(ThemeColor { light: gm.hex("#f9f9f9")? dark: gm.hex("#2c2c2e")? })
@@ -124,13 +129,19 @@ Alert {
         scroll.offset = offset
     }
 
-    ok_button_tapped {
-        answer = Some(true)
-        hidden = true
-    }
+    ok_button_tapped { respond(true) }
 
-    cancel_button_tapped {
-        answer = Some(false)
+    cancel_button_tapped { respond(false) }
+
+    respond(yes: Bool) {
+        if hidden {
+            return
+        }
+        answer = Some(yes)
         hidden = true
+        if identity.window.alive and previous_focus.alive {
+            identity.window.resume_focus(previous_focus.clone())
+        }
+        completion.trigger(yes)
     }
 }

@@ -4,7 +4,6 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_camera_next(handle: CameraHandle) -> ImageHandle?
     hl_camera_drop CameraHandle
     hl_camera_error -> CText
-    hl_canvas_jpeg(canvas: CanvasHandle) -> PngHandle?
 }
 
 CameraStream {
@@ -74,15 +73,8 @@ Camera {
                 h = frame.height
                 canvas = new_canvas(w, h, F32(w), F32(h))?
                 draw_image(canvas, frame, F32(w), F32(h), ImageMode.Fill, false, false)
-                hl_canvas_jpeg(canvas.handle) {
-                    Some(data) {
-                        bytes: [U8] = []
-                        for i = 0..hl_png_size(data) { bytes.append(hl_png_byte(data, i)) }
-                        hl_png_drop(data)
-                        return Ok(Photo { format: format width: w height: h bytes: bytes })
-                    }
-                    None { return Err("cannot encode camera frame") }
-                }
+                bytes = canvas.raster.jpeg(90)?
+                return Ok(Photo { format: format width: w height: h bytes: bytes })
             }
             None { return Err("no camera frame") }
         }

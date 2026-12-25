@@ -20,8 +20,11 @@ static void prepare_preview(void) {
 }
 
 static void push_key(Uint32 type, SDL_Scancode code) {
-    SDL_Event event = {.type = type};
+    SDL_Event event;
+    SDL_zero(event);
+    event.type = type;
     event.key.scancode = code;
+    event.key.down = type == SDL_EVENT_KEY_DOWN;
     assert(SDL_PushEvent(&event));
 }
 

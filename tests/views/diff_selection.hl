@@ -1,0 +1,61 @@
+diff_pos(i: I64, b: I64) = ui.LogPosition { index: i byte: b }
+
+ordered_rows(x: ui.LogPosition, y: ui.LogPosition) {
+    value = ui.TableSelection { from: x to: y }
+    [value.start value.end]
+}
+
+row_range(i: I64, x: ui.LogPosition, y: ui.LogPosition, n: I64) -> [I64]? {
+    span = ui.cell_range(i, 0, n, x, y)
+    if span.anchor < span.caret {
+        return Some([span.anchor span.caret])
+    }
+    None
+}
+
+test orders_by_row_then_byte {
+    expect(ordered_rows(diff_pos(2, 1), diff_pos(1, 9)) == [diff_pos(1, 9) diff_pos(2, 1)])
+    expect(ordered_rows(diff_pos(1, 7), diff_pos(1, 3)) == [diff_pos(1, 3) diff_pos(1, 7)])
+    expect(ordered_rows(diff_pos(1, 3), diff_pos(2, 0)) == [diff_pos(1, 3) diff_pos(2, 0)])
+}
+
+test row_ranges_across_rows {
+    x = diff_pos(1, 4)
+    y = diff_pos(3, 2)
+    expect(row_range(0, x, y, 10) == None)
+    expect(row_range(1, x, y, 10) == Some([4 10]))
+    expect(row_range(2, x, y, 10) == Some([0 10]))
+    expect(row_range(3, x, y, 10) == Some([0 2]))
+    expect(row_range(4, x, y, 10) == None)
+}
+
+test row_range_on_one_row_and_empty_lines {
+    expect(row_range(1, diff_pos(1, 2), diff_pos(1, 6), 10) == Some([2 6]))
+    expect(row_range(1, diff_pos(1, 2), diff_pos(1, 2), 10) == None)
+    expect(row_range(2, diff_pos(1, 0), diff_pos(3, 0), 0) == None)
+    expect(row_range(1, diff_pos(1, 50), diff_pos(2, 0), 4) == None)
+}
+
+word_span(text: Text, index: I64) {
+    span = ui.diff_word_range(text, index)
+    [span.anchor span.caret]
+}
+
+test words_and_their_edges {
+    expect(word_span("let foo_bar = 1;", 5) == [4 11])
+    expect(word_span("let foo_bar = 1;", 0) == [0 3])
+    expect(word_span("let foo_bar = 1;", 12) == [12 12])
+    expect(word_span("x", 9) == [0 1])
+}
+
+test split_rows_answer_for_their_half {
+    panel = ui.create<ui.DiffPanel>()?
+    panel.set_split(true)
+    panel.loaded([ui.DiffHunk { old: 1 old_count: 1 new: 1 new_count: 1 lines: [
+                    ui.DiffLine { kind: "-" text: "old" old: 1 }
+    ] }])?
+    expect(panel.sel_text(1, false) == "old")
+    expect(panel.sel_text(1, true) == "")
+    expect(panel.sel_text(0, true) == "@@ -1,1 +1,1 @@")
+    expect(panel.sel_text(-1, false) == "")
+}

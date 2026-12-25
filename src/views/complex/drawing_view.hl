@@ -12,6 +12,8 @@ DrawingView: View {
 }
 
 DrawingView {
+    remove_all_paths { paths = [] }
+
     add_path(points: [gm.Point], tint: gm.Color) {
         paths.append(Polygon { points: points tint: tint })
     }

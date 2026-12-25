@@ -7,14 +7,23 @@ FilePicker: ModalLayer {
 }
 
 FilePicker {
+    pick_folder(source: FileSource, title: Text) {
+        show_picker(FileMode.PickFolder, title)
+        browser.set_file_source(source)
+    }
+
     pick(source: MemoryFiles, mode: FileMode, title: Text) {
+        show_picker(mode, title)
+        browser.set_source(source)
+    }
+
+    show_picker(mode: FileMode, title: Text) {
         present(min(F32(760.0), bounds.width - 32), min(F32(520.0), bounds.height - 32), 0.25, true)
         card.appearance.radius = 10
         card.appearance.border_width = 1
         card.set_theme_border(browser.palette[3])
         browser.set_mode(mode)
         browser.choose_title = title
-        browser.set_source(source)
         browser.interaction.is_selected = true
     }
 

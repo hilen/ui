@@ -72,6 +72,12 @@ static void scaled_text(float scale) {
 static void drawing(void) {
     scaled_text(2);
     scaled_text(1.5);
+    HlCanvas label = hl_canvas_new(200, 80, 100, 40);
+    assert(label);
+    hl_canvas_fill(label, 100, 40, 1, 1, 1, 1, false);
+    hl_canvas_text(label, "0", 20, 100, 40, false);
+    assert(hl_color_difference(hl_canvas_rgb(label, 98, 54), 0x17142e) <= 45);
+    hl_canvas_drop(label);
     HlCanvas canvas = hl_canvas_new(96, 64, 96, 64);
     assert(canvas);
     hl_canvas_fill(canvas, 96, 64, 1, 1, 1, 1, false);

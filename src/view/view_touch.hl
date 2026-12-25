@@ -1,8 +1,70 @@
+import std.event
+
+TouchPoint {
+    action: PointerAction
+    position: gm.Point
+}
+
+ViewTouchEvents {
+    pinch: UIEvent<Pinch> = UIEvent {}
+    all: Event<TouchPoint> = Event {}
+    began: Event<TouchPoint> = Event {}
+    moved: Event<TouchPoint> = Event {}
+    ended: Event<TouchPoint> = Event {}
+    cancelled: Event<TouchPoint> = Event {}
+    up_inside: UIEvent<TouchPoint> = UIEvent {}
+    secondary: UIEvent<TouchPoint> = UIEvent {}
+    single_tap: UIEvent<TouchPoint> = UIEvent {}
+    double_tap: UIEvent<TouchPoint> = UIEvent {}
+    hovered: UIEvent<Bool> = UIEvent {}
+    hover_within: UIEvent<Bool> = UIEvent {}
+}
+
+ViewTouchEvents {
+    deliver(action: PointerAction, point: gm.Point) {
+        event = TouchPoint { action: action position: point }
+        action {
+            Began {
+                began.trigger(event.clone())
+                all.trigger(event)
+            }
+            Moved {
+                all.trigger(event.clone())
+                moved.trigger(event)
+            }
+            Ended {
+                all.trigger(event.clone())
+                ended.trigger(event)
+            }
+            Cancelled {
+                all.trigger(event.clone())
+                cancelled.trigger(event)
+            }
+            Tap { up_inside.trigger(event) }
+            Secondary {
+                if not secondary.has_subscribers {
+                    return false
+                }
+                secondary.trigger(event)
+            }
+            Waits { return single_tap.has_subscribers or double_tap.has_subscribers }
+            Single { single_tap.trigger(event) }
+            Double { double_tap.trigger(event) }
+            _ { return false }
+        }
+        true
+    }
+}
+
 TapHandlers {
     actions: [gm.Point -> Bool]
 }
 
 ViewInteraction {
+    events: Heap<ViewTouchEvents>? = None
+    pinch_enabled: Bool = false
+    low_priority: Bool = false
+    backdrop: Bool = false
     modal: Bool = false
     taps: Heap<TapHandlers>? = None
     touch_time: F64 = 0
@@ -16,6 +78,58 @@ ViewInteraction {
 }
 
 View {
+    touch {
+        interaction.events {
+            None { interaction.events = Some(Heap.new(ViewTouchEvents {})) }
+            Some(_) {}
+        }
+        interaction.events!.weak
+    }
+
+    enable_touch {
+        interaction.touch_enabled = true
+        interaction.backdrop = false
+        interaction.high_priority = false
+        interaction.low_priority = false
+        interaction.touch_time = monotonic
+    }
+
+    enable_touch_low_priority {
+        enable_touch()
+        interaction.low_priority = true
+    }
+
+    enable_touch_for_backdrop {
+        enable_touch()
+        interaction.backdrop = true
+    }
+
+    enable_touch_high_priority {
+        enable_touch()
+        interaction.high_priority = true
+    }
+
+    set_keeps_selection(value: Bool) { interaction.keeps_selection = value }
+
+    enable_pinch { interaction.pinch_enabled = true }
+
+    enable_hover { interaction.hover.enabled = true }
+
+    is_hovered = interaction.hover.inside
+
+    is_hover_within = interaction.hover.within
+
+    cursor_position = if identity.window.alive {
+        identity.window.mouse.position.clone()
+    } else {
+        gm.Point {}
+    }
+
+    local_point(point: gm.Point) {
+        box = weak_view.absolute_frame
+        gm.Point { x: point.x - box.x y: point.y - box.y }
+    }
+
     on_tap(action: gm.Point -> Bool) {
         interaction.touch_time = monotonic
         interaction.taps {
@@ -29,6 +143,11 @@ View {
         interaction.touch_enabled = false
         interaction.touch_time = 0
         interaction.taps = None
+    }
+
+    has_touch_events = interaction.events {
+        Some(_) true
+        None false
     }
 
     has_taps = interaction.taps {
@@ -51,7 +170,23 @@ View {
         interaction.hover.enabled = true
     }
 
-    set_hovered(value: Bool) { interaction.hover.inside = value }
+    set_hovered(value: Bool) {
+        if interaction.hover.inside != value {
+            interaction.hover.inside = value
+            interaction.events {
+                Some(events) events.hovered.trigger(value)
+                None {}
+            }
+        }
+    }
 
-    set_within(value: Bool) { interaction.hover.within = value }
+    set_within(value: Bool) {
+        if interaction.hover.within != value {
+            interaction.hover.within = value
+            interaction.events {
+                Some(events) events.hover_within.trigger(value)
+                None {}
+            }
+        }
+    }
 }

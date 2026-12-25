@@ -1,0 +1,7 @@
+[package]
+name = "dictation"
+
+[dependencies]
+speech = { path = "../../libs/speech" }
+audio = { path = "../../libs/audio" }
+crypto = { path = "../../hilen/libraries/crypto" }

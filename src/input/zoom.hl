@@ -1,65 +1,87 @@
-zoom_input(view: T, path: Text, point: gm.Point, amount: F32, pinch: Bool) {
-    if path.is_empty or view.hidden or not view.input_enabled {
-        return false
-    }
-    T.type {
-        Struct(info) {
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                box = field.get(view).bounds
-                                local = gm.Point { x: point.x - box.x y: point.y - box.y }
-                                if path == field.name {
-                                    child.method("zoom_gesture") {
-                                        Some(gesture) {
-                                            gesture.call(field.get(view), local, amount, pinch)
-                                            return true
-                                        }
-                                        None { return false }
-                                    }
-                                }
-                                prefix = field.name + "."
-                                if path.starts_with(prefix) {
-                                    return zoom_input(field.get(view), path.part(prefix.size, path.size - 1), local, amount, pinch)
-                                }
-                            }
-                            None {}
+Pinch {
+    center: gm.Point
+    scale: F32
+    shift: gm.Point
+}
+
+ZoomRoute {
+    path: Text
+    before: gm.Point
+    after: gm.Point
+    amount: F32
+    pinch: Bool
+    pair: Bool = false
+    handled: Bool = false
+}
+
+ZoomRoute {
+    visit_child(child: T, name: Text, index: I64, context: Text) {
+        if handled or child.layout_hidden or not child.input_enabled {
+            return
+        }
+        part = child_name(name, index)
+        prefix = part + "."
+        if path != part and not path.starts_with(prefix) {
+            return
+        }
+        start = gm.Point { x: before.x - child.bounds.x y: before.y - child.bounds.y }
+        end = gm.Point { x: after.x - child.bounds.x y: after.y - child.bounds.y }
+        if path != part {
+            next = ZoomRoute {
+                path: path.part(prefix.size, path.size - 1).clone()
+                before: child_point(child, start)
+                after: child_point(child, end)
+                amount: amount pinch: pinch pair: pair
+            }
+            visit_children(child, next, "")
+            handled = next.handled
+            return
+        }
+        if pinch and child.interaction.pinch_enabled {
+            if not pair or amount != 1 or start != end {
+                delta = gm.Point { x: end.x - start.x y: end.y - start.y }
+                child.touch.pinch.trigger(Pinch { center: end scale: amount shift: delta })
+            }
+            handled = true
+            return
+        }
+        T.type {
+            Struct(info) {
+                if pair {
+                    info.method("move_anchor") {
+                        Some(move) {
+                            move.call(child, start, end, amount)
+                            handled = true
                         }
+                        None {}
                     }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            prefix = "{field.name}[{i}]."
-                                            if path.starts_with(prefix) {
-                                                box = field.get(view)[i].bounds
-                                                local = gm.Point { x: point.x - box.x y: point.y - box.y }
-                                                return zoom_input(field.get(view)[i], path.part(prefix.size, path.size - 1), local, amount, pinch)
-                                            }
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
+                } else {
+                    info.method("zoom_gesture") {
+                        Some(gesture) {
+                            gesture.call(child, end, amount, pinch)
+                            handled = true
                         }
+                        None {}
                     }
-                    _ {}
                 }
             }
+            _ {}
         }
-        _ {}
     }
-    false
+}
+
+zoom_input(view: T, path: Text, point: gm.Point, amount: F32, pinch: Bool) {
+    if path.is_empty or view.layout_hidden or not view.input_enabled {
+        return false
+    }
+    route = ZoomRoute { path: path.clone() before: point after: point amount: amount pinch: pinch }
+    visit_children(view, route, "")
+    route.handled
 }
 
 pinch_at(view: T, pointer: Pointer, point: gm.Point, factor: F32) {
     layer = active_layer(view, pointer)
-    path = hit_path(view, layer, point.x, point.y, view.bounds.width, view.bounds.height, true)
+    path = find_pinch(view, layer, point).path
     zoom_input(view, path, point, factor, true)
 }
 
@@ -68,4 +90,53 @@ Test {
         layout(root, F32(width) / zoom, F32(height) / zoom)
         pinch_at(root, pointer, gm.Point { x: x y: y }, factor)
     }
+}
+
+PinchHit {
+    path: Text = ""
+    owner: WeakView = WeakView { link: Weak.empty }
+    point: gm.Point
+}
+
+PinchHit {
+    visit_child(child: T, name: Text, index: I64, layer: Text) {
+        part = child_name(name, index)
+        if not layer.is_empty and layer != part {
+            return
+        }
+        box = child.bounds
+        inside = box.contains(point.x, point.y)
+        if child.layout_hidden or not child.input_enabled or (not inside and child.appearance.clips) {
+            return
+        }
+        local = gm.Point { x: point.x - box.x y: point.y - box.y }
+        nested = find_pinch(child, "", child_point(child, local))
+        if not nested.path.is_empty {
+            path = part + "." + nested.path
+            owner = nested.owner.clone()
+            return
+        }
+        if inside {
+            enabled = child.interaction.pinch_enabled
+            T.type {
+                Struct(info) {
+                    info.method("zoom_gesture") {
+                        Some(_) { enabled = true }
+                        None {}
+                    }
+                }
+                _ {}
+            }
+            if enabled {
+                path = part
+                owner = child.weak_view
+            }
+        }
+    }
+}
+
+find_pinch(view: T, layer: Text, point: gm.Point) -> PinchHit {
+    hit = PinchHit { point: point }
+    visit_children(view, hit, layer)
+    hit
 }

@@ -1,0 +1,54 @@
+import std.text
+
+math_character(ch: Text, alphabet: Text) {
+    if ch == "-" {
+        return "−"
+    }
+    if ch == "*" {
+        return "∗"
+    }
+    if ch.size != 1 or alphabet == "mathrm" {
+        return ch.clone()
+    }
+    c = I64(ch.byte(0))
+    upper = 119860
+    digits = 0
+    special: [Text: Text] = [:]
+    if alphabet == "mathbf" {
+        upper = 119808
+        digits = 120782
+    } else if alphabet == "boldsymbol" {
+        upper = 119912
+    } else if alphabet == "mathbb" {
+        upper = 120120
+        digits = 120792
+        special = ["C": "ℂ" "H": "ℍ" "N": "ℕ" "P": "ℙ" "Q": "ℚ" "R": "ℝ" "Z": "ℤ"]
+    } else if alphabet == "mathcal" or alphabet == "mathscr" {
+        upper = 119964
+        special = ["B": "ℬ" "E": "ℰ" "F": "ℱ" "H": "ℋ" "I": "ℐ" "L": "ℒ" "M": "ℳ" "R": "ℛ" "e": "ℯ" "g": "ℊ" "o": "ℴ"]
+    } else if alphabet == "mathfrak" {
+        upper = 120068
+        special = ["C": "ℭ" "H": "ℌ" "I": "ℑ" "R": "ℜ" "Z": "ℨ"]
+    } else if alphabet == "mathsf" {
+        upper = 120224
+        digits = 120802
+    } else if alphabet == "mathtt" {
+        upper = 120432
+        digits = 120822
+    } else if ch == "h" {
+        return "ℎ"
+    }
+    if special.contains(ch) {
+        return special[ch].clone()
+    }
+    if 65 <= c <= 90 {
+        return letter(upper + c - 65)
+    }
+    if 97 <= c <= 122 {
+        return letter(upper + 26 + c - 97)
+    }
+    if digits > 0 and 48 <= c <= 57 {
+        return letter(digits + c - 48)
+    }
+    ch.clone()
+}

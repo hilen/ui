@@ -1,0 +1,26 @@
+import std.thread
+
+test file_source_keeps_newest_reply_and_root {
+    scene = ui.new_test<ui.FileBrowser>("remote listings", 680, 460, 1)?
+    requests: Channel<ui.FolderRequest> = Channel.new
+    queue = requests.clone()
+    scene.root.set_file_source(ui.FileSource {
+            root: "/" home: "/home" places: []
+            request: queue
+            parse: Some(a.clone())
+            display: a.clone()
+    })
+    first = requests.try_receive!
+    expect(first.folder == "/home")
+    scene.root.up()
+    last = requests.try_receive!
+    expect(last.folder == "/")
+    scene.root.receive(ui.FileListing { folder: first.folder request: first.request error: "late" })
+    expect(scene.root.loading)
+    scene.root.receive(ui.FileListing { folder: last.folder request: last.request entries: [ui.FileEntry { name: "dev" parent: "/" }] })
+    scene.next_frame?
+    expect(not scene.root.loading)
+    expect(scene.root.entries[0].path == "/dev")
+    scene.root.activate(0)
+    expect(requests.try_receive!.folder == "/dev")
+}

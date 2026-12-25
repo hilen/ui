@@ -1,12 +1,5 @@
 import std.text
 
-import C "hilen_ui" <hilen_ui.h> {
-    hl_qr_image(value: Text) -> ImageHandle?
-    hl_qr_matches(canvas: CanvasHandle, x: I32, y: I32, side: I32, value: Text) -> Bool
-    hl_picture_pack(canvas: CanvasHandle, qoi: Bool) -> PngHandle?
-    hl_picture_unpack(bytes: [U8], qoi: Bool) -> ImageHandle?
-}
-
 QrCodeView: View {
     text: Text = ""
 }
@@ -21,14 +14,12 @@ QrCodeView {
         if text == value {
             return Ok
         }
-        hl_qr_image(value) {
-            Some(data) {
-                set_image(Image { handle: data nearest: true })
-                text = value
-                Ok
-            }
-            None Err("cannot encode this text as a QR code")
-        }
+        code = images.qr_image(value)?
+        picture = raw_image(code.rgba, code.width, code.height)?
+        picture.nearest = true
+        set_image(picture)
+        text = value
+        Ok
     }
 }
 
@@ -40,36 +31,52 @@ PackedPicture {
 }
 
 Canvas {
-    reads_code(x: I32, y: I32, side: I32, text: Text) {
-        hl_qr_matches(handle, x, y, side, text)
+    raster {
+        data: [U8] = []
+        data.reserve(I64(pixel_width) * I64(pixel_height) * 4)
+        for y = 0..I64(pixel_height) {
+            for x = 0..I64(pixel_width) {
+                rgb = hl_canvas_rgb(handle, I32(x), I32(y))
+                alpha = alpha_at(I32(x), I32(y))
+                for divisor in [65536 256 1] {
+                    component = I64(rgb) / divisor % 256
+                    if alpha > 0 {
+                        component = component * 255 / I64(alpha)
+                    }
+                    data.append(U8(component))
+                }
+                data.append(U8(alpha))
+            }
+        }
+        images.Image { width: pixel_width height: pixel_height rgba: data }
     }
 
-    pack(qoi: Bool) -> Result<PackedPicture> = hl_picture_pack(handle, qoi) {
-        Some(data) {
-            bytes: [U8] = []
-            bytes.reserve(hl_png_size(data))
-            for i = 0..hl_png_size(data) { bytes.append(hl_png_byte(data, i)) }
-            hl_png_drop(data)
-            Ok(PackedPicture { width: pixel_width height: pixel_height qoi: qoi base64: bytes })
+    reads_code(x: I32, y: I32, side: I32, text: Text) = images.qr_matches(raster, x, y, side, text)
+
+    pack(qoi: Bool) -> Result<PackedPicture> {
+        data = if qoi {
+            raster.qoi?
+        } else {
+            png?
         }
-        None Err("cannot encode a frame")
+        encoded = crypto.base64(data)?
+        Ok(PackedPicture { width: pixel_width height: pixel_height qoi: qoi base64: encoded.bytes })
     }
 }
 
 PackedPicture {
     unpack -> Result<Canvas> {
-        hl_picture_unpack(base64, qoi) {
-            Some(data) {
-                picture = Image { handle: data }
-                if picture.width != width or picture.height != height {
-                    return Err("wrong frame dimensions")
-                }
-                canvas = new_canvas(width, height, F32(width), F32(height))?
-                draw_image(canvas, picture, F32(width), F32(height), ImageMode.Fill, false, false)
-                Ok(canvas)
-            }
-            None Err("cannot decode a frame")
+        bytes = crypto.unbase64(Text.from_bytes(base64)?)?
+        if bytes.is_empty or (bytes[0] == 113) != qoi {
+            return Err("wrong frame format")
         }
+        picture = image(bytes)?
+        if picture.width != width or picture.height != height {
+            return Err("wrong frame dimensions")
+        }
+        canvas = new_canvas(width, height, F32(width), F32(height))?
+        draw_image(canvas, picture, F32(width), F32(height), ImageMode.Fill, false, false)
+        Ok(canvas)
     }
 }
 

@@ -1,42 +1,12 @@
 import std.math
 import std.text
 
-import C "hilen_ui" <hilen_ui.h> {
-    EditorHandle = HlEditor
-    hl_editor_new -> EditorHandle
-    hl_editor_drop EditorHandle
-    hl_editor_wrap(editor: EditorHandle, message: Text, room: I64) -> CText
-    hl_editor_text(editor: EditorHandle, line: I64) -> CText
-    hl_editor_info(editor: EditorHandle, key: I32, line: I64) -> I64
-    hl_editor_action(editor: EditorHandle, action: Text, value: Text, line: I64, byte: I64, last_line: I64, last_byte: I64, argument: I64)
-    hl_editor_scope(editor: EditorHandle, start: I64, end: I64, comment: Bool)
-}
-
 CodePos {
     line: I64 = 0
     byte: I64 = 0
 }
 
 code_pos(line: I64, byte: I64) = CodePos { line: line byte: byte }
-
-EditorBuffer {
-    handle: EditorHandle = hl_editor_new
-}
-
-EditorBuffer {
-    drop { hl_editor_drop(handle) }
-
-    info(key: I32, line: I64) = hl_editor_info(handle, key, line)
-
-    read(index: I64) {
-        value: Text = hl_editor_text(handle, index)
-        value.clone()
-    }
-
-    apply(action: Text, value: Text, first: CodePos, last: CodePos, argument: I64) {
-        hl_editor_action(handle, action, value, first.line, first.byte, last.line, last.byte, argument)
-    }
-}
 
 CodeLineStyle {
     colors: [TextColor] = []
@@ -46,6 +16,7 @@ CodeLineStyle {
 }
 
 CodeEditor: View {
+    selection_tint: ThemeColor = fixed_color(gm.color(0.2, 0.5, 1).with_alpha(0.35))
     text_range: LabelRange = LabelRange {}
     buffer: EditorBuffer = EditorBuffer {}
     read_only: Bool = false
@@ -220,10 +191,10 @@ CodeEditor {
     apply_edit(action: Text, value: Text, a: CodePos, b: CodePos, argument: I64) {
         old = version
         row = cursor.line
-        hl_editor_scope(buffer.handle, -1, 0, false)
+        buffer.scopes = []
         if row < decor.count {
             for span in decor[row].scopes {
-                hl_editor_scope(buffer.handle, span.start, span.end, span.comment)
+                buffer.scopes.append(span.clone())
             }
         }
         count = line_count
@@ -405,11 +376,53 @@ CodeEditor {
     }
 
     refresh_colors {
-        parser = CodeHighlighter { handle: hl_syntax_new(language, true) palette: syntax_colors.clone() }
+        parser = CodeHighlighter { handle: syntax.for_file(language) palette: syntax_colors.clone() }
         for i = 0..line_count {
             spans = parser.runs(line(i))
             set_colors(i, spans)
             set_scopes(i, parser.scopes.clone())
         }
     }
+}
+
+CodeEditor {
+    lines = buffer.lines.clone()
+
+    is_editing = editing
+
+    line_height = pitch
+
+    tab_width = buffer.tabs
+
+    set_tab_width(spaces: I64) { buffer.tabs = max(1, spaces) }
+
+    set_color_runs(index: I64, colors: [TextColor]) { set_colors(index, colors) }
+
+    color_runs(index: I64) = runs(index)
+
+    pos_at(point: gm.Point) = position(point)
+
+    clear_mark(index: I64) { set_mark(index, MarkKind.Error, "") }
+
+    clear_marks { marks = [] }
+
+    select_all { act("all", false) }
+
+    insert(value: Text) { apply_edit("insert", value, cursor, cursor, 0) }
+
+    insert_snippet(a: CodePos, b: CodePos, value: Text) {
+        apply_edit("snippet", value, a, b, 0)
+    }
+
+    insert_snippet_joined(revision: I64, a: CodePos, b: CodePos, value: Text) {
+        apply_edit("joined snippet", value, a, b, revision)
+    }
+
+    replace_joined(revision: I64, a: CodePos, b: CodePos, value: Text) {
+        replace_kept(a, b, value, revision)
+    }
+
+    undo { act("undo", false) }
+
+    redo { act("redo", false) }
 }

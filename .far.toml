@@ -1,1 +1,1 @@
-also = ["../window", "../libs/gm", "../libs/clipboard"]
+also = ["../gpu", "../window", "../libs/gm", "../libs/clipboard", "../libs/typeset", "../libs/images", "../libs/markdown", "../libs/syntax", "../libs/video", "../libs/speech", "../libs/audio", "../hilen"]

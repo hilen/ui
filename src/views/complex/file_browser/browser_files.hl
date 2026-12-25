@@ -44,7 +44,11 @@ file_size(bytes: I64) {
 FileEntry {
     folder = bytes < 0
 
-    path = parent + "/" + name
+    path = if parent == "/" {
+        parent + name
+    } else {
+        parent + "/" + name
+    }
 
     extension = file_extension(name)
 
@@ -203,6 +207,9 @@ parent_folder(path: Text) {
     parts = path.split("/")
     if parts.count > 1 {
         parts.remove(parts.count - 1)
+    }
+    if path.starts_with("/") and parts.count == 1 {
+        return "/"
     }
     parts.join("/")
 }

@@ -10,10 +10,18 @@ select_view(view: T, path: Text) {
     visit_children(view, SelectChildren {}, path)
 }
 
-select_child(view: T, name: Text, path: Text) {
-    active = name == path and view.input_enabled and not view.hidden
+update_selection(view: T, active: Bool) {
     if view.interaction.is_selected != active {
         view.interaction.is_selected = active
+        if view.identity.window.alive {
+            if active {
+                view.identity.window.resign_focus = false
+                view.identity.window.selected = view.identity.weak
+                view.identity.window.restore_focus = Weak.empty
+            } else if view.weak_view.same_view(WeakView { link: view.identity.window.selected.clone() }) {
+                view.identity.window.selected = Weak.empty
+            }
+        }
         T.type {
             Struct(info) {
                 info.method("selection_changed") {
@@ -24,6 +32,11 @@ select_child(view: T, name: Text, path: Text) {
             _ {}
         }
     }
+}
+
+select_child(view: T, name: Text, path: Text) {
+    active = name == path and view.input_enabled and not view.layout_hidden
+    update_selection(view, active)
     prefix = name + "."
     if path.starts_with(prefix) {
         select_view(view, path.part(prefix.size, path.size - 1))
@@ -86,7 +99,7 @@ edit_input(view: T, key: Text, held: Modifiers, native: Bool) {
 }
 
 edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboard) {
-    if view.hidden or not view.input_enabled {
+    if view.layout_hidden or not view.input_enabled {
         return false
     }
     T.type {
@@ -131,92 +144,55 @@ edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboar
                     None {}
                 }
             }
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                if edit_with_clipboard(field.get(view), key, held, clipboard) {
-                                    return true
-                                }
-                            }
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            if edit_with_clipboard(field.get(view)[i], key, held, clipboard) {
-                                                return true
-                                            }
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
         }
         _ {}
     }
-    false
+    edit = SelectedEdit { layer: input_layer(view) key: key.clone() held: held.clone() }
+    visit_children(view, edit, clipboard)
+    edit.handled
+}
+
+SelectedEdit {
+    layer: Text
+    key: Text
+    held: Modifiers
+    handled: Bool = false
+}
+
+SelectedEdit {
+    visit_child(child: T, name: Text, index: I64, clipboard: TextClipboard) {
+        if not handled and (layer.is_empty or layer == child_name(name, index)) {
+            handled = edit_with_clipboard(child, key, held, clipboard)
+        }
+    }
 }
 
 FieldOrder {
+    layer: Text = ""
     paths: [Text] = []
     current: I64 = -1
 }
 
 collect_fields(view: T, prefix: Text, order: FieldOrder) {
-    if view.hidden or not view.input_enabled {
+    if view.layout_hidden or not view.input_enabled {
         return
     }
-    T.type {
-        Struct(info) {
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                path = prefix + field.name
-                                field_path(field.get(view), path, order)
-                            }
-                            None {}
-                        }
-                    }
-                    Array(element) {
-                        element {
-                            Struct(child) {
-                                child.method("identify") {
-                                    Some(_) {
-                                        for i = 0..field.get(view).count {
-                                            path = "{prefix}{field.name}[{i}]"
-                                            field_path(field.get(view)[i], path, order)
-                                        }
-                                    }
-                                    None {}
-                                }
-                            }
-                            _ {}
-                        }
-                    }
-                    _ {}
-                }
-            }
+    order.layer = input_layer(view)
+    visit_children(view, order, prefix)
+}
+
+FieldOrder {
+    visit_child(child: T, name: Text, index: I64, prefix: Text) {
+        previous = layer.clone()
+        if layer.is_empty or layer == child_name(name, index) {
+            field_path(child, prefix + child_name(name, index), self)
         }
-        _ {}
+        layer = previous
     }
 }
 
 field_path(view: T, path: Text, order: FieldOrder) {
-    if not view.hidden and view.input_enabled {
+    if not view.layout_hidden and view.input_enabled {
         if T.type == TextField.type {
             if view.interaction.is_selected {
                 order.current = order.paths.count
@@ -239,6 +215,9 @@ tab_field(view: T, reverse: Bool) {
     } else {
         1
     }
+    if reverse and order.current < 0 {
+        order.current = 0
+    }
     index = (order.current + order.paths.count + step) % order.paths.count
     select_view(view, order.paths[index])
     true
@@ -258,4 +237,57 @@ focus_modal(view: T, layer: Text, field_path: Text) {
         _ {}
     }
     select_view(view, "{layer}.{field_path}")
+}
+
+input_layer(view: T) {
+    if T.type == NavigationView.type and view.depth > 0 {
+        return "pages[{view.depth - 1}]"
+    }
+    T.type {
+        Struct(info) {
+            info.method("stack_input_layer") {
+                Some(active) { return active.call(view) }
+                None {}
+            }
+        }
+        _ {}
+    }
+    layer = active_layer(view, Pointer {})
+    if layer.is_empty and not view.identity.parent.alive and view.identity.window.alive {
+        return view.identity.window.key_layer.clone()
+    }
+    layer
+}
+
+focus_view(root: T, owner: WeakView) {
+    if not owner.alive {
+        return false
+    }
+    search = CapturePath { owner: owner.clone() for_focus: true layer: input_layer(root) }
+    visit_children(root, search, "")
+    if search.path.is_empty {
+        return false
+    }
+    select_view(root, search.path)
+    true
+}
+
+apply_focus_request(root: T) {
+    if root.identity.window.alive and root.identity.window.focus_request.alive {
+        request = WeakView { link: root.identity.window.focus_request.clone() }
+        root.identity.window.focus_request = Weak.empty
+        focus_view(root, request);
+    }
+}
+
+restore_modal_focus(view: T) {
+    if view.identity.window.resign_focus {
+        view.identity.window.resign_focus = false
+        select_view(view, "")
+    }
+    if view.identity.window.restore_focus.alive {
+        target = WeakView { link: view.identity.window.restore_focus.clone() }
+        view.identity.window.restore_focus = Weak.empty
+        focus_view(view, target);
+    }
 }

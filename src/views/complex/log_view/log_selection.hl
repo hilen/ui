@@ -1,15 +1,25 @@
 import std.math
 
 LogPosition {
+    child: I64 = 0
     index: I64 = -1
     byte: I64 = 0
 }
 
 LogPosition {
-    before(other: LogPosition) = index < other.index or (index == other.index and byte < other.byte)
+    before(other: LogPosition) {
+        if index != other.index {
+            return index < other.index
+        }
+        if child != other.child {
+            return child < other.child
+        }
+        byte < other.byte
+    }
 
     drop_lines(count: I64) {
         if index < count {
+            child = 0
             byte = 0
             index = 0
         } else {

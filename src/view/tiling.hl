@@ -1,0 +1,188 @@
+Flow {
+    mode: Tiling
+    width: F32
+    height: F32
+    origin: F32
+    count: I64
+    pad: F32
+    gap: F32
+    overflow: Bool
+    ratios: [F32]
+    total: F32 = 0
+    index: I64 = 0
+    x: F32 = 0
+    y: F32 = 0
+    row: F32 = 0
+    dropped: Bool = false
+    corner: gm.Rect = gm.Rect {}
+    left: F32 = 0
+    right: F32 = 0
+}
+
+room(value: F32) = if value > 0 {
+    value
+} else {
+    0.0
+}
+
+Flow {
+    tile(box: gm.Rect) {
+        w = room(width - 2 * pad)
+        h = room(height - 2 * pad)
+        margins = gap * F32(count - 1)
+        if mode == Tiling.Ratio {
+            box = gm.rect(x, 0, width * ratios[index] / total, height)
+            x = box.right
+        } else if mode == Tiling.Horizontal {
+            box = gm.rect(x, pad, (w - margins) / F32(count), h)
+            x = box.right + gap
+        } else {
+            box = gm.rect(pad, y, w, (h - margins) / F32(count))
+            y = box.bottom + gap
+        }
+    }
+
+    wrap(box: gm.Rect) {
+        while true {
+            high = row
+            if box.height > high {
+                high = box.height
+            }
+            start: F32 = 0
+            end = width
+            if y < corner.bottom and y + high > corner.y {
+                if corner.center_x < width / 2 {
+                    start = corner.right + gap
+                } else {
+                    end = corner.x - gap
+                }
+            }
+            if x > left and (start != left or end != right or x + box.width > end) {
+                y += row + gap
+                row = 0
+                x = 0
+                left = 0
+                continue
+            }
+            if x <= left {
+                if (start != 0 or end != width) and start + box.width > end and corner.bottom + gap > y {
+                    y = corner.bottom + gap
+                    continue
+                }
+                x = start
+            }
+            left = start
+            right = end
+            box.origin.x = x
+            box.origin.y = y
+            x = box.right + gap
+            row = high
+            break
+        }
+    }
+
+    visit_child(child: T, name: Text, slot: I64, parent: gm.Rect) {
+        if mode == Tiling.Row or mode == Tiling.Column or mode == Tiling.Wrap {
+            if child.hidden {
+                return
+            }
+            if mode == Tiling.Column {
+                child.bounds.origin.x = pad
+                child.bounds.origin.y = y
+                child.bounds.size.width = room(width - 2 * pad)
+                if T.type == Label.type {
+                    if not child.place.book.has(Anchor.Height) and child.place.height == 0 or child.place.book.fits(Anchor.Height) {
+                        child.bounds.size.height = child.size_for_width(child.bounds.width).height
+                    }
+                }
+            } else if mode == Tiling.Row {
+                if T.type == Label.type {
+                    if not child.place.book.has(Anchor.Width) and not child.place.book.has(Anchor.Height) and child.place.width == 0 and child.place.height == 0 {
+                        child.bounds.size = child.size_for_width(1000000)
+                    }
+                }
+                child.bounds.origin.x = x
+                child.bounds.origin.y = pad
+            }
+        } else {
+            tile(child.bounds)
+        }
+        child.identity.absolute_y = origin + child.bounds.y
+        arrange_children(child)
+        if mode == Tiling.Column {
+            y = child.bounds.bottom + gap
+        } else if mode == Tiling.Row {
+            if overflow and child.bounds.right > width - pad {
+                dropped = true
+            }
+            child.geometry.dropped = dropped
+            if not dropped and child.bounds.height > row {
+                row = child.bounds.height
+            }
+            x = child.bounds.right + gap
+        } else if mode == Tiling.Wrap and not child.identity.wrap_corner {
+            wrap(child.bounds)
+        }
+        child.identity.frame = child.bounds.clone()
+        child.identity.absolute_y = origin + child.bounds.y
+        index++
+    }
+}
+
+CenterRow {
+    middle: F32
+    origin: F32
+}
+
+CenterRow {
+    visit_child(child: T, name: Text, index: I64, parent: gm.Rect) {
+        if not child.layout_hidden {
+            child.bounds.origin.y = middle - child.bounds.height / 2
+            child.identity.frame = child.bounds.clone()
+            child.identity.absolute_y = origin + child.bounds.y
+        }
+    }
+}
+
+layout_flow(view: T, count: I64) {
+    parent = view.bounds.clone()
+    book = view.place.book.weak
+    flow = Flow {
+        mode: book.mode width: parent.width height: parent.height origin: view.identity.absolute_y
+        count: count pad: book.padding gap: book.gap overflow: book.overflow ratios: book.ratios.clone()
+    }
+    if flow.mode == Tiling.Ratio {
+        expect(flow.ratios.count == count)
+        for value in flow.ratios {
+            flow.total += value
+        }
+    } else if flow.mode == Tiling.Wrap {
+        if book.corner.alive and book.corner.attached and book.corner.wrap_corner {
+            flow.corner = book.corner.frame.clone()
+        }
+    } else {
+        flow.x = flow.pad
+        flow.y = flow.pad
+    }
+    visit_children(view, flow, parent)
+    if flow.mode == Tiling.Row {
+        center = CenterRow { middle: flow.pad + flow.row / 2 origin: flow.origin }
+        visit_children(view, center, parent)
+        view.bounds.size.height = flow.row + 2 * flow.pad
+    } else if flow.mode == Tiling.Column {
+        if flow.index > 0 {
+            flow.y -= flow.gap
+        }
+        view.bounds.size.height = flow.y + flow.pad
+    } else if flow.mode == Tiling.Wrap {
+        view.bounds.size.height = flow.y + flow.row
+        if flow.corner.bottom > view.bounds.height {
+            view.bounds.size.height = flow.corner.bottom
+        }
+        if book.corner.alive {
+            book.corner.wrap_corner = false
+        }
+    }
+    view.geometry.content_height = view.bounds.height
+    book.finish(view.bounds)
+}

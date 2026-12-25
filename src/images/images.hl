@@ -2,6 +2,7 @@ import C "hilen_ui" <hilen_ui.h> {
     ImageHandle = HlImage
     hl_image_new(bytes: [U8]) -> ImageHandle?
     hl_image_raw(bytes: [U8], w: I32, h: I32) -> ImageHandle?
+    hl_image_frame(bytes: [U8], w: I32, h: I32) -> ImageHandle?
     hl_render_frame(advance: Bool) -> I64
     hl_image_cached(image: ImageHandle, w: I32, h: I32) -> Bool
     hl_image_set_svg(handle: ImageHandle, bytes: [U8]) -> Bool
@@ -36,9 +37,15 @@ ImageMode {
     AspectFill
 }
 
-image(bytes: [U8]) -> Result<Image> = hl_image_new(bytes) {
-    Some(handle) Ok(Image { handle: handle })
-    None Err("cannot decode image")
+image(bytes: [U8]) -> Result<Image> {
+    if not bytes.is_empty and bytes[0] != 255 and bytes[0] != 137 and bytes[0] != 71 and bytes[0] != 82 and bytes[0] != 113 {
+        hl_image_new(bytes) {
+            Some(handle) { return Ok(Image { handle: handle }) }
+            None {}
+        }
+    }
+    decoded = images.image(bytes)?
+    raw_image(decoded.rgba, decoded.width, decoded.height)
 }
 
 draw_image(canvas: Canvas, picture: Image, w: F32, h: F32, mode: ImageMode, flip_x: Bool, flip_y: Bool) {
@@ -63,6 +70,11 @@ draw_image(canvas: Canvas, picture: Image, w: F32, h: F32, mode: ImageMode, flip
 raw_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = hl_image_raw(bytes, w, h) {
     Some(handle) Ok(Image { handle: handle })
     None Err("invalid image dimensions or pixel count")
+}
+
+frame_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = hl_image_frame(bytes, w, h) {
+    Some(handle) Ok(Image { handle: handle })
+    None Err("cannot allocate video frame")
 }
 
 CutAxis {
@@ -141,7 +153,7 @@ IconStore {
         clear: [U8] = [0 0 0 0]
         pending = raw_image(clear, 1, 1)?
         names.append(name)
-        images.append(pending.clone())
+        self.images.append(pending.clone())
         Ok(pending)
     }
 

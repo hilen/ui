@@ -1,0 +1,98 @@
+import std.math
+
+ModalView: View {
+    requested: gm.Size = gm.Size {}
+    previous_focus: Weak<ViewIdentity> = Weak.empty
+}
+
+fit_modal_side(asked: F32, room: F32) {
+    if abs(asked - room) < 0.5 {
+        return room
+    }
+    max(F32(0), min(asked, room - 24))
+}
+
+fitted_modal_size(size: gm.Size, room: gm.Size) {
+    gm.Size {
+        width: fit_modal_side(size.width, room.width)
+        height: fit_modal_side(size.height, room.height)
+    }
+}
+
+ModalView {
+    setup {
+        hidden = true
+        place.all_sides(0)
+        interaction.modal = true
+        interaction.touch_enabled = true
+    }
+
+    modal_closed = hidden
+
+    set_modal_size(size: gm.Size) { requested = size }
+
+    modal_bounds {
+        size = fitted_modal_size(requested, bounds.size)
+        gm.rect((bounds.width - size.width) / 2, (bounds.height - size.height) / 2, size.width, size.height)
+    }
+}
+
+show_modally_with_input<T, ModalInput, Output>(layer: T, input: ModalInput, callback: Output -> Void) -> Result {
+    if not layer.hidden {
+        return Err("modal already open")
+    }
+    layer.previous_focus = layer.identity.window.suspend_focus
+    layer.modal_event.val(callback)
+    layer.hidden = false
+
+    layer.body.interaction.touch_enabled = true
+    layer.requested = layer.body.modal_size
+    layer.set_color(modal_scrim(layer.body))
+    layer.appearance.blur_radius = modal_blur_radius(layer.body)
+    layer.body.setup_input(input)
+    Ok
+}
+
+modal_blur_radius(body: T) -> F32 {
+    T.type {
+        Struct(info) {
+            info.method("modal_blur") {
+                Some(method) { return method.call(body) }
+                None {}
+            }
+        }
+        _ {}
+    }
+    0
+}
+
+modal_scrim(body: T) {
+    T.type {
+        Struct(info) {
+            info.method("modal_scrim_color") {
+                Some(method) { return method.call(body) }
+                None {}
+            }
+        }
+        _ {}
+    }
+    gm.Color {}
+}
+
+hide_modal<T, Output>(layer: T, result: Output) {
+    if layer.hidden {
+        return
+    }
+    layer.hidden = true
+    layer.identity.window.resume_focus(layer.previous_focus.clone())
+    layer.modal_event.trigger(result)
+}
+
+modal_cancel(layer: T) {
+    if not layer.hidden {
+        layer.body.modal_cancel {
+            Some(value) hide_modal(layer, value)
+            None {}
+        }
+    }
+}

@@ -1,0 +1,39 @@
+LateRows {
+    Label(Heap<ui.Label>)
+}
+
+LateTable: ui.TableView {
+    cells: ui.CellStore<LateRows> = ui.CellStore {}
+}
+
+LateHost: ui.View {
+    table: LateTable
+}
+
+LateSource {}
+
+LateSource {
+    number_of_cells = 2
+
+    cell_height(index: I64) = F32(24)
+
+    cell_selected(index: I64) {}
+
+    setup_cell(index: I64, registry: Weak<ui.CellRegistry<LateRows>>) -> Result<ui.WeakView> {
+        cell = registry.cell<ui.Label>()?
+        cell.set_text("row {index}")
+        Ok(cell.weak_view)
+    }
+}
+
+test registered_rows_after_initial_layout {
+    scene = ui.new_test<LateHost>("late_rows", 200, 80, 1)?
+    scene.root.table.place.all_sides(0)
+    scene.next_frame?
+    rows = Heap.new(LateSource {})
+    scene.root.table.cells.register_cell<ui.Label>()
+    scene.root.table.set_data_source(scene.root.table.cells.make_data_source(rows.weak))
+    scene.next_frame?
+    expect(scene.root.table.cell_error == "")
+    expect(scene.root.table.cells.visible_cells.count == 2)
+}

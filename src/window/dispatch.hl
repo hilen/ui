@@ -1,0 +1,264 @@
+import std.event
+import std.thread
+import std.math
+
+import C "hilen_ui" <hilen_ui.h> {
+    hl_ui_thread -> I64
+    hl_ui_wake()
+}
+
+DispatchToken {
+    stopped: Atomic<Bool> = Atomic.new(false)
+    pending: Atomic<Bool>
+    waiting: Mutex<Bool>
+}
+
+DispatchToken {
+    cancelled = stopped.load
+
+    wake {
+        if not pending.swap(true) {
+            guard = waiting.lock.join
+            if guard.load {
+                hl_ui_wake()
+            }
+        }
+    }
+
+    cancel {
+        if not stopped.swap(true) {
+            wake()
+        }
+    }
+}
+
+MainSender<T> {
+    token: DispatchToken
+    key: I64
+    ready: Channel<I64>
+    values: Channel<T>
+    producers: Atomic<I64> = Atomic.new(1)
+}
+
+MainSender {
+    clone { producers.add(1); }
+
+    drop {
+        // A negative key retires the receiver after the last queued value.
+        if producers.add(-1) == 1 and not token.cancelled and ready.send(-key) {
+            token.wake()
+        }
+    }
+
+    send(value: T) {
+        if token.cancelled or not values.send(value) or not ready.send(key) {
+            return false
+        }
+        token.wake()
+        true
+    }
+
+    cancel { token.cancel() }
+}
+
+DispatchEntry {
+    key: I64
+    owner: Weak<ViewEvents>
+    token: DispatchToken
+    deadline: F64
+    action: () -> Void
+    close: () -> Void
+}
+
+DispatchEntry {
+    live = not token.cancelled and owner.alive
+
+    keep {
+        if live {
+            return true
+        }
+        token.stopped.store(true)
+        self.close()
+        false
+    }
+}
+
+MainQueue {
+    thread: I64 = hl_ui_thread
+    pending: Atomic<Bool> = Atomic.new(false)
+    waiting: Mutex<Bool> = Mutex.new(false)
+    ready: Channel<I64> = Channel.new
+    entries: [DispatchEntry] = []
+    serial: I64 = 0
+    draining: Bool = false
+}
+
+MainQueue {
+    drop {
+        ready.close()
+        for item in entries {
+            item.token.stopped.store(true)
+            item.close()
+        }
+    }
+
+    register(owner: Weak<ViewEvents>, deadline: F64, close: () -> Void, action: () -> Void) {
+        expect(thread == hl_ui_thread and owner.alive)
+        serial++
+        token = DispatchToken { pending: pending.clone() waiting: waiting.clone() }
+        entries.append(DispatchEntry {
+                key: serial owner: owner token: token.clone() deadline: deadline close: close action: action
+        })
+        token
+    }
+
+    wait_seconds(limit: F64, time: F64) {
+        if pending.load {
+            return F64(0)
+        }
+        remaining = limit
+        for item in entries {
+            if not item.live {
+                return F64(0)
+            }
+            if item.deadline >= 0 {
+                remaining = min(remaining, max(F64(0), item.deadline - time))
+            }
+        }
+        remaining
+    }
+
+    batch_for_turn(time: F64) {
+        expect(thread == hl_ui_thread)
+        posted = pending.swap(false)
+        batch: [DispatchEntry] = []
+        if posted {
+            // The marker bounds this turn even if a worker keeps posting.
+            expect(ready.send(0))
+            while true {
+                key = ready.receive.join!
+                if key == 0 {
+                    break
+                }
+                for item in entries {
+                    if item.key == key or item.key == -key {
+                        delivery = item.clone()
+                        delivery.key = key
+                        batch.append(delivery)
+                        break
+                    }
+                }
+            }
+        }
+        if not entries.is_empty {
+            due: [DispatchEntry] = []
+            for item in entries {
+                if item.deadline >= 0 and item.deadline <= time {
+                    due.append(item.clone())
+                }
+            }
+            for item in due.sorted_by(a.deadline < b.deadline or (a.deadline == b.deadline and a.key < b.key)) {
+                batch.append(item.clone())
+            }
+        }
+        batch
+    }
+}
+
+invoke_dispatched(host: Weak<WindowState>) {
+    if host.dispatch.draining {
+        return false
+    }
+    host.dispatch.draining = true
+    time = host.dispatch_time
+    batch = host.dispatch.batch_for_turn(time)
+    changed = false
+    for item in batch {
+        if item.key < 0 {
+            item.token.stopped.store(true)
+        } else if item.live and (item.deadline < 0 or not item.token.stopped.swap(true)) {
+            item.action()
+            changed = true
+        }
+    }
+    host.dispatch.entries.retain { a.keep }
+    host.dispatch.draining = false
+    changed
+}
+
+WindowState {
+    dispatch_time = if clock.stepped {
+        clock.seconds
+    } else {
+        monotonic
+    }
+
+    wait_dispatch(limit: F64) {
+        expect(dispatch.thread == hl_ui_thread)
+        // Arm before checking pending so a post cannot fall between the check and sleep.
+        dispatch.waiting.lock.join.store(true)
+        remaining = dispatch.wait_seconds(limit, dispatch_time)
+        if remaining > 0 {
+            hl_ui_wait_input(I32(min(remaining, F64(86400)) * 1000) + 1);
+        }
+        dispatch.waiting.lock.join.store(false)
+    }
+}
+
+View {
+    after(delay: F64, action: () -> Void) {
+        ensure_window()
+        weak_view.after(delay, action)
+    }
+
+    on_main(action: () -> Void) {
+        ensure_window()
+        expect(identity.window.dispatch.thread == hl_ui_thread)
+        action()
+    }
+}
+
+WeakView {
+    after(delay: F64, action: () -> Void) {
+        if not alive or not link.window.alive {
+            return DispatchToken { stopped: Atomic.new(true) pending: Atomic.new(false) waiting: Mutex.new(false) }
+        }
+        host = link.window.clone()
+        deadline = host.dispatch_time + max(F64(0), delay)
+        host.dispatch.register(lifecycle, deadline, timer_closed, action)
+    }
+
+    main_sender<T>(action: T -> Void) -> MainSender<T> {
+        expect(alive and link.window.alive)
+        host = link.window.clone()
+        values: Channel<T> = Channel.new
+        inbox = values.clone()
+        discarded = values.clone()
+        token = host.dispatch.register(lifecycle, -1, close_inbox(discarded)) {
+            inbox.receive.join {
+                Some(value) action(value)
+                None {}
+            }
+        }
+        MainSender { token: token key: host.dispatch.serial ready: host.dispatch.ready.clone() values: values }
+    }
+
+    event_sender<T>(event: UIEvent<T>) -> MainSender<T> {
+        target = event.clone()
+        self.main_sender<T>() { value in target.trigger(value) }
+    }
+}
+
+timer_closed {}
+
+close_inbox(discarded: Channel<T>) {
+    discarded.close()
+    while true {
+        discarded.receive.join {
+            Some(_) {}
+            None {
+                break
+            }
+        }
+    }
+}

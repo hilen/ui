@@ -66,10 +66,10 @@ CodeEditor {
                 }
             }
             space = max(1, room - code - 3)
-            wrapped: Text = hl_editor_wrap(buffer.handle, marks[i].message, space)
+            wrapped: Text = editor_wrap(marks[i].message, space)
             if wrapped.contains("\n") {
                 indent = buffer.info(17, index)
-                lines: Text = hl_editor_wrap(buffer.handle, marks[i].message, max(20, room - indent))
+                lines: Text = editor_wrap(marks[i].message, max(20, room - indent))
                 marks[i].wrapped = lines.clone()
                 marks[i].indent = indent
                 marks[i].rows = lines.split("\n").count + 1

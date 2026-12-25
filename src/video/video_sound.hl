@@ -4,7 +4,7 @@ import C "hilen_ui" <hilen_ui.h> {
     PlaybackHandle = HlPlayback
     hl_playback_new(volume: F64) -> PlaybackHandle?
     hl_playback_drop PlaybackHandle
-    hl_playback_append(handle: PlaybackHandle, video: VideoHandle, start: F64, end: F64) -> Bool
+    hl_playback_append(handle: PlaybackHandle, pcm: [U8], start: F64, end: F64) -> Bool
     hl_playback_start PlaybackHandle -> Bool
     hl_playback_time PlaybackHandle -> F64
     hl_image_same(first: ImageHandle, second: ImageHandle) -> Bool
@@ -30,7 +30,7 @@ video_sound(pieces: [VideoPiece], position: F64, volume: F64) -> Result<SoundOut
     cursor = 0.0
     for part in pieces {
         from = part.start + max(0.0, position - cursor)
-        if from < part.end and not hl_playback_append(sound.handle, part.clip.handle, from, part.end) {
+        if from < part.end and not hl_playback_append(sound.handle, part.clip.sound_bytes?, from, part.end) {
             return Err("cannot queue sound")
         }
         cursor += part.end - part.start

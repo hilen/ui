@@ -14,12 +14,65 @@ void hl_path_circle(HlCanvas c, float x, float y, float radius) {
 
 void hl_path_close(HlCanvas c) { cairo_close_path(c); }
 
+static bool stroke_samples(cairo_t *c) {
+    if (cairo_get_antialias(c) == CAIRO_ANTIALIAS_NONE) return false;
+    cairo_matrix_t m;
+    cairo_get_matrix(c, &m);
+    if (m.xy || m.yx || m.xx <= 0 || m.yy <= 0) return false;
+    double x0, y0, x1, y1, left, top, right, bottom;
+    cairo_stroke_extents(c, &x0, &y0, &x1, &y1);
+    cairo_clip_extents(c, &left, &top, &right, &bottom);
+    int x = floor(m.xx * fmax(x0, left) + m.x0);
+    int y = floor(m.yy * fmax(y0, top) + m.y0);
+    int w = ceil(m.xx * fmin(x1, right) + m.x0) - x;
+    int h = ceil(m.yy * fmin(y1, bottom) + m.y0) - y;
+    if (w <= 0 || h <= 0 || (size_t)w * h > 4194304) return false;
+    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_A8, 4*w, 4*h);
+    cairo_t *sample = cairo_create(surface);
+    cairo_set_antialias(sample, CAIRO_ANTIALIAS_NONE);
+    cairo_scale(sample, 4, 4);
+    cairo_translate(sample, -x, -y);
+    cairo_transform(sample, &m);
+    cairo_set_line_width(sample, cairo_get_line_width(c));
+    cairo_set_line_cap(sample, cairo_get_line_cap(c));
+    cairo_set_line_join(sample, cairo_get_line_join(c));
+    cairo_path_t *path = cairo_copy_path(c);
+    cairo_append_path(sample, path);
+    cairo_path_destroy(path);
+    cairo_stroke(sample);
+    bool ok = !cairo_status(sample);
+    cairo_destroy(sample);
+    if (ok) {
+        cairo_surface_flush(surface);
+        uint8_t *pixels = cairo_image_surface_get_data(surface);
+        int stride = cairo_format_stride_for_width(CAIRO_FORMAT_A8, w);
+        for (int j = 0; j < h; j++) {
+            for (int i = 0; i < w; i++) {
+                uint8_t *p = pixels + 16*w*j + 4*i;
+                pixels[stride*j + i] = (p[1] + p[4*w+3] + p[8*w] + p[12*w+2] + 2) / 4;
+            }
+        }
+        cairo_surface_t *mask = cairo_image_surface_create_for_data(pixels, CAIRO_FORMAT_A8, w, h, stride);
+        ok = !cairo_surface_status(mask);
+        if (ok) {
+            cairo_new_path(c);
+            cairo_save(c);
+            cairo_identity_matrix(c);
+            cairo_mask_surface(c, mask, x, y);
+            cairo_restore(c);
+        }
+        cairo_surface_destroy(mask);
+    }
+    cairo_surface_destroy(surface);
+    return ok;
+}
+
 static void finish(cairo_t *c, float width, int cap, int join, bool even_odd) {
     if (width > 0) {
         cairo_set_line_width(c, width);
         cairo_set_line_cap(c, cap);
         cairo_set_line_join(c, join);
-        cairo_stroke(c);
+        if (!stroke_samples(c)) cairo_stroke(c);
     } else {
         cairo_set_fill_rule(c, even_odd ? CAIRO_FILL_RULE_EVEN_ODD : CAIRO_FILL_RULE_WINDING);
         cairo_fill(c);
@@ -29,7 +82,7 @@ static void finish(cairo_t *c, float width, int cap, int join, bool even_odd) {
 void hl_path_finish(HlCanvas c, float width, int32_t cap, int32_t join, bool even_odd,
                     float r, float g, float b, float alpha) {
     cairo_save(c);
-    cairo_set_source_rgba(c, r, g, b, alpha);
+    cairo_set_source_rgba(c, r, g, b, alpha * hl_paint_alpha(c));
     finish(c, width, cap, join, even_odd);
     cairo_restore(c);
 }
@@ -88,11 +141,18 @@ void hl_ramp_draw(HlCanvas c, HlPathRamp handle, int32_t kind, float x, float y,
     free(ramp);
 }
 
-typedef struct Rectangle { float x, y, w, h, r, g, b; } Rectangle;
+typedef struct Rectangle {
+    float r, g, b, alpha, border[4], radii[4];
+    float x, y, w, h, width, depth, scale, padding;
+} Rectangle;
 typedef struct Batch { size_t count; Rectangle rects[]; } Batch;
 
-int32_t hl_batch_capacity(void) { return 16384 / sizeof(Rectangle); }
-bool hl_batch_supports(int32_t samples) { return samples == 1; }
+int32_t hl_batch_capacity(void) {
+    size_t count = 16384 / sizeof(Rectangle);
+    while (count * sizeof(Rectangle) % 256) count--;
+    return count;
+}
+bool hl_batch_supports(int32_t samples) { return samples == 1 || samples == 4; }
 
 HlBatch hl_batch_new(int64_t count) {
     if (count < 0 || count > INT32_MAX) return NULL;
@@ -103,7 +163,9 @@ HlBatch hl_batch_new(int64_t count) {
 
 void hl_batch_rect(HlBatch handle, int64_t i, float x, float y, float w, float h, float r, float g, float b) {
     Batch *batch = handle;
-    if ((size_t)i < batch->count) batch->rects[i] = (Rectangle){x, y, w, h, r, g, b};
+    if ((size_t)i < batch->count) batch->rects[i] = (Rectangle){
+        .x=x, .y=y, .w=w, .h=h, .r=r, .g=g, .b=b, .alpha=1, .scale=1
+    };
 }
 
 bool hl_batch_finish(HlBatch handle, HlCanvas c, int32_t samples, bool triangle, float ax, float ay,
@@ -111,17 +173,42 @@ bool hl_batch_finish(HlBatch handle, HlCanvas c, int32_t samples, bool triangle,
     Batch *batch = handle;
     if (!hl_batch_supports(samples)) { free(batch); return false; }
     cairo_save(c);
-    for (size_t i = 0; i < batch->count; i++) {
-        Rectangle box = batch->rects[i];
-        cairo_set_source_rgb(c, box.r, box.g, box.b);
-        cairo_rectangle(c, box.x, box.y, box.w, box.h);
-        cairo_fill(c);
+    cairo_set_antialias(c, CAIRO_ANTIALIAS_NONE);
+    const double offsets[][2] = {{1,3}, {-3,1}, {3,-1}, {-1,-3}};
+    size_t capacity = hl_batch_capacity();
+    if (samples > 1) cairo_push_group(c);
+    for (int sample = 0; sample < samples; sample++) {
+        if (samples > 1) {
+            cairo_push_group(c);
+            double dx = offsets[sample][0] / 8, dy = offsets[sample][1] / 8;
+            cairo_device_to_user_distance(c, &dx, &dy);
+            cairo_translate(c, dx, dy);
+        }
+        for (size_t start = 0; start < batch->count; start += capacity) {
+            const Rectangle *chunk = batch->rects + start;
+            for (size_t i = 0; i < capacity && start + i < batch->count; i++) {
+                Rectangle box = chunk[i];
+                cairo_set_source_rgb(c, box.r, box.g, box.b);
+                cairo_rectangle(c, box.x, box.y, box.w, box.h);
+                cairo_fill(c);
+            }
+        }
+        if (triangle) {
+            cairo_move_to(c, ax, ay);
+            cairo_line_to(c, bx, by);
+            cairo_line_to(c, cx, cy);
+            hl_canvas_polygon(c, r, g, b, 1);
+        }
+        if (samples > 1) {
+            cairo_pop_group_to_source(c);
+            cairo_set_operator(c, CAIRO_OPERATOR_ADD);
+            cairo_paint_with_alpha(c, 1.0 / samples);
+            cairo_set_operator(c, CAIRO_OPERATOR_OVER);
+        }
     }
-    if (triangle) {
-        cairo_move_to(c, ax, ay);
-        cairo_line_to(c, bx, by);
-        cairo_line_to(c, cx, cy);
-        hl_canvas_polygon(c, r, g, b, 1);
+    if (samples > 1) {
+        cairo_pop_group_to_source(c);
+        cairo_paint(c);
     }
     cairo_restore(c);
     free(batch);

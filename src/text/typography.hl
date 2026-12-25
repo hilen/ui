@@ -1,17 +1,6 @@
-import C "hilen_ui" <hilen_ui.h> {
-    RunsHandle = HlRuns
-    hl_font_fallback(data: [U8]) -> Bool
-    hl_system_fallback(enabled: Bool)
-    hl_emoji_fallback(enabled: Bool) -> Bool
-    hl_font_info(data: [U8], value: Text, byte: I64, field: I32) -> CText
-    hl_runs_new(grid: Bool, boxes: Bool, darkening: F32, emoji: Bool) -> RunsHandle
-    hl_runs_add(handle: RunsHandle, start: I64, end: I64, data: [U8], weight: F32)
-    hl_runs_room(handle: RunsHandle, start: I64, end: I64, width: F32, above: F32, below: F32)
-    hl_runs_glyph(handle: RunsHandle, glyph: I32)
-    hl_runs_drop RunsHandle
-    hl_text_metric(value: Text, data: [U8], width: F32, size: F32, inset: F32, tracking: F32, pitch: F32, wrap: Bool, break_words: Bool, weight: F32, metric: I32, runs: RunsHandle, byte: I64) -> F32
-    hl_canvas_type(handle: CanvasHandle, value: Text, data: [U8], w: F32, h: F32, size: F32, inset: F32, tracking: F32, pitch: F32, align: I32, ink: I32, top: Bool, wrap: Bool, break_words: Bool, weight: F32, start: I64, end: I64, runs: RunsHandle, pass: I32, spread: F32)
-}
+import std.math
+
+RunsHandle = Shaping
 
 TextRoom {
     start: I64
@@ -22,6 +11,7 @@ TextRoom {
 }
 
 FontRun {
+    shared_font: Weak<FontData> = Weak.empty
     start: I64
     end: I64
     font: [U8] = []
@@ -29,12 +19,6 @@ FontRun {
     regular: Bool = false
     underline: Bool = false
     struck: Bool = false
-}
-
-Shaping { handle: RunsHandle }
-
-Shaping {
-    drop { hl_runs_drop(handle) }
 }
 
 TextAlignment {
@@ -81,22 +65,6 @@ Typography {
 }
 
 Typography {
-    font_info(text: Text, byte: I64, field: I32) {
-        if font.is_empty {
-            shared_font.get {
-                Some(source) {
-                    return hl_font_info(source.bytes, text, byte, field)
-                }
-                None {}
-            }
-        }
-        hl_font_info(if font.is_empty {
-                inherited
-            } else {
-                font
-            }, text, byte, field)
-    }
-
     base_has(text: Text, byte: I64) {
         found: Text = font_info(text, byte, 0)
         found == "base"
@@ -109,39 +77,6 @@ Typography {
     fallback_has(text: Text, byte: I64) {
         found: Text = font_info(text, byte, 3)
         found == "covered"
-    }
-
-    shaping {
-        handle = hl_runs_new(grid, boxes, darkening, system_emoji)
-        for room in rooms {
-            hl_runs_room(handle, room.start, room.end, room.width, room.above, room.below)
-        }
-        if glyph >= 0 {
-            hl_runs_glyph(handle, glyph)
-        }
-        for span in fonts {
-            if span.regular or not span.font.is_empty {
-                hl_runs_add(handle, span.start, span.end, span.font, span.weight)
-            }
-        }
-        Shaping { handle: handle }
-    }
-
-    metric(value: Text, width: F32, size: F32, index: I32, byte: I64) {
-        shaped = shaping
-        if font.is_empty {
-            shared_font.get {
-                Some(source) {
-                    return hl_text_metric(value, source.bytes, width, size, margin, spacing, line_height, multiline, break_words, weight, index, shaped.handle, byte)
-                }
-                None {}
-            }
-        }
-        hl_text_metric(value, if font.is_empty {
-                inherited
-            } else {
-                font
-            }, width, size, margin, spacing, line_height, multiline, break_words, weight, index, shaped.handle, byte)
     }
 
     face = if not font.is_empty {
@@ -221,9 +156,16 @@ Typography {
         } else {
             value.clone()
         }
-        w = metric(content, width, size, 0, 0)
-        h = metric(content, width, size, 1, 0)
-        gm.Size { width: w height: h }
+        if content.is_empty or size <= 0 {
+            return gm.Size {}
+        }
+        shape_text(content, width, size) {
+            Err(_) gm.Size {}
+            Ok(shaped) gm.Size {
+                width: shaped_metric(shaped, width, size, 0, 0)
+                height: shaped_metric(shaped, width, size, 1, 0)
+            }
+        }
     }
 
     resolved_ink(dark: Bool) = theme_ink {
@@ -236,10 +178,35 @@ Typography {
         if value.is_empty {
             return
         }
-        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and shared_font.alive == false and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
+        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and not shared_font.alive and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
             canvas.text(value, size, w, h, false)
             return
         }
+        density = hl_canvas_density(canvas.handle)
+        if density > 0 and density != 1 {
+            scaled = self.clone()
+            scaled.spacing *= density
+            scaled.line_height *= density
+            scaled.inset *= density
+            scaled.outline *= density
+            scaled.shadow.x *= density
+            scaled.shadow.y *= density
+            scaled.shadow.radius *= density
+            for i = 0..scaled.rooms.count {
+                scaled.rooms[i].width *= density
+                scaled.rooms[i].above *= density
+                scaled.rooms[i].below *= density
+            }
+            canvas.translate(0, 0)
+            hl_canvas_scale(canvas.handle, 1 / density)
+            scaled.draw_text(canvas, value, w * density, h * density, size * density, dark)
+            canvas.restore()
+            return
+        }
+        draw_text(canvas, value, w, h, size, dark)
+    }
+
+    draw_text(canvas: Canvas, value: Text, w: F32, h: F32, size: F32, dark: Bool) {
         if font.is_empty {
             shared_font.get {
                 Some(source) {
@@ -257,75 +224,193 @@ Typography {
     }
 
     draw_face(canvas: Canvas, value: Text, w: F32, h: F32, size: F32, dark: Bool, data: [U8]) {
-        align: I32 = alignment {
-            Automatic if system_font {
-                1
-            } else {
-                0
-            }
-            Left 0
-            Center 1
-            Right 2
-        }
-        shaped = shaping
-        for span in backgrounds {
-            tint = if dark {
-                span.dark
-            } else {
-                span.light
-            }
-            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 1, 0)
-        }
-        if shadow.tint.alpha > 0 {
-            canvas.translate(shadow.x, shadow.y)
-            canvas.fade(canvas.opacity * shadow.tint.alpha, false)
-            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, shadow.tint.bytes.packed, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, -shadow.radius)
-            canvas.restore()
-        }
-        if outline > 0 {
-            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, outline_color.packed, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, outline)
-        }
-        gradient {
-            Some(ramp) {
-                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, -1, top, multiline, break_words, weight, 0, value.size, shaped.handle, 0, 0)
-                ramp.draw_ramp(canvas, w, h)
-                canvas.restore()
-                return
-            }
-            None {}
-        }
-        at = 0
-        for run in runs {
-            if run.start > at {
-                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, resolved_ink(dark).packed, top, multiline, break_words, weight, at, run.start, shaped.handle, 0, 0)
-            }
-            tint = if dark {
-                run.dark
-            } else {
-                run.light
-            }
-            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, run.start, run.end, shaped.handle, 0, 0)
-            at = run.end
-        }
-        if at < value.size {
-            hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, resolved_ink(dark).packed, top, multiline, break_words, weight, at, value.size, shaped.handle, 0, 0)
-        }
-        for span in fonts {
-            tint = resolved_ink(dark)
-            for run in runs {
-                if span.start >= run.start and span.start < run.end {
-                    if dark {
-                        tint = run.dark
-                    } else {
-                        tint = run.light
+        shape(value, data, w, size) {
+            Err(_) { return }
+            Ok(shaped) {
+                canvas.clip(0, 0, w, h)
+                dy: F32 = 0
+                if not top {
+                    dy = (h - shaped.layout.measurement.height) / 2
+                }
+                if outline > 0 or (shadow.tint.alpha > 0 and shadow.radius > 0) {
+                    paint_effects(canvas, shaped, value, w, h, dy)
+                }
+                box_edges: [I64: BoxEdges] = [:]
+                for row in shaped.layout.lines {
+                    dx = margin
+                    if centered {
+                        dx = (w - row.width) / 2
+                    } else if alignment == TextAlignment.Right {
+                        dx = w - margin - row.width
+                    }
+                    if glyph >= 0 {
+                        dx = size
+                    }
+                    previous = GlyphBounds {}
+                    for run in row.runs {
+                        for item in run.glyphs {
+                            code = ts_code(value, I32(item.cluster), I32(value.size))
+                            edges = BoxEdges {}
+                            if boxes and code >= 9472 and code <= 9599 {
+                                if not box_edges.contains(run.font) {
+                                    source = shaped.faces.entries[run.font]
+                                    box_edges[run.font] = box_horizontal(source, source.identifier(9472))
+                                }
+                                edges = box_edges[run.font]
+                            }
+                            draw_glyph(canvas, shaped, run.font, item, h, dx, dy, dark, code, edges, previous)
+                        }
                     }
                 }
+                canvas.restore()
             }
-            if span.underline {
-                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 2, 0)
+        }
+    }
+
+    draw_glyph(canvas: Canvas, shaped: Shaping, index: I64, item: typeset.Glyph, height: F32, dx: F32, dy: F32, dark: Bool, code: U32, edges: BoxEdges, previous: GlyphBounds) {
+        for room in rooms {
+            if item.cluster >= room.start and item.cluster < room.end {
+                return
             }
-            if span.struck {
-                hl_canvas_type(canvas.handle, value, data, w, h, size, margin, spacing, line_height, align, tint.packed, top, multiline, break_words, weight, span.start, span.end, shaped.handle, 3, 0)
+        }
+        x = dx + item.x
+        y = dy + item.y
+        for span in backgrounds {
+            if item.cluster >= span.start and item.cluster < span.end {
+                color = if dark {
+                    span.dark
+                } else {
+                    span.light
+                }
+                base = shaped.faces.entries[0]
+                canvas.translate(x, roundf(y - (shaped.pitch + base.ascent - base.descent) / 2))
+                canvas.fill(item.advance, shaped.pitch, gm.color(F32(color.red) / 255, F32(color.green) / 255, F32(color.blue) / 255))
+                canvas.restore()
+            }
+        }
+        tint = resolved_ink(dark)
+        for span in runs {
+            if item.cluster >= span.start and item.cluster < span.end {
+                if dark {
+                    tint = span.dark
+                } else {
+                    tint = span.light
+                }
+            }
+        }
+        for span in fonts {
+            if item.cluster >= span.start and item.cluster < span.end and (span.underline or span.struck) {
+                for strike in [false true] {
+                    if (strike and not span.struck) or (not strike and not span.underline) {
+                        continue
+                    }
+                    metric = 0
+                    if strike {
+                        metric = 2
+                    }
+                    origin = hl_canvas_origin(canvas.handle, true)
+                    baseline = roundf(y + origin - shaped.decorations[metric]) - origin
+                    origin_x = hl_canvas_origin(canvas.handle, false)
+                    start = roundf(x + origin_x)
+                    canvas.translate(start - origin_x, baseline)
+                    canvas.fill(roundf(x + origin_x + item.advance) - start, max(F32(1), roundf(shaped.decorations[metric + 1])), gm.color(F32(tint.red) / 255, F32(tint.green) / 255, F32(tint.blue) / 255))
+                    canvas.restore()
+                }
+            }
+        }
+        if code == 9 {
+            return
+        }
+        id = item.id
+        if glyph >= 0 {
+            id = U32(glyph)
+        }
+        ox = hl_canvas_origin(canvas.handle, false)
+        oy = hl_canvas_origin(canvas.handle, true)
+        px = floorf(x + ox) - ox
+        py = floorf(y + oy) - oy
+        sub_x = roundf((x - px) * 10) / 10
+        sub_y = roundf((y - py) * 10) / 10
+        face_data = shaped.faces.entries[index].clone()
+        sx: F32 = 1
+        sy: F32 = 1
+        fitted = false
+        if face_data.color {
+            sx = face_data.scale
+            sy = sx
+            face_data.scale = 1
+        } else if edges.right > edges.left {
+            bar = face_data.identifier(9474)
+            if bar != 0 {
+                rise = face_data.edge(bar, false)
+                extent = rise + face_data.edge(bar, true)
+                if extent > 0 {
+                    base = shaped.faces.entries[0]
+                    line_top = y + oy - (shaped.pitch + base.ascent - base.descent) / 2
+                    width = roundf(x + ox + item.advance) - roundf(x + ox)
+                    rows = roundf(line_top + shaped.pitch) - roundf(line_top)
+                    scale = min(F32(8), max(F32(1), 512 / face_data.size))
+                    unit = (width + 0.5) / (edges.right - edges.left)
+                    sx = unit * face_data.units / face_data.size / scale
+                    sy = (rows + 0.5) / extent / design_unit(face_data) / scale
+                    px = roundf(x + ox) - ox
+                    py = roundf(line_top) - oy
+                    sub_x = roundf((px + ox - 0.25 - edges.left * unit) * 10) / 10 - (px + ox)
+                    sub_y = roundf((py + oy - 0.25 + rise * sy * scale * design_unit(face_data)) * 10) / 10 - (py + oy)
+                    face_data.size *= scale
+                    fitted = true
+                }
+            }
+        }
+        raster = if fitted {
+            face_data.raster(id, 0, 0)
+        } else {
+            face_data.raster(id, sub_x, sub_y)
+        }
+        raster {
+            Err(_) {}
+            Ok(source) {
+                if source.rgba.is_empty {
+                    return
+                }
+                bitmap = if fitted {
+                    fit_mask(source, sx, sy, sub_x, sub_y)
+                } else {
+                    source
+                }
+                if fitted {
+                    sx = 1
+                    sy = 1
+                }
+                pixels = glyph_pixels(bitmap, gradient, py - F32(bitmap.top), height, darkening)
+                if not fitted and not bitmap.color and item.advance > 0 {
+                    previous.clip(pixels, I64(px + ox) + bitmap.left, I64(py + oy) - bitmap.top, bitmap.width, bitmap.height)
+                }
+                raw_image(pixels, I32(bitmap.width), I32(bitmap.height)) {
+                    Err(_) {}
+                    Ok(picture) {
+                        left = px + F32(bitmap.left) * sx
+                        upper = py - F32(bitmap.top) * sy
+                        bw = F32(bitmap.width) * sx
+                        bh = F32(bitmap.height) * sy
+                        if bitmap.color {
+                            left = roundf(x + ox + F32(bitmap.left) * sx) - ox
+                            upper = roundf(y + oy - F32(bitmap.top) * sy) - oy
+                        }
+                        if shadow.tint.alpha > 0 and shadow.radius <= 0 {
+                            canvas.translate(left + shadow.x, upper + shadow.y)
+                            canvas.fade(canvas.opacity * shadow.tint.alpha, false)
+                            hl_canvas_image(canvas.handle, picture.handle, bw, bh, false, false, false, shadow.tint.bytes.packed)
+                            canvas.restore()
+                        }
+                        if not bitmap.color and gradient.is_none {
+                            picture.tint = tint.packed
+                        }
+                        canvas.translate(left, upper)
+                        hl_canvas_image(canvas.handle, picture.handle, bw, bh, false, false, false, picture.tint)
+                        canvas.restore()
+                    }
+                }
             }
         }
     }
@@ -361,27 +446,4 @@ set_default_font(view: T, font: [U8]) {
         view.style.inherited = font.clone()
     }
     visit_children(view, FontInheritance {}, font)
-}
-
-register_fallback(data: [U8]) -> Result {
-    if data.is_empty or not hl_font_fallback(data) {
-        return Err("invalid fallback font")
-    }
-    Ok
-}
-
-reset_fallbacks -> Result {
-    if not hl_font_fallback([]) {
-        return Err("cannot clear fallback fonts")
-    }
-    Ok
-}
-
-system_fallback(enabled: Bool) { hl_system_fallback(enabled) }
-
-emoji_fallback(enabled: Bool) -> Result {
-    if not hl_emoji_fallback(enabled) {
-        return Err("system emoji font unavailable")
-    }
-    Ok
 }

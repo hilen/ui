@@ -97,3 +97,21 @@ VectorPath {
         close()
     }
 }
+
+polyline(points: [gm.Point]) {
+    path = VectorPath {}
+    for i = 0..points.count {
+        if i == 0 {
+            path.move_to(points[i].x, points[i].y)
+        } else {
+            path.line_to(points[i].x, points[i].y)
+        }
+    }
+    path
+}
+
+circle(center: gm.Point, radius: F32) {
+    path = VectorPath {}
+    path.circle(center.x, center.y, radius)
+    path
+}

@@ -1,0 +1,559 @@
+FrameTransform {
+    apply: gm.Rect -> gm.Rect
+}
+
+RuleKind {
+    Fraction
+    Edge
+    Pin
+    Copy
+    Ratio
+    Middle
+    Boundary
+    Keyboard
+    Fill
+    FirstHalf
+    SecondHalf
+    Fit
+}
+
+PlaceRule {
+    kind: RuleKind = Edge
+    side: Anchor = Unset
+    offset: F32 = 0
+    target: Weak<ViewIdentity> = Weak.empty
+    second: Weak<ViewIdentity> = Weak.empty
+    enabled: Bool = true
+}
+
+PlaceRule {
+    set_offset(value: F32) { offset = value }
+
+    validate {
+        position = side == Anchor.X or side == Anchor.Y
+        dimension = side == Anchor.Width or side == Anchor.Height
+        edge = side == Anchor.Left or side == Anchor.Right or side == Anchor.Top or side == Anchor.Bot or side == Anchor.Bottom
+        kind {
+            Pin { expect(edge or position or dimension) }
+            Ratio { expect(position or dimension) }
+            Copy { expect(position or dimension or side == Anchor.CenterX or side == Anchor.CenterY) }
+            Boundary { expect(edge) }
+            _ {}
+        }
+    }
+}
+
+Tiling {
+    Free
+    Vertical
+    Horizontal
+    Row
+    Column
+    Wrap
+    Ratio
+}
+
+RuleBook {
+    owner: Weak<ViewIdentity> = Weak.empty
+    rules: [PlaceRule] = []
+    tiles: [Tiling] = []
+    ratios: [F32] = []
+    gap: F32 = 0
+    padding: F32 = 0
+    corner: Weak<ViewIdentity> = Weak.empty
+    overflow: Bool = false
+    transform: FrameTransform? = None
+    ignore_fields: Bool = false
+}
+
+RuleBook {
+    reset {
+        rules = []
+        tiles = []
+        ratios = []
+        corner = Weak.empty
+        overflow = false
+        transform = None
+        ignore_fields = true
+    }
+
+    add(rule: PlaceRule) {
+        rule.validate()
+        if rule.side == Anchor.Width or rule.side == Anchor.Height {
+            for i = 0..rules.count {
+                if rules[i].side == rule.side {
+                    rules.remove(i)
+                    break
+                }
+            }
+            rules.insert(0, rule)
+        } else {
+            rules.append(rule)
+        }
+    }
+
+    has(side: Anchor) {
+        for rule in rules {
+            if rule.enabled and rule.side == side {
+                return true
+            }
+        }
+        false
+    }
+
+    fits(side: Anchor) {
+        for rule in rules {
+            if rule.enabled and rule.side == side and rule.kind == RuleKind.Fit {
+                return true
+            }
+        }
+        false
+    }
+
+    mode = if tiles.is_empty {
+        Tiling.Free
+    } else {
+        tiles[tiles.count - 1]
+    }
+}
+
+Placer {
+    book: Weak<RuleBook>
+}
+
+Placer {
+    push(rule: PlaceRule) {
+        book.add(rule)
+        self.clone()
+    }
+
+    edge(side: Anchor, offset: F32) = push(PlaceRule { side: side offset: offset })
+
+    tile(mode: Tiling) {
+        book.tiles.append(mode)
+        self.clone()
+    }
+
+    clear {
+        book.reset()
+        self.clone()
+    }
+
+    alive = book.alive and (not book.owner.alive or book.owner.attached)
+
+    view = if book.alive {
+        book.owner.clone()
+    } else {
+        empty: Weak<ViewIdentity> = Weak.empty
+        empty
+    }
+
+    is_empty = book.rules.is_empty and book.tiles.is_empty
+
+    get_tiling_rules = book.tiles.clone()
+
+    edit_rule(index: I64) = RuleEditor { book: book.clone() index: index }
+
+    dump_rules {
+        for rule in book.rules {
+            print("{rule.kind} {rule.side} {rule.offset}")
+        }
+        for mode in book.tiles {
+            print("{mode}")
+        }
+    }
+
+    t(v: F32) = edge(Anchor.Top, v)
+
+    b(v: F32) = edge(Anchor.Bot, v)
+
+    l(v: F32) = edge(Anchor.Left, v)
+
+    r(v: F32) = edge(Anchor.Right, v)
+
+    w(v: F32) = edge(Anchor.Width, v)
+
+    h(v: F32) = edge(Anchor.Height, v)
+
+    min_width(v: F32) = edge(Anchor.MinWidth, v)
+
+    max_width(v: F32) = edge(Anchor.MaxWidth, v)
+
+    min_height(v: F32) = edge(Anchor.MinHeight, v)
+
+    max_height(v: F32) = edge(Anchor.MaxHeight, v)
+
+    center_x_offset(v: F32) = edge(Anchor.CenterX, v)
+
+    center_y_offset(v: F32) = edge(Anchor.CenterY, v)
+
+    tb(v: F32) = t(v).b(v)
+
+    bt(v: F32) = tb(v)
+
+    lr(v: F32) = l(v).r(v)
+
+    rl(v: F32) = lr(v)
+
+    tl(v: F32) = t(v).l(v)
+
+    lt(v: F32) = tl(v)
+
+    tr(v: F32) = t(v).r(v)
+
+    rt(v: F32) = tr(v)
+
+    bl(v: F32) = b(v).l(v)
+
+    lb(v: F32) = bl(v)
+
+    br(v: F32) = b(v).r(v)
+
+    rb(v: F32) = br(v)
+
+    tlb(v: F32) = t(v).l(v).b(v)
+
+    tbl(v: F32) = tlb(v)
+
+    ltb(v: F32) = tlb(v)
+
+    lbt(v: F32) = tlb(v)
+
+    btl(v: F32) = tlb(v)
+
+    blt(v: F32) = tlb(v)
+
+    trb(v: F32) = t(v).r(v).b(v)
+
+    tbr(v: F32) = trb(v)
+
+    rtb(v: F32) = trb(v)
+
+    rbt(v: F32) = trb(v)
+
+    btr(v: F32) = trb(v)
+
+    brt(v: F32) = trb(v)
+
+    lrt(v: F32) = l(v).r(v).t(v)
+
+    ltr(v: F32) = lrt(v)
+
+    rlt(v: F32) = lrt(v)
+
+    rtl(v: F32) = lrt(v)
+
+    tlr(v: F32) = lrt(v)
+
+    trl(v: F32) = lrt(v)
+
+    lrb(v: F32) = l(v).r(v).b(v)
+
+    lbr(v: F32) = lrb(v)
+
+    rlb(v: F32) = lrb(v)
+
+    rbl(v: F32) = lrb(v)
+
+    blr(v: F32) = lrb(v)
+
+    brl(v: F32) = lrb(v)
+
+    size(width: F32, height: F32) = w(width).h(height)
+
+    all_sides(v: F32) = tb(v).lr(v)
+
+    center = edge(Anchor.Center, 0)
+
+    center_x = edge(Anchor.CenterX, 0)
+
+    center_y = edge(Anchor.CenterY, 0)
+
+    back = push(PlaceRule { kind: Fill })
+
+    left_half = push(PlaceRule { kind: FirstHalf })
+
+    right_half = push(PlaceRule { kind: SecondHalf })
+
+    b_keyboard(v: F32) = push(PlaceRule { kind: Keyboard side: Bot offset: v })
+
+    fit_text_width = push(PlaceRule { kind: Fit side: Width })
+
+    fit_text_height = push(PlaceRule { kind: Fit side: Height })
+
+    fit_text = fit_text_width().fit_text_height()
+
+    anchor(side: Anchor, other: T, offset: F32) = push(PlaceRule { kind: Pin side: side target: other.identity.weak offset: offset })
+
+    relative(side: Anchor, other: T, ratio: F32) = push(PlaceRule { kind: Ratio side: side target: other.identity.weak offset: ratio })
+
+    same_width(other: T) = anchor(Anchor.Width, other, 1)
+
+    relative_width(other: T, ratio: F32) = relative(Anchor.Width, other, ratio)
+
+    same_height(other: T) = anchor(Anchor.Height, other, 1)
+
+    relative_height(other: T, ratio: F32) = relative(Anchor.Height, other, ratio)
+
+    same_x(other: T) = anchor(Anchor.X, other, 1)
+
+    relative_x(ratio: F32) = push(PlaceRule { kind: Fraction side: X offset: ratio })
+
+    same_y(other: T) = anchor(Anchor.Y, other, 1)
+
+    relative_y(ratio: F32) = push(PlaceRule { kind: Fraction side: Y offset: ratio })
+
+    same_size(other: T) = relative_size(other, 1)
+
+    relative_size(other: T, ratio: F32) = relative_width(other, ratio).relative_height(other, ratio)
+
+    same(sides: [Anchor], other: T) {
+        for side in sides {
+            book.add(PlaceRule { kind: Copy side: side target: other.identity.weak })
+        }
+        self.clone()
+    }
+
+    above(other: T, gap: F32) = same([Anchor.Width Anchor.Height Anchor.X], other).anchor(Anchor.Bot, other, gap)
+
+    below(other: T, gap: F32) = same([Anchor.Width Anchor.Height Anchor.X], other).anchor(Anchor.Top, other, gap)
+
+    at_right(other: T, gap: F32) = same([Anchor.Width Anchor.Height Anchor.CenterY], other).anchor(Anchor.Left, other, gap)
+
+    between<T, U>(first: T, second: U) = push(PlaceRule { kind: Middle target: first.identity.weak second: second.identity.weak })
+
+    between_super(other: T, side: Anchor) = push(PlaceRule { kind: Boundary target: other.identity.weak side: side })
+
+    all_ver = tile(Tiling.Vertical)
+
+    all_hor = tile(Tiling.Horizontal)
+
+    stack_ver = tile(Tiling.Column)
+
+    stack_hor = tile(Tiling.Row)
+
+    all_wrap = tile(Tiling.Wrap)
+
+    all(gap: F32) {
+        book.gap = gap
+        self.clone()
+    }
+
+    padding(value: F32) {
+        book.padding = value
+        self.clone()
+    }
+
+    hide_overflow {
+        book.overflow = true
+        self.clone()
+    }
+
+    wrap_around(other: T) {
+        book.corner = other.identity.weak
+        self.clone()
+    }
+
+    custom(rule: gm.Rect -> gm.Rect) {
+        book.transform = Some(FrameTransform { apply: rule })
+        self.clone()
+    }
+
+    distribute_ratio(values: [F32]) {
+        expect(not values.is_empty)
+        for value in values {
+            expect(value > 0 and value - value == 0)
+        }
+        book.ratios = values
+        tile(Tiling.Ratio)
+    }
+}
+
+RuleEditor {
+    book: Weak<RuleBook>
+    index: I64
+}
+
+RuleEditor {
+    set_offset(value: F32) { book.rules[index].offset = value }
+
+    set_enabled(value: Bool) { book.rules[index].enabled = value }
+
+    offset = book.rules[index].offset
+}
+
+Placement {
+    placer = Placer { book: book.weak }
+
+    t(v: F32) = placer.t(v)
+
+    b(v: F32) = placer.b(v)
+
+    l(v: F32) = placer.l(v)
+
+    r(v: F32) = placer.r(v)
+
+    w(v: F32) = placer.w(v)
+
+    h(v: F32) = placer.h(v)
+
+    min_width(v: F32) = placer.min_width(v)
+
+    max_width(v: F32) = placer.max_width(v)
+
+    min_height(v: F32) = placer.min_height(v)
+
+    max_height(v: F32) = placer.max_height(v)
+
+    center_x_offset(v: F32) = placer.center_x_offset(v)
+
+    center_y_offset(v: F32) = placer.center_y_offset(v)
+
+    tb(v: F32) = placer.tb(v)
+
+    bt(v: F32) = placer.bt(v)
+
+    lr(v: F32) = placer.lr(v)
+
+    rl(v: F32) = placer.rl(v)
+
+    tl(v: F32) = placer.tl(v)
+
+    lt(v: F32) = placer.lt(v)
+
+    tr(v: F32) = placer.tr(v)
+
+    rt(v: F32) = placer.rt(v)
+
+    bl(v: F32) = placer.bl(v)
+
+    lb(v: F32) = placer.lb(v)
+
+    br(v: F32) = placer.br(v)
+
+    rb(v: F32) = placer.rb(v)
+
+    tlb(v: F32) = placer.tlb(v)
+
+    tbl(v: F32) = placer.tbl(v)
+
+    ltb(v: F32) = placer.ltb(v)
+
+    lbt(v: F32) = placer.lbt(v)
+
+    btl(v: F32) = placer.btl(v)
+
+    blt(v: F32) = placer.blt(v)
+
+    trb(v: F32) = placer.trb(v)
+
+    tbr(v: F32) = placer.tbr(v)
+
+    rtb(v: F32) = placer.rtb(v)
+
+    rbt(v: F32) = placer.rbt(v)
+
+    btr(v: F32) = placer.btr(v)
+
+    brt(v: F32) = placer.brt(v)
+
+    lrt(v: F32) = placer.lrt(v)
+
+    ltr(v: F32) = placer.ltr(v)
+
+    rlt(v: F32) = placer.rlt(v)
+
+    rtl(v: F32) = placer.rtl(v)
+
+    tlr(v: F32) = placer.tlr(v)
+
+    trl(v: F32) = placer.trl(v)
+
+    lrb(v: F32) = placer.lrb(v)
+
+    lbr(v: F32) = placer.lbr(v)
+
+    rlb(v: F32) = placer.rlb(v)
+
+    rbl(v: F32) = placer.rbl(v)
+
+    blr(v: F32) = placer.blr(v)
+
+    brl(v: F32) = placer.brl(v)
+
+    size(width: F32, height: F32) = placer.size(width, height)
+
+    back = placer.back()
+
+    b_keyboard(v: F32) = placer.b_keyboard(v)
+
+    fit_text_width = placer.fit_text_width()
+
+    fit_text_height = placer.fit_text_height()
+
+    anchor(side: Anchor, other: T, offset: F32) = placer.anchor(side, other, offset)
+
+    same_width(other: T) = placer.same_width(other)
+
+    relative_width(other: T, ratio: F32) = placer.relative_width(other, ratio)
+
+    same_height(other: T) = placer.same_height(other)
+
+    relative_height(other: T, ratio: F32) = placer.relative_height(other, ratio)
+
+    same_x(other: T) = placer.same_x(other)
+
+    relative_x(ratio: F32) = placer.relative_x(ratio)
+
+    same_y(other: T) = placer.same_y(other)
+
+    relative_y(ratio: F32) = placer.relative_y(ratio)
+
+    same_size(other: T) = placer.same_size(other)
+
+    relative_size(other: T, ratio: F32) = placer.relative_size(other, ratio)
+
+    same(sides: [Anchor], other: T) = placer.same(sides, other)
+
+    above(other: T, gap: F32) = placer.above(other, gap)
+
+    below(other: T, gap: F32) = placer.below(other, gap)
+
+    at_right(other: T, gap: F32) = placer.at_right(other, gap)
+
+    between<T, U>(first: T, second: U) = placer.between(first, second)
+
+    between_super(other: T, side: Anchor) = placer.between_super(other, side)
+
+    all_ver = placer.all_ver()
+
+    all_hor = placer.all_hor()
+
+    stack_ver = placer.stack_ver()
+
+    stack_hor = placer.stack_hor()
+
+    all_wrap = placer.all_wrap()
+
+    all(gap: F32) = placer.all(gap)
+
+    padding(value: F32) = placer.padding(value)
+
+    hide_overflow = placer.hide_overflow()
+
+    wrap_around(other: T) = placer.wrap_around(other)
+
+    custom(rule: gm.Rect -> gm.Rect) = placer.custom(rule)
+
+    distribute_ratio(values: [F32]) = placer.distribute_ratio(values)
+
+    view = placer.view
+
+    is_empty = not has_fields and placer.is_empty
+
+    edit_rule(index: I64) = placer.edit_rule(index)
+
+    get_tiling_rules = placer.get_tiling_rules
+
+    dump_rules { placer.dump_rules() }
+}

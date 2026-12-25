@@ -1,0 +1,245 @@
+TableData {
+    number_of_cells: () -> I64
+    estimated_height: [I64 -> F32] = []
+    cell_height: I64 -> F32
+    cell_selected: I64 -> Void
+    setup_cell: I64 -> Result<WeakView>
+    read_text: (I64, CellText) -> CellText
+}
+
+VisibleCell {
+    index: I64
+    cell: ChildHandle<T>
+    registry: Weak<CellRegistry<T>>
+    slot: I64
+    generation: I64
+}
+
+VisibleCell {
+    current = cell.alive and registry.alive and registry.used[slot] and cell.slot.key == generation
+}
+
+CellRegistry {
+    pool: Children<T> = Children {}
+    registered: [Text] = []
+    used: [Bool] = []
+    picked: I64 = -1
+    preferred: I64 = -1
+    frame: gm.Rect = gm.Rect {}
+}
+
+CellRegistry {
+    cell<U> -> Result<Weak<U>> {
+        if picked >= 0 {
+            return Err("only one cell per row")
+        }
+        U.type {
+            Struct(info) {
+                if not registered.contains(info.name) {
+                    return Err("unregistered cell {info.name}")
+                }
+            }
+            _ refuse("expected a cell view")
+        }
+        for attempt = -1..used.count {
+            i = if attempt < 0 {
+                preferred
+            } else {
+                attempt
+            }
+            if i < 0 or used[i] {
+                continue
+            }
+            handle = ChildHandle { slot: pool.owned_views[i].weak }
+            handle.downcast_view<U>() {
+                Some(view) {
+                    picked = i
+                    view.hidden = false
+                    view.bounds = frame
+                    return Ok(view)
+                }
+                None {}
+            }
+        }
+        view = pool.add_view<U>()?
+        picked = used.count
+        used.append(false)
+        view.bounds = frame
+        Ok(view)
+    }
+}
+
+CellStore {
+    owned_views: Heap<CellRegistry<T>> = Heap.new(CellRegistry {})
+    parent: Weak<ViewIdentity> = Weak.empty
+    parent_z: F32 = 0.5
+    styles: Styles = Styles {}
+    shown: [VisibleCell<T>] = []
+}
+
+CellStore {
+    subviews {
+        handles: [ChildHandle<T>] = []
+        for row in shown {
+            handles.append(row.cell.clone())
+        }
+        handles
+    }
+
+    collect_removed {
+        shown.retain { a.cell.alive }
+    }
+
+    register_cell<U> {
+        U.type {
+            Struct(info) owned_views.registered.append(info.name)
+            _ refuse("expected a cell view")
+        }
+    }
+
+    make_data_source<U>(source: Weak<U>) {
+        counter = source.clone()
+        measure = source.clone()
+        select = source.clone()
+        registry = owned_views.weak
+        reader = source.clone()
+        pool = registry.clone()
+        TableData {
+            number_of_cells: if counter.alive {
+                counter.number_of_cells
+            } else {
+                0
+            }
+            cell_height: measure_data_row(measure.clone(), a)
+            cell_selected: select_data_row(select.clone(), a)
+            setup_cell: setup_data_row(source.clone(), a, registry.clone())
+            read_text: read_cell_text(reader.clone(), pool.clone(), a, b)
+        }
+    }
+
+    visible_cells = shown.clone()
+
+    clear_cells {
+        for row in shown {
+            owned_views.used[row.slot] = false
+            if row.cell.alive {
+                visit_slot(row.cell.slot, PlaceCell { remove: true }, "", gm.Rect {})
+            }
+        }
+        shown = []
+    }
+}
+
+arrange_registered(table: T) {
+    registry = table.cells.owned_views.weak
+    registry.pool.parent = table.cells.parent.clone()
+    registry.pool.parent_z = table.cells.parent_z
+    registry.pool.styles = table.cells.styles.clone()
+    for i = 0..registry.used.count {
+        registry.used[i] = false
+    }
+    for i = 0..table.custom_cells.count {
+        slot = table.custom_cells[i].slot
+        if slot >= 0 and registry.pool.owned_views[slot].view.alive {
+            registry.used[slot] = true
+        } else {
+            table.custom_cells[i].slot = -1
+        }
+    }
+    for row in table.cells.shown {
+        if row.cell.alive and not registry.used[row.slot] {
+            visit_slot(row.cell.slot, PlaceCell { remove: true }, "", gm.Rect {})
+        }
+    }
+    table.cells.shown = []
+    for i = 0..table.custom_cells.count {
+        index = table.custom_cells[i].index
+        position = table.custom_cells[i].position
+        table.visible[position].hidden = true
+        box = table.visible[position].bounds
+        slot = table.custom_cells[i].slot
+        binding = slot < 0 or table.custom_cells[i].dirty
+        if binding {
+            if slot >= 0 {
+                registry.used[slot] = false
+                visit_slot(registry.pool.owned_views[slot].weak, PlaceCell { remove: true }, "", gm.Rect {})
+                table.custom_cells[i].slot = -1
+            }
+            registry.preferred = slot
+            registry.picked = -1
+            registry.frame = box
+            bind = table.data_source[0].setup_cell.clone()
+            bind(index) {
+                Ok(view) {
+                    slot = registry.picked
+                    if slot < 0 or not view.same_view(registry.pool.owned_views[slot].view) {
+                        table.cell_error = "setup_cell must return the registry cell"
+                        continue
+                    }
+                }
+                Err(reason) {
+                    table.cell_error = reason
+                    continue
+                }
+            }
+            registry.used[slot] = true
+            // A press on a recycled button must not reach its next row.
+            registry.pool.owned_views[slot].key = registry.pool.next_key
+            registry.pool.next_key++
+            table.custom_cells[i].slot = slot
+            table.custom_cells[i].dirty = false
+        }
+        handle = ChildHandle { slot: registry.pool.owned_views[slot].weak }
+        visit_slot(handle.slot, PlaceCell { add: binding }, "", box)
+        table.cells.shown.append(VisibleCell {
+                index: index cell: handle registry: registry.clone()
+                slot: slot generation: registry.pool.owned_views[slot].key
+        })
+    }
+}
+
+PlaceCell {
+    add: Bool = false
+    remove: Bool = false
+}
+
+PlaceCell {
+    visit_child(child: T, name: Text, index: I64, box: gm.Rect) {
+        if remove {
+            child.hidden = true
+        } else {
+            child.bounds = box
+        }
+        T.type {
+            Struct(info) {
+                if remove {
+                    info.method("cell_removed") {
+                        Some(callback) callback.call(child)
+                        None {}
+                    }
+                } else if add {
+                    info.method("cell_added") {
+                        Some(callback) callback.call(child)
+                        None {}
+                    }
+                }
+            }
+            _ {}
+        }
+    }
+}
+
+measure_data_row(source: Weak<T>, index: I64) = source.cell_height(index)
+
+select_data_row(source: Weak<T>, index: I64) {
+    if source.alive and index < source.number_of_cells {
+        source.cell_selected(index)
+    }
+}
+
+setup_data_row<T, U>(source: Weak<T>, index: I64, registry: Weak<CellRegistry<U>>) -> Result<WeakView> {
+    if not source.alive or index >= source.number_of_cells {
+        return Err("row no longer available")
+    }
+    source.setup_cell(index, registry)
+}

@@ -1,0 +1,238 @@
+import std.time
+import std.file
+import std.thread
+import std.process
+import std.system
+import std.text
+
+import C <download.h> {
+    model_busy -> Bool
+    model_acquire -> Bool
+    model_release()
+}
+
+SpeechUpdate {
+    kind: I32
+    sentence: I64 = 0
+    text: Text = ""
+}
+
+speech_size = 41
+
+speech_downloading = model_busy
+
+model_name = "vosk-model-small-en-us-0.15"
+
+model_path(folder: Text) {
+    configured = env("VOSK_MODEL").value_or("")
+    if speech.has_model(configured) {
+        return configured
+    }
+    if speech.has_model(folder) {
+        return folder.clone()
+    }
+    join_path(folder, model_name)
+}
+
+speech_ready(folder: Text) = speech.has_model(model_path(folder))
+
+speech_library {
+    fallback = "libvosk.so"
+    if platform == "macos" {
+        fallback = "libvosk.dylib"
+    } else if platform == "windows" {
+        fallback = "libvosk.dll"
+    }
+    env("VOSK_LIBRARY").value_or(fallback)
+}
+
+fetch_model(folder: Text) -> Result {
+    if speech_ready(folder) {
+        return Ok
+    }
+    make_folder(folder)?
+    archive = join_path(folder, "{model_name}.zip")
+    url = "https://alphacephei.com/vosk/models/{model_name}.zip"
+    if run("curl", ["-q" "-fsS" "--max-time" "300" "-o" archive.clone() url])? != 0 {
+        return Err("cannot download speech model")
+    }
+    digest = crypto.hex(crypto.sha256(read_bytes(archive)?)?)
+    if digest != "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498" {
+        remove_file(archive)?
+        return Err("invalid speech model checksum")
+    }
+    staging = join_path(folder, "staging")
+    make_folder(staging)?
+    if run("unzip", ["-oq" archive.clone() "-d" staging.clone()])? != 0 {
+        return Err("cannot extract speech model")
+    }
+    remove_file(archive)?
+    speech.install_model(join_path(staging, model_name), join_path(folder, model_name), speech_library)
+}
+
+download_model(folder: Text) -> Result {
+    result = fetch_model(folder)
+    model_release()
+    result
+}
+
+SpeechJob {
+    folder: Text
+    stop: Atomic<Bool> = Atomic.new(false)
+    cancelled: Atomic<Bool> = Atomic.new(false)
+    updates: Channel<SpeechUpdate> = Channel.new
+}
+
+SpeechStream {
+    job: [Thread<Result>] = []
+    recording: SpeechJob
+    download: Bool
+    ended: Bool = false
+}
+
+start_stream(folder: Text, fetch: Bool) -> Result<SpeechStream> {
+    if folder.is_empty {
+        return Err("missing speech folder")
+    }
+    request = SpeechJob { folder: folder.clone() }
+    if fetch {
+        if not model_acquire {
+            return Err("speech download already running")
+        }
+        return Ok(SpeechStream { job: [Thread.spawn(folder.clone(), download_model)] recording: request download: true })
+    }
+    if not speech_ready(folder) {
+        return Err("speech model is missing")
+    }
+    Ok(SpeechStream { job: [Thread.spawn(request.clone(), listen)] recording: request download: false })
+}
+
+listen(job: SpeechJob) -> Result {
+    voice = load_voice(job.folder)?
+    if job.cancelled.load or job.stop.load {
+        return Ok
+    }
+    mic = audio.record("", 16000, 1)?
+    draining = false
+    while not job.cancelled.load {
+        if not draining and job.stop.load {
+            mic.stop()?
+            draining = true
+        }
+        if mic.lost_frames > 0 {
+            return Err("recording could not keep up with the microphone")
+        }
+        data = mic.read(1600)?
+        if not data.is_empty {
+            voice.feed(data, job.updates)?
+        } else if draining {
+            voice.finish(job.updates)?
+            return Ok
+        } else {
+            sleep(0.01).join
+        }
+    }
+    voice.engine.cancel()
+    if not draining {
+        mic.stop()?
+    }
+    Ok
+}
+
+SpeechStream {
+    stop { recording.stop.store(true) }
+
+    drop { recording.cancelled.store(true) }
+
+    next -> SpeechUpdate? {
+        if ended {
+            return None
+        }
+        done = job.is_empty or job[0].finished
+        recording.updates.try_receive {
+            Some(update) { return Some(update) }
+            None {}
+        }
+        if not done {
+            return None
+        }
+        if not job.is_empty {
+            result = job[0].join
+            job = []
+            result {
+                Err(why) {
+                    ended = download
+                    return Some(SpeechUpdate { kind: 4 text: why })
+                }
+                Ok {}
+            }
+        }
+        ended = true
+        Some(SpeechUpdate { kind: 5 })
+    }
+}
+
+test dictation_missing_folder {
+    expect(not speech_downloading)
+    start_stream("", false) {
+        Err(why) { expect(why.contains("folder")) }
+        Ok(_) { expect(false) }
+    }
+}
+
+[ignore: "needs the Vosk library and a model download"]
+
+test dictation_recording {
+    folder = "target/voice-fixture"
+    download = start_stream(folder, true)?
+    while not download.job[0].finished {
+        sleep(0.05).join
+    }
+    result = download.next else {
+        expect(false)
+        return
+    }
+    if result.kind == 4 {
+        print(result.text)
+    }
+    expect(result.kind == 5 and not speech_downloading and speech_ready(folder))
+    voice = load_voice(folder)?
+    request = SpeechJob { folder: folder }
+    stream = SpeechStream { recording: request.clone() download: false }
+    audio_file = audio.open_stream("../libs/speech/tests/digits.wav", 16000, 1)?
+    while true {
+        data = audio_file.read(1600)?
+        if data.is_empty {
+            break
+        }
+        voice.feed(data, request.updates)?
+    }
+    voice.finish(request.updates)?
+    words = ""
+    live = false
+    refined = false
+    last = -1
+    while true {
+        update = stream.next else {
+            expect(false)
+            return
+        }
+        if update.kind == 5 {
+            break
+        }
+        if update.kind == 1 {
+            live = true
+        } else if update.kind == 2 {
+            expect(update.sentence > last)
+            last = update.sentence
+            words += update.text + " "
+        } else {
+            expect(update.kind == 3 and update.sentence == last)
+            expect(update.text.ends_with("."))
+            refined = true
+        }
+    }
+    expect(stream.next.is_none)
+    expect(refined)
+    expect(live and words.contains("one zero zero zero one") and words.contains("zero one eight zero three"))
+}

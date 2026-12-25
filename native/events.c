@@ -384,6 +384,18 @@ const char *hl_events_key(HlEvents handle, bool physical) {
     return SDL_GetKeyName(code);
 }
 
+bool hl_events_set_title(HlEvents handle, const char *title) {
+    Events *events = handle;
+    SDL_Window *window = SDL_GetWindowFromID(events->window);
+    return window && SDL_SetWindowTitle(window, title);
+}
+
+const char *hl_events_title(HlEvents handle) {
+    Events *events = handle;
+    SDL_Window *window = SDL_GetWindowFromID(events->window);
+    return window ? SDL_GetWindowTitle(window) : "";
+}
+
 bool hl_events_cursor(HlEvents handle, int32_t icon) {
 #ifdef SDL_PLATFORM_IOS
     return true;
@@ -433,6 +445,17 @@ const char *hl_events_file(HlEvents handle) {
 }
 
 const char *hl_events_pick(HlEvents handle) { return ""; }
+bool hl_events_icon(HlEvents handle, const uint8_t *png, size_t count) {
+    SDL_Window *window = SDL_GetWindowFromID(((Events *)handle)->window);
+    if (!window || !png || !count) return false;
+    SDL_IOStream *input = SDL_IOFromConstMem(png, count);
+    if (!input) return false;
+    SDL_Surface *surface = SDL_LoadPNG_IO(input, true);
+    if (!surface) return false;
+    bool ok = SDL_SetWindowIcon(window, surface);
+    SDL_DestroySurface(surface);
+    return ok;
+}
 
 bool hl_events_copy(HlEvents handle, const uint8_t *data, size_t count, bool image) {
     return false;
@@ -440,4 +463,87 @@ bool hl_events_copy(HlEvents handle, const uint8_t *data, size_t count, bool ima
 
 const char *hl_events_problem(void) {
     return "browser file and clipboard services are unavailable on this platform";
+}
+
+int64_t hl_ui_thread(void) {
+    return (int64_t)SDL_GetCurrentThreadID();
+}
+
+void hl_ui_wake(void) {
+    SDL_Event event = { .type = SDL_EVENT_USER };
+    SDL_PushEvent(&event);
+}
+
+bool hl_ui_wait_input(int32_t milliseconds) {
+    return SDL_WaitEventTimeout(NULL, milliseconds);
+}
+
+#include <stdatomic.h>
+
+struct HlFolderDialog {
+    atomic_int refs;
+    atomic_bool ready;
+    char *path;
+};
+
+void hl_ui_folder_release(HlFolderDialog *dialog) {
+    if (atomic_fetch_sub(&dialog->refs, 1) == 1) {
+        SDL_free(dialog->path);
+        free(dialog);
+    }
+}
+
+static void SDLCALL folder_result(void *data, const char *const *files, int filter) {
+    HlFolderDialog *dialog = data;
+    if (files && files[0]) {
+        dialog->path = SDL_strdup(files[0]);
+    }
+    atomic_store(&dialog->ready, true);
+    hl_ui_folder_release(dialog);
+}
+
+HlFolderDialog *hl_ui_folder_open(const char *title, const char *location) {
+    HlFolderDialog *dialog = calloc(1, sizeof(*dialog));
+    if (!dialog) return NULL;
+    atomic_store(&dialog->refs, 2);
+    atomic_store(&dialog->ready, false);
+    SDL_PropertiesID props = SDL_CreateProperties();
+    if (!props) {
+        free(dialog);
+        return NULL;
+    }
+    SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_TITLE_STRING, title);
+    SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_LOCATION_STRING, location);
+    SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFOLDER, folder_result, dialog, props);
+    SDL_DestroyProperties(props);
+    return dialog;
+}
+
+bool hl_ui_folder_ready(HlFolderDialog *dialog) {
+    return atomic_load(&dialog->ready);
+}
+
+const char *hl_ui_folder_path(HlFolderDialog *dialog) {
+    return dialog->path ? dialog->path : "";
+}
+
+const char *hl_ui_open_url(const char *url) {
+    return SDL_OpenURL(url) ? "" : SDL_GetError();
+}
+
+bool hl_events_cover(HlEvents handle, int32_t x, int32_t y, int32_t width, int32_t height) {
+    Events *events = handle;
+    SDL_Window *window = SDL_GetWindowFromID(events->window);
+    if (!window || width <= 0 || height <= 0) return false;
+    if (!SDL_SetWindowBordered(window, false) || !SDL_SetWindowResizable(window, false) ||
+        !SDL_SetWindowSize(window, width, height) || !SDL_SetWindowPosition(window, x, y) ||
+        !SDL_SetWindowAlwaysOnTop(window, true)) return false;
+#ifdef SDL_PLATFORM_MACOS
+    id native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+    if (native) {
+        void (*set_level)(id, SEL, long) = (void *)objc_msgSend;
+        set_level(native, sel_registerName("setLevel:"), 1000);
+    }
+#endif
+    return SDL_ShowWindow(window);
 }

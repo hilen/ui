@@ -1,4 +1,4 @@
-#include "typeset.h"
+#include "hilen_ui.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -36,8 +36,3 @@ bool hl_defer_failure(void) {
     return registered;
 }
 
-float hl_text_metric(const char *value, const uint8_t *data, size_t count, float width, float size,
-                      float inset, float tracking, float pitch, bool wrap, bool break_words, float weight, int32_t metric, HlRuns runs, int64_t byte) {
-    HlTextStyle style = {width, 0, size, inset, tracking, pitch, 0, 0, false, wrap, break_words, weight, byte, 0, runs, 0, 0};
-    return hl_typeset(value, data, count, &style, NULL, metric);
-}

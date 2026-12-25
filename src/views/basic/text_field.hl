@@ -1,3 +1,4 @@
+import std.event
 import std.math
 import std.text
 
@@ -58,6 +59,11 @@ TextField: View {
     idle_color: ThemeColor? = None
     ink: ThemeColor = fixed_color(gm.color(0, 0, 0))
     hint: ThemeColor = fixed_color(gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
+    changed: Event<Text> = Event {}
+    editing_began: Event = Event {}
+    editing_ended: Event<Text> = Event {}
+    submitted: Event<Text> = Event {}
+    key_taken: Event<Text> = Event {}
     changes: [Text -> Bool] = []
     submissions: [Text -> Bool] = []
     endings: [Text -> Bool] = []
@@ -84,6 +90,7 @@ TextField {
         marked = ""
         selection_anchor = -1
         if active {
+            editing_began.trigger()
             caret = text.size
             selected_color {
                 Some(tint) {
@@ -93,6 +100,7 @@ TextField {
                 None {}
             }
         } else {
+            editing_ended.trigger(event_text)
             for action in endings {
                 action(event_text)
             }
@@ -111,6 +119,61 @@ TextField {
         selection_anchor = -1
         text = value
         caret = text.size
+        follow_caret = true
+        notify_change()
+    }
+
+    focus {
+        if not identity.window.alive or not (identity.window.phone or identity.window.keyboard.visible) {
+            focus_with_keyboard()
+        }
+    }
+
+    focus_with_keyboard {
+        if not input_enabled or layout_hidden or not weak_view.alive {
+            return
+        }
+        caret = text.size
+        selection_anchor = -1
+        if identity.window.alive {
+            identity.window.focus_request = identity.weak
+        } else if not interaction.is_selected {
+            interaction.is_selected = true
+            selection_changed(true)
+        }
+    }
+
+    editing = interaction.is_selected
+
+    is_editing = interaction.is_selected
+
+    unselect {
+        if identity.window.alive and identity.window.focus_request.alive {
+            request = WeakView { link: identity.window.focus_request.clone() }
+            if request.same_view(weak_view) {
+                identity.window.focus_request = Weak.empty
+            }
+        }
+        update_selection(self, false)
+    }
+
+    set_submit_on_enter(value: Bool) { submit_on_enter = value }
+
+    take_keys(keys: [Text]) { taken_keys = keys }
+
+    release_keys { taken_keys = [] }
+
+    take_press(key: Text) {
+        for name in taken_keys {
+            if key == name {
+                key_taken.trigger(key)
+                for handle in handlers {
+                    handle(key)
+                }
+                return true
+            }
+        }
+        false
     }
 
     clear { set_text("") }
@@ -153,6 +216,11 @@ TextField {
             scroll_y = min(F32(0.0), bounds.height - 8 - F32(line_count) * pitch)
             arrange()
         }
+        notify_change()
+    }
+
+    notify_change {
+        changed.trigger(event_text)
         for action in changes {
             action(event_text)
         }
@@ -243,15 +311,19 @@ TextField {
 
     clipboard_key(key: Text, clipboard: TextClipboard) {
         if key == "v" {
+            if not clipboard.value.is_empty {
+                insert_text(clipboard.value.clone())
+                return true
+            }
+            if secure {
+                return true
+            }
             clipboard.image {
                 Some(picture) {
                     for action in image_pasted { action(picture.clone()) }
                     return true
                 }
                 None {}
-            }
-            if not clipboard.value.is_empty {
-                insert_text(clipboard.value.clone())
             }
             return true
         }
@@ -271,13 +343,8 @@ TextField {
 
     edit_key(key: Text, held: Modifiers) {
         follow_caret = true
-        for name in taken_keys {
-            if key == name {
-                for handle in handlers {
-                    handle(key)
-                }
-                return true
-            }
+        if take_press(key) {
+            return true
         }
         if held.command and key_lower(key) == "a" {
             selection_anchor = 0
@@ -306,21 +373,19 @@ TextField {
                 selection_anchor = caret
             }
         }
-        if key == "Enter" and label.style.multiline and (held.shift or not submit_on_enter) {
+        mobile = identity.window.alive and (identity.window.phone or identity.window.keyboard.visible)
+        if key == "Enter" and label.style.multiline and (mobile or held.shift or not submit_on_enter) {
             insert_text("\n")
         } else if key == "Escape" or key == "Enter" {
-            if key == "Enter" {
-                for action in submissions {
-                    if secure {
-                        action(masked_text(text))
-                    } else {
-                        action(event_text)
-                    }
-                }
-            }
+            value = event_text
             if key == "Escape" or not label.style.multiline {
-                interaction.is_selected = false
-                selection_changed(false)
+                unselect()
+            }
+            if key == "Enter" {
+                submitted.trigger(value.clone())
+                for action in submissions {
+                    action(value.clone())
+                }
             }
         } else if label.style.multiline and (key == "ArrowUp" or key == "ArrowDown") {
             move_line(if key == "ArrowUp" {

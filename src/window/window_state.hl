@@ -1,3 +1,5 @@
+import std.event
+
 WindowChange {
     Focused(Bool)
     Visible(Bool)
@@ -5,12 +7,26 @@ WindowChange {
 }
 
 WindowState {
+    pending_title: Text? = None
+    active_changed: UIEvent<Bool> = UIEvent {}
+    window_icon: [U8] = []
+    smooth_edges: Bool? = None
+    dispatch: MainQueue = MainQueue {}
+    focus_request: Weak<ViewIdentity> = Weak.empty
+    key_layer: Text = ""
+    drag_scrolling: Bool = true
+    animations: [RunningAnimation] = []
+    frame_requests: [FrameRequest] = []
+    keyboard: ScreenKeyboard = ScreenKeyboard {}
     orientations: Orientations = Any
     own_title_bar: Bool = false
     maximized: Bool = false
     fullscreen: Bool = false
     minimized: Bool = false
     dragging_title: Bool = false
+    selected: Weak<ViewIdentity> = Weak.empty
+    resign_focus: Bool = false
+    restore_focus: Weak<ViewIdentity> = Weak.empty
     focused: Bool = true
     visible: Bool = true
     resumed: Bool = true
@@ -21,6 +37,7 @@ WindowState {
     safe_right: F32 = 0
     safe_bottom: F32 = 0
     paused: Bool = false
+    tree_changed: Bool = false
     debug_frames: Bool = false
     theme_mode: ThemeMode = System
     system_dark: Bool = false
@@ -34,6 +51,16 @@ WindowState {
 }
 
 WindowState {
+    suspend_focus {
+        resign_focus = selected.alive
+        selected.clone()
+    }
+
+    resume_focus(previous: Weak<ViewIdentity>) {
+        resign_focus = false
+        restore_focus = previous
+    }
+
     active = focused and visible and resumed
 
     covered = privacy_cover and phone and not active
@@ -45,6 +72,10 @@ WindowState {
             Resumed(value) { resumed = value }
         }
     }
+
+    set_title(value: Text) { pending_title = Some(value) }
+
+    set_drag_scrolling(value: Bool) { drag_scrolling = value }
 
     set_orientations(value: Orientations) { orientations = value }
 }
@@ -58,6 +89,7 @@ update_window_state(view: T, change: WindowChange) {
         return
     }
     hl_screen_active(active)
+    view.identity.window.active_changed.trigger(active)
     T.type {
         Struct(info) {
             info.method("window_active_changed") {

@@ -1,0 +1,64 @@
+import std.math
+
+ImageDiff: View {
+    before_label: Label
+    before: ImageView
+    after_label: Label
+    after_image: ImageView
+}
+
+ImageDiff {
+    apply_styles(styles: Styles) -> Result {
+        muted = theme_pair("#6e6e6e", "#7a7f8a")?
+        edge = theme_pair("#dcdcdc", "#262a35")?
+        before_label.set_text("BEFORE")
+        after_label.set_text("AFTER")
+        before_label.size = 10
+        after_label.size = 10
+        before_label.set_theme_ink(muted.clone())
+        after_label.set_theme_ink(muted)
+        before.appearance.image_mode = ImageMode.AspectFit
+        after_image.appearance.image_mode = ImageMode.AspectFit
+        before.set_theme_border(edge.clone())
+        after_image.set_theme_border(edge)
+        before.set_border_width(1)
+        after_image.set_border_width(1)
+        set_blobs(None, None)
+        Ok
+    }
+
+    set_blobs(old: Image?, new: Image?) {
+        before.appearance.picture = old
+        after_image.appearance.picture = new
+        before.hidden = before.appearance.picture {
+            Some(_) false
+            None true
+        }
+        after_image.hidden = after_image.appearance.picture {
+            Some(_) false
+            None true
+        }
+        before_label.hidden = before.hidden
+        after_label.hidden = after_image.hidden
+        hidden = before.hidden and after_image.hidden
+    }
+
+    arrange {
+        both = not before.hidden and not after_image.hidden
+        w = max(F32(0), if both {
+                (bounds.width - 48) / 2
+            } else {
+                bounds.width - 32
+        })
+        x = if both {
+            w + 32
+        } else {
+            F32(16)
+        }
+        h = max(F32(0), bounds.height - 50)
+        before_label.bounds = gm.rect(8, 16, w, 18)
+        after_label.bounds = gm.rect(x - 8, 16, w, 18)
+        before.bounds = gm.rect(16, 34, w, h)
+        after_image.bounds = gm.rect(x, 34, w, h)
+    }
+}

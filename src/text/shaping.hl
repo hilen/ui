@@ -1,0 +1,605 @@
+import std.math
+import std.file
+
+import C <font_store.h> {
+    ui_columns U32 -> I32
+    ui_complex_break U32 -> Bool
+    ui_separator_break(before: U32, after: U32) -> Bool
+    ui_decoration_metrics(data: [U8], size: F32, mut values: [F32])
+    ui_start_bearing(data: [U8], glyph: U32, size: F32) -> F32
+    ui_store_face [U8] -> Bool
+    ui_face_size I64 -> I64
+    ui_read_face(index: I64, mut data: [U8]) -> Bool
+    ui_system_fonts Bool
+    ui_enter_font_scope()
+    ui_leave_font_scope()
+    ui_color_fonts Bool
+    ui_use_color -> Bool
+    ui_match_font(code: U32, family: Bool, emoji: Bool) -> CText
+}
+
+import C <typeset_bindings.h> {
+    ts_code(text: Text, start: I32, end: I32) -> U32
+    ts_common U32 -> Bool
+}
+
+register_fallback(data: [U8]) -> Result {
+    check = typeset.Fonts { size: 16 }
+    check.add(data)?
+    if not ui_store_face(data) {
+        return Err("cannot save fallback font")
+    }
+    Ok
+}
+
+reset_fallbacks -> Result {
+    if not ui_store_face([]) {
+        return Err("cannot reset fonts")
+    }
+    Ok
+}
+
+system_fallback(enabled: Bool) { ui_system_fonts(enabled) }
+
+emoji_fallback(enabled: Bool) -> Result {
+    if enabled {
+        check = typeset.Fonts { size: 16 }
+        check.add(read_bytes(ui_match_font(128512, false, true))?)?
+        if not check.entries[0].color {
+            return Err("system emoji font unavailable")
+        }
+    }
+    ui_color_fonts(enabled)
+    Ok
+}
+
+Shaping {
+    faces: typeset.Fonts
+    layout: typeset.Layout
+    pitch: F32
+    cell: F32
+    tops: [F32] = []
+    heights: [F32] = []
+    decorations: [F32] = []
+}
+
+default_face = embed_bytes("../../native/text/Roboto-Regular.ttf")
+
+cluster_columns(value: Text, start: I64, end: I64) {
+    columns = 0
+    for at = start..end {
+        if value.byte(at) < 128 or value.byte(at) >= 192 {
+            columns += I64(ui_columns(ts_code(value, I32(at), I32(end))))
+        }
+    }
+    columns
+}
+
+design_unit(face: typeset.Font) = if face.units > 0 {
+    face.size / face.units
+} else {
+    F32(1) / 64
+}
+
+tab_advance(face: typeset.Font, x: F32, tracking: F32) {
+    interval = 4 * (face.advance(face.identifier(32)) * design_unit(face) + tracking)
+    if interval <= 0 {
+        return F32(0)
+    }
+    width = (floorf(x / interval) + 1) * interval - x
+    if width < 0.5 {
+        width += interval
+    }
+    width
+}
+
+Typography {
+    load_faces(data: [U8], value: Text, size: F32) -> Result<typeset.Fonts> {
+        faces = typeset.Fonts { size: size }
+        if system_emoji {
+            faces.add(read_bytes(ui_match_font(128512, false, true))?)?
+        } else if data.is_empty {
+            faces.add(default_face)?
+        } else {
+            faces.add(data)?
+        }
+        faces.entries[0].set_weight(weight)
+        loaded = false
+        paths: [Text] = []
+        for i = 0..value.size {
+            if value.byte(i) < 32 or 128 <= value.byte(i) < 192 {
+                continue
+            }
+            code = ts_code(value, I32(i), I32(value.size))
+            if faces.entries[0].covers(code) {
+                continue
+            }
+            if not loaded {
+                loaded = true
+                index = 0
+                while ui_face_size(index) > 0 {
+                    bytes: [U8] = []
+                    for j = 0..ui_face_size(index) { bytes.append(0) }
+                    if ui_read_face(index, bytes) {
+                        faces.add(bytes)?
+                    }
+                    index++
+                }
+                faces.add(embed_bytes("../../native/text/NotoSansSymbols2-Subset.ttf"))?
+                faces.add(embed_bytes("../../native/text/NotoSansMath-Arrows.ttf"))?
+            }
+            covered = false
+            for entry in faces.entries {
+                if entry.covers(code) {
+                    covered = true
+                    break
+                }
+            }
+            if not covered {
+                path: Text = ui_match_font(code, false, ui_use_color and code >= 127744)
+                if not path.is_empty and not paths.contains(path) {
+                    paths.append(path.clone())
+                    faces.add(read_bytes(path)?)?
+                }
+            }
+        }
+        Ok(faces)
+    }
+
+    font_info(text: Text, byte: I64, field: I32) {
+        if byte < 0 or byte >= text.size {
+            return ""
+        }
+        code = ts_code(text, I32(byte), I32(text.size))
+        load_faces(face, text, 16) {
+            Err(_) { return "" }
+            Ok(set) {
+                for i = 0..set.entries.count {
+                    if not set.entries[i].covers(code) {
+                        continue
+                    }
+                    if i == 0 {
+                        if field == 0 {
+                            return "base"
+                        }
+                        return ""
+                    }
+                    if field == 3 {
+                        return "covered"
+                    }
+                    family: Text = ui_match_font(code, true, false)
+                    if field == 2 {
+                        return family
+                    }
+                    return "system " + family
+                }
+            }
+        }
+        ""
+    }
+
+    shape_row(set: typeset.Fonts, value: Text, items: T, start: I64, stop: I64, tracking: F32) -> Result<typeset.Line> {
+        line = set.shape_line(value, items, start, stop, 0)?
+        line.width = 0
+        for i = 0..line.runs.count {
+            run = line.runs[i].clone()
+            face = set.entries[run.font]
+            space = face.identifier(32)
+            factor = 64 * design_unit(face)
+            pen = run.x
+            run.x = line.width
+            run.width = 0
+            for j = 0..run.glyphs.count {
+                item = run.glyphs[j]
+                run.glyphs[j].x = line.width + (item.x - pen) * factor
+                run.glyphs[j].y = item.y * factor
+                pen += item.advance
+                width = item.advance * factor
+                // Contextual space alternates can change width when a line wraps.
+                if value.byte(item.cluster) == 32 and space != 0 and item.id != space {
+                    width = face.advance(space) * design_unit(face)
+                    run.glyphs[j].id = space
+                }
+                if j + 1 == run.glyphs.count or run.glyphs[j + 1].cluster != item.cluster {
+                    width += tracking
+                }
+                run.glyphs[j].advance = width
+                run.width += width
+                line.width += width
+            }
+            line.runs[i] = run
+        }
+        Ok(line)
+    }
+
+    wrapped_row(full: typeset.Line, start: I64, end: I64) {
+        line = typeset.Line { start: start end: end ascent: full.ascent descent: full.descent }
+        for run in full.runs {
+            if run.end <= start or run.start >= end {
+                continue
+            }
+            part = typeset.Run {
+                start: max(start, run.start) end: min(end, run.end) font: run.font
+                rtl: run.rtl x: line.width width: 0 glyphs: []
+            }
+            pen = run.x
+            for item in run.glyphs {
+                if item.cluster >= start and item.cluster < end {
+                    placed = item
+                    placed.x = line.width + (item.x - pen)
+                    part.glyphs.append(placed)
+                    part.width += item.advance
+                    line.width += item.advance
+                }
+                pen += item.advance
+            }
+            line.runs.append(part)
+        }
+        line
+    }
+
+    row_advances(full: typeset.Line) {
+        advances: [I64: F32] = [:]
+        for run in full.runs {
+            for item in run.glyphs {
+                if advances.contains(item.cluster) {
+                    advances[item.cluster] += item.advance
+                } else {
+                    advances[item.cluster] = item.advance
+                }
+            }
+        }
+        advances
+    }
+
+    room_fit(set: typeset.Fonts, value: Text, items: T, start: I64, stop: I64, options: typeset.Style, cell: F32, advances: [I64: F32]) {
+        width: F32 = 0
+        last = start
+        for i = start..stop {
+            byte = items[i].start
+            covered = false
+            advance: F32 = 0
+            if advances.contains(byte) {
+                advance = advances[byte]
+            }
+            if grid {
+                advance = F32(cluster_columns(value, byte, items[i].end)) * cell
+            } else if value.byte(byte) == 9 {
+                advance = tab_advance(set.entries[items[i].font], width, options.tracking)
+            }
+            for room in rooms {
+                if room.start == byte {
+                    advance = room.width
+                } else if room.start < byte and byte < room.end {
+                    covered = true
+                }
+            }
+            if covered {
+                continue
+            }
+            code = ts_code(value, I32(byte), I32(value.size))
+            complex = ui_complex_break(code)
+            if i > start {
+                previous = ts_code(value, I32(items[i - 1].start), I32(value.size))
+                if ui_separator_break(previous, code) or (items[i - 1].split and not (complex and ui_complex_break(previous))) {
+                    last = i
+                }
+            }
+            if width + advance > options.width and i > start {
+                if last > start {
+                    return last
+                }
+                if advances.contains(byte) and (break_words or complex) {
+                    return i
+                }
+            }
+            width += advance
+        }
+        stop
+    }
+
+    styled_layout(set: typeset.Fonts, value: Text, options: typeset.Style, cell: F32) -> Result<typeset.Layout> {
+        items = set.clusters(value)?
+        // Keep leading punctuation with the following script so kerning crosses it.
+        cursor = items.count
+        while cursor > 1 {
+            cursor--
+            if not items[cursor - 1].hard and ts_common(items[cursor - 1].script) {
+                items[cursor - 1].script = items[cursor].script
+            }
+        }
+        fallback_end = set.entries.count
+        for span in fonts {
+            if not span.font.is_empty {
+                set.add(span.font)?
+            } else if span.shared_font.alive {
+                set.add(span.shared_font.bytes)?
+            } else if span.regular {
+                set.add(default_face)?
+            } else {
+                continue
+            }
+            index = set.entries.count - 1
+            set.entries[index].set_weight(span.weight)
+            for i = 0..items.count {
+                at = items[i].start
+                if at < span.start or at >= span.end {
+                    continue
+                }
+                code = ts_code(value, I32(at), I32(value.size))
+                items[i].font = index
+                if not items[i].space and not set.entries[index].covers(code) {
+                    for candidate = 1..fallback_end {
+                        if set.entries[candidate].covers(code) {
+                            items[i].font = candidate
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        // Shape in design units so rounding each advance cannot move a centered line.
+        for face in set.entries {
+            if face.units > 0 {
+                face.math_scale()
+            }
+        }
+        layout = typeset.Layout {}
+        start = 0
+        while start <= items.count {
+            stop = start
+            while stop < items.count and not items[stop].hard { stop++ }
+            full = shape_row(set, value, items, start, stop, options.tracking)?
+            full.ascent = set.entries[0].ascent
+            full.descent = set.entries[0].descent
+            if options.width <= 0 or start == stop {
+                layout.append(full, options)
+                start = stop + 1
+                continue
+            }
+            advances = row_advances(full)
+            while true {
+                next = room_fit(set, value, items, start, stop, options, cell, advances)
+                end = next
+                if next < stop {
+                    while end > start + 1 and items[end - 1].space { end-- }
+                    while next < stop and items[next].space { next++ }
+                }
+                line = wrapped_row(full, items[start].start, items[end - 1].end)
+                layout.append(line, options)
+                if next >= stop {
+                    break
+                }
+                start = next
+            }
+            start = stop + 1
+        }
+        Ok(layout)
+    }
+
+    shape(value: Text, data: [U8], w: F32, size: F32) -> Result<Shaping> {
+        set = load_faces(data, value, size)?
+        space = set.shape(" ")?
+        cell = roundf(space.measurement.width)
+        pitch = line_height
+        if pitch <= 0 {
+            pitch = space.measurement.height
+        }
+        if grid and line_height <= 0 {
+            pitch = roundf(pitch)
+        }
+        options = typeset.Style { tracking: spacing pitch: pitch break_words: break_words }
+        if multiline and w > 0 {
+            options.width = max(F32(1), w - margin)
+        }
+        layout = styled_layout(set, value, options, cell)?
+        longest: F32 = 0
+        extra: F32 = 0
+        tops: [F32] = []
+        heights: [F32] = []
+        for i = 0..layout.lines.count {
+            row = layout.lines[i].clone()
+            tops.append(F32(i) * pitch + extra)
+            rise = (pitch + row.ascent - row.descent) / 2
+            shift: F32 = 0
+            above: F32 = 0
+            below: F32 = 0
+            for j = 0..row.runs.count {
+                for k = 0..row.runs[j].glyphs.count {
+                    item = row.runs[j].glyphs[k]
+                    width = item.advance
+                    if grid {
+                        width = 0
+                        if k == 0 or row.runs[j].glyphs[k - 1].cluster != item.cluster {
+                            end = row.runs[j].end
+                            next = k + 1
+                            while next < row.runs[j].glyphs.count and row.runs[j].glyphs[next].cluster == item.cluster {
+                                next++
+                            }
+                            if next < row.runs[j].glyphs.count and not row.runs[j].rtl {
+                                end = row.runs[j].glyphs[next].cluster
+                            } else if row.runs[j].rtl and k > 0 {
+                                end = row.runs[j].glyphs[k - 1].cluster
+                            }
+                            width = cell * F32(cluster_columns(value, item.cluster, end))
+                        }
+                    } else if value.byte(item.cluster) == 9 {
+                        tab_face = set.entries[row.runs[j].font]
+                        width = tab_advance(tab_face, item.x + shift, options.tracking)
+                    }
+                    for room in rooms {
+                        if item.cluster >= room.start and item.cluster < room.end {
+                            width = 0
+                            if item.cluster == room.start {
+                                width = room.width
+                                above = max(above, room.above - rise)
+                                below = max(below, room.below - (pitch - rise))
+                            }
+                        }
+                    }
+                    row.runs[j].glyphs[k].x += shift
+                    shift += width - item.advance
+                    row.runs[j].glyphs[k].advance = width
+                }
+            }
+            heights.append(pitch + above + below)
+            extra += above
+            row.baseline += extra
+            for j = 0..row.runs.count {
+                for k = 0..row.runs[j].glyphs.count {
+                    row.runs[j].glyphs[k].y += extra
+                }
+            }
+            extra += below
+            row.width += shift
+            longest = max(longest, row.width)
+            layout.lines[i] = row
+        }
+        layout.measurement.width = longest
+        layout.measurement.height += extra
+        decorations: [F32] = []
+        for span in fonts {
+            if span.underline or span.struck {
+                base = set.entries[0]
+                thickness = base.ascent * 0.05
+                decorations = [-base.descent / 2 thickness base.ascent / 3 thickness]
+                if data.is_empty {
+                    ui_decoration_metrics(default_face, size, decorations)
+                } else {
+                    ui_decoration_metrics(data, size, decorations)
+                }
+                break
+            }
+        }
+        Ok(Shaping { faces: set layout: layout pitch: pitch cell: cell tops: tops heights: heights decorations: decorations })
+    }
+
+    shape_text(value: Text, width: F32, size: F32) -> Result<Shaping> {
+        if not font.is_empty {
+            return shape(value, font, width, size)
+        }
+        if shared_font.alive {
+            return shape(value, shared_font.bytes, width, size)
+        }
+        shape(value, inherited, width, size)
+    }
+
+    start_bearing(id: U32, size: F32) {
+        if not font.is_empty {
+            return ui_start_bearing(font, id, size)
+        }
+        if shared_font.alive {
+            return ui_start_bearing(shared_font.bytes, id, size)
+        }
+        ui_start_bearing(inherited, id, size)
+    }
+
+    metric(value: Text, width: F32, size: F32, index: I32, byte: I64) -> F32 {
+        if value.is_empty or size <= 0 {
+            return 0
+        }
+        shape_text(value, width, size) {
+            Err(_) 0
+            Ok(shaped) shaped_metric(shaped, width, size, index, byte)
+        }
+    }
+
+    shaped_metric(shaped: Shaping, width: F32, size: F32, index: I32, byte: I64) -> F32 {
+        summary = shaped.layout.measurement
+        if index == 0 {
+            if grid or not rooms.is_empty or not fonts.is_empty {
+                return summary.width + margin
+            }
+            measured: F32 = 0
+            left_edge: F32 = 0
+            for line in shaped.layout.lines {
+                for run in line.runs {
+                    if run.font != 0 {
+                        return summary.width + margin
+                    }
+                    if shaped.layout.lines.count == 1 and not run.glyphs.is_empty and run.start == 0 {
+                        first = run.glyphs[0]
+                        bearing = if font.is_empty and not shared_font.alive and inherited.is_empty {
+                            ui_start_bearing(default_face, first.id, size)
+                        } else {
+                            start_bearing(first.id, size)
+                        }
+                        left_edge = max(F32(0), roundf(first.x * 10) / 10 - bearing)
+                    }
+                    for item in run.glyphs {
+                        edge = roundf(item.x * 10) / 10 + item.advance - spacing
+                        measured = max(measured, edge)
+                    }
+                }
+            }
+            if multiline and width > margin {
+                measured = min(measured, width - margin)
+            }
+            return max(F32(0), measured - left_edge) + margin
+        }
+        if index == 1 {
+            if summary.lines <= 1 {
+                return summary.height
+            }
+            base = shaped.faces.entries[0]
+            rise = (shaped.pitch + base.ascent - base.descent) / 2
+            first = rise - summary.height / 2
+            distance = F32(summary.lines - 1) * shaped.pitch
+            snapped = (roundf((first + distance) * 10) - roundf(first * 10)) / 10
+            return summary.height + snapped - distance
+        }
+        if index == 2 {
+            return F32(summary.lines)
+        }
+        if index == 3 {
+            return shaped.pitch
+        }
+        if index == 4 {
+            return shaped.cell
+        }
+        if index == 5 or index == 13 {
+            for line in shaped.layout.lines {
+                if index == 13 and byte > line.end {
+                    continue
+                }
+                x: F32 = 0
+                for run in line.runs {
+                    for item in run.glyphs {
+                        if item.cluster < byte {
+                            x += item.advance
+                        }
+                    }
+                }
+                return x
+            }
+            return 0
+        }
+        if byte < 0 or byte >= summary.lines {
+            return 0
+        }
+        line = shaped.layout.lines[byte]
+        rise = (shaped.pitch + line.ascent - line.descent) / 2
+        if index == 6 {
+            return line.width
+        }
+        if index == 7 {
+            return F32(line.start)
+        }
+        if index == 8 {
+            return F32(line.end)
+        }
+        if index == 10 {
+            return rise
+        }
+        if index == 11 {
+            return shaped.tops[byte]
+        }
+        if index == 12 {
+            return shaped.heights[byte]
+        }
+        if index == 14 {
+            return line.ascent + line.descent
+        }
+        return line.baseline - rise
+    }
+}

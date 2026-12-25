@@ -7,6 +7,7 @@ FocusNeighbor {
 }
 
 KeyFocus: View {
+    enabled: Bool = true
     frames: [gm.Rect] = []
     overrides: [FocusNeighbor] = []
     index: I64 = -1
@@ -22,6 +23,14 @@ KeyFocus {
         appearance.radius = 12
     }
 
+    set_enabled(value: Bool) {
+        enabled = value
+        if not value {
+            point(true)
+            held_since = None
+        }
+    }
+
     point(pressed: Bool) {
         if pressed {
             resume = false
@@ -32,7 +41,7 @@ KeyFocus {
     }
 
     focus(target: I64) {
-        if target < 0 or target >= frames.count {
+        if not enabled or target < 0 or target >= frames.count {
             hidden = true
             return
         }
@@ -44,7 +53,7 @@ KeyFocus {
     }
 
     move_key(key: Text, reverse: Bool) {
-        if frames.is_empty {
+        if not enabled or frames.is_empty {
             return false
         }
         if key == "Tab" {

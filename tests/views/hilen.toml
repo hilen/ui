@@ -4,7 +4,9 @@ name = "views"
 [dependencies]
 gm = { path = "../../../libs/gm" }
 ui = { path = "../.." }
-gpu = "0.3.0"
+photo = { path = "../../photo" }
+gpu = { path = "../../../gpu" }
+window = "0.3.0"
 
 [profile.debug]
 flags = ["-Inative", "-Ltarget/package"]

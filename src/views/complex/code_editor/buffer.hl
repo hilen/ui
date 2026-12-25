@@ -1,0 +1,308 @@
+import std.text
+import std.math
+
+editor_slice(text: Text, a: I64, b: I64) {
+    if b <= a {
+        return ""
+    }
+    text.part(a, b - 1).clone()
+}
+
+editor_previous(value: Text, pos: I64) {
+    i = max(0, pos - 1)
+    while i > 0 and 128 <= value.byte(i) < 192 { i-- }
+    i
+}
+
+editor_next(value: Text, pos: I64) {
+    i = min(value.size, pos + 1)
+    while i < value.size and 128 <= value.byte(i) < 192 { i++ }
+    i
+}
+
+editor_next_column(width: I64, ch: Text) {
+    if ch.byte(0) == 9 {
+        return (width / 4 + 1) * 4
+    }
+    width + I64(ui_columns(ts_code(ch, 0, I32(ch.size))))
+}
+
+editor_columns(value: Text) {
+    width = 0
+    for ch in value.characters {
+        width = editor_next_column(width, ch)
+    }
+    width
+}
+
+editor_wrap(message: Text, room: I64) {
+    rows: [Text] = []
+    for line in message.split("\n") {
+        rest = line.clone()
+        while editor_columns(rest) > max(1, room) {
+            cut = 0
+            split = 0
+            width = 0
+            for ch in rest.characters {
+                next = editor_next_column(width, ch)
+                if next > max(1, room) {
+                    if cut == 0 {
+                        cut = ch.size
+                    }
+                    break
+                }
+                if ch == " " {
+                    split = cut
+                }
+                width = next
+                cut += ch.size
+            }
+            if split > 0 {
+                cut = split
+            }
+            rows.append(editor_slice(rest, 0, cut).trim.clone())
+            rest = editor_slice(rest, cut, rest.size).trim.clone()
+        }
+        rows.append(rest)
+    }
+    rows.join("\n")
+}
+
+EditorState {
+    value: Text = ""
+    pos: I64 = 0
+    anchor: I64 = 0
+}
+
+BufferEdit {
+    start: I64
+    end: I64
+    value: Text
+}
+
+EditorStop {
+    number: I64
+    start: I64
+    end: I64
+}
+
+EditorBuffer {
+    state: EditorState = EditorState {}
+    lines: [Text] = [""]
+    starts: [I64] = [0]
+    joining: Text = ""
+    goal: I64 = -1
+    past: [EditorState] = []
+    future: [EditorState] = []
+    version: I64 = 0
+    tabs: I64 = 4
+    scopes: [CodeScope] = []
+    edits: [BufferEdit] = []
+    stops: [EditorStop] = []
+    active: I64 = -1
+    copied: Text = ""
+    killed: Text = ""
+    line_clip: Bool = false
+    pairs: Bool = false
+    language: Text = ""
+    prefix: Text = ""
+    search: BufferSearch = BufferSearch {}
+    lookup: BufferSearch = BufferSearch {}
+}
+
+EditorHandle = EditorBuffer
+
+EditorBuffer {
+    rebuild {
+        lines = state.value.split("\n")
+        if lines.is_empty {
+            lines.append("")
+        }
+        starts = []
+        offset = 0
+        for line in lines {
+            starts.append(offset)
+            offset += line.size + 1
+        }
+        version++
+    }
+
+    location(offset: I64) {
+        low = 0
+        high = lines.count
+        while low + 1 < high {
+            mid = (low + high) / 2
+            if starts[mid] <= offset {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        code_pos(low, offset - starts[low])
+    }
+
+    offset(p: CodePos) {
+        row = min(lines.count - 1, max(0, p.line))
+        at = min(lines[row].size, max(0, p.byte))
+        while at > 0 and at < lines[row].size and 128 <= lines[row].byte(at) < 192 { at-- }
+        starts[row] + at
+    }
+
+    left = min(state.anchor, state.pos)
+
+    right = max(state.anchor, state.pos)
+
+    selected = left != right
+
+    row = location(state.pos).line
+
+    line_end(i: I64) = starts[i] + lines[i].size
+
+    after(i: I64) = min(state.value.size, line_end(i) + 1)
+
+    indent(i: I64) {
+        n = 0
+        while n < lines[i].size and lines[i].byte(n) <= 32 { n++ }
+        editor_slice(lines[i], 0, n)
+    }
+
+    read(i: I64) {
+        if i == -1 {
+            return state.value.clone()
+        }
+        if i == -2 {
+            return editor_slice(state.value, left, right)
+        }
+        if i == -3 {
+            return copied.clone()
+        }
+        if i == -4 {
+            return search.status
+        }
+        if i == -5 {
+            return lookup.error.clone()
+        }
+        if i < 0 or i >= lines.count {
+            return ""
+        }
+        lines[i].clone()
+    }
+
+    info(key: I32, i: I64) -> I64 {
+        if key == 0 {
+            return lines.count
+        }
+        if key == 1 {
+            return row
+        }
+        if key == 2 {
+            return state.pos - starts[row]
+        }
+        if key == 3 {
+            return version
+        }
+        if key >= 4 and key <= 6 {
+            if (key == 4 and not past.is_empty) or (key == 5 and not future.is_empty) or (key == 6 and active >= 0) {
+                return 1
+            }
+            return 0
+        }
+        if key == 7 {
+            return tabs
+        }
+        if 8 <= key <= 14 {
+            if not selected {
+                return -1
+            }
+            a = location(left)
+            b = location(right)
+            if key < 12 {
+                values = [a.line a.byte b.line b.byte]
+                return values[I64(key) - 8]
+            }
+            if i < a.line or i > b.line {
+                return -1
+            }
+            if key == 12 {
+                return max(0, left - starts[i])
+            }
+            if key == 13 {
+                return min(lines[i].size, right - starts[i])
+            }
+            if i < b.line {
+                return 1
+            }
+            return 0
+        }
+        if key == 15 {
+            widest = 0
+            for line in lines { widest = max(widest, editor_columns(line)) }
+            return widest
+        }
+        if key == 16 {
+            return editor_columns(read(i))
+        }
+        if key == 17 {
+            return editor_columns(indent(i))
+        }
+        if key >= 24 and key <= 27 {
+            return lookup.info(key - 4, i)
+        }
+        search.info(key, i)
+    }
+
+    move(pos: I64, extend: Bool) {
+        state.pos = min(state.value.size, max(0, pos))
+        if not extend {
+            state.anchor = state.pos
+        }
+    }
+
+    select(a: I64, b: I64) {
+        move(a, false)
+        move(b, true)
+    }
+
+    change(a: I64, b: I64, value: Text, keep: Bool) {
+        state.value = editor_slice(state.value, 0, a) + value + editor_slice(state.value, b, state.value.size)
+        delta = value.size - (b - a)
+        if keep {
+            if state.pos >= b {
+                state.pos += delta
+            } else if state.pos > a {
+                state.pos = a
+            }
+            if state.anchor >= b {
+                state.anchor += delta
+            } else if state.anchor > a {
+                state.anchor = a
+            }
+        } else {
+            move(a + value.size, false)
+        }
+        for i = 0..stops.count {
+            if stops[i].start > a {
+                stops[i].start += delta
+            }
+            if stops[i].end >= b {
+                stops[i].end += delta
+            }
+        }
+        rebuild()
+    }
+
+    insert(value: Text) {
+        change(left, right, value, false)
+    }
+
+    mirror {
+        if active >= 0 {
+            for i = 0..stops.count {
+                if i != active and stops[i].number == stops[active].number {
+                    original = editor_slice(state.value, stops[active].start, stops[active].end)
+                    change(stops[i].start, stops[i].end, original, true)
+                }
+            }
+        }
+    }
+}

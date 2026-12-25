@@ -1,0 +1,5 @@
+[package]
+name = "photo"
+
+[dependencies]
+images = { path = "../../libs/images" }

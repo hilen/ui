@@ -1,0 +1,175 @@
+PlaceRule {
+    apply_edge(box: gm.Rect, parent: gm.Rect, fixed_w: Bool, fixed_h: Bool, covered: F32) {
+        side {
+            Top {
+                if not fixed_h {
+                    box.size.height = box.bottom - offset
+                }
+                box.origin.y = offset
+            }
+            Bot {
+                edge = parent.height - offset
+                if kind == RuleKind.Keyboard {
+                    edge -= covered
+                }
+                if fixed_h {
+                    box.origin.y = edge - box.height
+                } else {
+                    box.size.height = edge - box.y
+                }
+            }
+            Left {
+                if not fixed_w {
+                    box.size.width = box.right - offset
+                }
+                box.origin.x = offset
+            }
+            Right {
+                if fixed_w {
+                    box.origin.x = parent.width - offset - box.width
+                } else {
+                    box.size.width = parent.width - offset - box.x
+                }
+            }
+            Width { box.size.width = offset }
+            Height { box.size.height = offset }
+            CenterX { box.origin.x = (parent.width - box.width) / 2 + offset }
+            CenterY { box.origin.y = (parent.height - box.height) / 2 + offset }
+            Center {
+                box.origin.x = (parent.width - box.width) / 2
+                box.origin.y = (parent.height - box.height) / 2
+            }
+            MinWidth {
+                if box.width < offset {
+                    box.size.width = offset
+                }
+            }
+            MinHeight {
+                if box.height < offset {
+                    box.size.height = offset
+                }
+            }
+            MaxWidth {
+                if box.width > offset {
+                    box.size.width = offset
+                }
+            }
+            MaxHeight {
+                if box.height > offset {
+                    box.size.height = offset
+                }
+            }
+            _ {}
+        }
+    }
+
+    apply_sibling(box: gm.Rect, parent: gm.Rect, left: Bool, top: Bool) {
+        if not target.alive or not target.attached {
+            return
+        }
+        other = target.frame.clone()
+        if kind == RuleKind.Middle {
+            if second.alive and second.attached {
+                box.between(other, second.frame)
+            }
+            return
+        }
+        if kind == RuleKind.Boundary {
+            side {
+                Top { box.between_edge(other, parent, gm.Edge.Top) }
+                Left { box.between_edge(other, parent, gm.Edge.Left) }
+                Right { box.between_edge(other, parent, gm.Edge.Right) }
+                _ { box.between_edge(other, parent, gm.Edge.Bottom) }
+            }
+            return
+        }
+        ratio: F32 = if kind == RuleKind.Ratio {
+            offset
+        } else {
+            1
+        }
+        side {
+            Width { box.size.width = other.width * ratio }
+            Height { box.size.height = other.height * ratio }
+            X {
+                if kind == RuleKind.Ratio {
+                    box.origin.x = other.width * ratio
+                } else {
+                    box.origin.x = other.x
+                }
+            }
+            Y {
+                if kind == RuleKind.Ratio {
+                    box.origin.y = other.height * ratio
+                } else {
+                    box.origin.y = other.y
+                }
+            }
+            CenterX { box.origin.x = other.center_x - box.width / 2 }
+            CenterY { box.origin.y = other.center_y - box.height / 2 }
+            Left { box.origin.x = other.right + offset }
+            Top { box.origin.y = other.bottom + offset }
+            Right {
+                if left {
+                    box.size.width = other.x - offset - box.x
+                } else {
+                    box.origin.x = other.x - offset - box.width
+                }
+            }
+            Bot { above_edge(box, other.y - offset, top) }
+            Bottom { above_edge(box, other.y - offset, top) }
+            _ {}
+        }
+    }
+}
+
+above_edge(box: gm.Rect, edge: F32, top: Bool) {
+    if top {
+        box.size.height = edge - box.y
+    } else {
+        box.origin.y = edge - box.height
+    }
+}
+
+RuleBook {
+    solve(box: gm.Rect, parent: gm.Rect, covered: F32) {
+        if rules.is_empty {
+            return
+        }
+        fixed_w = has(Anchor.Width)
+        fixed_h = has(Anchor.Height) or mode == Tiling.Row or mode == Tiling.Column or mode == Tiling.Wrap
+        left = has(Anchor.Left)
+        top = has(Anchor.Top)
+        for rule in rules {
+            if not rule.enabled {
+                continue
+            }
+            rule.kind {
+                Edge { rule.apply_edge(box, parent, fixed_w, fixed_h, covered) }
+                Keyboard { rule.apply_edge(box, parent, fixed_w, fixed_h, covered) }
+                Fill { box = gm.rect(0, 0, parent.width, parent.height) }
+                FirstHalf { box = gm.rect(0, 0, parent.width / 2, parent.height) }
+                SecondHalf { box = gm.rect(parent.width / 2, 0, parent.width / 2, parent.height) }
+                Fraction {
+                    if rule.side == Anchor.X {
+                        box.origin.x = parent.width * rule.offset
+                    } else {
+                        box.origin.y = parent.height * rule.offset
+                    }
+                }
+                Fit {}
+                _ { rule.apply_sibling(box, parent, left, top) }
+            }
+        }
+    }
+
+    finish(box: gm.Rect) {
+        transform {
+            Some(callback) {
+                apply = callback.apply.clone()
+                box = apply(box.clone())
+            }
+            None {}
+        }
+    }
+}

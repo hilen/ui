@@ -7,15 +7,23 @@
 static unsigned requests;
 static bool active = true;
 static bool held;
+static bool restore_saver;
 
 static bool display_hold(void) {
     bool wanted = requests && active;
     if (held == wanted) return true;
-    if (wanted && !SDL_DisableScreenSaver()) {
-        SDL_EnableScreenSaver();
-        return false;
+    if (wanted) {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
+        restore_saver = SDL_ScreenSaverEnabled();
+        if (restore_saver && !SDL_DisableScreenSaver()) {
+            SDL_EnableScreenSaver();
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+            return false;
+        }
+    } else {
+        if (restore_saver) SDL_EnableScreenSaver();
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
-    if (!wanted && !SDL_EnableScreenSaver()) return false;
     held = wanted;
     return true;
 }

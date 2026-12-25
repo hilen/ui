@@ -43,7 +43,7 @@ Accessibility {
     }
 
     visit(view: T, x: F32, y: F32, w: F32, h: F32) {
-        if view.hidden or not view.identity.attached {
+        if view.layout_hidden or not view.identity.attached {
             return
         }
         box = view.bounds

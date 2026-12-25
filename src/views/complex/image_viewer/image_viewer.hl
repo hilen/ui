@@ -7,6 +7,8 @@ ViewerPage: CanvasView {
 
 ImageViewer: View {
     pages: [Image] = []
+    preview: Bool = false
+    fitted: gm.Rect = gm.Rect {}
     index: I64 = 0
     page: ViewerPage
     previous: Button
@@ -45,14 +47,14 @@ ImageViewer {
 
     modal_closed = hidden
 
-    show(images: [Image], at: I64) -> Result {
-        if at < 0 or at >= images.count {
+    show(pictures: [Image], at: I64) -> Result {
+        if at < 0 or at >= pictures.count {
             return Err("invalid image index")
         }
         viewer_button(previous, image(embed_bytes("../../../../icons/fb_chevron_left.svg"))?)
         viewer_button(next, image(embed_bytes("../../../../icons/fb_chevron_right.svg"))?)
         viewer_button(close, image(embed_bytes("../../../../icons/x.svg"))?)
-        pages = images
+        pages = pictures
         hidden = false
         open_page(at)
         Ok
@@ -63,6 +65,8 @@ ImageViewer {
             return
         }
         index = at
+        preview = false
+        fitted = gm.Rect {}
         previous.hidden = index == 0
         next.hidden = index + 1 == pages.count
         position.hidden = pages.count < 2
@@ -81,10 +85,21 @@ ImageViewer {
         h = bounds.height
         iw = F32(pages[index].width)
         ih = F32(pages[index].height)
-        scale = min(F32(1.0), min(max(F32(1.0), w - 48) / iw, max(F32(1.0), h - 48) / ih))
+        scale = min(max(F32(1), w - 48) / iw, max(F32(1), h - 48) / ih)
+        if not preview {
+            scale = min(scale, 1)
+        }
         box = gm.rect((w - iw * scale) / 2, (h - ih * scale) / 2, iw * scale, ih * scale)
         page.photo.place.frame(box.x, box.y, box.width, box.height)
-        page.max_zoom = max(F32(4.0), 2 / scale)
+        if not gm.same_rect(fitted, box) {
+            fitted = box
+            page.zoom = 1
+            page.offset = gm.Point {}
+        }
+        page.max_zoom = 4
+        if not preview {
+            page.max_zoom = max(F32(4), 2 / scale)
+        }
         page.offset.x = viewer_offset(page.offset.x, page.zoom, box.x, box.width, w)
         page.offset.y = viewer_offset(page.offset.y, page.zoom, box.y, box.height, h)
         previous.bounds = gm.rect(12, h / 2 - 22, 44, 44)

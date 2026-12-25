@@ -2,6 +2,7 @@ Anchor {
     Unset
     Top
     Bottom
+    Bot
     Left
     Right
     Width

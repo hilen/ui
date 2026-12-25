@@ -1,5 +1,28 @@
 # Hilen views
 
+## Desktop compatibility
+
+Escape goes to the active editor or popup before the surrounding
+navigation stack. A field can take Escape with `take_keys`.
+When a page closes, the previous page receives `on_return`.
+Use `enable_touch_for_backdrop` for a modal background. It receives
+presses left over after all the controls, including low priority rows.
+
+Use the [Hilen compiler](https://github.com/hilen/hilen) with trailing closures,
+`std.event` and package-aware event lookup. The [view tests](tests/views)
+include complete examples for [owned children](tests/views/ownership.hl),
+[Placer](tests/views/placer.hl), [reusable cells](tests/views/data_table.hl),
+[input](tests/views/input_compat.hl), [navigation](tests/views/navigation.hl),
+[paging](tests/views/pager.hl) and [animation](tests/views/animation.hl).
+
+Declare dynamic child types in the owning store and keep static children as
+fields. Bind lifecycle subscriptions to the weak owner. A recycled row keeps
+its view identity, so check the current row key before applying a delayed update.
+Retain the placer handle to change existing rules. Put a referenced sibling
+first for same-pass layout. Use a window sender to deliver owned worker
+results on the main thread. Direct event delivery runs on the calling thread.
+See [desktop interactions](tests/views/desktop.hl) and [dispatch](tests/dispatch).
+
 This checkout supports Apple silicon Macs, Linux arm64 and x86-64 and a subset of
 view features in a [browser](https://github.com/hilen/hilen/blob/main/docs/browser.md).
 The [graphics roadmap](https://github.com/hilen/hilen/blob/main/docs/roadmap/graphics.md)
@@ -64,13 +87,11 @@ on the owner and set each style's `shared_font` to its weak reference.
 The owner must outlive the views. A style's own font takes priority.
 See the [layout and font tests](tests/views/reflow.hl).
 
-The Mac renderer draws into a bitmap. Rustybuzz positions glyphs and
-ab_glyph draws their outlines. Core Text handles simple system labels.
+The Mac renderer draws into a bitmap. The [text package](src/text) positions and draws glyphs. Core Text handles simple system labels.
 The graphics package presents the finished bitmap. Surface plots use a software
 renderer. Rectangle batches and the sample count tests use Metal offscreen.
 
-The Linux renderer uses Cairo for the canvas and the shared Rust library
-for text and image processing. It rasterizes text at the canvas pixel
+The Linux renderer uses Cairo for the canvas and the shared text and image packages. It rasterizes text at the canvas pixel
 scale and aligns the mask with the pixel grid. The [Linux drawing test](tests/linux.c)
 compares text at 1.5 and 2 times scale against native-size rendering.
 Linux rectangle batches support one sample.
@@ -134,10 +155,14 @@ Use `gm.color`, `gm.hex` or `gm.rgb` for colors. Theme colors belong to `ui`.
 
 For a source build, keep [window](https://github.com/hilen/window) and
 [gpu](https://github.com/hilen/gpu) beside this repo. Keep geometry at
-`../libs/gm` and clipboard at `../libs/clipboard`. On Linux, build the window package first, then the GPU package
+`../libs/gm` and clipboard at `../libs/clipboard`. Keep
+[images](https://github.com/hilen/images), [markdown](https://github.com/hilen/markdown),
+[syntax](https://github.com/hilen/syntax), [typeset](https://github.com/hilen/typeset)
+and [video](https://github.com/hilen/video) under `../libs` as well.
+On Linux, build the window package first, then the GPU package
 and finally this package with `make package` in each folder. The Linux build
-uses Clang for vector math, Cairo development files, pkg-config and the
-Rust toolchain in `rust-toolchain.toml`. A compiled app needs the Cairo
+uses Clang for vector math, pkg-config and the development files for Cairo,
+Fontconfig, FreeType, HarfBuzz, ICU and FFmpeg. A compiled app needs the Cairo
 runtime and a graphics driver. The Hilen graphics toolchain supplies the
 three native archives.
 
@@ -145,8 +170,15 @@ Build the Linux native test with `make target/test-linux`. Run
 `target/test-linux` on an X11 display with screen saver support. Repeat with
 `SDL_VIDEO_DRIVER=dummy` to check the unsupported display sleep request.
 This test also covers media keys, text pixels, a gradient, SVG replacement
-and a surface plot. The preview and reference image suite below targets macOS.
+and a surface plot.
 
+On Linux, the system emoji test needs `fc-match` and a color emoji font
+visible to Fontconfig. It compares automatic font selection with the same
+font loaded by path. On macOS it checks the Apple Color Emoji reference.
+On a builder without a sound device, set `SDL_AUDIO_DRIVER=dummy` for the
+playback tests.
+
+Image downloads and video streams need [curl](https://curl.se/) on `PATH`.
 The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
 Run commands from the root of this repo so the script wrapping test can read its fonts.
 

@@ -1,0 +1,291 @@
+WeakView {
+    link: Weak<ViewIdentity>
+}
+
+WeakView {
+    alive {
+        current = link.clone()
+        while current.alive {
+            if not current.attached {
+                return false
+            }
+            if not current.parent.alive {
+                return true
+            }
+            current = current.parent.clone()
+        }
+        false
+    }
+
+    frame = if alive {
+        link.frame.clone()
+    } else {
+        gm.Rect {}
+    }
+
+    superview = if alive {
+        WeakView { link: link.parent.clone() }
+    } else {
+        WeakView { link: Weak.empty }
+    }
+
+    absolute_frame {
+        box = frame
+        ancestor = superview
+        while ancestor.alive {
+            box.origin.x += ancestor.frame.x
+            box.origin.y += ancestor.frame.y
+            ancestor = ancestor.superview
+        }
+        box
+    }
+
+    same_view(other: WeakView) {
+        if not alive or not other.alive {
+            return false
+        }
+        // Weak links have no equality operator. No callback runs between these writes.
+        link.comparing = true
+        same = other.link.comparing
+        link.comparing = false
+        same
+    }
+
+    remove_from_superview {
+        if alive and link.dynamic {
+            if link.window.alive {
+                link.window.tree_changed = true
+            }
+            detach()
+        }
+    }
+}
+
+View {
+    weak_view = WeakView { link: identity.weak }
+
+    superview = weak_view.superview
+
+    remove_from_superview { weak_view.remove_from_superview() }
+}
+
+OwnedChild {
+    value: T
+    view: WeakView
+    key: I64
+}
+
+ChildHandle {
+    slot: Weak<OwnedChild<T>>
+}
+
+ChildHandle {
+    alive = slot.alive and slot.view.alive
+
+    weak_view = if alive {
+        slot.view.clone()
+    } else {
+        WeakView { link: Weak.empty }
+    }
+
+    superview = weak_view.superview
+
+    remove_from_superview { weak_view.remove_from_superview() }
+
+    downcast_view<U> -> Weak<U>? {
+        if not alive {
+            return None
+        }
+        recover_child<T, Heap<U>, U>(slot.value)
+    }
+}
+
+recover_child<T, H, U>(value: T) -> Weak<U>? {
+    T.type {
+        Enum(info) {
+            for case in info.cases {
+                if case.fields[0].type == H.type {
+                    if case.is(value) {
+                        return Some(case.fields[0].get(value).weak)
+                    }
+                }
+            }
+        }
+        _ refuse("expected an enum of owned views")
+    }
+    None
+}
+
+pack_child<T, H>(owner: H) -> Result<T> {
+    T.type {
+        Enum(info) {
+            for case in info.cases {
+                if case.fields.count != 1 {
+                    refuse("each child case needs one owned view")
+                }
+                if case.fields[0].type == H.type {
+                    draft = case.builder
+                    draft.set(case.fields[0], owner)
+                    return Ok(draft.build!)
+                }
+            }
+        }
+        _ refuse("expected an enum of owned views")
+    }
+    Err("unregistered child view")
+}
+
+Children {
+    owned_views: [Heap<OwnedChild<T>>] = []
+    next_key: I64 = 0
+    parent: Weak<ViewIdentity> = Weak.empty
+    parent_z: F32 = 0.5
+    styles: Styles = Styles {}
+}
+
+Children {
+    add_view<U> -> Result<Weak<U>> = self.add_subview(new<U>()?)
+
+    add_subview<U>(owner: Heap<U>) -> Result<Weak<U>> {
+        if not parent.alive {
+            return Err("unattached child store")
+        }
+        insert_owned(owner, parent.clone(), parent_z)
+    }
+
+    remove_subview(view: WeakView) -> Bool {
+        for handle in self.subviews {
+            if handle.weak_view.same_view(view) {
+                handle.remove_from_superview()
+                return true
+            }
+        }
+        false
+    }
+
+    subviews {
+        result: [ChildHandle<T>] = []
+        for i = 0..owned_views.count {
+            if owned_views[i].view.alive {
+                result.append(ChildHandle { slot: owned_views[i].weak })
+            }
+        }
+        result
+    }
+
+    collect_removed {
+        i = owned_views.count
+        while i > 0 {
+            i--
+            if not owned_views[i].view.alive {
+                owned_views.remove(i)
+            }
+        }
+    }
+
+    remove_all_subviews {
+        for i = 0..owned_views.count {
+            owned_views[i].view.remove_from_superview()
+        }
+    }
+
+    insert_owned<U>(owner: Heap<U>, parent: Weak<ViewIdentity>, z: F32) -> Result<Weak<U>> {
+        if not parent.window.alive {
+            parent.owner = Some(Heap.new(WindowState {}))
+            parent.window = parent.owner!.weak
+        }
+        owner.identity.dynamic = true
+        owner.identity.owner = None
+        if not owner.geometry.custom_z {
+            owner.geometry.z_position = z - 0.00001 - F32(owned_views.count) * 0.0000002
+        }
+        U.type {
+            Struct(info) {
+                if owner.identity.view_label.is_empty {
+                    owner.identify(info.name)
+                }
+            }
+            _ refuse("expected a view")
+        }
+        weak = owner.weak
+        handle = owner.weak_view
+        value = pack_child<T, Heap<U>>(owner)?
+        owned_views.append(Heap.new(OwnedChild { value: value view: handle key: next_key }))
+        next_key++
+        parent.window.tree_changed = true
+        initialize_view<U>(weak, styles.clone(), parent.window.clone(), parent) {
+            Ok { return Ok(weak) }
+            Err(reason) {
+                weak.remove_from_superview()
+                self.collect_removed()
+                return Err(reason)
+            }
+        }
+    }
+}
+
+visit_owner<T, U, V>(owner: Weak<T>, visitor: U, name: Text, context: V) {
+    visitor.visit_child<T>(owner, name, -1, context)
+}
+
+visit_slot<T, U, V>(slot: Weak<OwnedChild<T>>, visitor: U, name: Text, context: V) {
+    T.type {
+        Enum(info) {
+            for case in info.cases {
+                if case.is(slot.value) {
+                    visit_owner(case.fields[0].get(slot.value).weak, visitor, name.clone(), context)
+                }
+            }
+        }
+        _ refuse("expected an enum of owned views")
+    }
+}
+
+visit_dynamic<T, U, V>(view: T, visitor: U, context: V) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("owned_views") {
+                            Some(_) {
+                                // A handler can remove itself or add a sibling during the visit.
+                                handles = field.get(view).subviews
+                                for handle in handles {
+                                    if handle.alive {
+                                        name = child_name(field.name, handle.slot.key)
+                                        visit_slot(handle.slot, visitor, name, context)
+                                    }
+                                }
+                            }
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+}
+
+add_view<U, T>(parent: T) -> Result<Weak<U>> = add_subview(parent, new<U>()?)
+
+collect_removed(view: T) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                field.type {
+                    Struct(child) {
+                        child.field("owned_views") {
+                            Some(_) field.get(view).collect_removed()
+                            None {}
+                        }
+                    }
+                    _ {}
+                }
+            }
+        }
+        _ {}
+    }
+}

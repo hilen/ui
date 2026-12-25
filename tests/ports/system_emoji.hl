@@ -1,3 +1,42 @@
+import std.file
+import std.system
+
+[os: linux]
+
+test system_emoji {
+    found = capture("fc-match", ["-f" `%{file}` ":charset=1f600:color=true"])?
+    expect(found.code == 0)
+    font = read_bytes(found.output)?
+    scene = ui.new_test<EmojiPage>("system_emoji", 600, 600, 1)?
+    scene.clear_color = gm.hex("#597c95")?
+    scene.root.rows[1].style.font = embed_bytes("TwemojiColr0.ttf")
+    scene.root.rows[2].style.font = embed_bytes("NotoColorEmojiColr1.ttf")
+    scene.root.rows[0].style.font = font.clone()
+    scene.root.small.style.font = font.clone()
+    scene.root.big.style.font = font.clone()
+    explicit = scene.render?
+    ui.register_fallback(font)?
+    fallback = scene.render?
+    ui.reset_fallbacks?
+    mixed = scene.root.mixed.bounds
+    expect(not ui.regions_match(explicit, mixed, fallback, mixed, 0))
+    scene.root.rows[0].style.font = []
+    scene.root.small.style.font = []
+    scene.root.big.style.font = []
+    scene.root.rows[0].style.system_emoji = true
+    scene.root.small.style.system_emoji = true
+    scene.root.big.style.system_emoji = true
+    screen = gm.rect(0, 0, 600, 600)
+    direct = scene.render?
+    expect(ui.regions_match(explicit, screen, direct, screen, 0))
+    ui.emoji_fallback(true)?
+    automatic = scene.render?
+    ui.emoji_fallback(false)?
+    expect(ui.regions_match(fallback, screen, automatic, screen, 0))
+}
+
+[not os: linux]
+
 test system_emoji {
     scene = ui.new_test<EmojiPage>("system_emoji", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?

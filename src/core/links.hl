@@ -33,7 +33,7 @@ OpenedLink {
     }
 }
 
-deliver_link(view: T, link: OpenedLink) {
+deliver_link(view: T, link: OpenedLink) -> Bool {
     received = false
     T.type {
         Struct(info) {
@@ -79,5 +79,19 @@ deliver_link(view: T, link: OpenedLink) {
         }
         _ {}
     }
-    received
+    delivery = LinkDelivery {}
+    visit_dynamic(view, delivery, link)
+    received or delivery.received
+}
+
+LinkDelivery {
+    received: Bool = false
+}
+
+LinkDelivery {
+    visit_child(child: T, name: Text, index: I64, link: OpenedLink) -> Void {
+        if deliver_link(child, link) {
+            received = true
+        }
+    }
 }

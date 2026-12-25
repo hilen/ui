@@ -24,7 +24,7 @@ TableView {
         }
         if action == PointerAction.Began {
             move = RowDrag {}
-            if columns == 1 and sources.is_empty and sections.is_empty {
+            if columns == 1 and stored_rows and sections.is_empty {
                 move.from = index_at(point)
                 move.start = point
                 move.finger = point.y

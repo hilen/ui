@@ -5,12 +5,21 @@ TextClipboard {
 }
 
 ViewIdentity {
+    stack_entry: Weak<StackEntry> = Weak.empty
+    lifecycle: Heap<ViewEvents>? = None
+    wrap_corner: Bool = false
+    frame: gm.Rect = gm.Rect {}
+    absolute_y: F32 = 0
     view_label: Text = ""
     accessibility_label: Text? = None
     tooltip: Text = ""
     owner: Heap<WindowState>? = None
     window: Weak<WindowState> = Weak.empty
     link: Text = ""
+    parent: Weak<ViewIdentity> = Weak.empty
+    initialized: Bool = false
+    comparing: Bool = false
+    dynamic: Bool = false
     attached: Bool = true
 }
 
@@ -38,12 +47,26 @@ inspect_view(root: T, command: InspectorCommand) -> InspectResponse {
     }
 }
 
-remove_subview(parent: T, index: I64) -> Result {
-    if index < 0 or index >= parent.children.count {
-        return Err("view index outside parent")
+remove_subview(parent: T, index: I64) -> Result = remove_child_at(parent.children, index)
+
+remove_child_at(children: T, index: I64) -> Result {
+    T.type {
+        Array(_) {
+            if index < 0 or index >= children.count {
+                return Err("view index outside parent")
+            }
+            children[index].weak_view.detach()
+            children.remove(index);
+        }
+        Struct(_) {
+            handles = children.subviews
+            if index < 0 or index >= handles.count {
+                return Err("view index outside parent")
+            }
+            handles[index].remove_from_superview()
+        }
+        _ refuse("expected a child store or array")
     }
-    parent.children[index].identity.attached = false
-    parent.children.remove(index)
     Ok
 }
 

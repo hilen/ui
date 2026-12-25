@@ -1,0 +1,203 @@
+import std.thread
+import std.event
+
+Panel: ui.View {
+    child: ui.Label
+}
+
+post_text(sender: ui.MainSender<Text>) {
+    sleep(0.04).join
+    expect(sender.send("owned"))
+    ui.hl_ui_thread
+}
+
+test worker_event {
+    screen = window.open("idle", 120, 80, false)?
+    scene = ui.new_test<Panel>("idle", 120, 80, 1)?
+    scene.root.child.hidden = true
+    signal = UIEvent<Text> {}
+    main_id = ui.hl_ui_thread
+    received: Atomic<Bool> = Atomic.new(false)
+    flag = received.clone()
+    signal.val(scene.root.child.lifecycle) { value in
+        expect(ui.hl_ui_thread == main_id and value == "owned")
+        flag.store(true)
+    }
+    expect(screen.poll != window.Event.Close)
+    worker = Thread.spawn(scene.root.child.weak_view.event_sender<Text>(signal), post_text)
+    start = ui.monotonic
+    while not scene.host.dispatch.pending.load and ui.monotonic - start < 1 {
+        scene.host.wait_dispatch(1)
+        expect(screen.poll != window.Event.Close)
+    }
+    expect(worker.join != main_id)
+    expect(ui.monotonic - start < 0.8)
+    expect(not received.load)
+    expect(ui.invoke_dispatched(scene.host.weak))
+    expect(received.load)
+    expect(scene.host.dispatch.entries.is_empty)
+    expect(not ui.invoke_dispatched(scene.host.weak))
+}
+
+test next_turn {
+    scene = ui.new_test<Panel>("turn", 120, 80, 1)?
+    count: Atomic<I64> = Atomic.new(0)
+    first = count.clone()
+    scene.root.on_main { first.add(1); }
+    expect(count.load == 1)
+    target = scene.root.child.weak_view
+    next = count.clone()
+    host = scene.host.weak
+    scene.root.after(0) {
+        nested = host.clone()
+        expect(not ui.invoke_dispatched(nested))
+        expect(next.add(1) == 1)
+        later = next.clone()
+        view = target.clone()
+        view.after(0) { later.add(1); };
+    }
+    expect(count.load == 1)
+    scene.next_frame?
+    expect(count.load == 2)
+    scene.next_frame?
+    expect(count.load == 3)
+}
+
+test timed_and_cancelled {
+    scene = ui.new_test<Panel>("timers", 120, 80, 1)?
+    scene.host.clock.enter_stepped()
+    total: Atomic<I64> = Atomic.new(0)
+    value = total.clone()
+    scene.root.child.hidden = true
+    scene.root.child.after(0.05) { value.add(1); }
+    token = scene.root.after(0.02) { expect(false) }
+    token.cancel()
+    expect(ui.continuous(scene.root))
+    scene.step_frames(2)?
+    expect(total.load == 0 and not ui.continuous(scene.root))
+    scene.next_frame?
+    expect(total.load == 1)
+    scene.next_frame?
+    expect(total.load == 1 and not ui.continuous(scene.root))
+}
+
+test delivery_order_and_cancel {
+    scene = ui.new_test<Panel>("order", 120, 80, 1)?
+    total: Atomic<I64> = Atomic.new(0)
+    first = total.clone()
+    second = total.clone()
+    target = scene.root.child.weak_view
+    numbers = target.main_sender<I64>() { number in
+        expect(first.add(1) == number)
+    }
+    text = target.main_sender<Text>() { value in
+        expect(value == "second" and second.add(1) == 1)
+    }
+    stale = target.main_sender<Text>() { expect(false) }
+    expect(numbers.send(0))
+    expect(stale.send("expired"))
+    expect(text.send("second"))
+    expect(numbers.send(2))
+    stale.cancel()
+    expect(not stale.send("cancelled"))
+    expect(ui.invoke_dispatched(scene.host.weak))
+    expect(total.load == 3)
+    expect(not ui.invoke_dispatched(scene.host.weak))
+    expect(scene.host.dispatch.entries.count == 2)
+}
+
+test detach_during_delivery {
+    scene = ui.new_test<Panel>("detach", 120, 80, 1)?
+    target = scene.root.child.weak_view
+    owner = target.clone()
+    remove = scene.root.weak_view.main_sender<Bool>() {
+        victim = owner.clone()
+        victim.detach()
+    }
+    stale = target.main_sender<Text>() { expect(false) }
+    target.after(0) { expect(false) }
+    expect(remove.send(true))
+    expect(stale.send("queued"))
+    expect(ui.invoke_dispatched(scene.host.weak))
+    expect(not target.alive and not stale.send("late"))
+    expect(scene.host.dispatch.entries.count == 1)
+}
+
+expired_sender -> Result<ui.MainSender<Text>> {
+    scene = ui.new_test<Panel>("closed", 120, 80, 1)?
+    link = scene.root.weak_view
+    sender = link.main_sender<Text>() { expect(false) }
+    expect(sender.send("queued"))
+    Ok(sender)
+}
+
+test closed_window {
+    sender = expired_sender?
+    expect(not sender.send("late"))
+}
+
+send_numbers(sender: ui.MainSender<I64>) {
+    for number = 0..400 {
+        expect(sender.send(number))
+    }
+    true
+}
+
+test concurrent_delivery {
+    scene = ui.new_test<Panel>("stream", 120, 80, 1)?
+    count: Atomic<I64> = Atomic.new(0)
+    received = count.clone()
+    sender = scene.root.weak_view.main_sender<I64>() { number in
+        expect(received.add(1) == number)
+    }
+    worker = Thread.spawn(sender, send_numbers)
+    while not worker.finished {
+        ui.invoke_dispatched(scene.host.weak);
+    }
+    expect(worker.join)
+    ui.invoke_dispatched(scene.host.weak)
+    expect(count.load == 400)
+}
+
+test idle_deadline {
+    screen = window.open("deadline", 120, 80, false)?
+    scene = ui.new_test<Panel>("deadline", 120, 80, 1)?
+    expect(screen.poll != window.Event.Close)
+    calls: Atomic<I64> = Atomic.new(0)
+    count = calls.clone()
+    start = ui.monotonic
+    scene.root.after(0.04) {
+        expect(ui.monotonic - start >= 0.04)
+        count.add(1);
+    }
+    while calls.load == 0 and ui.monotonic - start < 1 {
+        scene.host.wait_dispatch(1)
+        expect(screen.poll != window.Event.Close)
+        ui.invoke_dispatched(scene.host.weak);
+    }
+    expect(calls.load == 1 and ui.monotonic - start < 0.8)
+}
+
+test cancel_in_batch {
+    scene = ui.new_test<Panel>("cancel", 120, 80, 1)?
+    scene.host.clock.enter_stepped()
+    later = scene.root.after(0.03) { expect(false) }
+    scene.root.after(0.02) { later.cancel() }
+    scene.step_frames(2)?
+    expect(scene.host.dispatch.entries.is_empty)
+}
+
+test separate_windows {
+    first = ui.new_test<Panel>("first", 120, 80, 1)?
+    second = ui.new_test<Panel>("second", 120, 80, 1)?
+    count: Atomic<I64> = Atomic.new(0)
+    value = count.clone()
+    sender = first.root.weak_view.main_sender<I64>() {
+        value.add(a);
+    }
+    expect(sender.send(2))
+    second.next_frame?
+    expect(count.load == 0)
+    first.next_frame?
+    expect(count.load == 2)
+}

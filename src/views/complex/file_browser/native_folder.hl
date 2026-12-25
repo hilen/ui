@@ -1,0 +1,44 @@
+import C "hilen_ui" <hilen_ui.h> {
+    DialogHandle = HlFolderHandle
+    hl_ui_folder_open(title: Text, location: Text) -> DialogHandle?
+    hl_ui_folder_ready DialogHandle -> Bool
+    hl_ui_folder_path DialogHandle -> CText
+    hl_ui_folder_release DialogHandle
+    hl_ui_open_url Text -> CText
+}
+
+FolderDialog {
+    handle: DialogHandle
+}
+
+FolderDialog {
+    static open(title: Text, location: Text) -> Result<FolderDialog> {
+        handle = hl_ui_folder_open(title, location) else {
+            return Err("Cannot open the folder dialog")
+        }
+        Ok(FolderDialog { handle: handle })
+    }
+
+    ready = hl_ui_folder_ready(handle)
+
+    picked -> Text? {
+        if not ready {
+            return None
+        }
+        path: Text = hl_ui_folder_path(handle)
+        if path.is_empty {
+            return None
+        }
+        Some(path.clone())
+    }
+
+    drop { hl_ui_folder_release(handle) }
+}
+
+open_url(url: Text) -> Result {
+    error: Text = hl_ui_open_url(url)
+    if not error.is_empty {
+        return Err(error.clone())
+    }
+    Ok
+}

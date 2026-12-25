@@ -1,4 +1,6 @@
 ViewGeometry {
+    scroll_shift: gm.Point = gm.Point {}
+    dropped: Bool = false
     stack: Stack = Stack {}
     content_height: F32 = 0
     measured: gm.Size = gm.Size {}
@@ -7,7 +9,12 @@ ViewGeometry {
 }
 
 View {
-    set_bounds(box: gm.Rect) { bounds = box }
+    layout_hidden = hidden or geometry.dropped
+
+    set_bounds(box: gm.Rect) {
+        bounds = box
+        identity.frame = bounds.clone()
+    }
 
     size_updated {
         if geometry.measured.width == bounds.width and geometry.measured.height == bounds.height {
@@ -28,6 +35,8 @@ LayoutRule {
 }
 
 Placement {
+    book: Heap<RuleBook> = Heap.new(RuleBook {})
+    explicit_frame: Bool = false
     left: F32 = 0
     top: F32 = 0
     width: F32 = 0
@@ -50,10 +59,56 @@ Placement {
 }
 
 Placement {
-    clear { self = Placement {} }
+    clear {
+        explicit_frame = false
+        left = 0
+        top = 0
+        width = 0
+        height = 0
+        right = -1
+        bottom = -1
+        min_width = 0
+        min_height = 0
+        max_width = 0
+        max_height = 0
+        center_x = false
+        center_y = false
+        fraction_x = 0
+        fraction_y = 0
+        fraction_w = 0
+        fraction_h = 0
+        fit_width = false
+        fit_height = false
+        custom = None
+        book.reset()
+        book.ignore_fields = false
+        placer
+    }
+
+    has_custom = custom {
+        Some(_) true
+        None false
+    }
+
+    has_fields {
+        if book.ignore_fields {
+            return false
+        }
+        if explicit_frame or has_custom or center_x or center_y {
+            return true
+        }
+        if left != 0 or top != 0 or width != 0 or height != 0 or right >= 0 or bottom >= 0 {
+            return true
+        }
+        if min_width != 0 or min_height != 0 or max_width != 0 or max_height != 0 {
+            return true
+        }
+        fraction_x != 0 or fraction_y != 0 or fraction_w != 0 or fraction_h != 0
+    }
 
     frame(x: F32, y: F32, w: F32, h: F32) {
         clear()
+        explicit_frame = true
         left = x
         top = y
         width = w
@@ -70,27 +125,45 @@ Placement {
         frame(margin, margin, 0, 0)
         right = margin
         bottom = margin
+        placer
     }
 
     relative(x: F32, y: F32, w: F32, h: F32) {
         clear()
+        explicit_frame = true
         fraction_x = x
         fraction_y = y
         fraction_w = w
         fraction_h = h
     }
 
-    left_half { relative(0, 0, 0.5, 1) }
+    left_half {
+        relative(0, 0, 0.5, 1)
+        placer
+    }
 
-    right_half { relative(0.5, 0, 0.5, 1) }
+    right_half {
+        relative(0.5, 0, 0.5, 1)
+        placer
+    }
 
     set_custom(rule: (F32, F32) -> gm.Rect) {
         custom = Some(LayoutRule { resolve: rule })
     }
 
-    fit_text { fit_width = true fit_height = true }
+    fit_text = placer.fit_text()
 
     resolve(w: F32, h: F32) {
+        box = gm.Rect {}
+        if has_fields {
+            box = fields(w, h)
+        }
+        book.solve(box, gm.rect(0, 0, w, h), 0)
+        book.finish(box)
+        box
+    }
+
+    fields(w: F32, h: F32) {
         custom {
             Some(rule) {
                 resolve_box = rule.resolve.clone()
@@ -145,20 +218,46 @@ Placement {
 
 layout(view: T, w: F32, h: F32) {
     view.ensure_window()
+    apply_focus_request(view)
+    view.place.book.owner = view.identity.weak
+    view.identity.absolute_y = view.identity.window.safe_top
     view.set_bounds(gm.rect(0, 0, w, h))
     arrange_children(view)
+    restore_modal_focus(view)
 }
 
 ResolveChildren {
+    parent_link: Weak<ViewIdentity>
     host: Weak<WindowState>
     dark: Bool
+    origin: F32 = 0
+    covered: F32 = 0
+    count: I64 = 0
+    free: Bool = true
 }
 
 ResolveChildren {
     visit_child(child: T, name: Text, index: I64, parent: gm.Rect) {
+        child.identity.parent = parent_link.clone()
+        count++
+        child.geometry.dropped = false
+        if child.hidden {
+            child.identity.wrap_corner = false
+        }
         child.identity.window = host.clone()
-        child.set_dark(dark)
-        resolve_child(child, parent)
+        dynamic = child.identity.dynamic
+        if dynamic {
+            child.bounds.origin.x -= child.geometry.scroll_shift.x
+            child.bounds.origin.y -= child.geometry.scroll_shift.y
+            child.geometry.scroll_shift = gm.Point {}
+        }
+        update_theme(child, dark, dynamic)
+        child.place.book.owner = child.identity.weak
+        resolve_in(child, parent, covered)
+        child.identity.absolute_y = origin + child.bounds.y
+        if free and not child.hidden and not child.place.book.tiles.is_empty {
+            arrange_children(child)
+        }
     }
 }
 
@@ -167,11 +266,17 @@ StackChildren {
     cursor: F32
     bottom: F32 = 0
     first: Bool = true
+    origin: F32 = 0
 }
 
 StackChildren {
     visit_child(child: T, name: Text, index: I64, stack: Stack) {
-        if index >= 0 {
+        child.identity.absolute_y = origin + child.bounds.y
+        if stack.axis == StackAxis.Free {
+            if child.place.book.tiles.is_empty and (index >= 0 or not child.hidden) {
+                arrange_children(child)
+            }
+        } else if index >= 0 {
             arrange_children(child)
         } else if not child.hidden {
             if not first {
@@ -185,6 +290,7 @@ StackChildren {
                 cursor = child.bounds.right
             }
         }
+        child.identity.frame = child.bounds.clone()
         if not child.hidden and child.bounds.bottom > bottom {
             bottom = child.bounds.bottom
         }
@@ -192,25 +298,48 @@ StackChildren {
 }
 
 arrange_children(view: T) {
+    collect_removed(view)
+    view.identity.frame = view.bounds.clone()
     T.type {
         Struct(info) {
-            resolve = ResolveChildren { host: view.identity.window.clone() dark: view.dark_theme }
+            resolve = ResolveChildren { parent_link: view.identity.weak host: view.identity.window.clone() dark: view.dark_theme origin: view.identity.absolute_y }
+            if resolve.host.alive {
+                resolve.covered = resolve.host.keyboard.overlap(resolve.origin + view.bounds.height)
+            }
+            resolve.free = view.place.book.tiles.is_empty and view.geometry.stack.axis == StackAxis.Free
+            if view.place.book.mode == Tiling.Wrap and view.place.book.corner.alive {
+                view.place.book.corner.wrap_corner = true
+            }
             parent_bounds = view.bounds.clone()
             visit_children(view, resolve, parent_bounds)
-            info.method("arrange") {
-                Some(method) method.call(view)
-                None {}
+            info.method("position_content") {
+                Some(_) arrange_scroll_children(view)
+                None {
+                    info.method("arrange") {
+                        Some(method) method.call(view)
+                        None {}
+                    }
+                }
             }
             info.method("match_table_cells") {
                 Some(_) arrange_table_cells(view)
                 None {}
             }
-            children = StackChildren { width: view.bounds.width cursor: view.geometry.stack.padding }
-            parent_stack = view.geometry.stack.clone()
-            visit_children(view, children, parent_stack)
-            view.geometry.content_height = children.bottom
-            if view.geometry.stack.axis != StackAxis.Free {
-                view.bounds.size.height = children.bottom + view.geometry.stack.padding
+            if view.place.book.tiles.is_empty {
+                children = StackChildren { width: view.bounds.width cursor: view.geometry.stack.padding origin: view.identity.absolute_y }
+                parent_stack = view.geometry.stack.clone()
+                visit_children(view, children, parent_stack)
+                view.geometry.content_height = children.bottom
+                if view.geometry.stack.axis != StackAxis.Free {
+                    view.bounds.size.height = children.bottom + view.geometry.stack.padding
+                }
+            } else {
+                layout_flow(view, resolve.count)
+            }
+            view.identity.frame = view.bounds.clone()
+            info.method("paint_cell_text") {
+                Some(paint) paint.call(view)
+                None {}
             }
             info.method("after_layout") {
                 Some(method) method.call(view)
@@ -224,6 +353,7 @@ arrange_children(view: T) {
                 }
                 None {}
             }
+            view.identity.notify_size(view.bounds.size)
         }
         _ {}
     }
@@ -242,20 +372,30 @@ Stack {
 }
 
 resolve_child(child: T, parent: gm.Rect) {
+    resolve_in(child, parent, 0)
+}
+
+resolve_in(child: T, parent: gm.Rect, covered: F32) {
     if T.type == CodeEditor.type {
         child.parent = parent
     }
     if T.type == DateField.type {
         child.parent_height = parent.height
     }
-    box = child.view_frame(parent.width, parent.height)
+    box = child.bounds.clone()
+    if child.place.has_fields {
+        box = child.place.fields(parent.width, parent.height)
+    }
+    child.place.book.solve(box, parent, covered)
     if T.type == Label.type or T.type == Tile.type {
-        if child.place.fit_width or child.place.fit_height {
+        fit_w = child.place.fit_width or child.place.book.fits(Anchor.Width)
+        fit_h = child.place.fit_height or child.place.book.fits(Anchor.Height)
+        if fit_w or fit_h {
             fit = child.size_for_width(box.width)
-            if child.place.fit_width {
+            if fit_w {
                 box.size.width = fit.width
             }
-            if child.place.fit_height {
+            if fit_h {
                 box.size.height = fit.height
             }
             if child.place.center_x {
@@ -264,7 +404,11 @@ resolve_child(child: T, parent: gm.Rect) {
             if child.place.center_y {
                 box.origin.y = (parent.height - box.height) / 2 + child.place.top
             }
+            child.place.book.solve(box, parent, covered)
         }
+    }
+    if child.place.book.tiles.is_empty {
+        child.place.book.finish(box)
     }
     child.set_bounds(box)
 }

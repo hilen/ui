@@ -3,7 +3,6 @@
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 
-const uint8_t *hl_pcm_data(HlVideo video, size_t *bytes);
 
 typedef struct {
     SDL_AudioStream *stream;
@@ -31,10 +30,8 @@ void hl_playback_drop(HlPlayback handle) {
     free(sound);
 }
 
-bool hl_playback_append(HlPlayback handle, HlVideo video, double start, double end) {
+bool hl_playback_append(HlPlayback handle, const uint8_t *pcm, size_t size, double start, double end) {
     Playback *sound = handle;
-    size_t size;
-    const uint8_t *pcm = hl_pcm_data(video, &size);
     if (start < 0 || end <= start || end > 86400) return false;
     int64_t first = llround(start * 48000) * 4;
     int64_t left = llround(end * 48000) * 4 - first;

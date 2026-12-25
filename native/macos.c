@@ -1,6 +1,5 @@
 #include "pixels.h"
 #include "hilen_ui.h"
-#include "typeset.h"
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <ImageIO/ImageIO.h>
@@ -192,9 +191,10 @@ HlImage hl_image_raw(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
     return texture_rgba(bytes, count, w, h, true);
 }
 
-HlImage hl_video_rgba(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+HlImage hl_image_frame(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
     return texture_rgba(bytes, count, w, h, false);
 }
+
 
 void hl_image_retain(HlImage image) {
     Texture *texture = image;
@@ -247,81 +247,7 @@ void hl_canvas_image(HlCanvas canvas, HlImage image, float w, float h, bool flip
     CGContextRestoreGState(canvas);
 }
 
-typedef struct {
-    CGContextRef ctx;
-    int x, y;
-} GlyphTarget;
 
-static void draw_color_glyph(void *context, const uint8_t *data, uint32_t width, uint32_t height,
-                             float x, float y, float scale) {
-    GlyphTarget *target = context;
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, data, (size_t)width * height * 4, NULL);
-    CGImageRef image = CGImageCreate(width, height, 8, 32, (size_t)width * 4, space,
-                                     kCGImageAlphaPremultipliedLast, provider, NULL, true, kCGRenderingIntentDefault);
-    CGDataProviderRelease(provider);
-    CGColorSpaceRelease(space);
-    if (!image) return;
-    CGRect box = CGRectMake(target->x + x, target->y + y, width * scale, height * scale);
-    box = CGContextConvertRectToUserSpace(target->ctx, box);
-    Texture *texture = texture_new(image);
-    if (!texture) return;
-    CGContextSaveGState(target->ctx);
-    CGContextTranslateCTM(target->ctx, box.origin.x, box.origin.y);
-    hl_canvas_image(target->ctx, texture, box.size.width, box.size.height, false, false, false, -1);
-    CGContextRestoreGState(target->ctx);
-    hl_image_drop(texture);
-}
-
-void hl_canvas_type(HlCanvas canvas, const char *value, const uint8_t *data, size_t count, float w, float h,
-                    float size, float inset, float tracking, float pitch, int32_t align, int32_t color,
-                    bool top, bool wrap, bool break_words, float weight, int64_t start, int64_t end, HlRuns runs, int32_t pass, float spread) {
-    if (color < 0) CGContextSaveGState(canvas);
-    CGRect clip = CGRectIntersection(CGContextGetClipBoundingBox(canvas), CGRectMake(0, 0, w, h));
-    if (CGRectIsEmpty(clip)) return;
-    clip = CGContextConvertRectToDeviceSpace(canvas, clip);
-    CGRect frame = CGContextConvertRectToDeviceSpace(canvas, CGRectMake(0, 0, w, h));
-    float scale = frame.size.width / w;
-    int left = floor(CGRectGetMinX(clip)), top_px = floor(CGRectGetMinY(clip));
-    int width = ceil(CGRectGetMaxX(clip)) - left, height = ceil(CGRectGetMaxY(clip)) - top_px;
-    if (width <= 0 || height <= 0) return;
-    size_t stride = (size_t)width * 4;
-    uint8_t *pixels = calloc(height, stride);
-    if (!pixels) return;
-    GlyphTarget glyphs = {canvas, left, top_px};
-    HlSurfacePixels target = {
-        pixels, height * stride, stride, frame.origin.x - left, frame.origin.y - top_px,
-        0, 0, width, height, &glyphs, draw_color_glyph
-    };
-    HlTextStyle style = {
-        frame.size.width, frame.size.height, size * scale, inset * scale, tracking * scale, pitch * scale,
-        align, 0xffffff, top, wrap, break_words, weight, start, end, runs, pass, spread * scale
-    };
-    hl_typeset(value, data, count, &style, &target, 0);
-    for (size_t i = 0; i < (size_t)height * width; i++) pixels[i] = pixels[4 * i];
-    CFDataRef data_mask = CFDataCreate(NULL, pixels, (size_t)height * width);
-    free(pixels);
-    if (!data_mask) return;
-    CGDataProviderRef provider = CGDataProviderCreateWithCFData(data_mask);
-    CFRelease(data_mask);
-    if (!provider) return;
-    CGFloat decode[] = {1, 0};
-    CGImageRef mask = CGImageMaskCreate(width, height, 8, 8, width, provider, decode, false);
-    CGDataProviderRelease(provider);
-    if (!mask) return;
-    CGRect box = CGContextConvertRectToUserSpace(canvas, CGRectMake(left, top_px, width, height));
-    if (color >= 0) CGContextSaveGState(canvas);
-    CGContextTranslateCTM(canvas, box.origin.x, CGRectGetMaxY(box));
-    CGContextScaleCTM(canvas, 1, -1);
-    CGContextClipToMask(canvas, CGRectMake(0, 0, box.size.width, box.size.height), mask);
-    CGImageRelease(mask);
-    CGContextScaleCTM(canvas, 1, -1);
-    CGContextTranslateCTM(canvas, -box.origin.x, -CGRectGetMaxY(box));
-    if (color < 0) return;
-    CGContextSetRGBFillColor(canvas, (color >> 16) / 255., ((color >> 8) & 255) / 255., (color & 255) / 255., 1);
-    CGContextFillRect(canvas, box);
-    CGContextRestoreGState(canvas);
-}
 
 double hl_monotonic(void) {
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) * 1e-9;
@@ -425,42 +351,6 @@ void hl_canvas_cut(HlCanvas canvas, HlImage image, float w, float h, bool vertic
     }
 }
 
-HlFrames hl_frames_new(const uint8_t *bytes, size_t count) {
-    if (count < 6 || (memcmp(bytes, "GIF89a", 6) && memcmp(bytes, "GIF87a", 6))) return NULL;
-    CFDataRef data = CFDataCreate(NULL, bytes, count);
-    if (!data) return NULL;
-    CGImageSourceRef source = CGImageSourceCreateWithData(data, NULL);
-    CFRelease(data);
-    return (HlFrames)source;
-}
-
-void hl_frames_drop(HlFrames frames) {
-    CFRelease(frames);
-}
-
-int64_t hl_frames_count(HlFrames frames) {
-    return CGImageSourceGetCount(frames);
-}
-
-double hl_frame_delay(HlFrames frames, int64_t index) {
-    CFDictionaryRef meta = CGImageSourceCopyPropertiesAtIndex(frames, index, NULL);
-    double delay = 0;
-    if (meta) {
-        CFDictionaryRef gif = CFDictionaryGetValue(meta, kCGImagePropertyGIFDictionary);
-        if (gif) {
-            CFNumberRef seconds = CFDictionaryGetValue(gif, kCGImagePropertyGIFUnclampedDelayTime);
-            if (!seconds) seconds = CFDictionaryGetValue(gif, kCGImagePropertyGIFDelayTime);
-            if (seconds) CFNumberGetValue(seconds, kCFNumberDoubleType, &delay);
-        }
-        CFRelease(meta);
-    }
-    return fmax(0.01, delay);
-}
-
-HlImage hl_frame_image(HlFrames frames, int64_t index) {
-    return texture_new(CGImageSourceCreateImageAtIndex(frames, index, NULL));
-}
-
 bool hl_image_set_svg(HlImage image, const uint8_t *bytes, size_t count) {
     Texture *texture = image;
     uint32_t width, height;
@@ -489,7 +379,6 @@ static HlPng encode_canvas(HlCanvas canvas, CFStringRef type) {
 }
 
 HlPng hl_canvas_encode(HlCanvas canvas) { return encode_canvas(canvas, CFSTR("public.png")); }
-HlPng hl_canvas_jpeg(HlCanvas canvas) { return encode_canvas(canvas, CFSTR("public.jpeg")); }
 
 int64_t hl_png_size(HlPng data) { return CFDataGetLength(data); }
 uint8_t hl_png_byte(HlPng data, int64_t index) {
@@ -502,6 +391,16 @@ int32_t hl_canvas_alpha(HlCanvas canvas, int32_t x, int32_t y) {
     if ((size_t)x >= CGBitmapContextGetWidth(canvas) || (size_t)y >= CGBitmapContextGetHeight(canvas)) return -1;
     const uint8_t *pixels = CGBitmapContextGetData(canvas);
     return pixels[y * CGBitmapContextGetBytesPerRow(canvas) + (size_t)x * 4 + 3];
+}
+
+float hl_canvas_origin(HlCanvas canvas, bool vertical) {
+    CGAffineTransform transform = CGContextGetCTM(canvas);
+    return vertical ? transform.ty : transform.tx;
+}
+
+float hl_canvas_density(HlCanvas canvas) {
+    CGAffineTransform transform = CGContextGetCTM(canvas);
+    return hypot(transform.a, transform.b);
 }
 
 void hl_canvas_scale(HlCanvas canvas, float scale) {
@@ -590,3 +489,7 @@ size_t hl_pixels_stride(HlCanvas canvas) { return CGBitmapContextGetBytesPerRow(
 const uint8_t *hl_pixels_data(HlCanvas canvas) { return CGBitmapContextGetData(canvas); }
 HlPng hl_png_copy(const uint8_t *bytes, size_t count) { return CFDataCreate(NULL, bytes, count); }
 const uint8_t *hl_png_bytes(HlPng data) { return CFDataGetBytePtr(data); }
+
+void hl_canvas_smooth(HlCanvas canvas, bool enabled) {
+    CGContextSetShouldAntialias(canvas, enabled);
+}

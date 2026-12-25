@@ -1,0 +1,220 @@
+import std.thread
+
+DraftPage: ui.View {
+    field: ui.TextField
+    ready: Bool = false
+}
+
+DraftPage {
+    setup {
+        ready = superview.alive
+        field.place.frame(10, 10, 180, 40)
+    }
+}
+
+SessionContent {
+    Draft(Heap<DraftPage>)
+    Terminal(Heap<ui.Button>)
+}
+
+SessionPager: ui.OwnedPageView {
+    children: ui.PageStore<SessionContent> = ui.PageStore {}
+}
+
+SessionOrder {
+    keys: [Text] = ["draft" "term" "last"]
+    saved: Text = ""
+    taps: Atomic<I64> = Atomic.new(0)
+    made: [Text] = []
+    dropped: [Text] = []
+}
+
+SessionOrder {
+    page_beside(key: Text, forward: Bool) -> Text? {
+        for i = 0..keys.count {
+            if keys[i] == key {
+                if forward and i + 1 < keys.count {
+                    return Some(keys[i + 1].clone())
+                }
+                if not forward and i > 0 {
+                    return Some(keys[i - 1].clone())
+                }
+            }
+        }
+        None
+    }
+
+    make_page(key: Text, store: Weak<ui.Children<SessionContent>>) -> Result<ui.WeakView> {
+        if key == "term" {
+            button = store.add_view<ui.Button>()?
+            return Ok(button.weak_view)
+        }
+        editor = store.add_view<DraftPage>()?
+        if key == "failed" {
+            return Err("failed to load")
+        }
+        Ok(editor.weak_view)
+    }
+
+    page_made(key: Text, handle: ui.ChildHandle<SessionContent>) {
+        expect(handle.superview.alive)
+        made.append(key.clone())
+        if key == "term" {
+            button = handle.downcast_view<ui.Button>()!
+            button.set_text("Terminal")
+            counter = taps.clone()
+            button.on_tap(counter.add(1) >= 0)
+        } else {
+            editor = handle.downcast_view<DraftPage>()!
+            expect(editor.ready)
+            editor.field.set_text(saved.clone())
+        }
+    }
+
+    page_dropped(key: Text, handle: ui.ChildHandle<SessionContent>) {
+        expect(handle.alive and handle.superview.alive)
+        dropped.append(key.clone())
+        if key == "draft" {
+            editor = handle.downcast_view<DraftPage>()!
+            saved = editor.field.text.clone()
+        }
+    }
+}
+
+PagerHost: ui.View {
+    pager: SessionPager
+    order: Heap<SessionOrder> = Heap.new(SessionOrder {})
+    turns: Channel<ui.PageTurn> = Channel.new
+    wills: Channel<Text> = Channel.new
+}
+
+PagerHost {
+    setup {
+        pager.place.all_sides(0)
+        source = pager.children.make_page_source(order.weak)
+        ahead = wills.clone()
+        source.will_turn.append { key in ahead.send(key); }
+        done = turns.clone()
+        pager.turned.append(done.send(a))
+        pager.set_page_source(source)
+        pager.set_page("")
+    }
+}
+
+test page_owned_cancel {
+    scene = ui.new_test<PagerHost>("owned cancel", 400, 300, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    expect(scene.root.pager.page_error.is_empty)
+    original = scene.root.pager.children.subviews[0]
+    editor = original.downcast_view<DraftPage>()!
+    editor.field.focus()
+    scene.type_text("draft text")
+    expect(editor.field.text == "draft text")
+    scene.root.pager.rename_page("draft")
+    scene.root.pager.set_page("draft")
+    scene.inject_touches("350 180 b\n330 180 m\n240 180 m")?
+    scene.next_frame?
+    expect(scene.root.wills.try_receive! == "term")
+    preview = scene.root.pager.children.subviews[1]
+    expect(original.weak_view.frame.x == -90 and preview.weak_view.frame.x == 310)
+    scene.step_frames(6)?
+    scene.inject_touches("240 180 e")?
+    scene.step_frames(60)?
+    turn = scene.root.turns.try_receive!
+    expect(not turn.completed and turn.key == "draft")
+    expect(not preview.alive and original.alive)
+    expect(editor.field.text == "draft text")
+    expect(scene.root.order.dropped[0] == "term" and scene.root.order.made.count == 2)
+    expect(not ui.continuous(scene.root))
+}
+
+test page_owned_reorder {
+    scene = ui.new_test<PagerHost>("owned reorder", 400, 300, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.root.pager.rename_page("draft")
+    original = scene.root.pager.children.subviews[0]
+    editor = original.downcast_view<DraftPage>()!
+    editor.field.set_text("preserved")
+    scene.root.pager.set_spacing(20)
+    scene.inject_touches("200 150 b\n200 150 e")?
+    scene.inject_wheel(-100, 0)
+    scene.next_frame?
+    preview = scene.root.pager.children.subviews[1]
+    expect(preview.weak_view.frame.x == 320)
+    scene.root.order.keys = ["draft" "last" "term"]
+    scene.inject_wheel(-150, 0)
+    expect(scene.root.pager.page! == "term")
+    scene.step_frames(70)?
+    turn = scene.root.turns.try_receive!
+    expect(turn.completed and turn.key == "term")
+    expect(preview.alive and not original.alive)
+    scene.inject_touches("200 150 b\n200 150 e")?
+    expect(scene.root.order.taps.load == 1)
+    expect(scene.root.order.saved == "preserved")
+    scene.inject_wheel(270, 0)
+    scene.step_frames(70)?
+    expect(scene.root.turns.try_receive!.key == "last")
+    scene.root.pager.turn_to("draft", false)
+    scene.step_frames(70)?
+    expect(scene.root.turns.try_receive!.key == "draft")
+    restored = scene.root.pager.children.subviews[0].downcast_view<DraftPage>()!
+    expect(restored.field.text == "preserved")
+    scene.root.pager.turn_to("term", true)
+    scene.step_frames(3)?
+    scene.root.pager.clear()
+    scene.step_frames(60)?
+    expect(scene.root.pager.children.subviews.is_empty)
+    expect(scene.root.order.made.count == scene.root.order.dropped.count)
+    expect(scene.root.turns.try_receive.value_or(ui.PageTurn { index: 0 completed: false }).index == 0)
+}
+
+test page_owned_reverse {
+    scene = ui.new_test<PagerHost>("owned reverse", 400, 300, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.root.pager.rename_page("draft")
+    original = scene.root.pager.children.subviews[0]
+    scene.inject_touches("350 180 b\n330 180 m\n90 180 m")?
+    expect(scene.root.pager.page! == "term")
+    scene.root.order.keys = ["term" "draft" "last"]
+    scene.inject_touches("10 180 m\n-120 180 m")?
+    expect(scene.root.order.made.count == 2)
+    scene.inject_touches("270 180 m")?
+    scene.step_frames(6)?
+    scene.inject_touches("270 180 e")?
+    scene.step_frames(60)?
+    turn = scene.root.turns.try_receive!
+    expect(not turn.completed and turn.key == "draft")
+    expect(original.alive and scene.root.order.made.count == 2)
+    scene.root.pager.turn_to("last", true)
+    scene.inject_touches("220 180 b\n220 180 e")?
+    scene.step_frames(60)?
+    caught = scene.root.turns.try_receive!
+    expect(not caught.completed and caught.key == "draft")
+    expect(original.alive and scene.root.pager.children.subviews.count == 1)
+}
+
+test page_owned_failed_turn {
+    scene = ui.new_test<PagerHost>("failed turn", 400, 300, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.root.pager.rename_page("draft")
+    original = scene.root.pager.children.subviews[0]
+    scene.root.pager.turn_to("failed", true)
+    scene.step_frames(2)?
+    expect(scene.root.pager.page_error == "failed to load")
+    expect(scene.root.pager.page! == "draft" and original.alive)
+    expect(scene.root.pager.children.subviews.count == 1)
+    expect(scene.root.order.made.count == 1 and scene.root.order.dropped.is_empty)
+    expect(not scene.root.pager.wants_frames)
+    scene.host.set_drag_scrolling(false)
+    scene.inject_touches("350 180 b\n330 180 m\n90 180 m\n90 180 e")?
+    expect(scene.root.pager.offset == 0 and scene.root.order.made.count == 1)
+    scene.inject_wheel(-250, 0)
+    scene.step_frames(70)?
+    expect(scene.root.pager.page_error.is_empty)
+    expect(scene.root.wills.try_receive! == "term")
+    expect(scene.root.turns.try_receive!.key == "term")
+}

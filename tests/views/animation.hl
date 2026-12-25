@@ -1,0 +1,184 @@
+import std.event
+import std.thread
+
+test motion_callbacks {
+    scene = ui.new_test<DynamicPanel>("callbacks", 180, 120, 1)?
+    scene.host.clock.enter_stepped()
+    square = scene.root.children.add_view<ui.Label>()?
+    target = square.clone()
+    effect = ui.ui_animation { part in
+        moving = target.clone()
+        moving.place.left = part
+    }.animation(ui.Animation { start: 0 end: 100 duration: 0.1 })
+    next = square.clone()
+    effect.on_finish.sub {
+        expect(next.place.left == 100)
+        moved = next.clone()
+        moved.place.left = 105
+        second = next.clone()
+        moved.animate_range(0, 60, 0.1) { part in
+            moving = second.clone()
+            moving.place.top = part
+        };
+    }
+    square.add_animation(effect)
+    fade = square.clone()
+    square.animate_range(1, 0, 0.2) { part in
+        moving = fade.clone()
+        moving.appearance.opacity = part
+    }
+    expect(ui.continuous(scene.root))
+    scene.step_frames(3)?
+    expect(square.place.left == 50 and square.appearance.opacity == 0.75)
+    scene.step_frames(3)?
+    expect(square.place.left == 105 and square.place.top == 0)
+    scene.step_frames(6)?
+    expect(square.place.top == 60 and square.appearance.opacity == 0)
+    scene.next_frame?
+    expect(not ui.continuous(scene.root))
+}
+
+test motion_removed_and_idle {
+    scene = ui.new_test<DynamicPanel>("removed", 120, 80, 1)?
+    scene.host.clock.enter_stepped()
+    square = scene.root.children.add_view<ui.Label>()?
+    playing: Atomic<Bool> = Atomic.new(true)
+    signal = playing.clone()
+    square.keep_frames_while { true }
+    square.keep_frames_while { signal.load }
+    square.hidden = true
+    scene.next_frame?
+    expect(ui.continuous(scene.root))
+    playing.store(false)
+    expect(not ui.continuous(scene.root))
+    done = square.animate_range(0, 1, 0.1) { expect(a < 1) }
+    done.sub { expect(false) }
+    scene.step_frames(2)?
+    square.remove_from_superview()
+    playing.store(true)
+    scene.step_frames(6)?
+    expect(not ui.continuous(scene.root))
+}
+
+MotionSample: ui.View {
+    sample: ui.DrawingView
+    title: ui.Label
+    changes: I64 = 0
+}
+
+MotionSample {
+    theme_changed {
+        expect(sample.dark_theme == dark_theme)
+        changes++
+    }
+}
+
+test motion_style_and_paths {
+    scene = ui.new_test<MotionSample>("style", 80, 40, 1)?
+    white = gm.color(1, 1, 1)
+    black = gm.color(0, 0, 0)
+    pair = ui.DynamicColor { light: white dark: black }
+    tile = ui.Tile {}
+    tile.set_text_color(gm.rgb(1, 2, 3))
+    expect(tile.style.ink.red == 1)
+    scene.root.set_theme_clear_color(pair)
+    scene.root.title.set_theme_ink(pair)
+    scene.root.sample.place.frame(0, 0, 72, 30)
+    scene.root.sample.set_theme_fill(pair)
+    scene.root.sample.set_theme_border(pair)
+    scene.root.sample.set_border_width(1)
+    scene.root.sample.set_corner_radius(4)
+    scene.root.sample.set_corner_radii(ui.Corners { tl: 2 })
+    expect(scene.root.sample.appearance.radius == 0)
+    scene.root.sample.set_opacity(1.5)
+    expect(scene.root.sample.appearance.opacity == 1)
+    line = ui.StrokeStyle { width: 3 }
+    red = gm.color(1, 0, 0)
+    scene.root.sample.add_stroke(ui.circle(gm.Point { x: 15 y: 15 }, 11), red, line)
+    scene.root.sample.add_stroke(ui.polyline([gm.Point { x: 38 y: 27 } gm.Point { x: 68 y: 3 }]), red, line)
+    scene.next_frame?
+    scene.check_pixels("4 15 - #ff0000\n53 15 - #ff0000\n15 15 - #ffffff")?
+    ui.set_system_dark(scene.root, true)
+    expect(scene.root.changes == 1 and scene.root.sample.appearance.border.r == 0)
+    expect(scene.root.title.style.resolved_ink(true).packed == 0)
+    scene.root.sample.remove_all_paths()
+    scene.next_frame?
+    scene.check_pixels("4 15 - #000000\n53 15 - #000000\n76 35 - #000000")?
+    scene.root.sample.set_color(black)
+    scene.root.sample.set_border_color(black)
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    ui.set_system_dark(scene.root, false)
+    expect(scene.root.changes == 2)
+    expect(scene.root.sample.appearance.border.r == 0 and scene.root.sample.appearance.background.r == 0)
+}
+
+MotionPose: ui.View {
+    last: F32 = -1
+    samples: I64 = 0
+}
+
+MotionPose {
+    loop_pose(phase: F32) {
+        last = phase
+        samples++
+    }
+}
+
+MotionLoops: ui.View {
+    first: MotionPose
+    second: MotionPose
+}
+
+test motion_join_loop {
+    scene = ui.new_test<MotionLoops>("phase", 120, 80, 1)?
+    scene.host.clock.enter_stepped()
+    scene.root.first.run_loop(1, [0.5])
+    scene.step_frames(30)?
+    expect(scene.root.first.last == 0.5)
+    scene.root.second.run_loop_at(1, [0.5], -0.5)
+    expect(scene.root.second.loop_phase.value_or(-1) == 0.5)
+    scene.step_frames(20)?
+    expect(scene.root.second.last == scene.root.first.last and scene.root.second.samples == 1)
+    scene.step_frames(11)?
+    expect(scene.root.second.last == 0 and scene.root.first.last == 0)
+    scene.root.first.stop_loop()
+    scene.root.second.stop_loop()
+    scene.next_frame?
+    expect(not ui.continuous(scene.root))
+}
+
+test motion_repeat {
+    scene = ui.new_test<DynamicPanel>("bounce", 120, 80, 1)?
+    scene.host.clock.enter_stepped()
+    square = scene.root.children.add_view<ui.Label>()?
+    target = square.clone()
+    effect = ui.ui_animation { part in
+        moving = target.clone()
+        moving.set_opacity(part)
+    }.animation(ui.Animation { start: 1 end: 0 duration: 0.1 }).repeat
+    effect.on_finish.sub { expect(false) }
+    square.add_animation(effect)
+    expect(square.animation!.endless_warned)
+    scene.step_frames(6)?
+    expect(square.appearance.opacity == 0)
+    scene.step_frames(3)?
+    expect(square.appearance.opacity > 0.49 and square.appearance.opacity < 0.51)
+    square.remove_from_superview()
+    scene.step_frames(2)?
+    expect(not ui.continuous(scene.root))
+}
+
+test motion_clock_change {
+    scene = ui.new_test<DynamicPanel>("clock", 120, 80, 1)?
+    label = scene.root.children.add_view<ui.Label>()?
+    target = label.clone()
+    label.animate_range(0, 60, 0.1) { part in
+        moving = target.clone()
+        moving.place.left = part
+    }
+    scene.host.clock.enter_stepped()
+    scene.step_frames(3)?
+    expect(label.place.left == 30)
+    scene.step_frames(3)?
+    expect(label.place.left == 60)
+}

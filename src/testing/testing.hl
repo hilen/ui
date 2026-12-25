@@ -18,7 +18,19 @@ valid_test_size(w: I32, h: I32, scale: I32) {
     scale > 0 and w > 0 and h > 0 and w <= 2147483647 / scale and h <= 2147483647 / scale
 }
 
+SceneFonts {}
+
+SceneFonts {
+    drop { ui_leave_font_scope() }
+}
+
+scene_font_scope {
+    ui_enter_font_scope()
+    Heap.new(SceneFonts {})
+}
+
 Test {
+    scene_fonts: Heap<SceneFonts>? = None
     custom_title: Text? = None
     levels: [Level] = []
     transparent: Bool = false
@@ -53,6 +65,7 @@ styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) 
     if not valid_test_size(width, height, scale) {
         return Err("invalid test canvas")
     }
+    scene_fonts = scene_font_scope
     host = Heap.new(WindowState {})
     root = build_view<T>(styles, host.weak)?
     visible = test_mode("UI_TEST_HUMAN") or test_mode("UI_TEST_VISIBLE")
@@ -71,6 +84,7 @@ styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) 
         make_folder(shots)?
     }
     scene = Test {
+        scene_fonts: Some(scene_fonts)
         root: root host: host name: name width: width height: height scale: scale
         visible: visible recording: recording shots: shots
     }
@@ -173,6 +187,7 @@ Test {
     }
 
     inject_key(key: Text) {
+        host.key_layer = pointer.layers.last.value_or("")
         held = host.modifiers
         dispatch_key(root, key, "", held)
     }

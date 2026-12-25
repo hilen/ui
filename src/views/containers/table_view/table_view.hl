@@ -37,6 +37,11 @@ TableBand: View {
 }
 
 TableView: View {
+    data_source: [TableData] = []
+    variable_heights: Bool = false
+    heights: [F32] = []
+    pressed_row: I64 = -1
+    pending_row: I64 = -1
     rows: [TableRow] = []
     items: [TableItem] = []
     loaded: [Bool] = []
@@ -106,19 +111,22 @@ TableView {
 
     cell_width = (bounds.width - left_margin - right_margin - F32(columns - 1) * spacing) / F32(columns)
 
-    row_count = if sources.is_empty {
+    stored_rows = sources.is_empty and data_source.is_empty
+
+    row_count = if stored_rows {
         rows.count
     } else {
         total
     }
 
-    line_count = if sources.is_empty {
+    line_count = if stored_rows {
         starts.count
     } else {
         (total + columns - 1) / columns
     }
 
     reload_items(data: [TableItem]) {
+        clear_data_source()
         rows = []
         loaded = []
         sources = []
@@ -127,6 +135,15 @@ TableView {
     }
 
     reload_data {
+        if not data_source.is_empty {
+            custom_cells = []
+            rows = []
+            sources = []
+            pressed_row = -1
+            heights = []
+            measure_data(0)
+            return
+        }
         custom_cells = []
         if items.is_empty {
             measure_rows()
@@ -139,7 +156,7 @@ TableView {
     }
 
     append_items(data: [TableItem]) {
-        if not sources.is_empty or items.count != rows.count or data.is_empty {
+        if not stored_rows or items.count != rows.count or data.is_empty {
             return
         }
         first = items.count
@@ -169,6 +186,10 @@ TableView {
     }
 
     drop_first_cells(count: I64) {
+        if count > 0 and not data_source.is_empty {
+            drop_data_rows(count)
+            return
+        }
         if count <= 0 or rows.is_empty or columns != 1 {
             return
         }
@@ -200,6 +221,7 @@ TableView {
     }
 
     set_source(count: I64, height: F32, make: (I64, I64) -> TableRow) {
+        clear_data_source()
         custom_cells = []
         rows = []
         items = []
@@ -212,10 +234,15 @@ TableView {
 
     set_columns(count: I64) {
         columns = max(1, count)
-        measure_rows()
+        if measured_source {
+            reload_data()
+        } else {
+            measure_rows()
+        }
     }
 
     reload(data: [TableRow]) {
+        clear_data_source()
         custom_cells = []
         sources = []
         items = []
@@ -225,7 +252,7 @@ TableView {
     }
 
     append_rows(data: [TableRow]) {
-        if not sources.is_empty or not items.is_empty or data.is_empty {
+        if not stored_rows or not items.is_empty or data.is_empty {
             return
         }
         first = rows.count
@@ -295,7 +322,15 @@ TableView {
                 extent += rows[i].height
             }
         }
-        if not sources.is_empty and total > 0 {
+        if measured_source {
+            for line = (first + columns - 1) / columns..heights.count {
+                if line > 0 {
+                    extent += spacing
+                }
+                starts.append(extent)
+                extent += heights[line]
+            }
+        } else if not stored_rows and total > 0 {
             extent += F32(line_count) * row_height + F32(line_count - 1) * spacing
         }
         extent += footer_height
@@ -311,6 +346,9 @@ TableView {
     }
 
     scroll_gesture(action: PointerAction, point: gm.Point) {
+        if not data_source.is_empty and action == PointerAction.Began {
+            pressed_row = index_at(point)
+        }
         if selection.enabled and select_gesture(action, point) {
             return true
         }
@@ -416,6 +454,10 @@ TableView {
 
     can_scroll = extent > bounds.height or content_width > bounds.width
 
+    content_offset = offset
+
+    content_offset_x = offset_x
+
     set_content_offset_x(value: F32) {
         offset_x = scroll_offset(value, content_width, bounds.width)
     }
@@ -454,20 +496,32 @@ TableView {
     scroll_to_bottom { set_content_offset(bounds.height - extent) }
 
     scroll_to_row(index: I64) {
+        if not data_source.is_empty and index >= 0 and row_count > 0 {
+            target = min(index, row_count - 1)
+            if bounds.height <= 0 {
+                pending_row = target
+            } else {
+                set_content_offset(-line_top(target / columns))
+            }
+            return
+        }
         if index >= 0 and index < row_count {
             set_content_offset(-line_top(index / columns))
         }
     }
 
     line_top(line: I64) {
-        if sources.is_empty {
+        if stored_rows or measured_source {
             return starts[line]
         }
         header_height + F32(line) * (row_height + spacing)
     }
 
     line_at(y: F32) {
-        if not sources.is_empty {
+        if line_count == 0 {
+            return 0
+        }
+        if not stored_rows and not measured_source {
             return max(0, min(line_count - 1, I64(floorf((y - header_height) / (row_height + spacing)))))
         }
         low = 0
@@ -516,7 +570,15 @@ TableView {
     }
 
     arrange {
+        if not data_source.is_empty and source_count == 0 and total > 0 {
+            reload_data()
+        }
+        if pending_row >= 0 and bounds.height > 0 {
+            scroll_to_row(pending_row)
+            pending_row = -1
+        }
         keep_position()
+        measure_viewport()
         set_content_offset_x(offset_x)
         position_scroll_bar(bar, bounds, extent, offset, false, content_width > bounds.width)
         position_scroll_bar(horizontal, bounds, content_width, offset_x, true, extent > bounds.height)
@@ -537,11 +599,7 @@ TableView {
             index = button_rows[i]
             buttons[i].hidden = index < 0 or index >= row_count
             if not buttons[i].hidden {
-                height = if sources.is_empty {
-                    rows[index].height
-                } else {
-                    row_height
-                }
+                height = height_at(index)
                 box = buttons[i].view_frame(cell_width, height)
                 box.origin.x += left_margin + F32(index % columns) * (cell_width + spacing)
                 box.origin.y += line_top(index / columns) + offset
@@ -584,12 +642,8 @@ TableView {
                 if index >= row_count {
                     break
                 }
-                height = if sources.is_empty {
-                    rows[index].height
-                } else {
-                    row_height
-                }
-                if top + height <= 0 or (sources.is_empty and rows[index].pinned) {
+                height = height_at(index)
+                if top + height <= 0 or (stored_rows and rows[index].pinned) {
                     continue
                 }
                 if count == visible.count {
@@ -600,7 +654,9 @@ TableView {
                 visible[count].hidden = false
                 x = left_margin + F32(column) * (cell_width + spacing)
                 visible[count].bounds = gm.rect(x, top, cell_width, height)
-                if sources.is_empty {
+                if not data_source.is_empty {
+                    requested_cells.append(TableCellSlot { index: index kind: "registered" position: count })
+                } else if stored_rows {
                     if not items.is_empty and not loaded[index] {
                         build = items[index].build.clone()
                         rows[index] = build(index, height)
@@ -625,7 +681,7 @@ TableView {
                         show_text(count, row)
                     }
                 }
-                if sources.is_empty and not rows[index].regions.is_empty {
+                if stored_rows and not rows[index].regions.is_empty {
                     used = position_regions(index, visible[count].bounds, used)
                 }
                 if grid_width > 0 {
@@ -668,7 +724,7 @@ TableView {
             prose.remove(prose.count - 1)
             annotations.remove(annotations.count - 1)
         }
-        if selection.enabled {
+        if selection.enabled and data_source.is_empty {
             if selection.tracking and selection.moved {
                 follow_text()
             }
@@ -712,4 +768,208 @@ show_table_row(label: Label, row: TableRow) {
     label.appearance.border_width = row.border_width
     label.appearance.border = row.border
     label.appearance.radius = row.radius
+}
+
+TableView {
+    clear_data_source {
+        data_source = []
+        heights = []
+        pending_row = -1
+    }
+
+    measured_source = variable_heights and not data_source.is_empty
+
+    height_at(index: I64) {
+        if stored_rows {
+            return rows[index].height
+        }
+        if measured_source {
+            return heights[index / columns]
+        }
+        row_height
+    }
+
+    set_data_source(data: TableData) {
+        prose = []
+        annotations = []
+        selection = TableSelection { enabled: selection.enabled }
+        items = []
+        loaded = []
+        data_source = [data]
+        reload_data()
+    }
+
+    set_variable_heights(value: Bool) {
+        if variable_heights != value {
+            variable_heights = value
+            if not data_source.is_empty {
+                reload_data()
+            }
+        }
+    }
+
+    set_keeps_end(value: Bool) { keeps_end = value }
+
+    set_cell_spacing(value: F32) {
+        spacing = value
+        measure_rows()
+    }
+
+    set_cell_margins(left: F32, right: F32) {
+        left_margin = left
+        right_margin = right
+    }
+
+    row_top(index: I64) -> F32? {
+        if index < 0 or index >= row_count {
+            return None
+        }
+        Some(line_top(index / columns))
+    }
+
+    source_count {
+        count = data_source[0].number_of_cells.clone()
+        max(0, count())
+    }
+
+    measure_viewport {
+        if not measured_source or data_source[0].estimated_height.is_empty or heights.is_empty or bounds.height <= 0 {
+            return
+        }
+        height = data_source[0].cell_height.clone()
+        bottom = keeps_end and at_end
+        line = line_at(-offset)
+        remaining = bounds.height - offset - line_top(line)
+        step = 1
+        if bottom {
+            line = heights.count - 1
+            remaining = bounds.height - footer_height
+            step = -1
+        }
+        changed = false
+        while remaining > 0 and line >= 0 and line < heights.count {
+            actual = height(line * columns)
+            if actual != heights[line] {
+                heights[line] = actual
+                changed = true
+            }
+            remaining -= actual + spacing
+            line += step
+        }
+        if changed {
+            measure_rows()
+        }
+    }
+
+    measure_data(first: I64) {
+        count = source_count
+        height = data_source[0].cell_height.clone()
+        total = count
+        if variable_heights {
+            if not data_source[0].estimated_height.is_empty {
+                height = data_source[0].estimated_height[0].clone()
+            }
+            for line = (first + columns - 1) / columns..line_count {
+                heights.append(height(line * columns))
+            }
+            measure_from(first)
+        } else {
+            if count > 0 {
+                row_height = max(F32(1.0), height(0))
+            }
+            measure_rows()
+        }
+    }
+
+    drop_data_rows(count: I64) {
+        pressed_row = -1
+        selection.from.drop_lines(count)
+        selection.to.drop_lines(count)
+        if count >= total or count % columns != 0 or source_count != total - count {
+            reload_data()
+            return
+        }
+        removed = count / columns
+        offset += line_top(removed) - header_height
+        if variable_heights {
+            kept: [F32] = []
+            for line = removed..heights.count {
+                kept.append(heights[line])
+            }
+            heights = kept
+        }
+        total -= count
+        for i = 0..custom_cells.count {
+            custom_cells[i].index -= count
+            custom_cells[i].dirty = true
+        }
+        for i = 0..indices.count {
+            indices[i] -= count
+        }
+        measure_rows()
+    }
+
+    reload_data_cell(index: I64) {
+        if data_source.is_empty {
+            return
+        }
+        if index == pressed_row {
+            pressed_row = -1
+        }
+        if index < 0 or index >= row_count or source_count != row_count {
+            reload_data()
+            return
+        }
+        for i = 0..custom_cells.count {
+            if custom_cells[i].index == index {
+                custom_cells[i].dirty = true
+            }
+        }
+        if variable_heights {
+            first = index / columns * columns
+            height = data_source[0].cell_height.clone()
+            if not data_source[0].estimated_height.is_empty and not indices.contains(index) {
+                height = data_source[0].estimated_height[0].clone()
+            }
+            size = height(first)
+            delta = size - heights[first / columns]
+            heights[first / columns] = size
+            for i = first / columns + 1..starts.count {
+                starts[i] += delta
+            }
+            extent += delta
+            keep_position()
+        }
+    }
+
+    load_new_cells {
+        if data_source.is_empty {
+            return
+        }
+        if row_count == 0 or source_count < row_count {
+            reload_data()
+        } else if source_count > row_count {
+            measure_data(row_count)
+        }
+    }
+}
+
+TableView {
+    capture_row(point: gm.Point, taps: PointerTaps) {
+        if data_source.is_empty {
+            return false
+        }
+        index = index_at(point)
+        if index < 0 or index != pressed_row {
+            return true
+        }
+        selected = data_source[0].cell_selected.clone()
+        taps.actions.append(select_row(selected, index))
+        true
+    }
+}
+
+select_row(selected: I64 -> Void, index: I64) {
+    selected(index)
+    true
 }

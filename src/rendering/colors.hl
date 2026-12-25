@@ -20,6 +20,8 @@ ThemeColor {
     dark: gm.Color
 }
 
+DynamicColor = ThemeColor
+
 ThemeColor {
     resolve(is_dark: Bool) = if is_dark {
         dark
@@ -41,10 +43,62 @@ apply_theme(view: T) {
         Light false
         Dark true
     }
-    if view.dark_theme == dark {
+    if view.dark_theme != dark {
+        view.identity.window.tree_changed = true
+        resolve_theme_tree(view, dark)
+        notify_theme_tree(view, dark)
+    }
+}
+
+ThemeResolver {}
+
+ThemeResolver {
+    visit_child(child: T, name: Text, index: I64, dark: Bool) {
+        resolve_theme_tree(child, dark)
+    }
+}
+
+resolve_theme_tree(view: T, dark: Bool) -> Void {
+    view.appearance.theme_pending = view.dark_theme != dark
+    view.set_dark(dark)
+    visit_children(view, ThemeResolver {}, dark)
+}
+
+ThemeNotifier {}
+
+ThemeNotifier {
+    visit_child(child: T, name: Text, index: I64, dark: Bool) {
+        notify_theme_tree(child, dark)
+    }
+}
+
+notify_theme_tree(view: T, dark: Bool) -> Void {
+    if view.appearance.theme_pending {
+        view.appearance.theme_pending = false
+        notify_theme(view, dark, true)
+    }
+    visit_children(view, ThemeNotifier {}, dark)
+}
+
+update_theme(view: T, dark: Bool, notify_hook: Bool) {
+    changed_theme = view.dark_theme != dark
+    view.set_dark(dark)
+    if changed_theme {
+        notify_theme(view, dark, notify_hook)
+    }
+}
+
+notify_theme(view: T, dark: Bool, notify_hook: Bool) {
+    view.identity.lifecycle {
+        Some(_) {
+            changed = view.identity.lifecycle!.theme_changed.clone()
+            changed.trigger(dark)
+        }
+        None {}
+    }
+    if not notify_hook {
         return
     }
-    view.set_dark(dark)
     T.type {
         Struct(info) {
             info.method("theme_changed") {

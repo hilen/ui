@@ -4,7 +4,7 @@ child_name(name: Text, index: I64) = if index < 0 {
     "{name}[{index}]"
 }
 
-visit_children<T, U, V>(view: T, visitor: U, context: V) {
+visit_children<T, U, V>(view: T, visitor: U, context: V) -> Void {
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -36,6 +36,7 @@ visit_children<T, U, V>(view: T, visitor: U, context: V) {
         }
         _ {}
     }
+    visit_dynamic(view, visitor, context)
 }
 
 ChildNames {
@@ -55,12 +56,42 @@ subviews(view: T) {
 }
 
 add_subview<T, U>(parent: T, child: U) {
-    child.identity.owner = None
-    child.identity.window = parent.identity.window.clone()
-    index = parent.children.count
-    if not child.geometry.custom_z {
-        child.geometry.z_position = parent.geometry.z_position - 0.00001 - F32(index) * 0.0000002
+    U.type {
+        Heap(_) {
+            parent.ensure_window()
+            link = parent.identity.weak
+            return parent.children.insert_owned(child, link, parent.geometry.z_position)
+        }
+        _ {
+            child.identity.parent = parent.identity.weak
+            child.identity.lifecycle {
+                Some(_) child.weak_view.bind_lifecycle()
+                None {}
+            }
+            child.identity.owner = None
+            child.identity.window = parent.identity.window.clone()
+            index = parent.children.count
+            if not child.geometry.custom_z {
+                child.geometry.z_position = parent.geometry.z_position - 0.00001 - F32(index) * 0.0000002
+            }
+            parent.children.append(child)
+            index
+        }
     }
-    parent.children.append(child)
-    index
+}
+
+ChildLinks {
+    links: [WeakView] = []
+}
+
+ChildLinks {
+    visit_child(child: T, name: Text, index: I64, context: Text) {
+        links.append(child.weak_view)
+    }
+}
+
+subviews_weak(view: T) {
+    list = ChildLinks {}
+    visit_children(view, list, "")
+    list.links
 }

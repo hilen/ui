@@ -148,7 +148,7 @@ CodeEditor {
                 if buffer.info(14, i) == 1 {
                     right += cell
                 }
-                selections[used].set_color(gm.color(0.2, 0.5, 1).with_alpha(0.35))
+                selections[used].set_theme_fill(selection_tint)
                 selections[used].bounds = gm.rect(left, y, right - left, pitch)
             }
             if interaction.is_selected and i == pos.line {

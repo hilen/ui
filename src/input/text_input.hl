@@ -4,14 +4,25 @@ TextInput {
     value: Text = ""
     start: I64 = -1
     length: I64 = 0
+    layer: Text = ""
     active: Bool = false
     composing: Bool = false
     caret: gm.Rect = gm.Rect {}
 }
 
 TextInput {
+    descend(view: T, point: gm.Point) -> Void {
+        previous = layer.clone()
+        layer = input_layer(view)
+        visit_children(view, self, point)
+        layer = previous
+    }
+
     visit_child(child: T, name: Text, index: I64, parent: gm.Point) {
-        if active or child.hidden or not child.input_enabled {
+        if not layer.is_empty and layer != child_name(name, index) {
+            return
+        }
+        if active or child.layout_hidden or not child.input_enabled {
             return
         }
         at = gm.Point { x: parent.x + child.bounds.x y: parent.y + child.bounds.y }
@@ -32,14 +43,14 @@ TextInput {
                 }
                 caret = child.caret_line.bounds.clone()
             } else {
-                visit_children(child, self, at)
+                descend(child, at)
                 if commit and child.search.query.interaction.is_selected {
                     child.run_search()
                 }
                 return
             }
         } else {
-            visit_children(child, self, at)
+            descend(child, at)
             return
         }
         if active {
@@ -50,7 +61,8 @@ TextInput {
 }
 
 text_input(root: T, input: TextInput) {
-    visit_children(root, input, gm.Point {})
+    apply_focus_request(root)
+    input.descend(root, gm.Point {})
 }
 
 native_key(root: T, key: Text, physical: Text, held: Modifiers) {

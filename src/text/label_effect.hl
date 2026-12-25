@@ -1,0 +1,162 @@
+import std.math
+
+LabelMask {
+    width: I64
+    height: I64
+    pixels: [F32] = []
+}
+
+LabelMask {
+    add(bitmap: typeset.Bitmap, left: I64, top: I64) {
+        for y = max(0, -top)..min(bitmap.height, height - top) {
+            for x = max(0, -left)..min(bitmap.width, width - left) {
+                at = (top + y) * width + left + x
+                alpha = bitmap.rgba[(y * bitmap.width + x) * 4 + 3]
+                pixels[at] = min(F32(1), pixels[at] + F32(alpha) / 255)
+            }
+        }
+    }
+
+    blurred(radius: F32) {
+        weights: [F32] = [1]
+        total: F32 = 1
+        sigma = max(F32(0.001), radius / 2)
+        for i = 1..(I64(ceil(F64(radius))) + 1) {
+            weight = expf(-F32(i * i) / (2 * sigma * sigma))
+            weights.append(weight)
+            total += 2 * weight
+        }
+        source = pixels.clone()
+        for stride in [1 width] {
+            output: [F32] = []
+            output.reserve(pixels.count)
+            for i = 0..pixels.count {
+                at = if stride == 1 {
+                    i % width
+                } else {
+                    i / width
+                }
+                limit = if stride == 1 {
+                    width
+                } else {
+                    height
+                }
+                sum = source[i]
+                for step = 1..weights.count {
+                    if step <= at {
+                        sum += source[i - step * stride] * weights[step]
+                    }
+                    if at + step < limit {
+                        sum += source[i + step * stride] * weights[step]
+                    }
+                }
+                output.append(sum / total)
+            }
+            source = output
+        }
+        source
+    }
+
+    widened(radius: F32) {
+        steps = I64(ceil(F64(radius)))
+        nearest: [I64] = []
+        nearest.reserve(pixels.count)
+        for i = 0..pixels.count {
+            x = i % width
+            best = -1
+            distance = F32(steps + 1)
+            for j = max(i - x, i - steps)..min(i - x + width, i + steps + 1) {
+                score = abs(F32(i - j)) - pixels[j]
+                if pixels[j] > 0 and score < distance {
+                    best = j
+                    distance = score
+                }
+            }
+            nearest.append(best)
+        }
+        output: [F32] = []
+        output.reserve(pixels.count)
+        for i = 0..pixels.count {
+            y = i / width
+            coverage: F32 = 0
+            for row = max(0, y - steps)..min(height, y + steps + 1) {
+                at = row * width + i % width
+                other = nearest[at]
+                if other >= 0 {
+                    dx = F32(at - other)
+                    dy = F32(row - y)
+                    coverage = max(coverage, radius + pixels[other] - sqrtf(dx * dx + dy * dy))
+                    if coverage >= 1 {
+                        break
+                    }
+                }
+            }
+            output.append(min(F32(1), coverage))
+        }
+        output
+    }
+
+    paint(canvas: Canvas, coverage: [F32], tint: gm.Rgb, alpha: F32, x: F32, y: F32) {
+        rgba: [U8] = []
+        rgba.reserve(coverage.count * 4)
+        for value in coverage {
+            rgba.append(U8(tint.red))
+            rgba.append(U8(tint.green))
+            rgba.append(U8(tint.blue))
+            rgba.append(U8(roundf(value * alpha * 255)))
+        }
+        raw_image(rgba, I32(width), I32(height)) {
+            Err(_) {}
+            Ok(picture) {
+                canvas.translate(x, y)
+                hl_canvas_image(canvas.handle, picture.handle, F32(width), F32(height), false, false, false, -1)
+                canvas.restore()
+            }
+        }
+    }
+}
+
+Typography {
+    paint_effects(canvas: Canvas, shaped: Shaping, value: Text, w: F32, h: F32, dy: F32) {
+        pad = I64(ceil(F64(max(outline, shadow.radius)))) + 1
+        mask = LabelMask { width: I64(ceil(F64(w))) + 2 * pad height: I64(ceil(F64(h))) + 2 * pad }
+        count = mask.width * mask.height
+        if count <= 0 or count > 16777216 {
+            return
+        }
+        mask.pixels.reserve(count)
+        for i = 0..count { mask.pixels.append(0) }
+        for row in shaped.layout.lines {
+            dx = margin
+            if centered {
+                dx = (w - row.width) / 2
+            } else if alignment == TextAlignment.Right {
+                dx = w - margin - row.width
+            }
+            for run in row.runs {
+                for item in run.glyphs {
+                    if value.byte(item.cluster) == 9 {
+                        continue
+                    }
+                    x = dx + item.x
+                    y = dy + item.y
+                    shaped.faces.entries[run.font].raster(item.id, x - floorf(x), y - floorf(y)) {
+                        Err(_) {}
+                        Ok(bitmap) {
+                            if not bitmap.color {
+                                mask.add(bitmap, pad + I64(floorf(x)) + bitmap.left, pad + I64(floorf(y)) - bitmap.top)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        origin = -F32(pad)
+        if shadow.radius > 0 and shadow.tint.alpha > 0 {
+            mask.paint(canvas, mask.blurred(shadow.radius), shadow.tint.bytes, shadow.tint.alpha, origin + shadow.x, origin + shadow.y)
+        }
+        if outline > 0 {
+            mask.paint(canvas, mask.widened(outline), outline_color, 1, origin, origin)
+        }
+    }
+}

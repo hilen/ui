@@ -1,0 +1,109 @@
+import std.text
+
+word_at(text: Text, pos: I64) {
+    if pos < 0 or pos >= text.size {
+        return false
+    }
+    c = text.byte(pos)
+    c >= 128 or c == '_' or 'a' <= c <= 'z' or 'A' <= c <= 'Z' or '0' <= c <= '9'
+}
+
+BufferSearch {
+    hits: [CodeMatch] = []
+    error: Text = ""
+    current: I64 = -1
+    query: Text = ""
+    flags: I64 = 0
+}
+
+BufferSearch {
+    status {
+        if not error.is_empty {
+            return "Bad regex"
+        }
+        if query.is_empty {
+            return ""
+        }
+        if hits.is_empty {
+            return "No results"
+        }
+        "{current + 1} of {hits.count}"
+    }
+
+    info(key: I32, i: I64) -> I64 {
+        if key == 20 {
+            return hits.count
+        }
+        if key == 28 {
+            return current
+        }
+        if key == 29 {
+            count = 0
+            for hit in hits {
+                if hit.line == i {
+                    count++
+                }
+            }
+            return count
+        }
+        if i < 0 or i >= hits.count {
+            return -1
+        }
+        if key == 21 {
+            return hits[i].line
+        }
+        if key == 22 {
+            return hits[i].start
+        }
+        hits[i].end
+    }
+
+    scan(lines: [Text], pos: CodePos) -> Result {
+        source = query.clone()
+        if flags % 2 == 0 {
+            source = source.lowercase
+        }
+        if flags < 4 {
+            literal = ""
+            for ch in source.characters {
+                if "\\.[]()^$*+?|\{}".contains(ch) {
+                    literal += "\\"
+                }
+                literal += ch
+            }
+            source = literal
+        }
+        pattern = regex.compile(source)?
+        for i = 0..lines.count {
+            line = lines[i].clone()
+            if flags % 2 == 0 {
+                line = line.lowercase
+            }
+            for hit in pattern.find_all(line)? {
+                if flags % 4 >= 2 and (word_at(line, hit.start - 1) or word_at(line, hit.end)) {
+                    continue
+                }
+                if current < 0 and (i > pos.line or (i == pos.line and hit.start >= pos.byte)) {
+                    current = hits.count
+                }
+                hits.append(CodeMatch { line: i start: hit.start end: hit.end })
+            }
+        }
+        if current < 0 and not hits.is_empty {
+            current = 0
+        }
+        Ok
+    }
+
+    refresh(lines: [Text], pos: CodePos) {
+        hits = []
+        current = -1
+        error = ""
+        if not query.is_empty {
+            scan(lines, pos) {
+                Err(why) { error = why }
+                Ok {}
+            }
+        }
+    }
+}

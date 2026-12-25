@@ -15,7 +15,7 @@ async fetch_bytes(url: Text, headers: [Text]) -> Result<[U8]> {
         }
         fields += field + "\n"
     }
-    child = start_process("/usr/bin/curl", ["-q" "--silent" "--fail" "--max-time" "10" "--proto" "=http,https" "--globoff" "--header" "@-" "--" url.clone()])?
+    child = start_process("curl", ["-q" "--silent" "--fail" "--max-time" "10" "--proto" "=http,https" "--globoff" "--header" "@-" "--" url.clone()])?
     if not fields.is_empty {
         child.write(fields.bytes).await?
     }

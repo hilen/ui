@@ -1,0 +1,119 @@
+import std.math
+
+GlyphBounds {
+    left: I64 = 0
+    top: I64 = 0
+    right: I64 = 0
+    bottom: I64 = 0
+}
+
+GlyphBounds {
+    // At equal depth the first glyph owns the shared edge, including transparent pixels.
+    clip(pixels: [U8], x: I64, y: I64, w: I64, h: I64) {
+        if x < right and x + w > left {
+            for row = max(y, top)..min(y + h, bottom) {
+                for col = max(x, left)..min(x + w, right) {
+                    pixels[4 * ((row - y) * w + col - x) + 3] = 0
+                }
+            }
+        }
+        left = x
+        top = y
+        right = x + w
+        bottom = y + h
+    }
+}
+
+BoxEdges {
+    left: F32 = 0
+    right: F32 = 0
+}
+
+box_horizontal(font: typeset.Font, id: U32) {
+    if id == 0 or font.color {
+        return BoxEdges {}
+    }
+    // At one pixel per design unit the bitmap bounds give the ink edges.
+    design = font.clone()
+    design.size = design.units
+    design.raster(id, 0, 0) {
+        Err(_) { BoxEdges {} }
+        Ok(mask) { BoxEdges { left: F32(mask.left) right: F32(mask.left + mask.width) } }
+    }
+}
+
+// Integrate the fitted outline over each screen pixel before stem darkening.
+fit_mask(source: typeset.Bitmap, sx: F32, sy: F32, dx: F32, dy: F32) {
+    x0 = dx + F32(source.left) * sx
+    y0 = dy - F32(source.top) * sy
+    left = floorf(x0)
+    top = floorf(y0)
+    w = I64(ceilf(x0 + F32(source.width) * sx) - left)
+    h = I64(ceilf(y0 + F32(source.height) * sy) - top)
+    mask = typeset.Bitmap { width: w height: h left: I64(left) top: -I64(top) color: false }
+    mask.rgba.reserve(w * h * 4)
+    for row = 0..h {
+        y = (top + F32(row) - y0) / sy
+        bottom = y + 1 / sy
+        for col = 0..w {
+            x = (left + F32(col) - x0) / sx
+            right = x + 1 / sx
+            sum: F32 = 0
+            for j = max(I64(0), I64(floorf(y)))..min(source.height, I64(ceilf(bottom))) {
+                height = min(bottom, F32(j + 1)) - max(y, F32(j))
+                for i = max(I64(0), I64(floorf(x)))..min(source.width, I64(ceilf(right))) {
+                    width = min(right, F32(i + 1)) - max(x, F32(i))
+                    sum += height * width * F32(source.rgba[(j * source.width + i) * 4 + 3])
+                }
+            }
+            alpha = U8(min(F32(255), roundf(sum * sx * sy)))
+            for channel = 0..4 {
+                mask.rgba.append(alpha)
+            }
+        }
+    }
+    mask
+}
+
+glyph_pixels(bitmap: typeset.Bitmap, gradient: Gradient?, top: F32, height: F32, darkening: F32) {
+    pixels = bitmap.rgba.clone()
+    width = bitmap.width
+    for i = 0..width * bitmap.height {
+        at = i * 4
+        alpha = bitmap.rgba[at + 3]
+        if bitmap.color {
+            if alpha > 0 and alpha < 255 {
+                for channel = 0..3 {
+                    pixels[at + channel] = U8(min(255, I64(pixels[at + channel]) * 255 / I64(alpha)))
+                }
+            }
+            continue
+        }
+        if darkening > 0 {
+            strongest = alpha
+            for neighbor in [i - 1 i + 1 i - width i + width] {
+                if neighbor < 0 or neighbor >= width * bitmap.height {
+                    continue
+                }
+                if neighbor / width != i / width and neighbor % width != i % width {
+                    continue
+                }
+                strongest = max(strongest, bitmap.rgba[neighbor * 4 + 3])
+            }
+            pixels[at + 3] = U8(roundf(F32(alpha) + F32(strongest - alpha) * min(F32(1), darkening)))
+        }
+        gradient {
+            None {}
+            Some(ramp) {
+                t = max(F32(0), min(F32(1), (top + F32(i / width) + 0.5) / max(F32(1), height)))
+                a = ramp.start
+                b = ramp.end
+                pixels[at] = U8(roundf((a.r + t * (b.r - a.r)) * 255))
+                pixels[at + 1] = U8(roundf((a.g + t * (b.g - a.g)) * 255))
+                pixels[at + 2] = U8(roundf((a.b + t * (b.b - a.b)) * 255))
+                pixels[at + 3] = U8(roundf(F32(pixels[at + 3]) * (a.alpha + t * (b.alpha - a.alpha))))
+            }
+        }
+    }
+    pixels
+}

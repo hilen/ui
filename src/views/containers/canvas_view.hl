@@ -1,6 +1,8 @@
 import std.math
 
 import C "hilen_ui" <hilen_ui.h> {
+    hl_canvas_origin(handle: CanvasHandle, vertical: Bool) -> F32
+    hl_canvas_density(handle: CanvasHandle) -> F32
     hl_canvas_scale(handle: CanvasHandle, scale: F32)
 }
 
@@ -91,38 +93,7 @@ move_pair(view: T, path: Text, old: gm.Point, next: gm.Point, fixed: gm.Point) {
 }
 
 pair_zoom(view: T, path: Text, before: gm.Point, after: gm.Point, factor: F32) {
-    T.type {
-        Struct(info) {
-            for field in info.fields {
-                field.type {
-                    Struct(child) {
-                        child.method("identify") {
-                            Some(_) {
-                                box = field.get(view).bounds
-                                start = gm.Point { x: before.x - box.x y: before.y - box.y }
-                                end = gm.Point { x: after.x - box.x y: after.y - box.y }
-                                if path == field.name {
-                                    child.method("move_anchor") {
-                                        Some(move) {
-                                            move.call(field.get(view), start, end, factor)
-                                            return true
-                                        }
-                                        None { return false }
-                                    }
-                                }
-                                prefix = field.name + "."
-                                if path.starts_with(prefix) {
-                                    return pair_zoom(field.get(view), path.part(prefix.size, path.size - 1), start, end, factor)
-                                }
-                            }
-                            None {}
-                        }
-                    }
-                    _ {}
-                }
-            }
-        }
-        _ {}
-    }
-    false
+    route = ZoomRoute { path: path.clone() before: before after: after amount: factor pinch: true pair: true }
+    visit_children(view, route, "")
+    route.handled
 }

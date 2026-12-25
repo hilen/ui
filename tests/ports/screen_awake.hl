@@ -7,6 +7,20 @@ AwakeDesktop: ui.View {
     guard: Heap<ui.DisplayRequest>? = None
 }
 
+[os: linux] {
+    import C <screen_awake.h> {
+        screen_saver_enabled -> Bool
+    }
+
+    check_awake(expected: Bool) -> Result {
+        expect(ui.screen_awake == expected)
+        expect(screen_saver_enabled != expected)
+        Ok
+    }
+}
+
+[not os: linux]
+
 check_awake(expected: Bool) -> Result {
     expect(ui.screen_awake == expected)
     child = start_process("/usr/bin/pmset", ["-g" "assertions"])?

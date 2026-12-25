@@ -19,6 +19,8 @@ DesignView: View {
     parts: [DesignPart] = []
     labels: [Label] = []
     panels: [Container] = []
+    images: [ImageView] = []
+    files: [Text: Image] = [:]
     buttons: [Button] = []
     switches: [Switch] = []
     error_line: I64 = 0
@@ -74,6 +76,9 @@ DesignView {
         if kind == "Label" {
             slot = labels.count
             labels.append(Label { size: 32 style: Typography { alignment: Left } })
+        } else if kind == "ImageView" {
+            slot = self.images.count
+            self.images.append(ImageView {})
         } else if kind == "Container" {
             slot = panels.count
             panels.append(Container {})
@@ -140,6 +145,18 @@ DesignView {
         kind = parts[index].kind
         slot = parts[index].slot
         if method == "place" {
+            return Ok
+        }
+        if (method == "set_image" and kind == "ImageView") or (method == "set_icon" and kind == "Button") {
+            name = design_string(args)?
+            if not files.contains(name) {
+                return Err("missing design file {name}")
+            }
+            if kind == "Button" {
+                buttons[slot].icon = Some(files[name].clone())
+            } else {
+                images[slot].set_image(files[name].clone())
+            }
             return Ok
         }
         if method == "set_text" and kind == "Label" {
@@ -265,12 +282,103 @@ DesignView {
             if kind == "Button" {
                 buttons[slot].bounds = box
             }
+            if kind == "ImageView" {
+                images[slot].bounds = box
+            }
             if kind == "Container" {
                 panels[slot].bounds = box
             }
             if kind == "Switch" {
                 switches[slot].bounds = box
             }
+        }
+    }
+}
+
+design_files(source: Text) -> Result<[Text]> {
+    found: [Text] = []
+    calls: [Bool] = []
+    i = 0
+    while i < source.size {
+        token = source.byte(i)
+        if token == '/' and i + 1 < source.size and source.byte(i + 1) == '/' {
+            while i < source.size and source.byte(i) != 10 {
+                i++
+            }
+            continue
+        }
+        if token == '(' {
+            end = i - 1
+            while end >= 0 and source.byte(end) <= 32 {
+                end--
+            }
+            start = end
+            while start >= 0 {
+                c = source.byte(start)
+                if c != '_' and not ('a' <= c <= 'z') and not ('A' <= c <= 'Z') and not ('0' <= c <= '9') {
+                    break
+                }
+                start--
+            }
+            if start >= 0 and source.byte(start) == '.' and end > start {
+                method = source.part(start + 1, end)
+                calls.append(method.contains("image") or method.contains("icon"))
+            } else {
+                calls.append(false)
+            }
+        } else if token == ')' {
+            if calls.is_empty {
+                return Err("unmatched closing parenthesis")
+            }
+            calls.remove(calls.count - 1)
+        } else if token == 34 {
+            i++
+            start = i
+            while i < source.size and source.byte(i) != 34 {
+                if source.byte(i) == 92 {
+                    i++
+                }
+                i++
+            }
+            if i >= source.size {
+                return Err("unterminated string")
+            }
+            if not calls.is_empty and calls[calls.count - 1] {
+                name = source.part(start, i - 1).clone()
+                if not found.contains(name) {
+                    found.append(name)
+                }
+            }
+        }
+        i++
+    }
+    if not calls.is_empty {
+        return Err("unclosed call")
+    }
+    Ok(found)
+}
+
+DesignView {
+    add_design_file(name: Text, data: [U8]) -> Result {
+        if files.contains(name) {
+            return Ok
+        }
+        picture = Text.from_bytes(data) {
+            Ok(body) {
+                if body.contains("currentColor") {
+                    image(body.replace("currentColor", "#000000").bytes)
+                } else {
+                    image(data)
+                }
+            }
+            Err(_) image(data)
+        }
+        picture {
+            Ok(decoded) {
+                files[name] = decoded
+                Ok
+            }
+            Err(why) Err("{name} is no picture: {why}")
         }
     }
 }

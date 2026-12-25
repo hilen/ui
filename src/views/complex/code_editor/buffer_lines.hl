@@ -1,0 +1,116 @@
+import std.math
+import std.text
+
+EditorBuffer {
+    line_action(action: Text, flag: Bool, step: Text) {
+        first = location(left).line
+        last = location(right).line
+        if last > first and right == starts[last] {
+            last--
+        }
+        begin = starts[first]
+        end = line_end(last)
+        block = editor_slice(state.value, begin, end)
+        a = state.anchor
+        b = state.pos
+        if action == "delete lines" {
+            column = location(b).byte
+            if last + 1 == lines.count {
+                begin = max(0, begin - 1)
+            }
+            change(begin, after(last), "", false)
+            move(offset(code_pos(location(begin).line, column)), false)
+        } else if action == "duplicate" {
+            change(begin, end, block + "\n" + block, false)
+            delta = block.size + 1
+            if flag {
+                delta = 0
+            }
+            select(a + delta, b + delta)
+        } else if action == "move block" {
+            if flag and last + 1 < lines.count {
+                other = lines[last + 1].clone()
+                change(begin, line_end(last + 1), other + "\n" + block, false)
+                select(a + other.size + 1, b + other.size + 1)
+            } else if not flag and first > 0 {
+                other = lines[first - 1].clone()
+                change(starts[first - 1], end, block + "\n" + other, false)
+                select(a - other.size - 1, b - other.size - 1)
+            }
+        } else if action == "join" and first + 1 < lines.count {
+            stop = max(first + 1, last)
+            joined = lines[first].clone()
+            pos = line_end(first)
+            for i = first + 1..stop + 1 {
+                pos = begin + joined.size
+                part = editor_slice(lines[i], indent(i).size, lines[i].size)
+                n = comment_length(part)
+                if n < part.size {
+                    joined += " " + editor_slice(part, n, part.size)
+                }
+            }
+            change(begin, line_end(stop), joined, false)
+            move(pos, false)
+        } else if action == "comment" or action == "tab" or action == "outdent" {
+            if action == "comment" and prefix.is_empty {
+                return
+            }
+            if action == "comment" and prefix == "<!--" {
+                opening = begin + indent(first).size
+                if lines[first].trim.starts_with(prefix) and lines[last].ends_with("-->") and end - opening >= 7 {
+                    change(end - 3, end, "", true)
+                    change(opening, opening + 4, "", true)
+                } else {
+                    change(end, end, "-->", true)
+                    change(opening, opening, prefix.clone(), true)
+                }
+                return
+            }
+            column = indent(first).size
+            remove = false
+            plain = false
+            for i = first..last + 1 {
+                column = min(column, indent(i).size)
+                if first == last or not lines[i].trim.is_empty {
+                    if comment_length(lines[i].trim) > 0 {
+                        remove = true
+                    } else {
+                        plain = true
+                    }
+                }
+            }
+            for j = 0..last - first + 1 {
+                i = last - j
+                at = starts[i]
+                length = indent(i).size
+                if action == "tab" {
+                    change(at, at, step, true)
+                } else if action == "outdent" {
+                    change(at, at + min(length, tabs), "", true)
+                } else if remove and not plain {
+                    at += length
+                    n = comment_length(editor_slice(lines[i], length, lines[i].size))
+                    if n > 0 {
+                        change(at, at + n, "", true)
+                    }
+                } else {
+                    change(at + column, at + column, prefix + " ", true)
+                }
+            }
+        }
+    }
+
+    comment_length(part: Text) {
+        if prefix.is_empty or not part.starts_with(prefix) {
+            return 0
+        }
+        n = prefix.size
+        if prefix == "//" and (part.starts_with("///") or part.starts_with("//!")) {
+            n++
+        }
+        if part.size > n and part.byte(n) == 32 {
+            n++
+        }
+        n
+    }
+}

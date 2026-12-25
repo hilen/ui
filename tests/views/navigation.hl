@@ -1,0 +1,310 @@
+import std.event
+import std.thread
+
+DecisionRoot: ui.View {
+    anchor: ui.Button
+    menu: ui.ContextMenu
+    question: ui.Question
+}
+
+test compatibility_decisions {
+    scene = ui.new_test<DecisionRoot>("decisions", 600, 600, 1)?
+    scene.root.anchor.place.frame(300, 240, 80, 40)
+    scene.next_frame?
+    count: Atomic<I64> = Atomic.new(0)
+    picked = count.clone()
+    scene.root.menu.show_above([ui.MenuItem { title: "Old" }], scene.root.anchor, Right)
+    expect(scene.root.menu.frame.right == 380 and scene.root.menu.frame.bottom == 236)
+    scene.root.menu.on_pick { expect(false) }
+    scene.root.menu.show_below([ui.MenuItem { title: "No" enabled: false } ui.MenuItem { title: "Go" action: "go" }], scene.root.anchor, Right)
+    scene.root.menu.on_pick { key in
+        expect(key == "go")
+        picked.add(1);
+    }
+    scene.inject_key("ArrowDown")
+    scene.inject_key("Enter")
+    scene.root.menu.choose(1)
+    expect(count.load == 1 and scene.root.menu.hidden)
+    ui.select_view(scene.root, "anchor")
+    scene.root.question.ask("Remove it?")?
+    scene.root.question.options("Keep", "Remove")
+    scene.root.question.destructive()
+    cancelled = count.clone()
+    scene.root.question.callback { yes in
+        expect(not yes)
+        cancelled.add(1);
+    }
+    scene.inject_key("Escape")
+    scene.root.question.dismiss()
+    scene.next_frame?
+    expect(scene.root.anchor.interaction.is_selected)
+    expect(count.load == 2)
+    scene.root.question.ask("Continue?")?
+    accepted = count.clone()
+    scene.root.question.on_yes { accepted.add(1); }
+    scene.next_frame?
+    scene.inject_touches("367 331 b\n367 331 e")?
+    expect(count.load == 3)
+}
+
+PageRoot: ui.View {
+    pager: ui.PageView
+}
+
+test compatibility_page_keys {
+    scene = ui.new_test<PageRoot>("page keys", 400, 300, 1)?
+    scene.root.pager.place.all_sides(0)
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    source = ui.PageSource {
+        page_beside: beside_saved
+        make_page: ui.Page {}
+    }
+    drops: Atomic<I64> = Atomic.new(0)
+    seen = drops.clone()
+    source.page_dropped.append { key, view in
+        expect(view.alive and not key.is_empty)
+        seen.add(1);
+    }
+    turns: Channel<ui.PageTurn> = Channel.new
+    queue = turns.clone()
+    scene.root.pager.turned.append(queue.send(a))
+    scene.root.pager.set_page_source(source)
+    scene.root.pager.set_page("")
+    first = scene.root.pager.pages[0].weak_view
+    scene.root.pager.rename_page("saved")
+    scene.root.pager.set_page("saved")
+    expect(first.same_view(scene.root.pager.pages[0].weak_view))
+    scene.root.pager.begin_motion()
+    scene.root.pager.follow(-90)
+    scene.root.pager.release(0)
+    scene.step_frames(80)?
+    cancelled = turns.try_receive!
+    expect(not cancelled.completed and cancelled.key == "saved")
+    expect(first.alive and drops.load == 1)
+    scene.root.pager.turn_to("next", true)
+    scene.step_frames(80)?
+    done = turns.try_receive!
+    expect(done.completed and done.key == "next")
+    expect(not first.alive and drops.load == 2)
+    scene.root.pager.clear()
+    expect(drops.load == 3 and scene.root.pager.pages.is_empty)
+}
+
+beside_saved(key: Text, forward: Bool) -> Text? {
+    if key == "saved" and forward {
+        return Some("next")
+    }
+    None
+}
+
+PromptResult = Text?
+
+PromptBody: ui.View {
+    ready: Bool = false
+    name: Text = ""
+    can_cancel: Bool = false
+}
+
+PromptBody {
+    setup { ready = true }
+
+    setup_input(input: Text) {
+        expect(ready)
+        name = input
+    }
+
+    modal_size = gm.Size { width: 500 height: 100 }
+
+    modal_scrim_color = gm.color(0, 0, 0).with_alpha(0.35)
+
+    modal_cancel -> PromptResult? {
+        if can_cancel {
+            return Some(None)
+        }
+        None
+    }
+}
+
+Prompt: ui.ModalView {
+    body: PromptBody
+    modal_event: OnceEvent<PromptResult> = OnceEvent {}
+}
+
+Prompt {
+    dismiss { ui.modal_cancel(self) }
+
+    outside_tap { dismiss() }
+
+    arrange { body.bounds = modal_bounds }
+}
+
+PromptRoot: ui.View {
+    field: ui.TextField
+    prompt: Prompt
+}
+
+test compatibility_typed_modal {
+    scene = ui.new_test<PromptRoot>("prompt", 400, 300, 1)?
+    scene.root.field.place.frame(0, 0, 160, 40)
+    scene.next_frame?
+    ui.select_view(scene.root, "field")
+    count: Atomic<I64> = Atomic.new(0)
+    cancelled = count.clone()
+    ui.show_modally_with_input<Prompt, Text, PromptResult>(scene.root.prompt, "draft") { result in
+        expect(result.value_or("cancelled") == "cancelled")
+        cancelled.add(1);
+    }?
+    scene.next_frame?
+    expect(not scene.root.field.interaction.is_selected)
+    scene.type_text("behind")
+    expect(scene.root.field.text.is_empty)
+    expect(scene.root.prompt.body.name == "draft" and scene.root.prompt.body.bounds == gm.rect(12, 100, 376, 100))
+    scene.root.prompt.set_modal_size(gm.Size { width: 200 height: 120 })
+    scene.next_frame?
+    expect(scene.root.prompt.body.bounds == gm.rect(100, 90, 200, 120))
+    scene.inject_touches("10 10 b\n10 10 e")?
+    expect(not scene.root.prompt.hidden)
+    scene.root.prompt.body.can_cancel = true
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(count.load == 1 and scene.root.field.interaction.is_selected)
+    saved = count.clone()
+    ui.show_modally_with_input<Prompt, Text, PromptResult>(scene.root.prompt, "second") { result in
+        expect(result.value_or("") == "saved")
+        saved.add(1);
+    }?
+    expect(scene.root.prompt.body.name == "second")
+    ui.hide_modal<Prompt, PromptResult>(scene.root.prompt, Some("saved"))
+    ui.hide_modal<Prompt, PromptResult>(scene.root.prompt, None)
+    expect(count.load == 2)
+}
+
+StackPage: ui.View {
+    title: ui.Label
+    keys: I64 = 0
+}
+
+StackPage {
+    key_input(key: Text) { keys++ }
+}
+
+StackChoice {
+    Home(Heap<StackPage>)
+    Detail(Heap<ui.Container>)
+    Editor(Heap<PromptRoot>)
+}
+
+TestStack: ui.NavigationStack {
+    children: ui.Children<StackChoice> = ui.Children {}
+}
+
+StackRoot: ui.View {
+    nav: TestStack
+}
+
+StackHost: ui.View {
+    content: StackRoot
+}
+
+test escape_in_nested_stack {
+    scene = ui.new_test<StackHost>("nested stack", 400, 300, 1)?
+    scene.root.content.place.all_sides(0)
+    scene.root.content.nav.place.all_sides(0)
+    scene.next_frame?
+    home = ui.with_view(scene.root.content.nav, ui.new<StackPage>()?)?
+    editor = ui.push_view(scene.root.content.nav, ui.new<PromptRoot>()?)?
+    editor.field.place.frame(0, 0, 160, 40)
+    scene.next_frame?
+    editor.field.focus()
+    scene.next_frame?
+    expect(editor.field.editing)
+    scene.inject_key("Escape")
+    expect(editor.alive and not editor.field.editing and home.hidden)
+    expect(not scene.host.selected.alive)
+    ui.show_modally_with_input<Prompt, Text, PromptResult>(editor.prompt, "draft") { result in
+        expect(result == None)
+    }?
+    editor.prompt.body.can_cancel = true
+    scene.next_frame?
+    scene.inject_key("Escape")
+    expect(editor.alive and editor.prompt.hidden and home.hidden)
+    scene.inject_key("Escape")
+    scene.next_frame?
+    expect(not editor.alive and not home.hidden)
+}
+
+test compatibility_owned_stack {
+    scene = ui.new_test<StackRoot>("stack", 400, 300, 1)?
+    scene.root.nav.place.all_sides(0)
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    home = ui.with_view(scene.root.nav, ui.new<StackPage>()?)?
+    expect(home.title.weak_view.navigation.same_view(scene.root.nav.weak_view))
+    scene.inject_key("a")
+    expect(home.keys == 1)
+    detail = ui.push_view(scene.root.nav, ui.new<ui.Container>()?)?
+    expect(home.hidden and detail.bounds.width == 400)
+    scene.inject_key("b")
+    expect(home.keys == 1)
+    order: Atomic<I64> = Atomic.new(0)
+    before = order.clone()
+    live = detail.weak_view
+    detail.on_pop {
+        expect(live.alive)
+        before.add(1);
+    }
+    after = order.clone()
+    gone = detail.weak_view
+    home.on_return {
+        expect(not gone.alive and after.load == 1)
+        after.add(1);
+    }
+    scene.next_frame?
+    scene.inject_touches("5 160 b\n70 160 m\n65 160 m\n65 160 e")?
+    scene.step_frames(30)?
+    expect(scene.root.nav.depth == 2 and order.load == 0 and home.hidden)
+    scene.inject_key("Escape")
+    expect(scene.root.nav.depth == 1 and not home.hidden and order.load == 2)
+    scene.inject_key("c")
+    expect(home.keys == 2)
+}
+
+test compatibility_back_controls {
+    scene = ui.new_test<StackRoot>("stack controls", 400, 300, 1)?
+    scene.root.nav.place.all_sides(0)
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    home = ui.with_view(scene.root.nav, ui.new<StackPage>()?)?
+    returns: Atomic<I64> = Atomic.new(0)
+    calls = returns.clone()
+    home.on_return { calls.add(1); }
+    first = ui.push_view(scene.root.nav, ui.new<ui.Container>()?)?
+    first.set_color(gm.color(0, 0, 1))
+    scene.root.nav.back_button.set_color(gm.color(1, 0, 0))
+    scene.root.nav.back_button.place.frame(80, 20, 90, 40)
+    scene.next_frame?
+    scene.check_color(90, 40, gm.rgb(255, 0, 0), 0)?
+    scene.inject_touches("100 35 b\n100 35 e")?
+    expect(scene.root.nav.depth == 1 and returns.load == 1)
+    expect(not first.weak_view.alive)
+    second = ui.push_view(scene.root.nav, ui.new<ui.Container>()?)?
+    scene.next_frame?
+    scene.inject_touches("4 160 b\n240 160 m")?
+    scene.next_frame?
+    expect(not home.hidden and second.bounds.x == 236)
+    scene.inject_touches("240 160 e")?
+    scene.step_frames(12)?
+    expect(scene.root.nav.depth == 1 and returns.load == 2)
+}
+
+test compatibility_menu_cursor {
+    scene = ui.new_test<DecisionRoot>("cursor", 400, 300, 1)?
+    scene.next_frame?
+    scene.inject_mouse_touches("170 100 m")?
+    scene.root.menu.show_at_cursor([ui.MenuItem { title: "Copy" }])
+    expect(scene.root.menu.frame.x == 170 and scene.root.menu.frame.y == 100)
+    scene.root.menu.on_pick { expect(false) }
+    scene.inject_key("Escape")
+    expect(scene.root.menu.hidden and not scene.root.menu.selection.has_subscribers)
+}

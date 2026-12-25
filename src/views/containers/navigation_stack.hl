@@ -1,0 +1,232 @@
+import std.event
+import std.math
+
+StackEntry {
+    layer: Text
+    page: WeakView
+    position: (gm.Rect, Bool) -> Void
+    key: Text -> Bool
+    popped: Event = Event {}
+    returned: Event = Event {}
+}
+
+NavigationStack: View {
+    stack: [Heap<StackEntry>] = []
+    back_button: Button
+    origin: gm.Point = gm.Point {}
+    position: F32 = 0
+    last_move: F32 = 0
+    watching: Bool = false
+    dragging: Bool = false
+    sliding: Bool = false
+    popping: Bool = false
+    started: F64 = 0
+    start_position: F32 = 0
+    duration: F32 = 0
+}
+
+WeakView {
+    stack_entry -> Weak<StackEntry> {
+        ancestor = self.clone()
+        while ancestor.alive {
+            if ancestor.link.stack_entry.alive {
+                return ancestor.link.stack_entry.clone()
+            }
+            ancestor = ancestor.superview
+        }
+        Weak.empty
+    }
+
+    navigation {
+        entry = stack_entry
+        if entry.alive {
+            return entry.page.superview
+        }
+        WeakView { link: Weak.empty }
+    }
+}
+
+View {
+    on_pop(action: () -> Void) {
+        entry = weak_view.stack_entry
+        entry.popped.sub(action)
+    }
+
+    on_return(action: () -> Void) {
+        entry = weak_view.stack_entry
+        entry.returned.sub(action)
+    }
+}
+
+with_view<T, U>(nav: T, first: Heap<U>) -> Result<Weak<U>> {
+    if nav.depth != 0 {
+        return Err("navigation already has a root")
+    }
+    push_view(nav, first)
+}
+
+push_view<T, U>(nav: T, owner: Heap<U>) -> Result<Weak<U>> {
+    if nav.popping and not nav.sliding {
+        return Err("navigation is removing a page")
+    }
+    link = owner.weak_view
+    position = owner.weak
+    key = owner.weak
+    entry = Heap.new(StackEntry {
+            layer: child_name("children", nav.children.next_key)
+            page: link
+            position: position_stack_page(position, a, b)
+            key: stack_page_key<U>(key, a)
+    })
+    owner.identity.stack_entry = entry.weak
+    page = nav.children.add_subview(owner)?
+    nav.stack.append(entry)
+    nav.reset_motion()
+    nav.arrange()
+    Ok(page)
+}
+
+position_stack_page<T>(page: Weak<T>, frame: gm.Rect, shown: Bool) {
+    if page.alive {
+        page.hidden = not shown
+        page.bounds = frame
+    }
+}
+
+stack_page_key<T>(page: Weak<T>, key: Text) {
+    if not page.alive {
+        return false
+    }
+    T.type {
+        Struct(info) {
+            info.method("key_input") {
+                Some(method) {
+                    method.call(page, key)
+                    return true
+                }
+                None {}
+            }
+        }
+        _ {}
+    }
+    false
+}
+
+NavigationStack {
+    depth = stack.count
+
+    stack_input_layer = if depth > 0 {
+        stack[depth - 1].layer.clone()
+    } else {
+        ""
+    }
+
+    wants_frames = sliding
+
+    setup {
+        back_button.hidden = true
+        back_button.interaction.high_priority = true
+        back_button.place.frame(0, 0, 44, 44)
+        back_button.set_text("Back")
+    }
+
+    draw_back_button(canvas: Canvas) { draw_child(back_button, canvas) }
+
+    back_button_tapped { pop() }
+
+    reset_motion {
+        dragging = false
+        watching = false
+        sliding = false
+        popping = false
+        position = 0
+    }
+
+    pop {
+        if depth <= 1 or (popping and not sliding) {
+            return
+        }
+        sliding = false
+        popping = true
+        top = depth - 1
+        gone = stack[top].page.clone()
+        before = stack[top].popped.clone()
+        after = stack[top - 1].returned.clone()
+        before.trigger()
+        gone.remove_from_superview()
+        stack.remove(top)
+        reset_motion()
+        arrange()
+        after.trigger()
+    }
+
+    navigate(key: Text) {
+        if depth == 0 {
+            return false
+        }
+        if sliding or dragging {
+            return true
+        }
+        if key == "Escape" and depth > 1 {
+            pop()
+            return true
+        }
+        stack[depth - 1].key(key)
+    }
+
+    arrange {
+        interaction.touch_enabled = depth > 1
+        back_button.hidden = depth <= 1
+        back_button.bounds = back_button.view_frame(bounds.width, bounds.height)
+        back_button.bounds.origin.x += position
+        for i = 0..depth {
+            top = i == depth - 1
+            behind = i == depth - 2 and (dragging or sliding)
+            x = if top {
+                position
+            } else {
+                (position - bounds.width) * 0.3
+            }
+            frame = gm.rect(x, 0, bounds.width, bounds.height)
+            stack[i].position(frame, top or behind)
+        }
+    }
+
+    release_swipe {
+        popping = position > bounds.width / 2 or last_move >= 8
+        target = if popping {
+            bounds.width
+        } else {
+            F32(0)
+        }
+        start_position = position
+        started = frame_seconds
+        duration = 0.3 * abs(target - position) / max(F32(1), bounds.width)
+        sliding = true
+        update()
+    }
+
+    update {
+        if not sliding {
+            return
+        }
+        time = F32(frame_seconds - started)
+        if time < duration {
+            target = if popping {
+                bounds.width
+            } else {
+                F32(0)
+            }
+            position = start_position + (target - start_position) * time / duration
+        } else if popping {
+            popping = false
+            pop()
+        } else {
+            reset_motion()
+        }
+    }
+
+    scroll_gesture(action: PointerAction, point: gm.Point) {
+        track_back_swipe(self, action, point, true)
+    }
+}

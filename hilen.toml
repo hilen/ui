@@ -6,4 +6,11 @@ version = "0.2.0"
 clipboard = { path = "../libs/clipboard" }
 gm = { path = "../libs/gm" }
 window = "0.3.0"
-gpu = "0.3.0"
+gpu = { path = "../gpu" }
+typeset = { path = "../libs/typeset" }
+images = { path = "../libs/images" }
+markdown = { path = "../libs/markdown" }
+syntax = { path = "../libs/syntax" }
+video = { path = "../libs/video" }
+crypto = { path = "../hilen/libraries/crypto" }
+regex = { path = "../hilen/libraries/regex" }

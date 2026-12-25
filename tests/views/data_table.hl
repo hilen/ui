@@ -1,0 +1,333 @@
+MixedCell {
+    Rich(Heap<RichReply>)
+    Reply(Heap<ReplyCell>)
+    Note(Heap<ui.Label>)
+}
+
+Messages {
+    count: I64 = 10
+    extra: F32 = 0
+    rich: Bool = false
+    selected: I64 = -1
+    measured: [I64] = []
+    bound: [I64] = []
+}
+
+Messages {
+    number_of_cells = count
+
+    cell_height(index: I64) -> F32 {
+        measured.append(index)
+        if index == 0 {
+            return 40 + extra
+        }
+        40
+    }
+
+    cell_selected(index: I64) { selected = index }
+
+    setup_cell(index: I64, registry: Weak<ui.CellRegistry<MixedCell>>) -> Result<ui.WeakView> {
+        bound.append(index)
+        if rich {
+            cell = registry.cell<RichReply>()?
+            cell.head.set_text("item {index}")
+            cell.prose.set_text("some **bold**")
+            return Ok(cell.weak_view)
+        }
+        if index % 2 == 0 {
+            reply = registry.cell<ReplyCell>()?
+            reply.message = index
+            reply.label.set_text("reply {index}")
+            reply.label.set_selectable(true)
+            return Ok(reply.weak_view)
+        }
+        note = registry.cell<ui.Label>()?
+        note.set_text("note {index}")
+        note.set_selectable(true)
+        Ok(note.weak_view)
+    }
+}
+
+MessagesTable: ui.TableView {
+    cells: ui.CellStore<MixedCell> = ui.CellStore {}
+}
+
+MessagesView: ui.View {
+    table: MessagesTable
+    messages: Heap<Messages> = Heap.new(Messages {})
+}
+
+MessagesView {
+    setup {
+        table.place.all_sides(0)
+        table.cells.register_cell<ReplyCell>()
+        table.cells.register_cell<RichReply>()
+        table.cells.register_cell<ui.Label>()
+        table.set_variable_heights(true)
+        source = table.cells.make_data_source(messages.weak)
+        table.set_data_source(source)
+    }
+}
+
+test data_table_reuse {
+    scene = ui.new_test<MessagesView>("data_table_reuse", 200, 120, 1)?
+    scene.next_frame?
+    expect(scene.root.table.cell_error.is_empty)
+    shown = scene.root.table.cells.visible_cells
+    expect(shown.count == 3)
+    reply = shown[0].cell.downcast_view<ReplyCell>()!
+    expect(reply.message == 0)
+    scene.root.messages.bound = []
+    scene.root.messages.measured = []
+    scene.root.table.scroll_to_row(2)
+    scene.next_frame?
+    expect(scene.root.messages.bound.count == 2)
+    expect(reply.message == 4)
+    expect(not shown[0].current and shown[2].current)
+    scene.inject_touches("30 95 b\n30 95 e")?
+    expect(reply.label.title == "clicked 4")
+    expect(scene.root.messages.selected == -1)
+    scene.root.messages.extra = 10
+    scene.root.table.reload_data_cell(0)
+    scene.next_frame?
+    expect(scene.root.table.offset == -80)
+    expect(scene.root.messages.measured.count == 1)
+    expect(scene.root.table.row_top(2)! == 90)
+}
+
+test data_table_select {
+    scene = ui.new_test<MessagesView>("data_table_select", 200, 80, 1)?
+    scene.root.table.set_text_selectable(true)?
+    scene.next_frame?
+    scene.inject_touches("100 55 b\n100 55 e")?
+    expect(scene.root.messages.selected == 1)
+    scene.inject_modifiers(ui.Modifiers { meta: true })
+    scene.inject_key("a")
+    scene.inject_key("c")
+    scene.inject_modifiers(ui.Modifiers {})
+    scene.next_frame?
+    expect(scene.root.clipboard_text == "reply 0\nnote 1\nreply 2\nnote 3\nreply 4\nnote 5\nreply 6\nnote 7\nreply 8\nnote 9")
+    expect(scene.root.table.cells.owned_views.used.count == 4)
+    scene.root.table.scroll_to_bottom()
+    scene.next_frame?
+    last = scene.root.table.cells.visible_cells
+    expect(last[1].cell.downcast_view<ui.Label>()!.selected_text == "note 9")
+}
+
+test data_table_incremental {
+    scene = ui.new_test<MessagesView>("data_table_incremental", 200, 80, 1)?
+    scene.root.table.scroll_to_row(99)
+    scene.next_frame?
+    expect(scene.root.table.indices[0] == 8 and scene.root.table.at_end)
+    scene.root.table.set_keeps_end(true)
+    scene.root.messages.measured = []
+    scene.root.messages.bound = []
+    scene.root.messages.count = 12
+    scene.root.table.load_new_cells()
+    scene.next_frame?
+    expect(scene.root.messages.measured.count == 2 and scene.root.messages.bound.count == 2)
+    expect(scene.root.table.offset == -400)
+    scene.root.messages.measured = []
+    scene.root.messages.bound = []
+    scene.root.table.reload_data_cell(10)
+    scene.next_frame?
+    expect(scene.root.messages.measured.count == 1 and scene.root.messages.bound.count == 1)
+    scene.root.messages.count = 6
+    scene.root.messages.measured = []
+    scene.root.table.load_new_cells()
+    scene.next_frame?
+    expect(scene.root.messages.measured.count == 6 and scene.root.table.offset == -160)
+    scene.root.messages.measured = []
+    scene.root.table.reload_data_cell(7)
+    scene.next_frame?
+    expect(scene.root.messages.measured.count == 6)
+}
+
+test data_table_grid {
+    scene = ui.new_test<MessagesView>("data_table_grid", 220, 90, 1)?
+    scene.root.messages.measured = []
+    scene.root.table.set_cell_spacing(10)
+    scene.root.table.set_cell_margins(5, 5)
+    scene.root.table.set_columns(2)
+    scene.next_frame?
+    expect(scene.root.messages.measured.count == 5)
+    expect(scene.root.table.cell_width == 100)
+    expect(scene.root.table.row_top(3)! == 50)
+    scene.root.table.scroll_to_row(4)
+    scene.next_frame?
+    scene.root.messages.measured = []
+    scene.root.messages.count = 8
+    scene.root.table.drop_first_cells(2)
+    scene.next_frame?
+    expect(scene.root.table.indices[0] == 2 and scene.root.table.offset == -50)
+    expect(scene.root.messages.measured.is_empty)
+    scene.root.table.set_variable_heights(false)
+    scene.root.messages.count = 1000000
+    scene.root.table.reload_data()
+    scene.root.table.scroll_to_row(1000000)
+    scene.next_frame?
+    expect(scene.root.table.starts.is_empty and scene.root.table.heights.is_empty)
+    expect(scene.root.table.indices[3] == 999999)
+}
+
+test data_table_drag {
+    scene = ui.new_test<MessagesView>("data_table_drag", 200, 80, 1)?
+    scene.root.table.set_text_selectable(true)?
+    scene.next_frame?
+    shown = scene.root.table.cells.visible_cells
+    reply = shown[0].cell.downcast_view<ReplyCell>()!
+    start = reply.label.byte_point(2)
+    note = shown[1].cell.downcast_view<ui.Label>()!
+    end = note.byte_point(4)
+    x = start.x + reply.label.bounds.x
+    y = end.y + note.bounds.y
+    scene.inject_touches("{x} {start.y} b\n{end.x} {y} m\n{end.x} {y} e")?
+    expect(scene.root.table.selected_text == "ply 0\nnote")
+    expect(scene.root.messages.selected == -1)
+    scene.root.table.scroll_to_row(5)
+    scene.next_frame?
+    expect(scene.root.table.selected_text == "ply 0\nnote")
+}
+
+MessageStrip: ui.ScrollView {
+    children: ui.Children<MixedCell> = ui.Children {}
+}
+
+StripView: ui.View {
+    strip: MessageStrip
+}
+
+test data_table_scroll_children {
+    scene = ui.new_test<StripView>("data_table_scroll_children", 200, 80, 1)?
+    scene.root.strip.place.all_sides(0)
+    scene.root.strip.set_content_width(400)
+    child = scene.root.strip.children.add_view<ReplyCell>()?
+    child.place.frame(210, 100, 180, 40)
+    child.message = 5
+    scene.next_frame?
+    expect(scene.root.strip.content.bounds.height == 140)
+    scene.root.strip.set_content_offset_x(-500)
+    scene.root.strip.set_content_offset(-60)
+    scene.next_frame?
+    scene.next_frame?
+    expect(child.bounds == gm.rect(10, 40, 180, 40))
+    expect(scene.root.strip.content_offset_x == -200)
+    scene.inject_touches("30 55 b\n30 55 e")?
+    expect(child.label.title == "clicked 5")
+    scene.root.strip.set_keeps_end(true)
+    scene.root.strip.set_content_height(300)
+    scene.next_frame?
+    expect(scene.root.strip.content_offset == -220)
+}
+
+RichReply: ui.View {
+    added: I64 = 0
+    removed: I64 = 0
+    head: ui.Label
+    decoration: ui.Label
+    prose: ui.MarkdownView
+}
+
+RichReply {
+    cell_added { added++ }
+
+    cell_removed { removed++ }
+
+    setup {
+        head.set_selectable(true)
+        head.place.frame(0, 0, 200, 20)
+        decoration.set_text("ignore")
+        prose.set_selectable(true)
+        prose.place.frame(0, 20, 200, 20)
+    }
+}
+
+test data_table_descendants {
+    scene = ui.new_test<MessagesView>("data_table_descendants", 200, 40, 1)?
+    scene.root.messages.rich = true
+    scene.root.messages.count = 3
+    scene.root.table.reload_data()
+    scene.root.table.set_text_selectable(true)?
+    scene.next_frame?
+    clipboard = ui.TextClipboard {}
+    expect(scene.root.table.clipboard_key("a", clipboard))
+    expect(scene.root.table.selected_text == "item 0\nsome bold\nitem 1\nsome bold\nitem 2\nsome bold")
+    scene.root.table.selection.from = ui.LogPosition { index: 0 child: 1 byte: 5 }
+    scene.root.table.selection.to = ui.LogPosition { index: 2 child: 0 byte: 4 }
+    shown = scene.root.table.cells.visible_cells
+    cell = shown[0].cell.downcast_view<RichReply>()!
+    cell.head.set_text("a longer heading")
+    scene.next_frame?
+    expect(cell.prose.selected_text == "bold")
+    expect(scene.root.table.selected_text == "bold\nitem 1\nsome bold\nitem")
+}
+
+test data_table_identity {
+    scene = ui.new_test<MessagesView>("data_table_identity", 200, 80, 1)?
+    scene.root.messages.rich = true
+    scene.root.table.reload_data()
+    scene.next_frame?
+    shown = scene.root.table.cells.visible_cells
+    first = shown[0].cell.downcast_view<RichReply>()!
+    second = shown[1].cell.downcast_view<RichReply>()!
+    expect(first.added == 1 and second.added == 1)
+    scene.root.messages.count = 9
+    scene.root.table.drop_first_cells(1)
+    scene.next_frame?
+    kept = scene.root.table.cells.visible_cells
+    expect(second.weak_view.same_view(kept[0].cell.weak_view))
+    expect(not shown[1].current and kept[0].current)
+    expect(first.removed == 1 and second.removed == 1)
+    scene.root.messages.count = 0
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(second.hidden and not kept[0].current)
+    expect(scene.root.table.cells.visible_cells.is_empty)
+}
+
+test data_table_press_identity {
+    scene = ui.new_test<MessagesView>("data_table_press_identity", 200, 80, 1)?
+    scene.next_frame?
+    shown = scene.root.table.cells.visible_cells
+    reply = shown[0].cell.downcast_view<ReplyCell>()!
+    scene.inject_touches("30 20 b")?
+    scene.root.table.scroll_to_row(2)
+    scene.next_frame?
+    scene.inject_touches("30 20 e")?
+    expect(reply.message == 2 and reply.taps == 0)
+    scene.inject_touches("30 20 b\n30 20 e")?
+    expect(reply.taps == 1)
+    latest = scene.root.table.cells.visible_cells
+    scene.root.table.reload([ui.TableRow { height: 40 title: "plain" }])
+    scene.next_frame?
+    expect(not latest[0].current and reply.hidden)
+    expect(scene.root.table.visible[0].title == "plain")
+}
+
+test empty_fixed_source_before_first_row {
+    scene = ui.new_test<MessagesView>("empty_fixed_source", 200, 120, 1)?
+    scene.root.messages.count = 0
+    scene.root.table.set_variable_heights(false)
+    scene.root.table.row_height = 0
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(scene.root.table.cells.visible_cells.is_empty)
+    scene.root.messages.count = 1
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(scene.root.table.cells.visible_cells.count == 1)
+}
+
+test empty_fixed_source_before_first_reload {
+    scene = ui.new_test<MessagesView>("empty fixed source", 240, 160, 1)?
+    scene.root.messages.count = 0
+    scene.root.table.set_variable_heights(false)
+    scene.root.table.row_height = 0
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(scene.root.table.cells.visible_cells.is_empty)
+    scene.root.messages.count = 2
+    scene.root.table.reload_data()
+    scene.next_frame?
+    expect(scene.root.table.cells.visible_cells.count == 2)
+}

@@ -2,16 +2,14 @@ import std.text
 import std.thread
 import std.math
 
-import C "hilen_ui" <hilen_ui.h> {
-    MarkdownHandle = HlMarkdown
-    hl_md_new(source: Text, breaks: Bool, copy: Bool, hosts: Bool, own: Text, boxes: Bool) -> MarkdownHandle
-    hl_md_size(doc: MarkdownHandle) -> I64
-    hl_md_field(doc: MarkdownHandle, row: I64, part: I64, field: I32) -> I64
-    hl_md_text(doc: MarkdownHandle, row: I64, part: I64) -> CText
-    hl_md_drop MarkdownHandle
-}
+MarkdownHandle = markdown.MarkdownBlock
 
 MarkdownStyle {
+    bold: Weak<FontData> = Weak.empty
+    italic: Weak<FontData> = Weak.empty
+    bold_italic: Weak<FontData> = Weak.empty
+    mono_bold: Weak<FontData> = Weak.empty
+    mono_font: Weak<FontData> = Weak.empty
     shared_font: Weak<FontData> = Weak.empty
     size: F32 = 14
     code_size: F32 = 13
@@ -57,6 +55,8 @@ MarkdownLink {
 
 MarkdownView: View {
     text_range: LabelRange = LabelRange {}
+    opens_links: Bool = false
+    link_error: Text = ""
     copy_buttons: Bool = false
     copy_icon: Image? = None
     copied: Channel<Text> = Channel.new
@@ -116,6 +116,19 @@ MarkdownView {
         }
     }
 
+    layout_count = layouts
+
+    set_copy_buttons(on: Bool) {
+        if copy_buttons != on {
+            copy_buttons = on
+            if not original_text.is_empty {
+                set_text(original_text.clone())
+            }
+        }
+    }
+
+    set_opens_links(on: Bool) { opens_links = on }
+
     set_plain_text(source: Text) {
         selection_continues = false
         original_text = ""
@@ -132,39 +145,35 @@ MarkdownView {
         caret = 0
         blocks = []
         stale = true
-        doc = hl_md_new(source, style.breaks, copy_buttons, style.hosts, style.own, style.boxes)
-        for i = 0..hl_md_size(doc) {
-            value: Text = hl_md_text(doc, i, 0)
-            language: Text = hl_md_text(doc, i, -1)
+        options = markdown.MarkdownOptions {
+            breaks: style.breaks
+            copy_rooms: copy_buttons
+            hosts: style.hosts
+            own: style.own.clone()
+            boxes: style.boxes
+        }
+        for item in markdown.parse_with(source, options) {
             block = MarkdownBlock {
-                text: value.clone()
-                language: language.clone()
-                kind: hl_md_field(doc, i, 0, 0)
-                level: hl_md_field(doc, i, 0, 1)
-                next: hl_md_field(doc, i, 0, 2)
+                text: item.text.clone()
+                language: item.language.clone()
+                kind: item.kind
+                level: item.level
+                next: item.next
             }
-            for j = 0..hl_md_field(doc, i, 0, 3) {
-                span = MarkdownSpan {
-                    start: hl_md_field(doc, i, j, 4)
-                    end: hl_md_field(doc, i, j, 5)
-                    flags: hl_md_field(doc, i, j, 6)
-                }
-                if span.flags < 0 {
-                    url: Text = hl_md_text(doc, i, -span.flags)
-                    span.url = url.clone()
-                }
-                block.spans.append(span)
+            for span in item.spans {
+                block.spans.append(MarkdownSpan {
+                        start: span.start end: span.end flags: span.flags url: span.url.clone()
+                })
             }
             blocks.append(block)
         }
-        hl_md_drop(doc)
     }
 
     math_ratio {
         if style.font.is_empty and style.shared_font.alive {
-            return hl_math_ratio(style.shared_font.bytes)
+            return math_face_ratio(style.shared_font.bytes.clone())
         }
-        hl_math_ratio(style.font)
+        math_face_ratio(style.font.clone())
     }
 
     make_label(block: MarkdownBlock) {
@@ -184,8 +193,12 @@ MarkdownView {
         if block.kind == 1 {
             label.size = roundf(style.size * style.scales[block.level - 1])
             label.style.line_height = style.pitch * label.size / style.size
-            label.style.font = embed_bytes("../../../../native/text/Roboto.ttf")
-            label.style.weight = 700
+            if style.bold.alive {
+                label.style.shared_font = style.bold.clone()
+            } else {
+                label.style.font = embed_bytes("../../../../native/text/Roboto.ttf")
+                label.style.weight = 700
+            }
         }
         if block.kind == 2 {
             label.size = style.code_size
@@ -193,13 +206,15 @@ MarkdownView {
             label.style.line_height = 0
             if not style.mono.is_empty {
                 label.style.font = style.mono.clone()
+            } else if style.mono_font.alive {
+                label.style.shared_font = style.mono_font.clone()
             } else if style.shared_font.alive == false {
                 label.style.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
             }
             label.style.boxes = true
             label.style.break_words = true
             if not block.language.is_empty {
-                parser = CodeHighlighter { handle: hl_syntax_new(block.language, false) palette: palette.clone() }
+                parser = CodeHighlighter { handle: syntax.for_language(block.language) palette: palette.clone() }
                 label.set_colors(parser.runs(block.text))
             }
         }
@@ -211,7 +226,7 @@ MarkdownView {
                 source = block.text.part(span.start + 1, span.end - 2)
                 size = label.size * math_ratio * style.math_scale
                 formula = MathView { darkening: style.math_darkening }
-                if formula.set_latex(source, size, false, ink) {
+                if formula.set_styled_latex(source, size, false, ink) {
                     label.style.rooms.append(TextRoom {
                             start: span.start end: span.end width: formula.width
                             above: formula.ascent + size * 0.1 below: formula.depth + size * 0.1
@@ -221,15 +236,35 @@ MarkdownView {
                 continue
             }
             run = FontRun { start: span.start end: span.end }
-            if span.flags % 8 >= 4 or block.kind == 1 {
-                run.font = embed_bytes("../../../../native/text/Roboto.ttf")
-                run.weight = 700
+            bold = span.flags % 8 >= 4 or block.kind == 1
+            if bold {
+                run.shared_font = style.bold.clone()
             }
             if span.flags % 16 >= 8 {
-                run.font = embed_bytes("../../../../native/text/Roboto-Italic.ttf")
+                if bold and style.bold_italic.alive {
+                    run.shared_font = style.bold_italic.clone()
+                } else {
+                    run.shared_font = style.italic.clone()
+                }
+                if not run.shared_font.alive {
+                    run.font = embed_bytes("../../../../native/text/Roboto-Italic.ttf")
+                }
+            } else if bold and not run.shared_font.alive {
+                run.font = embed_bytes("../../../../native/text/Roboto.ttf")
             }
             if span.flags % 4 == 1 {
-                run.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
+                run.font = []
+                if bold and style.mono_bold.alive {
+                    run.shared_font = style.mono_bold.clone()
+                } else {
+                    run.shared_font = style.mono_font.clone()
+                }
+                if not run.shared_font.alive {
+                    run.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
+                }
+            }
+            if bold and not run.shared_font.alive {
+                run.weight = 700
             }
             run.struck = span.flags % 32 >= 16
             run.underline = span.flags >= 32
@@ -280,10 +315,10 @@ MarkdownView {
                 room = max(F32(40.0), width - 2 * style.inset)
                 size = style.size * math_ratio * style.math_scale
                 formula = MathView { darkening: style.math_darkening }
-                valid = formula.set_latex(block.text, size, true, ink)
+                valid = formula.set_styled_latex(block.text, size, true, ink)
                 if valid and formula.width > room {
                     size = size * max(F32(0.6), room / formula.width)
-                    valid = formula.set_latex(block.text, size, true, ink)
+                    valid = formula.set_styled_latex(block.text, size, true, ink)
                 }
                 if valid {
                     pad = roundf(style.size * 0.3)
@@ -471,6 +506,12 @@ MarkdownView {
                 right = row.byte_point(item.end).x
             }
             if x >= left and x < right {
+                if opens_links and markdown.is_safe_link(item.url) {
+                    open_url(item.url) {
+                        Err(why) { link_error = why }
+                        Ok { link_error = "" }
+                    }
+                }
                 link_tapped.send(item.url.clone())
                 return
             }

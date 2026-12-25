@@ -1,0 +1,196 @@
+import std.thread
+
+send_draft(sender: ui.MainSender<Text>) {
+    expect(sender.send("from worker"))
+    ui.hl_ui_thread
+}
+
+draft_updates(editor: Weak<DraftPage>) {
+    main = ui.hl_ui_thread
+    editor.weak_view.main_sender<Text>() { value in
+        expect(ui.hl_ui_thread == main)
+        target = editor.clone()
+        target.field.set_text(value)
+    }
+}
+
+test desktop_cancel_turn {
+    scene = ui.new_test<PagerHost>("cancel with updates", 400, 300, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.root.pager.rename_page("draft")
+    editor = scene.root.pager.children.subviews[0].downcast_view<DraftPage>()!
+    scene.inject_touches("350 180 b\n330 180 m\n240 180 m")?
+    scene.next_frame?
+    preview = scene.root.pager.children.subviews[1]
+    stale = preview.weak_view.main_sender<Text>() { expect(false) }
+    worker = Thread.spawn(draft_updates(editor.clone()), send_draft)
+    expect(worker.join != ui.hl_ui_thread)
+    expect(editor.field.text.is_empty)
+    scene.next_frame?
+    expect(editor.field.text == "from worker" and preview.alive)
+    scene.step_frames(6)?
+    scene.inject_touches("240 180 e")?
+    scene.step_frames(60)?
+    expect(not scene.root.turns.try_receive!.completed)
+    expect(editor.field.text == "from worker" and not preview.alive)
+    expect(not stale.send("cancelled preview"))
+    expect(scene.host.dispatch.entries.is_empty and not ui.continuous(scene.root))
+}
+
+test desktop_retire_page {
+    scene = ui.new_test<PagerHost>("retire with updates", 400, 300, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.root.pager.rename_page("draft")
+    original = scene.root.pager.children.subviews[0]
+    editor = original.downcast_view<DraftPage>()!
+    scene.root.pager.turn_to("term", true)
+    scene.step_frames(3)?
+    expect(scene.root.pager.wants_frames)
+    obsolete = original.weak_view.main_sender<Text>() { expect(false) }
+    expect(obsolete.send("obsolete"))
+    obsolete.cancel()
+    updates = draft_updates(editor.clone())
+    worker = Thread.spawn(updates.clone(), send_draft)
+    expect(worker.join != ui.hl_ui_thread)
+    scene.next_frame?
+    expect(original.alive and editor.field.text == "from worker")
+    scene.step_frames(60)?
+    expect(scene.root.turns.try_receive!.completed)
+    expect(not original.alive and not updates.send("retired"))
+    expect(scene.root.order.saved == "from worker")
+    scene.root.pager.turn_to("draft", false)
+    scene.step_frames(3)?
+    preview = scene.root.pager.children.subviews[1]
+    restored = preview.downcast_view<DraftPage>()!
+    expect(restored.field.text == "from worker")
+    pending = preview.weak_view.main_sender<Text>() { expect(false) }
+    preview.weak_view.after(0) { expect(false) }
+    expect(pending.send("queued"))
+    scene.root.pager.clear()
+    scene.next_frame?
+    expect(not preview.alive and not pending.send("after clear"))
+    expect(scene.host.dispatch.entries.is_empty and not ui.continuous(scene.root))
+}
+
+wake_draft(sender: ui.MainSender<Text>) {
+    sleep(0.04).join
+    send_draft(sender)
+}
+
+test desktop_wake_after_turn {
+    screen = window.open("idle after turn", 400, 300, false)?
+    scene = ui.new_test<PagerHost>("idle after turn", 400, 300, 1)?
+    scene.next_frame?
+    scene.root.pager.rename_page("draft")
+    scene.root.pager.turn_to("last", true)
+    scene.run_until_idle(2)?
+    expect(scene.root.turns.try_receive!.completed and not ui.continuous(scene.root))
+    editor = scene.root.pager.children.subviews[0].downcast_view<DraftPage>()!
+    expect(screen.poll != window.Event.Close)
+    worker = Thread.spawn(draft_updates(editor.clone()), wake_draft)
+    start = ui.monotonic
+    while not scene.host.dispatch.pending.load and ui.monotonic - start < 1 {
+        scene.host.wait_dispatch(1)
+        expect(screen.poll != window.Event.Close)
+    }
+    expect(worker.join != ui.hl_ui_thread and ui.monotonic - start < 0.8)
+    expect(editor.field.text.is_empty and ui.continuous(scene.root))
+    scene.next_frame?
+    expect(editor.field.text == "from worker")
+    scene.run_until_idle(1)?
+    expect(scene.host.dispatch.entries.is_empty and not ui.continuous(scene.root))
+}
+
+test desktop_title_follows_the_owning_window {
+    screen = window.open("before", 400, 300, false)?
+    events = ui.watch_input(screen)?
+    scene = ui.new_test<PagerHost>("first", 400, 300, 1)?
+    other = ui.new_test<PagerHost>("other", 400, 300, 1)?
+    scene.root.identity.window.set_title("first")
+    scene.root.identity.window.set_title("Žinutė")
+    events.sync_title(other.host.weak)?
+    expect(events.window_title == "before")
+    events.sync_title(scene.host.weak)?
+    expect(events.window_title == "Žinutė")
+    expect(scene.host.pending_title.is_none)
+    expect(other.host.pending_title.is_none)
+}
+
+LinkPage: ui.View {
+    path: Text = ""
+}
+LinkPage {
+    opened_link(link: ui.OpenedLink) { path = link.path }
+}
+LinkChild {
+    Page(Heap<LinkPage>)
+}
+LinkHost: ui.View {
+    children: ui.Children<LinkChild> = ui.Children {}
+}
+
+test desktop_links_and_activity_reach_owned_views {
+    scene = ui.new_test<LinkHost>("links", 400, 300, 1)?
+    scene.open_link("banda://chat/session")
+    scene.next_frame?
+    expect(scene.host.clock.pending_links.count == 1)
+    page = scene.root.children.add_view<LinkPage>()?
+    scene.next_frame?
+    expect(page.path == "chat/session")
+    expect(scene.host.clock.pending_links.is_empty)
+    changed: Channel<Bool> = Channel.new
+    output = changed.clone()
+    scene.host.active_changed.val(page.clone()) { output.send(a); }
+    ui.update_window_state(scene.root, ui.WindowChange.Focused(false))
+    expect(changed.try_receive == Some(false))
+    ui.update_window_state(scene.root, ui.WindowChange.Focused(true))
+    expect(changed.try_receive == Some(true))
+}
+
+PriorityHost: ui.View {
+    background: ui.Container
+    card: ui.Container
+    close: ui.Button
+}
+
+PriorityHost {
+    setup {
+        card.place.frame(0, 0, 120, 46)
+        card.enable_touch_low_priority()
+        background.place.frame(0, 0, 126, 54)
+        background.enable_touch_low_priority()
+        close.place.frame(96, 4, 20, 20)
+        close.enable_touch()
+    }
+}
+
+test desktop_low_priority_wins_only_without_a_competing_view {
+    scene = ui.new_test<PriorityHost>("priority", 160, 80, 1)?
+    scene.next_frame?
+    expect(ui.target_at(scene.root, "", 30, 20, 160, 80) == "card")
+    expect(ui.target_at(scene.root, "", 122, 48, 160, 80) == "background")
+    expect(ui.target_at(scene.root, "", 100, 15, 160, 80) == "close")
+    expect(ui.target_at(scene.root, "", 146, 10, 160, 80).is_empty)
+}
+
+BackdropHost: ui.View {
+    button: ui.Button
+    popup: PriorityHost
+}
+
+test modal_backdrop_receives_unclaimed_presses {
+    scene = ui.new_test<BackdropHost>("backdrop", 160, 80, 1)?
+    scene.root.button.place.all_sides(0)
+    scene.root.button.enable_touch_high_priority()
+    scene.root.popup.place.all_sides(0)
+    scene.root.popup.interaction.modal = true
+    scene.root.popup.background.enable_touch_for_backdrop()
+    scene.next_frame?
+    expect(ui.target_at(scene.root, "", 30, 20, 160, 80) == "popup.card")
+    expect(ui.target_at(scene.root, "", 122, 48, 160, 80) == "popup.background")
+    expect(ui.target_at(scene.root, "", 100, 15, 160, 80) == "popup.close")
+    scene.root.popup.hidden = true
+    expect(ui.target_at(scene.root, "", 100, 15, 160, 80) == "button")
+}

@@ -9,7 +9,22 @@ FileMode {
     PickFiles
 }
 
+FolderRequest {
+    folder: Text
+    request: I64
+}
+
+FileSource {
+    root: Text
+    home: Text
+    places: [FilePlace]
+    request: Channel<FolderRequest>
+    parse: Text -> Text?
+    display: Text -> Text
+}
+
 FileBrowser: View {
+    external: FileSource? = None
     source: MemoryFiles = MemoryFiles { root: "" }
     folder: Text = ""
     mode: FileMode = Browse
@@ -70,10 +85,39 @@ FileBrowser: View {
 
 FileBrowser {
     set_source(value: MemoryFiles) {
+        external = None
         source = value
         history = []
         at = -1
         open(source.root.clone())
+    }
+
+    set_file_source(value: FileSource) {
+        source = MemoryFiles { root: value.root.clone() places: value.places.clone() }
+        history = []
+        at = -1
+        home = value.home.clone()
+        external = Some(value)
+        open(home)
+    }
+
+    display_path(path: Text) {
+        external.clone() {
+            Some(provider) provider.display(path.clone())
+            None path.clone()
+        }
+    }
+
+    submit_path(path: Text) {
+        external.clone() {
+            Some(provider) {
+                provider.parse(path) {
+                    Some(parsed) { open(parsed) }
+                    None { status = "Not a full path" }
+                }
+            }
+            None { open(path) }
+        }
     }
 
     set_mode(value: FileMode) {
@@ -228,6 +272,14 @@ FileBrowser {
 
     reload {
         request++
+        if external.is_some {
+            loading = true
+            listing = FileListing { folder: folder.clone() }
+            filter_entries()
+            provider = external!.clone()
+            provider.request.send(FolderRequest { folder: folder.clone() request: request })
+            return
+        }
         reply = source.list(folder.clone(), request)
         if source.holding {
             source.waiting.append(reply)
@@ -427,7 +479,7 @@ FileBrowser {
         if path_box.contains(point.x, point.y) {
             editing_path = true
             path_field.hidden = false
-            path_field.set_text(folder.clone())
+            path_field.set_text(display_path(folder))
             path_field.interaction.is_selected = true
             path_field.selection_changed(true)
             return

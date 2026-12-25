@@ -1,0 +1,107 @@
+PageStore {
+    owned_views: Heap<Children<T>> = Heap.new(Children {})
+    parent: Weak<ViewIdentity> = Weak.empty
+    parent_z: F32 = 0.5
+    styles: Styles = Styles {}
+}
+
+PageStore {
+    subviews = owned_views.subviews
+
+    collect_removed { owned_views.collect_removed() }
+
+    make_page_source<U>(source: Weak<U>) {
+        owned_views.parent = parent.clone()
+        owned_views.parent_z = parent_z
+        owned_views.styles = styles.clone()
+        pool = owned_views.weak
+        order = source.clone()
+        PageSource {
+            page_beside: page_neighbor(order.clone(), a, b)
+            make_owned: [build_owned_page(source.clone(), pool.clone(), a)]
+        }
+    }
+}
+
+page_neighbor(source: Weak<T>, key: Text, forward: Bool) -> Text? {
+    if source.alive {
+        return source.page_beside(key, forward)
+    }
+    None
+}
+
+OwnedPage {
+    view: WeakView
+    layer: Text
+    position: gm.Rect -> Void
+    made: Text -> Void
+    dropped: Text -> Void
+}
+
+build_owned_page<T, U>(source: Weak<T>, pool: Weak<Children<U>>, key: Text) -> Result<OwnedPage> {
+    if not source.alive or not pool.alive {
+        return Err("page source unavailable")
+    }
+    start = pool.next_key
+    failure = "make_page must return one new page"
+    result = source.make_page(key, pool.clone())
+    result {
+        Ok(view) {
+            for handle in pool.subviews {
+                if pool.next_key == start + 1 and handle.slot.key == start and handle.weak_view.same_view(view) {
+                    slot = handle.slot.clone()
+                    made = handle.slot.clone()
+                    dropped = handle.slot.clone()
+                    owner = source.clone()
+                    return Ok(OwnedPage {
+                            view: view.clone()
+                            layer: child_name("children", start)
+                            position: position_page(slot.clone(), a)
+                            made: notify_page(owner.clone(), made.clone(), a, true)
+                            dropped: notify_page(source.clone(), dropped.clone(), a, false)
+                    })
+                }
+            }
+        }
+        Err(reason) { failure = reason }
+    }
+    for handle in pool.subviews {
+        if handle.slot.key >= start {
+            handle.remove_from_superview()
+        }
+    }
+    Err(failure)
+}
+
+notify_page<T, U>(source: Weak<T>, slot: Weak<OwnedChild<U>>, key: Text, made: Bool) {
+    handle = ChildHandle { slot: slot }
+    if source.alive and handle.alive {
+        if made {
+            source.page_made(key, handle)
+        } else {
+            source.page_dropped(key, handle)
+        }
+    }
+}
+
+PositionPage {}
+
+PositionPage {
+    visit_child(child: T, name: Text, index: I64, box: gm.Rect) {
+        child.set_bounds(box)
+    }
+}
+
+position_page(slot: Weak<OwnedChild<T>>, box: gm.Rect) {
+    if slot.alive and slot.view.alive {
+        visit_slot(slot, PositionPage {}, "", box)
+    }
+}
+
+OwnedPageView: PageView {}
+
+OwnedPageView {
+    set_page(key: Text) { set_key(key) }
+
+    turn_to(key: Text, forward: Bool) { turn_key(key, forward) }
+}

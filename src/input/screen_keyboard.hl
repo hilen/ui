@@ -12,6 +12,14 @@ ScreenKeyboard {
 }
 
 ScreenKeyboard {
+    cover(view: T) = overlap(view.identity.absolute_y + view.bounds.height)
+
+    overlap(bottom: F32) = if (visible or moving) and bottom > top {
+        bottom - top
+    } else {
+        0.0
+    }
+
     show(screen: F32, edge: F32, field_bottom: F32, time: F64) {
         if not visible and not moving {
             top = screen

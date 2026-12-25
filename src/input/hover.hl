@@ -30,7 +30,7 @@ HoverHit {
 hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
     found = HoverHit {}
     inside = view.bounds.contains(point.x, point.y)
-    if view.hidden or (view.appearance.clips and not inside) {
+    if view.layout_hidden or (view.appearance.clips and not inside) {
         return found
     }
     if view.interaction.hover.enabled and inside {
@@ -42,6 +42,9 @@ hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
     local = gm.Point { x: point.x - view.bounds.x y: point.y - view.bounds.y }
     if T.type == CodeEditor.type {
         view.resting.point = local
+    }
+    if T.type == DiffPanel.type {
+        view.pointer = local
     }
     if T.type == RingChart.type {
         view.pointer = local
@@ -89,12 +92,19 @@ hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
         }
         _ {}
     }
+    if layer.is_empty {
+        dynamic = DynamicHover { point: local }
+        visit_dynamic(view, dynamic, path)
+        if not dynamic.hit.path.is_empty {
+            found = dynamic.hit
+        }
+    }
     found.frame.origin.x += view.bounds.x
     found.frame.origin.y += view.bounds.y
     found
 }
 
-apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
+apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
     if T.type == RingChart.type and entering {
         next = if selected == path {
             view.hit(view.pointer)
@@ -147,6 +157,10 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
                                                     None {}
                                                 }
                                             }
+                                            within = inside or selected.starts_with("{here}.")
+                                            if entering == within {
+                                                field.get(view)[i].set_within(within)
+                                            }
                                             apply_hover(field.get(view)[i], here, selected, entering)
                                         }
                                     }
@@ -162,6 +176,7 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) {
         }
         _ {}
     }
+    visit_dynamic(view, HoverChange { selected: selected.clone() entering: entering }, path)
 }
 
 clear_hover(view: T, pointer: Pointer) {
@@ -174,7 +189,8 @@ refresh_hover(view: T, pointer: Pointer, moved: Bool) {
     if not moved and pointer.hit.path.is_empty {
         return
     }
-    hit = hover_at(view, pointer.layers.last.value_or(""), pointer.position, "")
+    layer = active_layer(view, pointer)
+    hit = hover_at(view, layer, pointer.position, "")
     if hit.path != pointer.hit.path or moved {
         hint_for(view, hit, pointer.position, false)
     }
@@ -185,6 +201,7 @@ refresh_hover(view: T, pointer: Pointer, moved: Bool) {
 }
 
 MouseState {
+    position: gm.Point = gm.Point {}
     hidden: Bool = false
     captured: Bool = false
     motion: gm.Point = gm.Point {}
@@ -220,5 +237,39 @@ capture_mouse(view: T, active: Bool) {
             }
         }
         _ {}
+    }
+}
+
+DynamicHover {
+    point: gm.Point
+    hit: HoverHit = HoverHit {}
+}
+
+DynamicHover {
+    visit_child(child: T, name: Text, index: I64, path: Text) {
+        next = hover_at(child, "", point, "{path}.{name}")
+        if not next.path.is_empty {
+            hit = next
+        }
+    }
+}
+
+HoverChange {
+    selected: Text
+    entering: Bool
+}
+
+HoverChange {
+    visit_child(child: T, name: Text, index: I64, path: Text) {
+        here = "{path}.{name}"
+        inside = selected == here
+        within = inside or selected.starts_with("{here}.")
+        if entering == inside {
+            child.set_hovered(inside)
+        }
+        if entering == within {
+            child.set_within(within)
+        }
+        apply_hover(child, here, selected, entering)
     }
 }

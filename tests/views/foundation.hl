@@ -1,0 +1,119 @@
+import std.event
+import std.thread
+
+test foundation_live_siblings {
+    scene = ui.new_test<DynamicPanel>("siblings", 180, 120, 1)?
+    title = scene.root.children.add_view<ui.Label>()?
+    button = scene.root.children.add_view<ui.Button>()?
+    rules = title.place.t(4).lr(10).h(20)
+    button.place.below(title, 6).h(30)
+    parent = scene.root.lifecycle
+    sizes = button.lifecycle.size_changed.clone()
+    order: Atomic<I64> = Atomic.new(0)
+    child_order = order.clone()
+    parent_order = order.clone()
+    sibling = button.clone()
+    sizes.val(parent) { size in
+        expect(size.height == 30)
+        child_order.add(1);
+    }
+    parent.size_changed.val(button.lifecycle) { size in
+        expect(sibling.bounds.width == size.width - 20)
+        expect(parent_order.load == 1)
+        parent_order.store(0)
+    }
+    scene.next_frame?
+    expect(button.weak_view.frame == gm.rect(10, 30, 160, 30))
+    rules.h(28)
+    scene.resize(240, 150)?
+    scene.next_frame?
+    expect(button.bounds == gm.rect(10, 38, 220, 30))
+    expect(order.load == 0)
+    themes: Atomic<I64> = Atomic.new(0)
+    received = themes.clone()
+    title.lifecycle.theme_changed.val(button.lifecycle) {
+        expect(a)
+        received.add(1);
+    }
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    scene.next_frame?
+    expect(themes.load == 1)
+    sizes.unsubscribe(parent)
+    expect(not sizes.has_subscribers)
+}
+
+test foundation_remove_during_event {
+    scene = ui.new_test<DynamicPanel>("remove", 180, 120, 1)?
+    button = scene.root.children.add_view<ui.Button>()?
+    label = scene.root.children.add_view<ui.Label>()?
+    button.place.tl(10).size(80, 30)
+    label.place.below(button, 4)
+    signal = UIEvent<I64> {}
+    closed: Atomic<I64> = Atomic.new(0)
+    link = label.weak_view
+    owner = label.lifecycle
+    counter = closed.clone()
+    target = link.clone()
+    owner.detached.sub { counter.add(1); }
+    signal.val(button.lifecycle) {
+        expect(a == 7)
+        target.remove_from_superview()
+    }
+    signal.sub(owner) { expect(false) }
+    signal.trigger(7)
+    expect(not link.alive and not owner.alive and closed.load == 1)
+    expect(scene.root.children.subviews.count == 1)
+    scene.next_frame?
+    expect(not label.alive)
+    button.remove_from_superview()
+    expect(not signal.has_subscribers)
+    scene.next_frame?
+    expect(not button.alive)
+}
+
+test foundation_tap_removes_subtree {
+    scene = ui.new_test<DynamicPanel>("close page", 200, 100, 1)?
+    scene.root.copy_text("window")
+    page = scene.root.children.add_view<AttachedPage>()?
+    page.place.all_sides(0)
+    page.close.place.tr(5).size(40, 30)
+    close = page.close.lifecycle
+    signal = UIEvent {}
+    target = page.weak_view
+    signal.sub(page.lifecycle) { target.remove_from_superview() }
+    signal.sub(close) { expect(false) }
+    click = signal.clone()
+    page.close.on_tap { point in
+        click.trigger()
+        true
+    }
+    scene.resize(300, 120)?
+    scene.inject_touches("270 18 b\n270 18 e")?
+    expect(not close.alive and not signal.has_subscribers)
+    scene.next_frame?
+    expect(not page.alive and scene.root.children.subviews.is_empty)
+}
+
+test foundation_resize_removes_anchor {
+    root = ui.create<DynamicPanel>()?
+    anchor = root.children.add_view<ui.Button>()?
+    row = root.children.add_view<ui.Label>()?
+    saved = anchor.place.tr(8).size(40, 20)
+    row.place.below(anchor, 4)
+    ui.layout(root, 140, 80)
+    expect(row.bounds == gm.rect(92, 32, 40, 20))
+    target = anchor.weak_view
+    row.lifecycle.size_changed.sub(root.lifecycle) {
+        target.remove_from_superview()
+    }
+    saved.w(50)
+    ui.layout(root, 180, 90)
+    expect(not saved.alive and root.children.subviews.count == 1)
+    expect(row.bounds == gm.rect(122, 32, 50, 20))
+    replacement = root.children.add_view<ui.Button>()?
+    replacement.place.tl(0).size(20, 20)
+    ui.layout(root, 200, 100)
+    expect(not anchor.alive)
+    expect(row.bounds == gm.rect(122, 32, 50, 20))
+}

@@ -157,6 +157,7 @@ SurfaceMesh {
 }
 
 SurfacePlotView: View {
+    still: Bool = false
     mesh: SurfaceMesh = SurfaceMesh {}
     camera: SurfaceCamera = SurfaceCamera {}
     preview: ImageView
@@ -250,6 +251,13 @@ SurfacePlotView {
             scale = min(F32(1), 480 / max(w, h))
             w = w * scale
             h = h * scale
+        }
+        if still {
+            w = roundf(w * 2)
+            h = roundf(h * 2)
+            if w < 1 or h < 1 or w >= 16384 or h >= 16384 {
+                return
+            }
         }
         mesh.picture(camera, max(I32(1), I32(w)), max(I32(1), I32(h)), dark_theme) {
             Ok(image) {

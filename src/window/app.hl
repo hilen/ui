@@ -1,5 +1,6 @@
 import std.file
 import std.json
+import std.math
 import std.system
 import std.time
 import std.thread
@@ -9,6 +10,7 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_ui_resize_preview(handle: window.WindowHandle, enabled: Bool) -> Bool
     hl_ui_wait_input(milliseconds: I32) -> Bool
     hl_canvas_new(width: I32, height: I32, w: F32, h: F32) -> CanvasHandle?
+    hl_canvas_smooth(handle: CanvasHandle, enabled: Bool)
     hl_canvas_drop CanvasHandle
     hl_canvas_clip(handle: CanvasHandle, x: F32, y: F32, w: F32, h: F32)
     hl_canvas_translate(handle: CanvasHandle, x: F32, y: F32)
@@ -42,6 +44,8 @@ Canvas {
 }
 
 Canvas {
+    smooth(enabled: Bool) { hl_canvas_smooth(handle, enabled) }
+
     fill(w: F32, h: F32, tint: gm.Color) {
         hl_canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, not masked)
     }
@@ -118,6 +122,10 @@ Canvas {
 
 paint(view: T, canvas: Canvas, w: F32, h: F32) {
     view.ensure_window()
+    view.identity.window.smooth_edges {
+        Some(enabled) { canvas.smooth(enabled) }
+        None {}
+    }
     clear = if view.dark_theme {
         view.identity.window.clear_dark
     } else {
@@ -161,7 +169,7 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
 }
 
 draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
-    if view.hidden {
+    if view.layout_hidden {
         return
     }
     if T.type == Tile.type {
@@ -249,6 +257,9 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
                     view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
                 }
             } else if T.type == Label.type {
+                if not view.appearance.clips or border_only {
+                    canvas.restore()
+                }
                 view.draw_selection(canvas)
                 cover = canvas.text_cover
                 if cover.width > 0 {
@@ -263,7 +274,7 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
                 canvas.restore()
                 view.draw_button(canvas, w, h)
             }
-            if T.type != Button.type and (not view.appearance.clips or border_only) {
+            if T.type != Button.type and T.type != Label.type and (not view.appearance.clips or border_only) {
                 canvas.restore()
             }
             info.method("transform_canvas") {
@@ -275,7 +286,13 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
                 Some(method) { deferred = method.call(view) }
                 None {}
             }
-            visit_children(view, canvas, deferred)
+            info.method("draw_back_button") {
+                Some(draw) {
+                    visit_children(view, canvas, "back_button")
+                    draw.call(view, canvas)
+                }
+                None visit_children(view, canvas, deferred)
+            }
             info.method("draw_scroll_bars") {
                 Some(draw) draw.call(view, canvas)
                 None {}
@@ -313,12 +330,21 @@ Canvas {
 
 draw_child(view: T, canvas: Canvas) {
     box = view.bounds
-    if view.hidden or box.width <= 0 or box.height <= 0 {
+    if view.layout_hidden or box.width <= 0 or box.height <= 0 {
         return
     }
     if view.shadow.tint.alpha > 0 and view.appearance.opacity > 0 and not view.appearance.clips_shadow {
         canvas.translate(box.x, box.y)
+        fill = view.appearance.background.alpha * view.appearance.opacity * canvas.opacity
+        clipped = fill > 0 and fill < 1 and view.appearance.blur_radius == 0
+        if clipped {
+            // At twice the shadow cutoff the exclusion follows the exact rounded frame.
+            hl_exclude_shadow(canvas.handle, 0, 0, box.width, box.height, view.appearance.radius, view.shadow.radius, 0.008)
+        }
         canvas.shadow(box.width, box.height, view.appearance.radius, view.shadow, view.appearance.opacity)
+        if clipped {
+            canvas.restore()
+        }
         canvas.restore()
     }
     if (view.appearance.clips or T.type == CodeEditor.type) and view.appearance.radius <= 0 {
@@ -454,7 +480,17 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     resizing = false
     started = now
     while seconds <= 0 or now - started < seconds {
+        if not host.window_icon.is_empty {
+            events.set_window_icon(host.window_icon) {
+                Err(why) { eprint(why) }
+                Ok {}
+            }
+            host.window_icon = []
+        }
         frame_start = monotonic
+        if invoke_dispatched(host.weak) {
+            dirty = true
+        }
         if not theme_path.is_empty and monotonic >= next_theme {
             next_theme = monotonic + 1
             dark = desktop_dark(theme_path.clone(), host.system_dark)
@@ -503,8 +539,11 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
         if process_pending(root, pointer, monotonic) {
             dirty = true
         }
-        if not host.paused and (dirty or continuous(root)) {
-            advance_frame(root)
+        drawing = not host.paused and (dirty or continuous(root))
+        if drawing {
+            host.tree_changed = false
+            host.clock.tick()
+            update_content(root, host.weak)
             if not pointer.hit.path.is_empty {
                 layout(root, F32(screen.width) - host.safe_left - host.safe_right, F32(screen.height) - host.safe_top - host.safe_bottom)
                 refresh_hover(root, pointer, false)
@@ -525,10 +564,20 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
         } else {
             host.clock.seconds = monotonic
         }
-        if platform == "linux" {
-            remaining = 0.016 - (monotonic - frame_start)
+        events.sync_title(host.weak)?
+        tracking = not events.contacts.is_empty or not pointer.target.is_empty or not pointer.waiting.is_empty or pointer.holding
+        idle = not drawing and not resizing and inspector.folder.is_empty and not tracking
+        remaining = if idle {
+            0.25
+        } else {
+            0.016 - (monotonic - frame_start)
+        }
+        if seconds > 0 {
+            remaining = min(remaining, seconds - (now - started))
+        }
+        if platform == "linux" or platform == "macos" {
             if remaining > 0 {
-                hl_ui_wait_input(I32(remaining * 1000) + 1)
+                host.wait_dispatch(remaining)
             }
         } else if event != window.Event.Resized or dirty {
             sleep(0.016).join

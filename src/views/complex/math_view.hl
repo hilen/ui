@@ -1,14 +1,9 @@
 import std.math
-
-import C "hilen_ui" <hilen_ui.h> {
-    MathHandle = HlMath
-    hl_math_ratio(data: [U8]) -> F32
-    hl_math_new(text: Text, size: F32, display: Bool) -> MathHandle?
-    hl_math_field(formula: MathHandle, index: I64, field: I32) -> F32
-    hl_math_drop MathHandle
-}
+import std.text
 
 MathView: View {
+    formula_ink: ThemeColor = fixed_color(gm.color(0, 0, 0))
+    formula_font: Weak<FontData> = Weak.empty
     glyphs: [Label] = []
     rules: [View] = []
     width: F32 = 0
@@ -21,44 +16,83 @@ MathView: View {
 MathView {
     formula_height = ascent + depth
 
-    set_latex(text: Text, size: F32, display: Bool, ink: ThemeColor) {
+    baseline = ascent
+
+    formula_size = gm.Size { width: width height: formula_height }
+
+    set_font(font: Weak<FontData>) {
+        formula_font = font
+        for i = 0..glyphs.count {
+            glyphs[i].style.shared_font = formula_font.clone()
+            if formula_font.alive {
+                glyphs[i].style.font = []
+            } else {
+                glyphs[i].style.font = math_face
+            }
+        }
+    }
+
+    set_text_color(color: gm.Color) {
+        formula_ink = fixed_color(color)
+        for i = 0..glyphs.count { glyphs[i].set_theme_ink(formula_ink) }
+        for i = 0..rules.count { rules[i].set_theme_fill(formula_ink) }
+    }
+
+    set_latex(text: Text, display: Bool, size: F32) -> Result<gm.Size> {
+        if not set_styled_latex(text, size, display, formula_ink) {
+            return Err("invalid or unsupported formula")
+        }
+        Ok(formula_size)
+    }
+
+    set_styled_latex(text: Text, size: F32, display: Bool, ink: ThemeColor) {
+        formula_ink = ink
         glyphs = []
         rules = []
         width = 0
         ascent = 0
         depth = 0
-        hl_math_new(text, size, display) {
-            None { return false }
-            Some(doc) {
-                width = hl_math_field(doc, -1, 0)
-                ascent = hl_math_field(doc, -1, 1)
-                depth = hl_math_field(doc, -1, 2)
-                for i = 0..I64(hl_math_field(doc, -1, 3)) {
-                    id = I32(hl_math_field(doc, i, 0))
-                    x = hl_math_field(doc, i, 1)
-                    y = hl_math_field(doc, i, 2)
-                    w = hl_math_field(doc, i, 3)
-                    h = hl_math_field(doc, i, 4)
-                    if id < 0 {
+        if size < 1 or text.trim.is_empty {
+            return false
+        }
+        parser = Latex { chars: text.characters display: display root_size: size }
+        parser.faces.add(math_face) {
+            Err(_) { return false }
+            Ok {}
+        }
+        parser.faces.entries[0].math_scale()
+        parser.sequence(size, false, 0) {
+            Err(_) { return false }
+            Ok(box) {
+                if parser.at != parser.chars.count or box.parts.is_empty {
+                    return false
+                }
+                width = box.width
+                ascent = box.ascent
+                depth = box.depth
+                for part in box.parts {
+                    if part.text.is_empty {
                         rule = View {}
-                        thick = max(1 / scale, h)
+                        thick = max(1 / scale, part.height)
                         rule.set_theme_fill(ink)
-                        rule.place.frame(x, y - (thick - h) / 2, w, thick)
+                        rule.place.frame(part.x, ascent + part.y - (thick - part.height) / 2, part.width, thick)
                         rules.append(rule)
                     } else {
-                        advance = hl_math_field(doc, i, 5)
-                        reach = hl_math_field(doc, i, 6)
-                        glyph = Label { size: w }
-                        glyph.set_text("x")
-                        glyph.set_theme_ink(ink)
-                        glyph.style.glyph = id
-                        glyph.style.darkening = darkening
-                        glyph.style.alignment = TextAlignment.Center
-                        glyph.place.frame(x - w, y - h - reach - w, advance + 2 * w, 2 * (reach + w))
-                        glyphs.append(glyph)
+                        label = Label { size: part.size }
+                        label.set_text(part.text.clone())
+                        label.set_theme_ink(ink)
+                        if formula_font.alive {
+                            label.style.shared_font = formula_font.clone()
+                        } else {
+                            label.style.font = math_face
+                        }
+                        label.style.glyph = part.glyph
+                        label.style.darkening = darkening
+                        label.style.alignment = TextAlignment.Center
+                        label.place.frame(part.x - part.size, ascent + part.y - part.rise - part.size, part.width + 2 * part.size, part.height + part.size * 2)
+                        glyphs.append(label)
                     }
                 }
-                hl_math_drop(doc)
             }
         }
         true

@@ -1,3 +1,5 @@
+import std.thread
+
 SharedWindow: ui.View {
     label: ui.Label
     children: [ui.Label] = []
@@ -16,6 +18,9 @@ test window_state_follows_the_window {
     expect(not second.root.label.stepped_time)
     index = ui.add_subview(first.root, ui.create<ui.Label>()?)
     expect(first.root.children[index].clipboard_text == "one")
+    legacy = first.root.children[index].weak_view
+    ui.remove_subview(first.root, index)?
+    expect(not legacy.alive)
     first.replace_root(ui.create<SharedWindow>()?)
     first.next_frame?
     expect(first.root.label.clipboard_text == "one")
@@ -70,4 +75,231 @@ test empty_view_has_no_handlers_or_effects {
     expect(view.fire_tap(gm.Point {}))
     view.disable_touch()
     expect(not view.has_taps)
+}
+
+PanelItem {
+    Title(Heap<ui.Label>)
+    Action(Heap<ui.Button>)
+    Field(Heap<ui.TextField>)
+    Page(Heap<AttachedPage>)
+    Failing(Heap<StyledChild>)
+}
+
+DynamicPanel: ui.View {
+    children: ui.Children<PanelItem> = ui.Children {}
+}
+
+test ownership_mixed_children {
+    root = ui.create<DynamicPanel>()?
+    label = ui.new<ui.Label>()?
+    before = label.weak
+    first = ui.add_subview(root, label)?
+    first.set_text("hello")
+    expect(before.title == "hello")
+    button = root.children.add_view<ui.Button>()?
+    button.place.frame(1, 2, 30, 40)
+    ui.layout(root, 100, 100)
+    expect(button.bounds.width == 30)
+    expect(ui.inspect_tree(root).nodes.count >= 3)
+    expect(button.superview.same_view(root.weak_view))
+    list = root.children.subviews
+    expect(list.count == 2)
+    expect(ui.subviews_weak(root)[1].same_view(button.weak_view))
+    expect(list[1].superview.same_view(root.weak_view))
+    expect(not list[0].weak_view.same_view(list[1].weak_view))
+    expect(list[0].downcast_view<ui.Label>()!.title == "hello")
+    list[0].downcast_view<ui.Button>() {
+        Some(_) expect(false)
+        None {}
+    }
+    first.remove_from_superview()
+    ui.layout(root, 100, 100)
+    other = ui.add_view<ui.Label, DynamicPanel>(root)?
+    expect(other.alive)
+    expect(root.children.remove_subview(other.weak_view))
+    expect(not root.children.remove_subview(other.weak_view))
+    expect(not before.alive)
+    expect(not list[0].alive)
+    expect(list[1].downcast_view<ui.Button>()!.alive)
+    expect(list[1].weak_view.absolute_frame.x == 1)
+    expect(button.alive)
+    ui.advance_frame(root)
+    expect(not ui.continuous(root))
+    button.set_keep_frames(true)
+    expect(ui.continuous(root))
+    button.set_keep_frames(false)
+    root.children.remove_all_subviews()
+    expect(ui.continuous(root))
+    ui.advance_frame(root)
+    expect(not ui.continuous(root))
+    expect(not button.alive)
+}
+
+AttachedPage: ui.View {
+    field: ui.TextField
+    close: ui.Button
+    setups: I64 = 0
+    freed: Atomic<Bool> = Atomic.new(false)
+    updates: I64 = 0
+    themes: I64 = 0
+    initial: Text = ""
+}
+
+AttachedPage {
+    drop { freed.store(true) }
+
+    setup {
+        expect(superview.alive)
+        expect(field.superview.same_view(weak_view))
+        expect(field.interaction.touch_enabled)
+        expect(clipboard_text == "window")
+        field.set_text(initial.clone())
+        setups++
+    }
+
+    update { updates++ }
+
+    theme_changed { themes++ }
+
+    dismiss {
+        remove_from_superview()
+        true
+    }
+}
+
+test ownership_attachment_and_teardown {
+    scene = ui.new_test<DynamicPanel>("attached", 120, 80, 1)?
+    scene.root.copy_text("window")
+    page = ui.new<AttachedPage>()?
+    page.initial = "saved"
+    saved = page.weak
+    freed = page.freed.clone()
+    expect(saved.setups == 0)
+    child = scene.root.children.add_subview(page)?
+    expect(saved.setups == 1 and child.field.text == "saved")
+    child.place.all_sides(0)
+    target = saved.clone()
+    child.on_tap(target.dismiss())
+    scene.next_frame?
+    expect(saved.updates == 1 and saved.setups == 1)
+    expect(saved.superview.frame.width == 120)
+    ui.set_system_dark(scene.root, true)
+    scene.host.clock.enter_stepped()
+    scene.step_frames(2)?
+    expect(saved.themes == 1)
+    scene.inject_touches("30 30 b\n30 30 e")?
+    expect(scene.root.children.subviews.is_empty)
+    scene.next_frame?
+    expect(not saved.alive)
+    expect(freed.load)
+    invalid = ui.new<StyledChild>()?
+    stale = invalid.weak
+    scene.root.children.add_subview(invalid) {
+        Ok(_) expect(false)
+        Err(reason) expect(reason == "style error")
+    }
+    expect(not stale.alive and scene.root.children.subviews.is_empty)
+}
+
+test ownership_paint_order_and_focus {
+    scene = ui.new_test<DynamicPanel>("mixed", 120, 80, 1)?
+    first = scene.root.children.add_view<ui.Label>()?
+    first.place.all_sides(0)
+    first.set_color(gm.color(1, 0, 0))
+    button = scene.root.children.add_view<ui.Button>()?
+    button.place.all_sides(0)
+    button.set_color(gm.color(0, 1, 0))
+    last = scene.root.children.add_view<ui.Label>()?
+    last.place.all_sides(0)
+    last.set_color(gm.color(0, 0, 1))
+    shot = scene.render?
+    expect(shot.pixel(50, 40)?.blue == 255)
+    tree = ui.inspect_tree(scene.root)
+    expect(tree.nodes[1].kind == "Label")
+    expect(tree.nodes[2].kind == "Button")
+    expect(tree.nodes[3].kind == "Label")
+    last.remove_from_superview()
+    next = scene.render?
+    expect(next.pixel(50, 40)?.green == 255)
+    field = scene.root.children.add_view<ui.TextField>()?
+    field.place.all_sides(0)
+    scene.next_frame?
+    scene.inject_touches("20 20 b\n20 20 e")?
+    scene.inject_key("k")
+    expect(field.text == "k")
+    first.remove_from_superview()
+    scene.next_frame?
+    scene.inject_key("y")
+    expect(field.text == "ky")
+}
+
+test ownership_press_does_not_transfer {
+    scene = ui.new_test<DynamicPanel>("replace", 100, 100, 1)?
+    old = scene.root.children.add_view<ui.Button>()?
+    old.place.all_sides(0)
+    old.on_tap(true)
+    scene.inject_touches("30 30 b")?
+    old.remove_from_superview()
+    button = scene.root.children.add_view<ui.Button>()?
+    button.place.all_sides(0)
+    button.set_tooltip("new")
+    calls: Atomic<I64> = Atomic.new(0)
+    counter = calls.clone()
+    button.on_tap(counter.add(1) >= 0)
+    scene.inject_touches("30 30 e")?
+    expect(calls.load == 0)
+    expect(not old.alive)
+    scene.inject_touches("30 30 b\n30 30 e")?
+    expect(calls.load == 1)
+    expect(ui.touch_stack(scene.root).count == 2)
+    ui.refresh_hover(scene.root, scene.pointer, true)
+    expect(button.interaction.hover.inside)
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    expect(button.dark_theme)
+}
+
+test ownership_nested_tap_releases_page {
+    scene = ui.new_test<DynamicPanel>("close", 120, 80, 1)?
+    scene.root.copy_text("window")
+    page = scene.root.children.add_view<AttachedPage>()?
+    page.place.all_sides(0)
+    page.close.place.all_sides(0)
+    owner = page.clone()
+    page.close.on_tap(owner.dismiss())
+    scene.inject_touches("30 30 b\n30 30 e")?
+    expect(scene.root.children.subviews.is_empty)
+    scene.next_frame?
+    expect(not page.alive)
+}
+
+MixedRoot: ui.View {
+    title: ui.Label
+    children: ui.Children<PanelItem> = ui.Children {}
+}
+
+test ownership_static_and_dynamic_lifetime {
+    root = ui.create<MixedRoot>()?
+    held = root.title.weak_view
+    first = root.children.add_view<ui.Button>()?
+    second = root.children.add_view<ui.Label>()?
+    expect(first.identity.window.alive)
+    links = ui.subviews_weak(root)
+    expect(links.count == 3 and links[0].same_view(held))
+    first.remove_from_superview()
+    ui.remove_subview(root, 0)?
+    expect(root.children.subviews.is_empty)
+    ui.layout(root, 100, 100)
+    expect(not first.alive and not second.alive)
+    expect(held.alive and held.superview.same_view(root.weak_view))
+    unsupported = ui.new<ui.Container>()?
+    stale = unsupported.weak
+    root.children.add_subview(unsupported) {
+        Ok(_) expect(false)
+        Err(reason) expect(reason == "unregistered child view")
+    }
+    expect(not stale.alive)
+    latest = root.children.add_view<ui.Label>()?
+    root.drop()
+    expect(not held.alive and not latest.alive)
 }

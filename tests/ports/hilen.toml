@@ -4,7 +4,7 @@ name = "ports"
 [dependencies]
 gm = { path = "../../../libs/gm" }
 ui = { path = "../.." }
-gpu = "0.3.0"
+gpu = { path = "../../../gpu" }
 
 [profile.debug]
-flags = ["-Inative", "-Ltarget/package", "-Wl,-stack_size,0x2000000"]
+flags = ["-Inative", "-Itests/ports", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]

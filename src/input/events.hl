@@ -4,8 +4,12 @@ import std.system
 import C "hilen_ui" <hilen_ui.h> {
     EventsHandle = HlEvents
     hl_events_new(window: window.WindowHandle) -> EventsHandle?
+    hl_events_cover(handle: EventsHandle, x: I32, y: I32, width: I32, height: I32) -> Bool
+    hl_events_icon(handle: EventsHandle, png: [U8]) -> Bool
     hl_events_drop EventsHandle
     hl_events_edit(handle: EventsHandle, enabled: Bool, x: I32, y: I32, height: I32) -> Bool
+    hl_events_set_title(handle: EventsHandle, title: Text) -> Bool
+    hl_events_title(handle: EventsHandle) -> CText
     hl_events_cursor(handle: EventsHandle, icon: I32) -> Bool
     hl_events_mouse(handle: EventsHandle, captured: Bool, hidden: Bool) -> Bool
     hl_events_motion(events: EventsHandle, y: Bool) -> F32
@@ -27,6 +31,34 @@ Events {
 
 Events {
     drop { hl_events_drop(handle) }
+
+    set_window_icon(png: [U8]) -> Result {
+        if not hl_events_icon(handle, png) {
+            return Err("cannot set window icon")
+        }
+        Ok
+    }
+
+    cover(x: I32, y: I32, width: I32, height: I32) -> Result {
+        if not hl_events_cover(handle, x, y, width, height) {
+            return Err("cannot cover the display")
+        }
+        Ok
+    }
+
+    window_title = hl_events_title(handle)
+
+    sync_title(host: Weak<WindowState>) -> Result {
+        host.pending_title.take {
+            Some(value) {
+                if not hl_events_set_title(handle, value) {
+                    return Err("cannot change the window title")
+                }
+            }
+            None {}
+        }
+        Ok
+    }
 
     sync_mouse(state: MouseState) -> Result {
         if not hl_events_mouse(handle, state.captured, state.hidden) {
@@ -169,6 +201,7 @@ Events {
                     alt: hl_events_modifier(handle, 2)
                     shift: hl_events_modifier(handle, 3)
                 }
+                root.identity.window.key_layer = pointer.layers.last.value_or("")
                 root.identity.window.modifiers = held
                 if kind == 8 {
                     if platform == "web" {
@@ -196,7 +229,7 @@ Events {
                     clipboard.image = Some(ClipboardImage { png: png width: picture.width height: picture.height })
                 }
                 root.identity.window.clipboard = clipboard.clone()
-                edit_with_clipboard(root, "v", Modifiers { meta: true }, clipboard)
+                dispatch_key(root, "v", "", Modifiers { meta: true })
             } else if kind == 20 or kind == 21 {
                 clipboard = TextClipboard {}
                 command = Modifiers { meta: true }
@@ -224,6 +257,7 @@ Events {
                 pinch_at(root, pointer, at, hl_events_motion(handle, false));
             } else if kind == 12 {
                 pointer.position = gm.Point { x: x y: y }
+                root.identity.window.mouse.position = pointer.position.clone()
                 wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))
             } else if kind == 11 {
                 clear_hover(root, pointer)
@@ -248,19 +282,47 @@ FileEvent {
     Drop(Text)
 }
 
-dispatch_file(view: T, event: FileEvent) {
+FileRoute {
+    event: FileEvent
+    handled: Bool = false
+}
+
+FileRoute {
+    visit_child(child: T, name: Text, index: I64, layer: Text) {
+        if not handled and (layer.is_empty or layer == child_name(name, index)) {
+            handled = dispatch_file(child, event.clone())
+        }
+    }
+}
+
+dispatch_file(view: T, event: FileEvent) -> Bool {
+    if view.layout_hidden or not view.input_enabled or not view.identity.attached {
+        return false
+    }
+    layer = input_layer(view)
+    route = FileRoute { event: event.clone() }
+    visit_children(view, route, layer)
+    if route.handled or not layer.is_empty {
+        return route.handled
+    }
     T.type {
         Struct(info) {
             event {
                 Hover(path) {
                     info.method("file_hovered") {
-                        Some(callback) callback.call(view, path)
+                        Some(callback) {
+                            callback.call(view, path)
+                            return true
+                        }
                         None {}
                     }
                 }
                 Leave {
                     info.method("file_hover_ended") {
-                        Some(callback) callback.call(view)
+                        Some(callback) {
+                            callback.call(view)
+                            return true
+                        }
                         None {}
                     }
                 }
@@ -270,7 +332,10 @@ dispatch_file(view: T, event: FileEvent) {
                         None {}
                     }
                     info.method("file_dropped") {
-                        Some(callback) callback.call(view, path)
+                        Some(callback) {
+                            callback.call(view, path)
+                            return true
+                        }
                         None {}
                     }
                 }
@@ -278,8 +343,12 @@ dispatch_file(view: T, event: FileEvent) {
         }
         _ {}
     }
+    false
 }
 
 Test {
-    inject_file(event: FileEvent) { dispatch_file(root, event) }
+    inject_file(event: FileEvent) {
+        host.key_layer = pointer.layers.last.value_or("")
+        dispatch_file(root, event);
+    }
 }
