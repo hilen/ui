@@ -163,7 +163,7 @@ RequestPage {
 test rest_request {
     scene = ui.new_test<RequestPage>("rest_request", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
-    if scene.visible or ui.test_mode("UI_PORT_NETWORK") {
+    if scene.visible or ui.test_mode("UI_TEST_NETWORK") {
         scene.inject_touches("111 63 b\n111 63 e")?
         scene.run_until_idle(20)?
         expect(scene.root.error.is_empty)

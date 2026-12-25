@@ -67,8 +67,8 @@ check_cut(scene: T, title: Text, wanted: I64) -> Result {
 test video_pieces {
     scene = ui.new_test<PiecesPage>("video_pieces", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
-    ramp = ui.open_video("tests/ports/video/ramp_silent.mp4")?
-    colors = ui.open_video("tests/ports/video/colors.mp4")?
+    ramp = ui.open_video("tests/ui/video/ramp_silent.mp4")?
+    colors = ui.open_video("tests/ui/video/colors.mp4")?
     blue = ui.VideoPiece { clip: colors start: 2 end: 2.5 }
     scene.root.video.set_pieces([ramp_piece(ramp, 10, 16) ramp_piece(ramp, 50, 56) blue.clone() ramp_piece(ramp, 30, 36)])?
     scene.host.clock.enter_stepped()
@@ -178,8 +178,8 @@ test video_pieces_sound {
     scene.root.title.set_text("a list of pieces with sound, muted")
     scene.root.list.set_text("ramp 0 to 14, ramp 40 to 54, silent green, ramp 15 to 29")
     scene.root.status.set_text("state: none yet")
-    ramp = ui.open_video("tests/ports/video/ramp.mp4")?
-    colors = ui.open_video("tests/ports/video/colors.mp4")?
+    ramp = ui.open_video("tests/ui/video/ramp.mp4")?
+    colors = ui.open_video("tests/ui/video/colors.mp4")?
     expect(ramp.audio_frames > 0 and colors.audio_frames == 0)
     green = ui.VideoPiece { clip: colors start: 1 end: 1.5 }
     scene.root.video.sound_enabled = true

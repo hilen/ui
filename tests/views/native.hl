@@ -117,7 +117,7 @@ test native_formula {
 
 test native_markdown {
     body = ui.create<ui.MarkdownView>()?
-    body.set_text(embed_text("../ports/markdown_math-text.txt"))
+    body.set_text(embed_text("../ui/markdown_math-text.txt"))
     expect(body.height_for_width(608) > 0)
     expect(body.formulas.count == 6)
     body.set_text("**Bold** and [link](https://example.com)")
@@ -128,7 +128,7 @@ test native_markdown {
 
 test native_images {
     gif = ui.create<ui.AnimatedImage>()?
-    gif.set_gif(embed_bytes("../ports/rooster.gif"))?
+    gif.set_gif(embed_bytes("../ui/rooster.gif"))?
     expect(gif.frame_count == 33)
     expect(not gif.advance_image(gif.delays[0]))
     expect(gif.current_frame == 1)
@@ -212,7 +212,7 @@ test native_caption_pixels {
     style = ui.Typography { top: true alignment: ui.TextAlignment.Left }
     style.draw(canvas, "inline formulas, 2 display formulas, 1 broken formula as code", 608, 20, 13, false)
     canvas.restore()
-    probes = ui.read_probes(embed_text("../ports/probes/markdown_math-01.txt"))?
+    probes = ui.read_probes(embed_text("../ui/probes/markdown_math-01.txt"))?
     checked = 0
     misses = 0
     for point in probes {
@@ -235,7 +235,7 @@ NativeFormulaPage: ui.View {
 
 test native_formula_lines {
     scene = ui.new_test<NativeFormulaPage>("formula lines", 420, 340, 1)?
-    scene.root.body.set_text(embed_text("../ports/markdown_tall_formula-text.txt"))
+    scene.root.body.set_text(embed_text("../ui/markdown_tall_formula-text.txt"))
     for width in [388 240 320] {
         height = scene.root.body.height_for_width(F32(width))
         scene.root.body.place.frame(0, 0, F32(width), height)
@@ -263,7 +263,7 @@ test native_formula_lines {
 }
 
 test native_video_ramp {
-    clip = ui.open_video("tests/ports/video/ramp_silent.mp4")?
+    clip = ui.open_video("tests/ui/video/ramp_silent.mp4")?
     canvas = ui.new_canvas(320, 180, 320, 180)?
     for i = 50..56 {
         ui.draw_image(canvas, clip.display_image(i)?, 320, 180, ui.ImageMode.Fill, false, false)
@@ -278,13 +278,13 @@ test native_formula_pixels {
     for tall in [false true] {
         width: I32 = 640
         height: I32 = 420
-        data = embed_text("../ports/markdown_math-text.txt")
-        probes = embed_text("../ports/probes/markdown_math-01.txt")
+        data = embed_text("../ui/markdown_math-text.txt")
+        probes = embed_text("../ui/probes/markdown_math-01.txt")
         if tall {
             width = 420
             height = 340
-            data = embed_text("../ports/markdown_tall_formula-text.txt")
-            probes = embed_text("../ports/probes/markdown_tall_formula-01.txt")
+            data = embed_text("../ui/markdown_tall_formula-text.txt")
+            probes = embed_text("../ui/probes/markdown_tall_formula-01.txt")
         }
         scene = ui.new_test<NativeFormulaPage>("formula pixels", width, height, 1)?
         scene.root.set_color(gm.color(1, 1, 1))

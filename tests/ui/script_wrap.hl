@@ -24,8 +24,8 @@ ScriptWrap {
     }
 
     load_scripts -> Result {
-        jp = read_bytes("tests/ports/cjk/NotoSansJP-Regular.ttf")?
-        kr = read_bytes("tests/ports/cjk/NotoSansKR-Regular.ttf")?
+        jp = read_bytes("tests/ui/cjk/NotoSansJP-Regular.ttf")?
+        kr = read_bytes("tests/ui/cjk/NotoSansKR-Regular.ttf")?
         th = embed_bytes("NotoSansThai.ttf")
         script_row(japanese, "日本語の文字も同じ行の中で折り返します。", jp.clone())
         script_row(thai, "ข้อความภาษาไทยก็ตัดบรรทัดได้เช่นกัน", th.clone())

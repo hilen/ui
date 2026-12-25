@@ -28,8 +28,8 @@ test video_export_to_file {
     directory = temp_path(true)?
     written = join_path(directory, "written.mp4")
     cancelled = join_path(directory, "cancelled.mp4")
-    ramp = ui.open_video("tests/ports/video/ramp.mp4")?
-    colors = ui.open_video("tests/ports/video/colors.mp4")?
+    ramp = ui.open_video("tests/ui/video/ramp.mp4")?
+    colors = ui.open_video("tests/ui/video/colors.mp4")?
     blue = ui.VideoPiece { clip: colors start: 2 end: 2.5 }
     settings = ui.ExportSettings { width: 128 height: 72 rate: 30 bit_rate: 3000000 }
     export = ui.export_video([ramp_piece(ramp, 50, 56) blue], written.clone(), settings)?

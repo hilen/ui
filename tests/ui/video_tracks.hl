@@ -59,7 +59,7 @@ wait_for_subtitle(scene: T, wanted: Text) -> Result {
 test video_tracks {
     scene = ui.new_test<TrackPage>("video_tracks", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
-    scene.root.video.set_source("tests/ports/video/tracks.mkv")?
+    scene.root.video.set_source("tests/ui/video/tracks.mkv")?
     scene.next_frame?
     expect(scene.root.video.state == ui.VideoState.Paused)
     audio = scene.root.video.tracks.audio.clone()
@@ -103,7 +103,7 @@ test video_tracks {
     scene.capture?
     scene.root.video.pause()
     scene.root.video.seek_to(1)
-    scene.root.video.subtitle_file("tests/ports/video/tracks.srt")?
+    scene.root.video.subtitle_file("tests/ui/video/tracks.srt")?
     wait_for_subtitle(scene, "line from a file")?
     scene.capture?
     scene.root.video.select_subtitles(None)?

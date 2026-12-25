@@ -146,7 +146,7 @@ wait_video(scene: T, state: ui.VideoState, min_time: F64, max_time: F64) -> Resu
 }
 
 test video_stream {
-    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ports/video/stream.mp4" stall: 53966 }
+    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ui/video/stream.mp4" stall: 53966 }
     port = server.listener.port?
     job = Thread.spawn(server.clone(), stream_server)
     scene = ui.new_test<StreamPage>("video_stream", 600, 600, 1)?
@@ -193,7 +193,7 @@ test video_stream {
 }
 
 test video_stalled_seek {
-    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ports/video/stalled.mkv" stall: 61490 }
+    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ui/video/stalled.mkv" stall: 61490 }
     port = server.listener.port?
     job = Thread.spawn(server.clone(), stream_server)
     scene = ui.new_test<StreamPage>("video_stalled_seek", 600, 600, 1)?
@@ -253,7 +253,7 @@ held_call(video: ui.VideoView, flag: Atomic<Bool>, blocked: Bool, change: Playba
 }
 
 test video_slow_sound {
-    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ports/video/slow_sound.mkv" stall: 50000 }
+    server = StreamFixture { listener: tcp_listen("127.0.0.1", 0)? file: "tests/ui/video/slow_sound.mkv" stall: 50000 }
     port = server.listener.port?
     job = Thread.spawn(server.clone(), stream_server)
     scene = ui.new_test<StreamPage>("video_slow_sound", 600, 600, 1)?

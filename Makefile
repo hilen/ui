@@ -7,7 +7,7 @@ WINDOW ?= target/window-0.3.0
 GPU ?= ../gpu/target/package
 LIB = target/package/libhilen_ui.a
 
-.PHONY: package check human record shots ports
+.PHONY: package check human record shots ui-tests
 package: $(LIB) target/package/LICENSE.txt
 
 target/package/LICENSE.txt: native/text/Roboto-LICENSE.txt native/text/NotoSymbols-LICENSE.txt native/text/LatinModernMath-LICENSE.txt native/text/TestEngine-LICENSE.txt
@@ -57,10 +57,10 @@ $(LIB): target/common.o target/media.o target/batch.o native/macos.c native/samp
 	cp native/hilen_ui.h $(@D)/
 endif
 
-PORTS ?= tests/ports
+UI_TESTS ?= tests/ui
 
-ports: package
-	$(HL_TEST) test $(PORTS)
+ui-tests: package
+	$(HL_TEST) test $(UI_TESTS)
 
 .PHONY: fmt
 fmt:
@@ -70,31 +70,31 @@ check: fmt package
 	$(HL_TEST) test tests/views
 	$(HL_TEST) test tests/human
 	$(HL_TEST) test tests/shots
-	$(HL_TEST) test tests/ports
+	$(HL_TEST) test tests/ui
 
 human record: package
 	@test -n "$(TEST)" || { echo "Set TEST to a test name"; exit 1; }
-	$(if $(filter human,$@),UI_TEST_HUMAN,UI_TEST_RECORD_COLORS)=1 $(HL_TEST) run $(PORTS) "$(TEST)"
+	$(if $(filter human,$@),UI_TEST_HUMAN,UI_TEST_RECORD_COLORS)=1 $(HL_TEST) run $(UI_TESTS) "$(TEST)"
 
 SHOTS ?= target/shots
 shots: package
-	UI_TEST_SHOTS="$(SHOTS)" $(if $(TEST),$(HL_TEST) run $(PORTS) "$(TEST)",$(HL_TEST) test $(PORTS))
+	UI_TEST_SHOTS="$(SHOTS)" $(if $(TEST),$(HL_TEST) run $(UI_TESTS) "$(TEST)",$(HL_TEST) test $(UI_TESTS))
 
-.PHONY: visible-ports
-visible-ports: package
+.PHONY: visible-ui-tests
+visible-ui-tests: package
 	@set -e; \
-	image=$$($(HL_TEST) test --build-only --test-name accent_card_test $(PORTS)); \
+	image=$$($(HL_TEST) test --build-only --test-name accent_card_test $(UI_TESTS)); \
 	dir=$$(dirname "$${image#* }"); \
 	packages=$$(head -c 2048 "$$dir/inputs" | grep -Eo '/[^:]+/hilen/packages/[0-9]+' | head -1); \
 	test -n "$$packages"; \
 	sed -nE 's/^    case [0-9]+: (h_fn[0-9]+_([a-z0-9_]+))\(\); return 0;$$/    {"\2", \1},/p' "$$dir/program.c" > target/suite_cases.h; \
-	count=$$($(HL_TEST) test $(PORTS) --list | tail -1 | cut -d' ' -f1); \
+	count=$$($(HL_TEST) test $(UI_TESTS) --list | tail -1 | cut -d' ' -f1); \
 	test "$$count" -gt 0 && test "$$count" -eq "$$(wc -l < target/suite_cases.h)" || exit 1; \
 	$(CC) -std=c23 -pthread -Wl,-dead_strip -I"$$dir" -Itarget -Inative -I$(WINDOW) -I$(GPU) \
 		native/suite.c "$$dir/gpu.o" "$$dir/window.o" "$$dir/std/libhilen.a" \
 		-Ltarget/package -L"$$packages"/window/0.3.0 \
 		-L$(GPU) \
-		-lhilen_gpu -lhilen_ui -lhilen_window -lm -o target/visible-ports
+		-lhilen_gpu -lhilen_ui -lhilen_window -lm -o target/visible-ui-tests
 
 .PHONY: package-ios package-ios-simulator
 package-ios:

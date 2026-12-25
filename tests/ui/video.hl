@@ -39,7 +39,7 @@ test video_av1 {
     scene = ui.new_test<VideoPage>("video_av1", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("an AV1 file, decoded by dav1d", true)
-    scene.root.video.set_source("tests/ports/video/av1.mp4")?
+    scene.root.video.set_source("tests/ui/video/av1.mp4")?
     scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded)
@@ -61,7 +61,7 @@ test video_speed {
     scene = ui.new_test<VideoPage>("video_speed", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
     scene.root.configure("a 4 second video at double and half speed", false)
-    scene.root.video.set_source("tests/ports/video/colors.mp4")?
+    scene.root.video.set_source("tests/ui/video/colors.mp4")?
     scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded)
@@ -95,7 +95,7 @@ test video_playback {
     scene.clear_color = gm.hex("#597c95")?
     scene.root.video.place.frame(100, 100, 320, 200)
     scene.root.video.appearance.image_mode = ui.ImageMode.Fill
-    scene.root.video.set_source("tests/ports/video/colors.mp4")?
+    scene.root.video.set_source("tests/ui/video/colors.mp4")?
     scene.host.clock.enter_stepped()
     scene.step_frames(1)?
     expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 4) < 0.01)
@@ -143,7 +143,7 @@ test video_label_over {
     scene.clear_color = gm.hex("#597c95")?
     scene.root.video.place.frame(60, 60, 480, 360)
     scene.root.video.appearance.image_mode = ui.ImageMode.Fill
-    scene.root.video.set_source("tests/ports/video/colors.mp4")?
+    scene.root.video.set_source("tests/ui/video/colors.mp4")?
     scene.root.title.style = ui.Typography { ink: gm.rgb(255, 255, 255) }
     scene.root.title.size = 48
     scene.root.title.set_text("Title")
@@ -182,7 +182,7 @@ test video_hdr {
         video = ui.create<ui.VideoView>()?
         video.place.frame(200, top, 320, 120)
         video.appearance.image_mode = ui.ImageMode.Fill
-        video.set_source("tests/ports/video/{files[i]}.mp4")?
+        video.set_source("tests/ui/video/{files[i]}.mp4")?
         scene.root.videos.append(video)
     }
     scene.host.clock.enter_stepped()

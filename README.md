@@ -187,12 +187,13 @@ The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
 Run commands from the root of this repo so the script wrapping test can read its fonts.
 
 - `make fmt` runs `hl fmt` to format the project's `.hl` files in place.
-- `make check` runs `make fmt` before the library tests, preview controls, screenshot tests and ports.
-- `hl test tests/ports --list` lists the ported tests without running them.
-- `UI_PORT_NETWORK=1 hl test tests/ports --test-name rest_request` sends the
+- `make check` runs `make fmt` before the library tests, preview controls, screenshot tests and UI tests.
+- `make ui-tests` runs the UI tests.
+- `hl test tests/ui --list` lists the UI tests without running them.
+- `UI_TEST_NETWORK=1 hl test tests/ui --test-name rest_request` sends the
   network request during a headless run.
-- `make visible-ports` builds the preview runner. Run `target/visible-ports --human`
-  to advance with Control or `target/visible-ports` to advance automatically.
+- `make visible-ui-tests` builds the preview runner. Run `target/visible-ui-tests --human`
+  to advance with Control or `target/visible-ui-tests` to advance automatically.
   The title shows progress. Closing the window stops the run.
 - `make human TEST=outline` pauses at each check and at the end. Release Ctrl to advance.
 - `make shots TEST=outline` saves numbered frames under `target/shots`.
@@ -206,10 +207,10 @@ markers. The checks read the same frame without the overlay.
 After `make package`, run `hl run tests/memory` on macOS to measure the
 memory used by 1,000 empty views.
 
-The [ports](tests/ports) use the original pixel and touch data from
+The [UI tests](tests/ui) use pixel and touch fixtures from
 [test-engine](https://github.com/hilen/test-engine/tree/19ce8f930c4a0ae1039a97890312c66bb6d8eac4).
-The suite has 532 tests with matching names in that revision and one extra
-date field test. Seven browser tests and two iOS keyboard tests need other
-targets. Headless runs do not check native window layers.
+The suite includes 532 matching tests and a date field test. Seven browser
+tests and two iOS keyboard tests need other targets. Headless runs do not
+check native window layers.
 
-Use recording only for new tests. Keep the original checks when a port fails.
+Use recording only for new tests. Keep the original checks when a UI test fails.

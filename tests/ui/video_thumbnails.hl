@@ -41,12 +41,12 @@ test video_thumbnails {
     scene = ui.new_test<ThumbnailPage>("video_thumbnails", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
     cache = ui.ThumbnailCache {}
-    path = "tests/ports/video/colors.mp4"
+    path = "tests/ui/video/colors.mp4"
     colors = ui.load_thumbnails(path.clone(), [0.2 1.2 2.2 3.2], 64, 64)
     frames = [40 0 59 20]
     times: [F64] = []
     for frame in frames { times.append(F64(frame) / 30) }
-    ramp = ui.load_thumbnails("tests/ports/video/ramp.mp4", times, 0, 0)
+    ramp = ui.load_thumbnails("tests/ui/video/ramp.mp4", times, 0, 0)
     deadline = ui.monotonic + 10
     while not colors.ready or not ramp.ready {
         expect(ui.monotonic < deadline)

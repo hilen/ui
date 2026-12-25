@@ -1,5 +1,5 @@
 [package]
-name = "ports"
+name = "ui_tests"
 
 [dependencies]
 gm = { path = "../../../libs/gm" }
@@ -7,4 +7,4 @@ ui = { path = "../.." }
 gpu = { path = "../../../gpu" }
 
 [profile.debug]
-flags = ["-Inative", "-Itests/ports", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]
+flags = ["-Inative", "-Itests/ui", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]
