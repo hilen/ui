@@ -55,28 +55,38 @@ subviews(view: T) {
     list.names
 }
 
-add_subview<T, U>(parent: T, child: U) {
-    U.type {
-        Heap(_) {
-            parent.ensure_window()
-            link = parent.identity.weak
-            return parent.children.insert_owned(child, link, parent.geometry.z_position)
-        }
-        _ {
-            child.identity.parent = parent.identity.weak
-            child.identity.lifecycle {
-                Some(_) child.weak_view.bind_lifecycle()
-                None {}
+add_subview<T, U>(parent: T, child: Heap<U>) {
+    T.type {
+        Struct(info) {
+            info.field("children") {
+                Some(field) {
+                    field.type {
+                        Array(_) {
+                            child.identity.parent = parent.identity.weak
+                            child.identity.lifecycle {
+                                Some(_) child.weak_view.bind_lifecycle()
+                                None {}
+                            }
+                            child.identity.owner = None
+                            child.identity.window = parent.identity.window.clone()
+                            index = parent.children.count
+                            if not child.geometry.custom_z {
+                                child.geometry.z_position = parent.geometry.z_position - 0.00001 - F32(index) * 0.0000002
+                            }
+                            parent.children.append(child)
+                            index
+                        }
+                        _ {
+                            parent.ensure_window()
+                            link = parent.identity.weak
+                            return parent.children.insert_owned(child, link, parent.geometry.z_position)
+                        }
+                    }
+                }
+                None refuse("expected a child store")
             }
-            child.identity.owner = None
-            child.identity.window = parent.identity.window.clone()
-            index = parent.children.count
-            if not child.geometry.custom_z {
-                child.geometry.z_position = parent.geometry.z_position - 0.00001 - F32(index) * 0.0000002
-            }
-            parent.children.append(child)
-            index
         }
+        _ refuse("expected a view")
     }
 }
 

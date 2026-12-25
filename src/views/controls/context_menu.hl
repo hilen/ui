@@ -139,6 +139,7 @@ ContextMenu {
     }
 
     setup {
+        panel.on_tap(panel_tapped)
         hidden = true
         interaction.modal = true
         interaction.touch_enabled = true

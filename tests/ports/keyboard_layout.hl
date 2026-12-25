@@ -286,6 +286,9 @@ KeyboardButtons: ui.View {
 
 KeyboardButtons {
     setup {
+        keeps.on_tap(keeps_tapped)
+        keep_view.on_tap(keep_view_tapped)
+        ends.on_tap(ends_tapped)
         field_title(title, "a tap on a view that keeps the selection", 47)
         compose.label.style.multiline = true
         compose.placeholder = "message"
@@ -384,6 +387,11 @@ KeyPad: ui.View {
 
 KeyPad {
     setup {
+        key.on_tap(key_tapped)
+        hide.on_tap(hide_tapped)
+        other.on_tap(other_tapped)
+        pad.on_tap(pad_tapped)
+        field.on_tap(field_tapped)
         field_title(title, "a view that reads the keys itself gets the keyboard", 47)
         field_title(typed_line, "", 73)
         field_title(counts, "", 99)

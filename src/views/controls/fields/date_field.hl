@@ -60,6 +60,8 @@ CalendarPanel: View {
 
 CalendarPanel {
     setup {
+        previous.on_tap(previous_tapped)
+        next.on_tap(next_tapped)
         hidden = true
         interaction.touch_enabled = true
         interaction.high_priority = true
@@ -181,6 +183,7 @@ DateField {
     }
 
     setup {
+        button.on_tap(button_tapped)
         appearance.clips = false
         place.height = 36
     }
@@ -232,10 +235,14 @@ DateField {
 
     set_open(open: Bool) { calendar.hidden = not open }
 
-    button_tapped { set_open(calendar.hidden) }
+    button_tapped {
+        open = calendar.hidden
+        set_open(open)
+    }
 
     update {
-        calendar.picks.try_receive {
+        picked = calendar.picks.try_receive
+        picked {
             Some(day) {
                 date = time(calendar.shown.year, calendar.shown.month, day, 12, 0, 0)
                 user_date(date)

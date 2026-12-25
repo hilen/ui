@@ -25,6 +25,12 @@ Toolbar: ui.View {
 }
 
 Toolbar {
+    setup {
+        labels.on_tap(labels_tapped)
+        save.on_tap(save_tapped)
+        export_stl.on_tap(export_stl_tapped)
+    }
+
     arrange {
         save.bounds.origin.x = labels.bounds.x + labels.fit_width + 8
         export_mesh.bounds.origin.x = save.bounds.x + save.fit_width + 8
@@ -105,6 +111,10 @@ ToolPair: ui.View {
 }
 
 ToolPair {
+    setup {
+        second.on_tap(second_tapped)
+    }
+
     second_tapped {
         first.on = false
         second.on = true

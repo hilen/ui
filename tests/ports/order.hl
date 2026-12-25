@@ -44,6 +44,10 @@ TouchOrder: ui.View {
 
 TouchOrder {
     setup {
+        view_1.on_tap(view_1_tapped)
+        view_2.on_tap(view_2_tapped)
+        view_3.on_tap(view_3_tapped)
+        view_4.on_tap(view_4_tapped)
         view_1.place.frame(0, 0, 200, 200)
         view_1.set_color(gm.color(1, 0, 0).with_alpha(0.5))
         view_2.place.frame(50, 50, 200, 200)

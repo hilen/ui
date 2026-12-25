@@ -16,6 +16,12 @@ ImageCropPrompt: ModalLayer {
 
 ImageCropPrompt {
     open_crop(bytes: [U8], side: I32) -> Result {
+        if not smaller.has_taps {
+            smaller.on_tap(smaller_tapped)
+            larger.on_tap(larger_tapped)
+            cancel.on_tap(cancel_tapped)
+            save.on_tap(save_tapped)
+        }
         if side <= 0 {
             return Err("invalid image size")
         }

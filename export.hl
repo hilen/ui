@@ -183,6 +183,7 @@ CheckBox
 ViewIdentity
 WindowChange
 WindowState
+deliver_taps
 MainQueue
 invoke_dispatched
 MainSender

@@ -16,6 +16,8 @@ DoubleTap: ui.View {
 
 DoubleTap {
     setup {
+        pad.on_tap(pad_tapped)
+        plain.on_tap(plain_tapped)
         counts.size = 24
         counts.place.frame(10, 10, 0, 40)
         counts.place.right = 10

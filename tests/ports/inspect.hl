@@ -69,6 +69,7 @@ InspectTapModifiers: ui.View {
 
 InspectTapModifiers {
     setup {
+        button.on_tap(button_tapped)
         button.set_text("Tap")
         button.place.frame(20, 20, 120, 44)
     }
@@ -114,6 +115,9 @@ InspectTapCovered: ui.View {
 
 InspectTapCovered {
     setup {
+        target.on_tap(target_tapped)
+        cover.on_tap(cover_tapped)
+        free.on_tap(free_tapped)
         target.set_text("target")
         target.size = 24
         target.set_color(gm.color(0.2, 0.4, 1))
@@ -189,6 +193,7 @@ InspectHover: ui.View {
 
 InspectHover {
     setup {
+        button.on_tap(button_tapped)
         button.set_text("Hover me")
         button.place.frame(20, 20, 180, 60)
         button.interaction.hover.set_cursor(ui.Cursor.Hand)

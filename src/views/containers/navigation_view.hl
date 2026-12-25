@@ -45,7 +45,7 @@ NavigationView {
 
     wants_frames = sliding
 
-    push(page: NavigationPage) {
+    push(page: Heap<NavigationPage>) {
         if sliding {
             return
         }
@@ -57,7 +57,7 @@ NavigationView {
         }
     }
 
-    present(page: NavigationPage) {
+    present(page: Heap<NavigationPage>) {
         push(page)
         vertical = true
         position = bounds.height
@@ -261,7 +261,7 @@ navigation_key(view: T, key: Text) {
     false
 }
 
-replace_view<T, U>(parent: T, child: U, animated: Bool) {
+replace_view<T, U>(parent: T, child: Heap<U>, animated: Bool) {
     child.place.all_sides(0)
     if animated and not parent.children.is_empty {
         child.place.frame(0, parent.bounds.height, parent.bounds.width, parent.bounds.height)

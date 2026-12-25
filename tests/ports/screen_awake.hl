@@ -67,6 +67,10 @@ AwakeLifecycle: ui.View {
 }
 
 AwakeLifecycle {
+    setup {
+        toggle.on_tap(toggle_tapped)
+    }
+
     stop {
         guard = None
         status.set_text("Stopped")

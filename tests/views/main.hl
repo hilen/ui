@@ -1,6 +1,7 @@
 import std.file
 import std.time
 import std.thread
+import ui
 
 Data { score: I64 = 7 place: Text = "ordinary" }
 Data { view_frame = "unrelated" }
@@ -15,6 +16,7 @@ NestedView {
     label_tapped { nested_taps++ }
 
     setup {
+        label.on_tap(label_tapped)
         calls++
         label.place.frame(0, 0, 100, 40)
         label.set_text("0")
@@ -31,6 +33,8 @@ Screen: ui.View {
 
 Screen {
     setup {
+        behind.on_tap(behind_tapped)
+        button.on_tap(button_tapped)
         child.place.frame(10, 10, 120, 80)
         behind.place.center(100, 44, 0)
         button.place.center(100, 44, 0)
@@ -69,6 +73,33 @@ test top_button_receives_tap {
     scene = ui.new_test<Screen>("top_button_receives_tap", 320, 240, 1)?
     expect(scene.send_tap(160, 120)?)
     expect(scene.root.taps == 1)
+}
+
+UnlinkedButton: View {
+    button: Button
+    taps: I64 = 0
+}
+
+UnlinkedButton {
+    setup {
+        button.place.all_sides(0)
+        button.enable_touch()
+    }
+
+    button_tapped { taps++ }
+
+    connect { button.on_tap(record_tap) }
+
+    record_tap { taps += 10 }
+}
+
+test explicit_button_tap {
+    scene = new_test<UnlinkedButton>("explicit_button_tap", 100, 100, 1)?
+    scene.send_tap(50, 50)?
+    expect(scene.root.taps == 0)
+    scene.root.connect()
+    expect(scene.send_tap(50, 50)?)
+    expect(scene.root.taps == 10)
 }
 
 test outside_button {

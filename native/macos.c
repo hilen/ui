@@ -395,7 +395,7 @@ int32_t hl_canvas_alpha(HlCanvas canvas, int32_t x, int32_t y) {
 
 float hl_canvas_origin(HlCanvas canvas, bool vertical) {
     CGAffineTransform transform = CGContextGetCTM(canvas);
-    return vertical ? transform.ty : transform.tx;
+    return vertical ? CGBitmapContextGetHeight(canvas) - transform.ty : transform.tx;
 }
 
 float hl_canvas_density(HlCanvas canvas) {

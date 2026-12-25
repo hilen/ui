@@ -109,6 +109,9 @@ PlotList {
     cell_tapped { taps++ }
 
     after_layout {
+        if not cell.has_taps {
+            cell.on_tap(cell_tapped)
+        }
         cell.bounds.origin.y = 12 + offset
         below.bounds.origin.y = 320 + offset
     }

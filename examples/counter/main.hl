@@ -1,11 +1,14 @@
-Counter: ui.View {
+import ui
+
+Counter: View {
     count: I64 = 0
-    label: ui.Label
-    increment: ui.Button
+    label: Label
+    increment: Button
 }
 
 Counter {
     setup {
+        increment.on_tap(increment_count)
         label.set_text("0")
         label.size = 56
         label.place.center(240, 80, -38)
@@ -13,12 +16,12 @@ Counter {
         increment.place.center(180, 48, 42)
     }
 
-    increment_tapped {
+    increment_count {
         count++
         label.set_text("{count}")
     }
 }
 
 main {
-    ui.run<Counter>("Counter", 420, 360, 300)?
+    run<Counter>("Counter", 420, 360, 300)?
 }

@@ -46,6 +46,10 @@ log_label(style: Typography, size: F32, ink: ThemeColor) {
 }
 
 LogView {
+    setup {
+        jump.on_tap(jump_tapped)
+    }
+
     apply_styles(styles: Styles) -> Result {
         interaction.touch_enabled = true
         paper = theme_pair("#f6f8fa", "#0d1117")?

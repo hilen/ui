@@ -5,6 +5,10 @@ LargeTable: ui.View {
 }
 
 LargeTable {
+    setup {
+        table.on_tap(table_tapped)
+    }
+
     table_tapped {
         selected = table.index_at(interaction.pointer_position)
         taps += "|{selected}|"

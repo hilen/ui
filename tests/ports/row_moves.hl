@@ -12,6 +12,7 @@ TableRowMoves: ui.View {
 
 TableRowMoves {
     setup {
+        table.on_tap(table_tapped)
         set_color(gm.color(0.2, 0.2, 0.25))
         table.place.frame(0, 0, 400, 520)
         table.row_moves = true

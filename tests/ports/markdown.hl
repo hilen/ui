@@ -66,8 +66,8 @@ test markdown_heading_sizes {
     scene.root.show(embed_text("markdown_heading_sizes-text.txt"), "default style\na heading is bigger than the body text", "heading scales all 1\na heading is bold text of the body size", false)
     scene.probe_count = 160
     scene.check_pixels(embed_text("probes/markdown_heading_sizes-01.txt"))?
-    a = scene.root.first.labels
-    b = scene.root.second.labels
+    a = scene.root.first.labels.map(a.weak)
+    b = scene.root.second.labels.map(a.weak)
     expect(a.count == 5 and b.count == 5)
     for i = 0..4 {
         expect(a[i].bounds.height > a[i + 1].bounds.height)
@@ -84,8 +84,8 @@ test markdown_line_breaks {
     scene.root.show(embed_text("markdown_line_breaks-text.txt"), "default style\na line break in a paragraph is a space", "keeps line breaks\nthe table stands, 2 lines stay 2 lines", false)
     scene.probe_count = 160
     scene.check_pixels(embed_text("probes/markdown_line_breaks-01.txt"))?
-    a = scene.root.first.labels
-    b = scene.root.second.labels
+    a = scene.root.first.labels.map(a.weak)
+    b = scene.root.second.labels.map(a.weak)
     expect(a.count == 3 and b.count == 3)
     expect(abs(b[1].bounds.height / b[0].bounds.height - 5) < 0.2)
     expect(abs(b[2].bounds.height / b[0].bounds.height - 2) < 0.2)
@@ -98,8 +98,8 @@ test markdown_text_inset {
     scene.root.second.style.inset = 0
     scene.root.show(embed_text("markdown_text_inset-text.txt"), "default style, the text inset of a label", "text inset 0, the text starts at the line", true)
     scene.check_pixels(embed_text("probes/markdown_text_inset-01.txt"))?
-    a = scene.root.first.labels
-    b = scene.root.second.labels
+    a = scene.root.first.labels.map(a.weak)
+    b = scene.root.second.labels.map(a.weak)
     inset = a[0].style.inset
     expect(inset > 0 and abs(a[0].bounds.x + a[0].style.inset - inset) < 0.01)
     expect(abs(b[0].bounds.x + b[0].style.inset) < 0.01)
@@ -266,7 +266,7 @@ test markdown_bold_item {
     markdown_show(scene.root.body, scene.root.box, embed_text("markdown_bold_item-text.txt"), 16, 360, false)
     scene.probe_count = 96
     scene.check_pixels(embed_text("probes/markdown_bold_item-01.txt"))?
-    rows = scene.root.body.labels
+    rows = scene.root.body.labels.map(a.weak)
     expect(rows.count == 9)
     line = rows[2].bounds.height
     expect(line > 1)
@@ -286,15 +286,14 @@ test markdown_link_hosts_test {
 markdown_bottom(row: ui.Label) = row.bounds.y + row.bounds.height
 
 markdown_gaps(view: ui.MarkdownView, gap: F32, item: F32) {
-    rows = view.labels
-    expect(rows.count == 9)
+    expect(view.labels.count == 9)
     for i = 0..2 {
-        expect(abs(rows[i + 1].bounds.y - markdown_bottom(rows[i]) - gap) < 0.01)
-        bottom = max(markdown_bottom(rows[6 + i]), markdown_bottom(rows[3 + i]))
-        expect(abs(rows[7 + i].bounds.y - bottom - item) < 0.01)
+        expect(abs(view.labels[i + 1].bounds.y - markdown_bottom(view.labels[i]) - gap) < 0.01)
+        bottom = max(markdown_bottom(view.labels[6 + i]), markdown_bottom(view.labels[3 + i]))
+        expect(abs(view.labels[7 + i].bounds.y - bottom - item) < 0.01)
     }
     end: F32 = 0
-    for row in rows { end = max(end, markdown_bottom(row)) }
+    for row in view.labels { end = max(end, markdown_bottom(row)) }
     expect(abs(end - view.height) < 0.01)
 }
 
@@ -422,13 +421,13 @@ test markdown_box_table {
     scene.root.box.place.frame(16, 40, 300, h)
     scene.probe_count = 96
     scene.check_pixels(embed_text("probes/markdown_box_table-01.txt"))?
-    rows = scene.root.body.labels
+    rows = scene.root.body.labels.map(a.weak)
     names: [Text] = []
     lowest: F32 = 0
     for i = 0..rows.count {
         frame = rows[i].bounds
         lowest = max(lowest, frame.bottom)
-        title = rows[i].title
+        title = rows[i].title.clone()
         expect(not title.contains("│"))
         if title == "The steps:" {
             continue

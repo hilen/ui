@@ -5,6 +5,7 @@ ButtonPress: ui.View {
 
 ButtonPress {
     setup {
+        button.on_tap(button_tapped)
         button.place.frame(50, 25, 100, 50)
         button.set_color(gm.color(1, 1, 1))
         button.size = 32

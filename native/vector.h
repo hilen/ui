@@ -52,7 +52,17 @@ static CGImageRef vector_image(Texture *texture, int w, int h) {
         CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, (size_t)w * 4, space, kCGImageAlphaPremultipliedLast);
         CGColorSpaceRelease(space);
         if (!ctx) return NULL;
-        bool ok = hl_svg_render(texture->tree, CGBitmapContextGetData(ctx), (size_t)w * h * 4, w, h);
+        uint8_t *pixels = CGBitmapContextGetData(ctx);
+        size_t bytes = (size_t)w * h * 4;
+        bool ok = hl_svg_render(texture->tree, pixels, bytes, w, h);
+        if (ok) {
+            for (size_t i = 0; i < bytes; i += 4) {
+                unsigned alpha = pixels[i + 3];
+                for (int channel = 0; channel < 3; channel++) {
+                    pixels[i + channel] = (pixels[i + channel] * alpha + 127) / 255;
+                }
+            }
+        }
         CGImageRef raster = ok ? CGBitmapContextCreateImage(ctx) : NULL;
         CGContextRelease(ctx);
         if (!raster) return NULL;

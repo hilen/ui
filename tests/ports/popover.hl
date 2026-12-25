@@ -11,6 +11,8 @@ PopoverPage: ui.View {
 
 PopoverPage {
     setup {
+        note.on_tap(note_tapped)
+        top.on_tap(top_tapped)
         status.place.frame(16, 8, 0, 22)
         status.place.right = 16
         status.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(32, 35, 42) }

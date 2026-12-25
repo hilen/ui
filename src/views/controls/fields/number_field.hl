@@ -26,6 +26,8 @@ NumberField {
     }
 
     setup {
+        minus.on_tap(minus_tapped)
+        plus.on_tap(plus_tapped)
         appearance.radius = 8
         appearance.border_width = 1
         place.height = 36

@@ -203,7 +203,8 @@ CodeEditor {
             return true
         }
         if key == "Enter" or key == "Tab" {
-            pick_completion(floating.list.selected)
+            index = floating.list.selected
+            pick_completion(index)
             return true
         }
         if key == "Escape" or key == "ArrowLeft" or key == "ArrowRight" or key == "Home" or key == "End" or key == "PageUp" or key == "PageDown" {
@@ -219,7 +220,7 @@ CodeEditor {
         floating.scroll.hidden = true
     }
 
-    show_panel(at: CodePos, content: Label, width: F32, height: F32) {
+    show_panel(at: CodePos, content: Heap<Label>, width: F32, height: F32) {
         hide_panel()
         floating.at = at
         floating.panel = content
@@ -228,7 +229,7 @@ CodeEditor {
         floating.height = height
     }
 
-    show_note(at: CodePos, content: Label, width: F32, height: F32) {
+    show_note(at: CodePos, content: Heap<Label>, width: F32, height: F32) {
         floating.note_at = at
         floating.note = content
         floating.has_note = true

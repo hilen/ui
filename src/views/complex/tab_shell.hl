@@ -59,6 +59,10 @@ TabShell: View {
 }
 
 TabShell {
+    setup {
+        bar.on_tap(bar_tapped)
+    }
+
     selected = bar.picked
 
     select(index: I64) {

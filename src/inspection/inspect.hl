@@ -126,14 +126,17 @@ InspectInput {
     Hover(Text I64)
 }
 
-inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> {
+inspect_input(view: &Heap<T>, pointer: Pointer, command: InspectInput) -> Result<Text> {
     w = view.bounds.width
     h = view.bounds.height
     layout(view, w, h)
     command {
         Keys(keys held) {
             previous = view.identity.window.modifiers
-            for key in keys { dispatch_key(view, key, "", held); }
+            for key in keys {
+                dispatch_key(view, key, "", held)
+                deliver_taps(view.identity.window.clone())
+            }
             view.identity.window.modifiers = previous
             Ok("")
         }
@@ -159,6 +162,7 @@ inspect_input(view: T, pointer: Pointer, command: InspectInput) -> Result<Text> 
             }
             view.identity.window.modifiers = held
             click(view, pointer, x, y, w, h, button, monotonic)
+            deliver_taps(view.identity.window.clone())
             view.identity.window.modifiers = previous
             Ok(note)
         }

@@ -13,7 +13,10 @@ Panel: ui.View {
 }
 
 Panel {
-    setup { button.place.center(100, 44, 0) }
+    setup {
+        button.on_tap(button_tapped)
+        button.place.center(100, 44, 0)
+    }
 
     button_tapped { taps++ }
 }
@@ -62,6 +65,7 @@ InputPanel: ui.View {
 
 InputPanel {
     setup {
+        button.on_tap(button_tapped)
         button.place.center(100, 44, 0)
         interaction.add_key("b", ui.Shortcut.Command, "bold")
     }

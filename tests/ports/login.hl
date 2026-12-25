@@ -6,6 +6,10 @@ LoginLook: ui.View {
 }
 
 LoginLook {
+    setup {
+        button.on_tap(button_tapped)
+    }
+
     button_tapped { button.start() }
 }
 
@@ -103,6 +107,11 @@ AccountButtons: ui.View {
 }
 
 AccountButtons {
+    setup {
+        sign_in.on_tap(sign_in_tapped)
+        link.on_tap(link_tapped)
+    }
+
     sign_in_tapped { sign_in.start() }
 
     link_tapped { link.start() }

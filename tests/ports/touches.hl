@@ -10,6 +10,8 @@ HiddenTouch: ui.View {
 
 HiddenTouch {
     setup {
+        a.on_tap(a_tapped)
+        b.on_tap(b_tapped)
         b.place.frame(300, 300, 200, 200)
         b.set_color(gm.color(0, 0, 231.0 / 255))
         a.place.frame(0, 0, 200, 200)
@@ -45,6 +47,7 @@ TouchParent: ui.View {
 
 TouchParent {
     setup {
+        child.on_tap(child_tapped)
         set_color(gm.color(0, 0, 231.0 / 255))
         place.frame(0, 0, 300, 300)
         child.place.frame(50, 50, 100, 100)
@@ -81,6 +84,8 @@ OverlayTouchLayer: ui.View {
 
 OverlayTouchLayer {
     setup {
+        under.on_tap(under_tapped)
+        late.on_tap(late_tapped)
         under.set_color(gm.color(0, 0, 231.0 / 255))
         under.place.frame(0, 0, 200, 200)
         overlay.hidden = true
@@ -169,6 +174,7 @@ SecondaryClick: ui.View {
 
 SecondaryClick {
     setup {
+        target.on_tap(target_tapped)
         target.set_color(gm.color(0, 0, 231.0 / 255))
         target.place.frame(100, 100, 200, 200)
         other.set_color(gm.color(0, 1, 0))
@@ -218,6 +224,7 @@ SideMouseButtons: ui.View {
 
 SideMouseButtons {
     setup {
+        button.on_tap(button_tapped)
         title.place.frame(20, 20, 560, 30)
         title.size = 24
         title.set_text("side buttons of a mouse over a button")

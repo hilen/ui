@@ -12,6 +12,10 @@ FileNamePrompt: ModalLayer {
 
 FileNamePrompt {
     ask_name(old: Text, palette: [ThemeColor]) {
+        if not cancel.has_taps {
+            cancel.on_tap(cancel_tapped)
+            confirm.on_tap(confirm_tapped)
+        }
         present(340, 148, 0.25, true)
         original = old
         card.appearance.radius = 10

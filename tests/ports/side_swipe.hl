@@ -134,6 +134,7 @@ SlideExample: ui.View {
 
 SlideExample {
     setup {
+        button.on_tap(button_tapped)
         set_color(gm.color(0.2, 0.2, 0.25))
         swipe_status(status)
         page.place.frame(0, 80, 600, 520)

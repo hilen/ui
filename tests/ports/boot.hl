@@ -126,6 +126,7 @@ RequestPage: ui.View {
 
 RequestPage {
     setup {
+        button.on_tap(button_tapped)
         button.place.frame(50, 50, 100, 100)
         button.size = 32
         button.set_text("Send")
@@ -183,6 +184,8 @@ TitleBarPage: ui.View {
 
 TitleBarPage {
     setup {
+        minimize.on_tap(minimize_tapped)
+        maximize.on_tap(maximize_tapped)
         identity.window.own_title_bar = true
         strip.place.frame(0, 0, 0, 38)
         strip.place.right = 0

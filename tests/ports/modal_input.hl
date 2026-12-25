@@ -9,6 +9,11 @@ FormLayer: ui.ModalLayer {
 
 FormLayer {
     open_form(message: Text, width: F32, height: F32, can_cancel: Bool) {
+        if not cancel.has_taps {
+            cancel.on_tap(cancel_tapped)
+            save.on_tap(save_tapped)
+            list.on_tap(list_tapped)
+        }
         present(width, height, 0.3, can_cancel)
         card.set_color(gm.color(1, 1, 1))
         card.appearance.radius = 12

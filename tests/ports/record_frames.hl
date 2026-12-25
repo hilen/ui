@@ -36,6 +36,10 @@ SlidePage: ui.View {
 }
 
 SlidePage {
+    setup {
+        button.on_tap(button_tapped)
+    }
+
     configure(brief: Bool) {
         short = brief
         card.place.frame(20, 120, 120, 120)

@@ -1,4 +1,4 @@
-View {
+View in Heap {
     identity: Heap<ViewIdentity> = Heap.new(ViewIdentity {})
     place: Placement = Placement {}
     bounds: gm.Rect = gm.Rect {}

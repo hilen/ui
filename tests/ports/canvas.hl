@@ -88,8 +88,6 @@ ZoomScene {
         Ok
     }
 
-    button_tapped { taps++ }
-
     pad_pressed { pad_touch = interaction.pointer_position.clone() }
 }
 
@@ -99,6 +97,10 @@ CanvasZoom: ui.View {
 }
 
 CanvasZoom {
+    setup { canvas.button.on_tap(button_tapped) }
+
+    button_tapped { canvas.taps++ }
+
     after_layout { status.set_text("zoom {zoom_text(canvas.zoom)}   taps {canvas.taps}") }
 
     under_cursor = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 300 - canvas.bounds.y })
@@ -138,6 +140,11 @@ PinchScene: ui.CanvasView {
 }
 
 PinchScene {
+    connect_buttons {
+        node.on_tap(node_tapped)
+        laptop.on_tap(laptop_tapped)
+    }
+
     prepare -> Result {
         wire = ui.VectorPath {}
         wire.move_to(110, 130)
@@ -177,6 +184,12 @@ CanvasPinch: ui.View {
 }
 
 CanvasPinch {
+    setup {
+        canvas.connect_buttons()
+        left.on_tap(left_tapped)
+        right.on_tap(right_tapped)
+    }
+
     left_tapped { left_taps++ }
 
     right_tapped { right_taps++ }

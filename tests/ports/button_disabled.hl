@@ -5,6 +5,7 @@ ButtonDisabled: ui.View {
 
 ButtonDisabled {
     setup {
+        button.on_tap(button_tapped)
         button.place.frame(0, 40, 200, 60)
         button.place.center_x = true
         button.set_text("Add")

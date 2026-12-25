@@ -22,6 +22,10 @@ LoginButton: View {
 }
 
 LoginButton {
+    setup {
+        cancel.on_tap(cancel_tapped)
+    }
+
     configure(kind: LoginProvider) -> Result {
         provider = kind
         appearance.radius = 4

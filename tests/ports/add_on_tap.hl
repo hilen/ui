@@ -37,6 +37,7 @@ AddOnTap: ui.View {
 
 AddOnTap {
     setup {
+        button.on_tap(button_tapped)
         button.set_text("A")
         button.size = 32
         button.set_color(gm.color(1, 1, 1))

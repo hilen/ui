@@ -1,4 +1,6 @@
 import std.math
+import ui
+import gm
 
 test native_photo_contract {
     data: [U8] = [255 0 0 255 0 255 0 255]
@@ -30,6 +32,33 @@ test native_editor {
     highlighter = ui.code_highlighter("main.rs", true)?
     expect(highlighter.runs("let x = 4; // note").count >= 3)
     expect(highlighter.scopes.count == 1 and highlighter.scopes[0].comment)
+}
+
+test centered_button_text {
+    canvas = new_canvas(200, 60, 200, 60)?
+    canvas.fill(200, 60, color(1, 1, 1))
+    style = Typography {}
+    shaped = style.shape_text("Add", 200, 32)?
+    row = shaped.layout.lines[0]
+    expect(row.baseline > 0)
+    expect(row.runs[0].glyphs[0].y == row.baseline)
+    style.draw(canvas, "Add", 200, 60, 32, false)
+    first = 60
+    last = -1
+    for y = 0..60 {
+        for x = 0..200 {
+            if canvas.pixel(I32(x), I32(y))?.packed != 16777215 {
+                first = min(first, y)
+                last = max(last, y)
+            }
+        }
+    }
+    if first <= 0 or last >= 59 or first >= 30 or last <= 30 {
+        glyph = row.runs[0].glyphs[0]
+        bitmap = shaped.faces.entries[0].raster(glyph.id, 0, 0)?
+        print("ink {first} to {last}, baseline {row.baseline}, height {shaped.layout.measurement.height}, glyph {bitmap.top} by {bitmap.height}")
+        expect(false)
+    }
 }
 
 test native_text_pixels {

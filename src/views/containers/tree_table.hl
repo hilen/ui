@@ -35,7 +35,10 @@ TreeTable {
         Ok
     }
 
-    setup { table.place.all_sides(0) }
+    setup {
+        table.on_tap(table_tapped)
+        table.place.all_sides(0)
+    }
 
     has_children(index: I64) {
         index + 1 < rows.count and rows[index + 1].level > rows[index].level

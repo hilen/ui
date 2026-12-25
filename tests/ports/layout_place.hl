@@ -17,6 +17,19 @@ LayoutPlace: ui.View {
 
 LayoutPlace {
     setup {
+        center.on_tap(center_tapped)
+        top.on_tap(top_tapped)
+        bottom.on_tap(bottom_tapped)
+        left.on_tap(left_tapped)
+        right.on_tap(right_tapped)
+        top_center.on_tap(top_center_tapped)
+        bottom_center.on_tap(bottom_center_tapped)
+        left_center.on_tap(left_center_tapped)
+        right_center.on_tap(right_center_tapped)
+        top_s_center.on_tap(top_s_center_tapped)
+        bottom_s_center.on_tap(bottom_s_center_tapped)
+        left_s_center.on_tap(left_s_center_tapped)
+        right_s_center.on_tap(right_s_center_tapped)
         center.set_text("center")
         center.place.frame(0, 0, 15, 15)
         top.set_text("top")

@@ -226,6 +226,8 @@ FocusRows: ui.View {
 
 FocusRows {
     setup {
+        button.on_tap(button_tapped)
+        table.on_tap(table_tapped)
         title.place.frame(10, 10, 580, 40)
         state.place.frame(10, 550, 580, 40)
         button.hidden = true
@@ -372,6 +374,8 @@ FocusModal: ui.View {
 
 FocusModal {
     setup {
+        open.on_tap(open_tapped)
+        other.on_tap(other_tapped)
         open.set_text("Open the modal")
         open.place.frame(40, 60, 240, 60)
         open.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))

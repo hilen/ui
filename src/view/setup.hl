@@ -13,7 +13,7 @@ build_view<T>(styles: Styles, host: Weak<WindowState>) -> Result<T> {
     Ok(made)
 }
 
-new<T> -> Result<Heap<T>> = Ok(Heap.new(draft_view<T>()?))
+new<T> -> Result<T> = draft_view<T>()
 
 draft_view<T> -> Result<T> = T.type {
     Struct(info) {

@@ -10,6 +10,7 @@ WindowPage: ui.View {
 
 WindowPage {
     setup {
+        target.on_tap(target_tapped)
         title.style = ui.Typography {}
         title.size = 32
         title.place.frame(20, 0, 360, 40)

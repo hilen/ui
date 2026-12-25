@@ -23,7 +23,7 @@ test gallery_grid {
         scene.root.group.items[last].set_text(title.clone())
     }
     scene.capture?
-    rows = scene.root.group.cells
+    rows = scene.root.group.cells.clone()
     expect(rows.count == 2)
     for row in rows {
         expect(row.count == 3)

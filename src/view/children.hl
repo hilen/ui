@@ -116,7 +116,7 @@ recover_child<T, H, U>(value: T) -> Weak<U>? {
     None
 }
 
-pack_child<T, H>(owner: H) -> Result<T> {
+pack_child<T, H>(owner: Heap<H>) -> Result<T> {
     T.type {
         Enum(info) {
             for case in info.cases {
@@ -209,7 +209,7 @@ Children {
         }
         weak = owner.weak
         handle = owner.weak_view
-        value = pack_child<T, Heap<U>>(owner)?
+        value = pack_child<T, U>(owner)?
         owned_views.append(Heap.new(OwnedChild { value: value view: handle key: next_key }))
         next_key++
         parent.window.tree_changed = true

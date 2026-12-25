@@ -141,6 +141,7 @@ CommandHeld: ui.View {
 
 CommandHeld {
     setup {
+        target.on_tap(target_tapped)
         target.set_color(gm.color(0, 0, 231.0 / 255))
         target.place.frame(100, 100, 200, 200)
     }

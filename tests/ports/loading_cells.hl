@@ -19,6 +19,7 @@ loading_row(index: I64) {
 
 LoadingCellsTest {
     setup {
+        table.on_tap(table_tapped)
         table.place.frame(0, 0, 500, 400)
         table.columns = 4
         table.prefetch_lines = 2

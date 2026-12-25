@@ -37,7 +37,11 @@ layout and child management. [src/views](src/views) groups widgets by purpose.
 For example, [buttons](src/views/basic/button.hl) and [labels](src/views/basic/label.hl)
 are basic views. The [code editor](src/views/complex/code_editor) has its own folder.
 
-The [counter](examples/counter/main.hl) shows how to place views and handle a tap.
+Every view inherits heap storage from `View in Heap`. A child field owns
+its own view. Use `self.weak` for a weak reference to the current view.
+The [counter](examples/counter/main.hl) links the button to a method with
+`increment.on_tap(increment_count)` in setup. The method can have any name.
+The callback holds a weak reference to the parent.
 Child views run their setup before their parent. A widget can implement
 `apply_styles` to apply defaults after setup and report errors.
 Layout, drawing, selection and accessibility share [child traversal](src/view/view_subviews.hl).

@@ -56,6 +56,10 @@ rows_copy(first: I64, end: I64) {
 }
 
 SelectableRows {
+    setup {
+        table.on_tap(table_tapped)
+    }
+
     prepare(touch: Bool) -> Result {
         set_color(gm.color(1, 1, 1))
         title = if touch {

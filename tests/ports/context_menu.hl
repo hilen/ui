@@ -11,6 +11,7 @@ MenuScreen: ui.View {
 
 MenuScreen {
     setup {
+        second.on_tap(second_tapped)
         first.interaction.touch_enabled = true
         second.interaction.touch_enabled = true
         first.place.frame(40, 40, 520, 60)
@@ -229,6 +230,9 @@ menu_button(button: ui.Button, title: Text, x: F32, y: F32, width: F32) {
 
 AnchoredMenus {
     setup {
+        left.on_tap(left_tapped)
+        right.on_tap(right_tapped)
+        edge.on_tap(edge_tapped)
         caption.style = ui.Typography {}
         caption.size = 16
     }
@@ -420,6 +424,7 @@ MenuKeys: ui.View {
 
 MenuKeys {
     setup {
+        anchor.on_tap(anchor_tapped)
         anchor.set_text("the menu opens under this label")
         anchor.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         anchor.size = 20

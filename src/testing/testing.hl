@@ -109,6 +109,7 @@ Test {
         }
         advance_frame(root)
         process_pending(root, pointer, host.clock.seconds)
+        deliver_taps(host.weak)
         if not pointer.hit.path.is_empty {
             layout(root, F32(width) / zoom, F32(height) / zoom)
             refresh_hover(root, pointer, false)
@@ -189,7 +190,9 @@ Test {
     inject_key(key: Text) {
         host.key_layer = pointer.layers.last.value_or("")
         held = host.modifiers
-        dispatch_key(root, key, "", held)
+        handled = dispatch_key(root, key, "", held)
+        deliver_taps(host.weak)
+        handled
     }
 
     inject_modifiers(held: Modifiers) { host.modifiers = held }
@@ -201,6 +204,7 @@ Test {
                 events = read_touches("{parts[0]} {parts[1]} {parts[2]}")?
                 time = input_time
                 contact_input(root, contacts, pointer, parts[3], events[0], F32(width) / zoom, F32(height) / zoom, time)
+                deliver_taps(host.weak)
                 events[0] {
                     End(x y) { show(x, y)? }
                     _ {}
@@ -216,6 +220,7 @@ Test {
         for event in events {
             time = input_time
             dispatch_touch(root, pointer, event, F32(width) / zoom, F32(height) / zoom, time)
+            deliver_taps(host.weak)
             event {
                 End(x y) { show(x, y)? }
                 _ {}
@@ -237,6 +242,7 @@ Test {
     send_click(x: F32, y: F32, button: MouseButton) -> Result<Bool> {
         time = input_time
         handled = click(root, pointer, x, y, F32(width) / zoom, F32(height) / zoom, button, time)
+        deliver_taps(host.weak)
         show(x, y)?
         Ok(handled)
     }

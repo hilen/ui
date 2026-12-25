@@ -539,6 +539,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
         if process_pending(root, pointer, monotonic) {
             dirty = true
         }
+        deliver_taps(host.weak)
         drawing = not host.paused and (dirty or continuous(root))
         if drawing {
             host.tree_changed = false

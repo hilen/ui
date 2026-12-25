@@ -7,6 +7,7 @@ ReplyCell: ui.View {
 
 ReplyCell {
     setup {
+        action.on_tap(action_tapped)
         action.place.frame(0, 0, 80, 36)
         label.place.frame(85, 0, 100, 36)
     }

@@ -9,6 +9,10 @@ TrayPage: ui.View {
 }
 
 TrayPage {
+    setup {
+        target.on_tap(target_tapped)
+    }
+
     target_tapped { taps++ }
 
     configure(green: Bool) {

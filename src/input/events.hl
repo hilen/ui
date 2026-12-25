@@ -124,10 +124,12 @@ Events {
         }
     }
 
-    pump(root: T, pointer: Pointer, width: F32, height: F32) -> Result<Bool> {
-        root.ensure_window()
+    pump(root: &Heap<T>, pointer: Pointer, width: F32, height: F32) -> Result<Bool> {
+        link = root.weak
+        link.ensure_window()
         dirty = false
         while true {
+            deliver_taps(root.identity.window.clone())
             kind = hl_events_next(handle)
             if kind < 0 {
                 return Err("cannot queue window input")
@@ -135,139 +137,144 @@ Events {
             if kind == 0 {
                 break
             }
-            time = monotonic
-            state = root.identity.window.clone()
-            w = width - state.safe_left - state.safe_right
-            h = height - state.safe_top - state.safe_bottom
-            x = hl_events_coord(handle, false)
-            y = hl_events_coord(handle, true)
-            if kind <= 7 or kind == 12 {
-                x -= state.safe_left
-                y -= state.safe_top
-            }
-            if kind == 30 {
-                state.phone = true
-                state.safe_left = x
-                state.safe_top = y
-                state.safe_right = hl_events_motion(handle, false)
-                state.safe_bottom = hl_events_motion(handle, true)
-            } else if kind == 28 or kind == 29 {
-                if kind == 28 {
-                    cancel_contacts(root, w, h, time)
-                }
-                update_window_state(root, Resumed(kind == 29))
-            } else if kind >= 24 and kind <= 27 {
-                if state.resumed {
-                    id: Text = hl_events_file(handle)
-                    x = x * width - state.safe_left
-                    y = y * height - state.safe_top
-                    touch: Touch = if kind == 24 {
-                        Begin(x y)
-                    } else if kind == 25 {
-                        Move(x y)
-                    } else if kind == 26 {
-                        End(x y)
-                    } else {
-                        Cancel
-                    }
-                    contact_input(root, contacts, pointer, id, touch, w, h, time)
-                }
-            } else if kind == 1 {
-                pointer.mouse_input = true
-                dispatch_touch(root, pointer, Begin(x y), w, h, time)
-            } else if kind == 2 {
-                dispatch_touch(root, pointer, End(x y), w, h, time)
-            } else if kind == 3 {
-                if root.identity.window.mouse.captured {
-                    root.identity.window.mouse.move_by(hl_events_motion(handle, false), hl_events_motion(handle, true))
-                } else {
-                    dispatch_touch(root, pointer, Move(x y), w, h, time)
-                }
-            } else if kind >= 4 and kind <= 7 {
-                button: MouseButton = if kind == 4 {
-                    Right
-                } else if kind == 5 {
-                    Middle
-                } else if kind == 6 {
-                    Back
-                } else {
-                    Forward
-                }
-                click(root, pointer, x, y, w, h, button, time)
-            } else if kind == 8 or kind == 9 {
-                held = Modifiers {
-                    control: hl_events_modifier(handle, 0)
-                    meta: hl_events_modifier(handle, 1)
-                    alt: hl_events_modifier(handle, 2)
-                    shift: hl_events_modifier(handle, 3)
-                }
-                root.identity.window.key_layer = pointer.layers.last.value_or("")
-                root.identity.window.modifiers = held
-                if kind == 8 {
-                    if platform == "web" {
-                        dispatch_key(root, key(false), key(true), held)
-                    } else {
-                        native_key(root, key(false), key(true), held)
-                    }
-                }
-            } else if kind == 22 or kind == 23 {
-                if root.identity.window.active {
-                    value: Text = hl_events_file(handle)
-                    text_input(root, TextInput { commit: kind == 22 preview: kind == 23 value: value start: I64(x) length: I64(y) })
-                }
-            } else if kind == 14 {
-                path: Text = hl_events_file(handle)
-                dispatch_file(root, Drop(path))
-            } else if kind == 18 or kind == 19 {
-                path: Text = hl_events_file(handle)
-                clipboard = TextClipboard {}
-                if kind == 18 {
-                    clipboard.value = read_file(path)?
-                } else {
-                    png = read_bytes(path)?
-                    picture = image(png)?
-                    clipboard.image = Some(ClipboardImage { png: png width: picture.width height: picture.height })
-                }
-                root.identity.window.clipboard = clipboard.clone()
-                dispatch_key(root, "v", "", Modifiers { meta: true })
-            } else if kind == 20 or kind == 21 {
-                clipboard = TextClipboard {}
-                command = Modifiers { meta: true }
-                if edit_with_clipboard(root, "c", command, clipboard) and not clipboard.value.is_empty {
-                    write_clipboard(clipboard)?
-                    root.copy_text(clipboard.value)
-                    if kind == 21 {
-                        edit_with_clipboard(root, "x", command, TextClipboard {})
-                    }
-                }
-            } else if kind == 15 {
-                update_window_state(root, Focused(true))
-            } else if kind == 16 or kind == 17 {
-                update_window_state(root, Visible(kind == 17))
-            } else if kind == 10 {
-                cancel_contacts(root, w, h, time)
-                text_input(root, TextInput { preview: true })
-                update_window_state(root, Focused(false))
-                clear_hover(root, pointer)
-                capture_mouse(root, false)
-                root.identity.window.modifiers = Modifiers {}
-                dispatch_touch(root, pointer, Cancel, w, h, time)
-            } else if kind == 13 {
-                at = pointer.position.clone()
-                pinch_at(root, pointer, at, hl_events_motion(handle, false));
-            } else if kind == 12 {
-                pointer.position = gm.Point { x: x y: y }
-                root.identity.window.mouse.position = pointer.position.clone()
-                wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))
-            } else if kind == 11 {
-                clear_hover(root, pointer)
-            }
+            process_input<T>(link, pointer, width, height, kind)?
             dirty = true
         }
         if dirty or not synced {
-            sync_text(root)?
+            sync_text<T>(link)?
         }
         Ok(dirty)
+    }
+
+    process_input(root: T, pointer: Pointer, width: F32, height: F32, kind: I32) -> Result {
+        time = monotonic
+        state = root.identity.window.clone()
+        w = width - state.safe_left - state.safe_right
+        h = height - state.safe_top - state.safe_bottom
+        x = hl_events_coord(handle, false)
+        y = hl_events_coord(handle, true)
+        if kind <= 7 or kind == 12 {
+            x -= state.safe_left
+            y -= state.safe_top
+        }
+        if kind == 30 {
+            state.phone = true
+            state.safe_left = x
+            state.safe_top = y
+            state.safe_right = hl_events_motion(handle, false)
+            state.safe_bottom = hl_events_motion(handle, true)
+        } else if kind == 28 or kind == 29 {
+            if kind == 28 {
+                cancel_contacts(root, w, h, time)
+            }
+            update_window_state(root, Resumed(kind == 29))
+        } else if kind >= 24 and kind <= 27 {
+            if state.resumed {
+                id: Text = hl_events_file(handle)
+                x = x * width - state.safe_left
+                y = y * height - state.safe_top
+                touch: Touch = if kind == 24 {
+                    Begin(x y)
+                } else if kind == 25 {
+                    Move(x y)
+                } else if kind == 26 {
+                    End(x y)
+                } else {
+                    Cancel
+                }
+                contact_input(root, contacts, pointer, id, touch, w, h, time)
+            }
+        } else if kind == 1 {
+            pointer.mouse_input = true
+            dispatch_touch(root, pointer, Begin(x y), w, h, time)
+        } else if kind == 2 {
+            dispatch_touch(root, pointer, End(x y), w, h, time)
+        } else if kind == 3 {
+            if root.identity.window.mouse.captured {
+                root.identity.window.mouse.move_by(hl_events_motion(handle, false), hl_events_motion(handle, true))
+            } else {
+                dispatch_touch(root, pointer, Move(x y), w, h, time)
+            }
+        } else if kind >= 4 and kind <= 7 {
+            button: MouseButton = if kind == 4 {
+                Right
+            } else if kind == 5 {
+                Middle
+            } else if kind == 6 {
+                Back
+            } else {
+                Forward
+            }
+            click(root, pointer, x, y, w, h, button, time)
+        } else if kind == 8 or kind == 9 {
+            held = Modifiers {
+                control: hl_events_modifier(handle, 0)
+                meta: hl_events_modifier(handle, 1)
+                alt: hl_events_modifier(handle, 2)
+                shift: hl_events_modifier(handle, 3)
+            }
+            root.identity.window.key_layer = pointer.layers.last.value_or("")
+            root.identity.window.modifiers = held
+            if kind == 8 {
+                if platform == "web" {
+                    dispatch_key(root, key(false), key(true), held)
+                } else {
+                    native_key(root, key(false), key(true), held)
+                }
+            }
+        } else if kind == 22 or kind == 23 {
+            if root.identity.window.active {
+                value: Text = hl_events_file(handle)
+                text_input(root, TextInput { commit: kind == 22 preview: kind == 23 value: value start: I64(x) length: I64(y) })
+            }
+        } else if kind == 14 {
+            path: Text = hl_events_file(handle)
+            dispatch_file(root, Drop(path))
+        } else if kind == 18 or kind == 19 {
+            path: Text = hl_events_file(handle)
+            clipboard = TextClipboard {}
+            if kind == 18 {
+                clipboard.value = read_file(path)?
+            } else {
+                png = read_bytes(path)?
+                picture = image(png)?
+                clipboard.image = Some(ClipboardImage { png: png width: picture.width height: picture.height })
+            }
+            root.identity.window.clipboard = clipboard.clone()
+            dispatch_key(root, "v", "", Modifiers { meta: true })
+        } else if kind == 20 or kind == 21 {
+            clipboard = TextClipboard {}
+            command = Modifiers { meta: true }
+            if edit_with_clipboard(root, "c", command, clipboard) and not clipboard.value.is_empty {
+                write_clipboard(clipboard)?
+                root.copy_text(clipboard.value)
+                if kind == 21 {
+                    edit_with_clipboard(root, "x", command, TextClipboard {})
+                }
+            }
+        } else if kind == 15 {
+            update_window_state(root, Focused(true))
+        } else if kind == 16 or kind == 17 {
+            update_window_state(root, Visible(kind == 17))
+        } else if kind == 10 {
+            cancel_contacts(root, w, h, time)
+            text_input(root, TextInput { preview: true })
+            update_window_state(root, Focused(false))
+            clear_hover(root, pointer)
+            capture_mouse(root, false)
+            root.identity.window.modifiers = Modifiers {}
+            dispatch_touch(root, pointer, Cancel, w, h, time)
+        } else if kind == 13 {
+            at = pointer.position.clone()
+            pinch_at(root, pointer, at, hl_events_motion(handle, false));
+        } else if kind == 12 {
+            pointer.position = gm.Point { x: x y: y }
+            root.identity.window.mouse.position = pointer.position.clone()
+            wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))
+        } else if kind == 11 {
+            clear_hover(root, pointer)
+        }
+        Ok
     }
 }
 

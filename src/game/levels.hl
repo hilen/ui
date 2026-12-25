@@ -37,7 +37,7 @@ Test {
 
     stop_level { levels = [] }
 
-    replace_root(view: T) {
+    replace_root(view: Heap<T>) {
         stop_level()
         view.identity.owner = None
         view.identity.window = host.weak

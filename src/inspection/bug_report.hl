@@ -177,6 +177,9 @@ BugReport: View {
 
 BugReport {
     setup {
+        close.on_tap(close_tapped)
+        cancel.on_tap(cancel_tapped)
+        send.on_tap(send_tapped)
         hidden = true
         interaction.modal = true
         place.all_sides(0)

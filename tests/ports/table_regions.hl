@@ -8,6 +8,7 @@ RegionTable: ui.View {
 
 RegionTable {
     setup {
+        table.on_tap(table_tapped)
         status.style = ui.Typography {}
         status.set_color(gm.color(1, 1, 1))
         status.size = 20

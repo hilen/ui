@@ -124,6 +124,7 @@ NavigationStack {
     wants_frames = sliding
 
     setup {
+        back_button.on_tap(back_button_tapped)
         back_button.hidden = true
         back_button.interaction.high_priority = true
         back_button.place.frame(0, 0, 44, 44)

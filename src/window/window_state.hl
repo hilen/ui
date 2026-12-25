@@ -7,6 +7,7 @@ WindowChange {
 }
 
 WindowState {
+    pending_taps: [PointerTaps] = []
     pending_title: Text? = None
     active_changed: UIEvent<Bool> = UIEvent {}
     window_icon: [U8] = []
@@ -48,6 +49,15 @@ WindowState {
     modifiers: Modifiers = Modifiers {}
     clipboard: TextClipboard = TextClipboard {}
     clock: FrameClock = FrameClock {}
+}
+
+deliver_taps(window: Weak<WindowState>) {
+    while window.alive and not window.pending_taps.is_empty {
+        tap = window.pending_taps.remove(0)
+        for callback in tap.actions {
+            callback(tap.point)
+        }
+    }
 }
 
 WindowState {

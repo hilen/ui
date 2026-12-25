@@ -5,6 +5,7 @@ ClipboardTest: ui.View {
 
 ClipboardTest {
     setup {
+        button.on_tap(button_tapped)
         button.place.frame(50, 50, 100, 100)
         button.set_text("Copy")
         label.place.frame(200, 50, 100, 100)

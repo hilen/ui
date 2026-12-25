@@ -54,6 +54,11 @@ dialog_button(button: Button, title: Text, ink: ThemeColor) {
 }
 
 Alert {
+    setup {
+        ok_button.on_tap(ok_button_tapped)
+        cancel_button.on_tap(cancel_button_tapped)
+    }
+
     prepare(message: Text, ask: Bool) -> Result {
         question = ask
         hidden = false

@@ -5,6 +5,7 @@ InjectTouch: ui.View {
 
 InjectTouch {
     setup {
+        button.on_tap(button_tapped)
         button.place.frame(0, 0, 200, 100)
         button.set_text("bress")
     }

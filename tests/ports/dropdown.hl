@@ -12,6 +12,9 @@ DropPage: ui.View {
 
 DropPage {
     setup {
+        first.on_tap(first_tapped)
+        second.on_tap(second_tapped)
+        under.on_tap(under_tapped)
         first.size = 32
         second.size = 32
     }
@@ -379,6 +382,10 @@ DeepDrop: ui.View {
 }
 
 DeepDrop {
+    setup {
+        box.on_tap(box_tapped)
+    }
+
     box_tapped {
         frame = box.bounds
         panel.toggle(box, frame, bounds.height)
@@ -418,6 +425,10 @@ ChoiceCard: ui.View {
 }
 
 ChoiceCard {
+    setup {
+        choice.on_tap(choice_tapped)
+    }
+
     choice_tapped { pending = true }
 }
 
@@ -486,6 +497,10 @@ DropForm {
     close_tapped { dismiss() }
 
     open_form(escape: Bool) {
+        if not choice.has_taps {
+            choice.on_tap(choice_tapped)
+            close.on_tap(close_tapped)
+        }
         card.set_color(gm.color(1, 1, 1))
         choice.set_values(["One" "Two" "Three"])
         choice.size = 16

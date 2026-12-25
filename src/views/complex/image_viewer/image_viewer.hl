@@ -30,6 +30,10 @@ viewer_button(button: Button, icon: Image) {
 
 ImageViewer {
     setup {
+        previous.on_tap(previous_tapped)
+        next.on_tap(next_tapped)
+        close.on_tap(close_tapped)
+        page.on_tap(page_tapped)
         hidden = true
         interaction.modal = true
         place.all_sides(0)

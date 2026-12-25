@@ -8,6 +8,7 @@ TableExample: ui.View {
 
 TableExample {
     setup {
+        table.on_tap(table_tapped)
         under.place.frame(0, 0, 400, 600)
         table.place.frame(0, 0, 400, 600)
     }

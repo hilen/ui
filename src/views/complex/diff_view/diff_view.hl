@@ -127,6 +127,13 @@ DiffPanel: View {
 }
 
 DiffPanel {
+    setup {
+        mode.on_tap(mode_tapped)
+        close.on_tap(close_tapped)
+        discard.on_tap(discard_tapped)
+        right_discard.on_tap(right_discard_tapped)
+    }
+
     apply_styles(styles: Styles) -> Result {
         interaction.touch_enabled = true
         enable_hover()

@@ -172,6 +172,9 @@ ResizingForm: ui.ModalLayer {
 
 ResizingForm {
     open {
+        if not toggle.has_taps {
+            toggle.on_tap(toggle_tapped)
+        }
         present(320, 160, 0.3, false)
         card.set_color(gm.color(1, 1, 1))
         card.appearance.radius = 12

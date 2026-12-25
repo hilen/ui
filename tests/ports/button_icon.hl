@@ -19,6 +19,8 @@ style_icon(button: ui.Button, image: ui.Image, text: Text, fill: ui.ThemeColor, 
 
 ButtonIcon {
     setup {
+        wide.on_tap(wide_tapped)
+        disabled.on_tap(disabled_tapped)
         panel.place.all_sides(0)
         wide.place.frame(16, 16, 0, 36)
         wide.place.right = 16

@@ -6,6 +6,7 @@ PickerPage: ui.View {
 
 PickerPage {
     setup {
+        open_button.on_tap(open_button_tapped)
         open_button.set_text("Pick a folder")
         open_button.size = 16
         open_button.set_color(gm.color(217.0 / 255, 230.0 / 255, 1))

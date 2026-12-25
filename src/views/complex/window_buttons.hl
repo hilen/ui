@@ -54,6 +54,12 @@ WindowButtons: View {
 }
 
 WindowButtons {
+    setup {
+        minimize.on_tap(minimize_tapped)
+        maximize.on_tap(maximize_tapped)
+        close.on_tap(close_tapped)
+    }
+
     configure(palette: TabColors) -> Result {
         minimize.normal = Some(image(embed_bytes("../../../icons/minus.svg"))?)
         maximize.normal = Some(image(embed_bytes("../../../icons/square.svg"))?)

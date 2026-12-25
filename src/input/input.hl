@@ -72,13 +72,8 @@ collect_touches(view: T) {
                         child.method("identify") {
                             Some(_) {
                                 if not field.get(view).interaction.modal and not field.get(view).hidden {
-                                    info.method(field.name + "_tapped") {
-                                        Some(_) names.append(field.get(view).identity.view_label.clone())
-                                        None {
-                                            if field.get(view).interaction.touch_enabled {
-                                                names.append(field.get(view).identity.view_label.clone())
-                                            }
-                                        }
+                                    if field.get(view).interaction.touch_enabled {
+                                        names.append(field.get(view).identity.view_label.clone())
                                     }
                                     for name in collect_touches(field.get(view)) {
                                         names.append(name.clone())
@@ -326,12 +321,7 @@ find_target(view: T, layer: Text, point: gm.Point, scrolling: Bool) {
                         child.method("identify") {
                             Some(_) {
                                 if layer.is_empty or layer == field.name {
-                                    callback = false
-                                    info.method(field.name + "_tapped") {
-                                        Some(_) { callback = true }
-                                        None {}
-                                    }
-                                    target.consider(field.get(view), field.name, point, scrolling, callback)
+                                    target.consider(field.get(view), field.name, point, scrolling, false)
                                 }
                             }
                             None {}
@@ -396,16 +386,16 @@ deliver_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32) {
         action
     }
     handled = route_pointer(view, path, step, x, y, taps)
-    finish_pointer(taps, action, handled)
+    handled = finish_pointer(taps, action, handled)
+    if not taps.actions.is_empty {
+        view.identity.window.pending_taps.append(taps)
+    }
+    handled
 }
 
 finish_pointer(taps: PointerTaps, action: PointerAction, handled: Bool) {
     if taps.events.alive and taps.events.deliver(action, taps.point) {
         handled = true
-    }
-    // Release every view borrow before a tap can remove its owner.
-    for callback in taps.actions {
-        callback(taps.point)
     }
     handled
 }
@@ -619,13 +609,6 @@ route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: 
                                                 }
                                                 None {}
                                             }
-                                            info.method(field.name + "_tapped") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
                                         }
                                         Secondary {
                                             info.method(field.name + "_secondary") {
@@ -722,13 +705,6 @@ route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: 
                                                     Wheel { return deliver_wheel(field.get(view)[i], x, y) }
                                                     Tap {
                                                         point = gm.Point { x: x - box.x y: y - box.y }
-                                                        info.method(field.name + "_item_tapped") {
-                                                            Some(callback) {
-                                                                callback.call(view, i)
-                                                                return true
-                                                            }
-                                                            None {}
-                                                        }
                                                         return taps.capture(field.get(view)[i], point)
                                                     }
                                                     _ { return false }

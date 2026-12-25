@@ -212,6 +212,10 @@ ButtonsOnTableView: ui.View {
 }
 
 ButtonsOnTableView {
+    setup {
+        table.on_tap(table_tapped)
+    }
+
     table_tapped {
         i = table.index_at(interaction.pointer_position)
         if i >= 0 {

@@ -12,6 +12,10 @@ ScaleView: ui.View {
 
 ScaleView {
     setup {
+        button.on_tap(button_tapped)
+        tr_button.on_tap(tr_button_tapped)
+        bl_button.on_tap(bl_button_tapped)
+        br_button.on_tap(br_button_tapped)
         white = gm.color(1, 1, 1)
         label.style = ui.Typography {}
         label.size = 32

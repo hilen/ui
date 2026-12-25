@@ -11,6 +11,8 @@ LinkClicks: ui.View {
 
 LinkClicks {
     setup {
+        page.on_tap(page_tapped)
+        site.on_tap(site_tapped)
         title.place.frame(20, 20, 560, 30)
         title.size = 24
         title.set_text("middle and Cmd clicks on links")

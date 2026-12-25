@@ -17,6 +17,8 @@ AccessibilityTree {
     card_tapped { taps.append("card") }
 
     setup {
+        save.on_tap(save_tapped)
+        card.on_tap(card_tapped)
         title.set_text("Settings")
         title.place.frame(10, 10, 300, 40)
         name.placeholder = "Name"

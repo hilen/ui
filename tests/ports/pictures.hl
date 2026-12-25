@@ -37,6 +37,7 @@ InspectHost: ui.View {
 
 InspectHost {
     setup {
+        button.on_tap(button_tapped)
         button.set_text("main")
         button.size = 24
         button.set_color(gm.color(1, 1, 1))

@@ -52,6 +52,7 @@ DrawerShell: View {
 
 DrawerShell {
     setup {
+        scrim.on_tap(scrim_tapped)
         side.interaction.touch_enabled = true
         scrim.interaction.touch_enabled = true
         show = requests.clone()
