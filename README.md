@@ -23,6 +23,10 @@ first for same-pass layout. Use a window sender to deliver owned worker
 results on the main thread. Direct event delivery runs on the calling thread.
 See [desktop interactions](tests/views/desktop.hl) and [dispatch](tests/dispatch).
 
+On macOS, a bundle can register a URL scheme and receive links in an
+`opened_link` view method. The UI holds a link until a view can handle it.
+See the [link delivery test](tests/ui/links.hl).
+
 This checkout supports Apple silicon Macs, Linux arm64 and x86-64 and a subset of
 view features in a [browser](https://github.com/hilen/hilen/blob/main/docs/browser.md).
 The [graphics roadmap](https://github.com/hilen/hilen/blob/main/docs/roadmap/graphics.md)

@@ -29,6 +29,8 @@ static bool SDLCALL observe_x11(void *data, XEvent *event) {
 #include <objc/message.h>
 #include <objc/runtime.h>
 
+char *hl_macos_take_link(void);
+
 static bool cocoa_wheel_button(void) {
     id (*get)(id, SEL) = (void *)objc_msgSend;
     unsigned long (*type)(id, SEL) = (void *)objc_msgSend;
@@ -333,6 +335,19 @@ int32_t hl_events_next(HlEvents handle) {
     }
     bool failed = events->failed;
     SDL_UnlockMutex(events->lock);
+#ifdef SDL_PLATFORM_MACOS
+    if (!failed && !node) {
+        char *url = hl_macos_take_link();
+        if (url) {
+            char *text = SDL_strdup(url);
+            free(url);
+            if (!text) return -1;
+            SDL_free(events->current.file);
+            events->current = (Input){.kind = 31, .file = text};
+            return 31;
+        }
+    }
+#endif
     return failed ? -1 : node ? events->current.kind : 0;
 }
 

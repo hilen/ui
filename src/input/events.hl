@@ -157,7 +157,10 @@ Events {
             x -= state.safe_left
             y -= state.safe_top
         }
-        if kind == 30 {
+        if kind == 31 {
+            url: Text = hl_events_file(handle)
+            state.clock.pending_links.append(OpenedLink { url: url })
+        } else if kind == 30 {
             state.phone = true
             state.safe_left = x
             state.safe_top = y

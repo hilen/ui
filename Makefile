@@ -50,10 +50,13 @@ target/%.o: native/%.m native/hilen_ui.h $(GPU)/hilen_gpu.h $(WINDOW)/hilen_wind
 	mkdir -p $(@D)
 	$(CC) -O2 -fobjc-arc -I$(WINDOW) -I$(GPU) -c $< -o $@
 
-$(LIB): target/common.o target/media.o target/batch.o native/macos.c native/sampling.h native/vector.h native/svg.h native/pixels.h target/human.o target/audio.o target/events.o target/shapes.o target/surface.o native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
+target/macos-links-test: tests/macos_links.m target/macos_links.o
+	$(CC) -fobjc-arc $^ -framework AppKit -framework Carbon -o $@
+
+$(LIB): target/common.o target/media.o target/batch.o native/macos.c native/sampling.h native/vector.h native/svg.h native/pixels.h target/human.o target/audio.o target/events.o target/macos_links.o target/shapes.o target/surface.o native/hilen_ui.h $(WINDOW)/hilen_window.h $(GPU)/hilen_gpu.h
 	mkdir -p $(@D)
 	$(CC) -std=c23 -O2 -I$(WINDOW) -I$(GPU) -c native/macos.c -o target/ui.o
-	/usr/bin/libtool -static -o $@ target/common.o target/ui.o target/media.o target/batch.o target/human.o target/audio.o target/events.o target/shapes.o target/surface.o
+	/usr/bin/libtool -static -o $@ target/common.o target/ui.o target/media.o target/batch.o target/human.o target/audio.o target/events.o target/macos_links.o target/shapes.o target/surface.o
 	cp native/hilen_ui.h $(@D)/
 endif
 
