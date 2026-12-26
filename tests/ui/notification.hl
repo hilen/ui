@@ -1,0 +1,12 @@
+import ui
+
+test notification_host_stacks_and_expires_messages {
+    scene = ui.new_test<NotificationHost>("notification_host", 300, 180, 1)?
+    host = scene.root.weak
+    host.show("First", gm.color(0, 0, 1), 60)?
+    host.show("Second", gm.color(0, 0, 1), 60)?
+    host.show("Expired", gm.color(0, 0, 1), 0)?
+    scene.next_frame?
+    expect(host.children.count == 2)
+    expect(host.children[0].bounds.y < host.children[1].bounds.y)
+}

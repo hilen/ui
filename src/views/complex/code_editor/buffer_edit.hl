@@ -1,5 +1,4 @@
-import std.text
-import std.math
+import std { text math }
 
 pair_end(ch: Text) {
     if ch == "(" {

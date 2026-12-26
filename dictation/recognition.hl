@@ -1,6 +1,4 @@
-import std.text
-import std.thread
-import std.system
+import std { text thread system }
 
 Voice {
     engine: speech.Vosk

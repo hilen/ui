@@ -1,5 +1,4 @@
-import std.event
-import std.math
+import std { event math }
 
 Animation {
     start: F32 = 0

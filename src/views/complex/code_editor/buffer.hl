@@ -1,5 +1,4 @@
-import std.text
-import std.math
+import std { text math }
 
 editor_slice(text: Text, a: I64, b: I64) {
     if b <= a {

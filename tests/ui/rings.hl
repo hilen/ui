@@ -1,6 +1,4 @@
-import std.math
-import std.thread
-import std.text
+import std { math thread text }
 
 RingChartPage: ui.View {
     title: ui.Label

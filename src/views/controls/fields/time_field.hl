@@ -1,5 +1,4 @@
-import std.thread
-import std.text
+import std { thread text }
 
 TimeField: View {
     field: TextField

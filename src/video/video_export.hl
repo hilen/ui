@@ -1,8 +1,4 @@
-import std.math
-import std.text
-import std.file
-import std.process
-import std.thread
+import std { math text file process thread }
 
 ExportSettings {
     width: I32

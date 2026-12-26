@@ -1,5 +1,4 @@
-import std.math
-import std.text
+import std { math text }
 
 Latex {
     metric(key: I32, size: F32) = faces.entries[0].constant(key) * size / faces.entries[0].units

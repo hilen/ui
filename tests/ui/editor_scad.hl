@@ -1,6 +1,4 @@
-import std.text
-import std.thread
-import std.json
+import std { text thread json }
 
 scad_span(start: I64, end: I64, light: gm.Rgb, dark: gm.Rgb) {
     ui.TextColor { start: start end: end light: light dark: dark }

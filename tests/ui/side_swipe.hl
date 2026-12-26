@@ -1,5 +1,4 @@
-import std.math
-import std.thread
+import std { math thread }
 
 side_drag(y: I64, start: I64, end: I64, step: I64, release: Bool) {
     x = start

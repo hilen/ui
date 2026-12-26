@@ -1,0 +1,79 @@
+import std.thread
+
+AvatarPhoto { request: I64 image: Result<Image> }
+
+async load_avatar(url: Text, request: I64, photos: Channel<AvatarPhoto>) {
+    cache = ImageCache {}
+    result = cache.download(url.clone(), url.clone(), [])
+    photos.send(AvatarPhoto { request: request image: result });
+}
+
+Avatar: View {
+    letter: Label
+    picture: ImageView
+    url: Text = ""
+    request: I64 = 0
+    loading: Bool = false
+    photos: Channel<AvatarPhoto> = Channel.new
+}
+
+Avatar {
+    setup {
+        letter.place.all_sides(2)
+        picture.place.all_sides(2)
+        picture.appearance.image_mode = ImageMode.AspectFill
+        picture.hidden = true
+        letter.style.alignment = Center
+        letter.size = 13
+        set_corner_radius(14)
+        letter.set_corner_radius(12)
+        picture.set_corner_radius(12)
+    }
+
+    show(name: Text, photo: Text?) {
+        initial = ""
+        for character in name.characters {
+            initial = "{character}".uppercase
+            break
+        }
+        letter.set_text(initial)
+        set_photo(photo.value_or(""))
+    }
+
+    show_text(text: Text) {
+        letter.set_text(text)
+        set_photo("")
+    }
+
+    set_photo(next: Text) {
+        if next == url {
+            return
+        }
+        request++
+        url = next
+        picture.hidden = true
+        picture.appearance.picture = None
+        loading = not url.is_empty
+        if loading {
+            job = detach load_avatar(url.clone(), request, photos.clone())
+        }
+    }
+
+    wants_frames = loading
+
+    update {
+        while true {
+            photo = photos.try_receive else { return }
+            if photo.request == request {
+                loading = false
+                photo.image {
+                    Ok(image) {
+                        picture.set_image(image)
+                        picture.hidden = false
+                    }
+                    Err(_) {}
+                }
+            }
+        }
+    }
+}

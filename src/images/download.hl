@@ -1,7 +1,4 @@
-import std.file
-import std.process
-import std.thread
-import std.text
+import std { file process thread text }
 
 import C "hilen_ui" <hilen_ui.h> {
     hl_image_drawn_at(handle: ImageHandle) -> I64

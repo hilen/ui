@@ -1,6 +1,4 @@
-import std.math
-import std.event
-import std.thread
+import std { math event thread }
 
 MenuAlign {
     Left

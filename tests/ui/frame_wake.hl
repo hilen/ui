@@ -1,5 +1,4 @@
-import std.thread
-import std.system
+import std { thread system }
 
 test title_frames {
     scene = ui.new_test<ui.Container>("title_frames", 600, 600, 1)?

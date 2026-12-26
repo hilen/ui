@@ -1,8 +1,4 @@
-import std.math
-import std.file
-import std.process
-import std.thread
-import std.text
+import std { math file process thread text }
 
 VideoTransfer {
     url: Text

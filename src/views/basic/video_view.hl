@@ -1,6 +1,4 @@
-import std.math
-import std.thread
-import std.system
+import std { math thread system }
 
 import C <decoder_name.h> {
     ui_decoder_name Text -> CText

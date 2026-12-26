@@ -1,5 +1,4 @@
-import std.math
-import std.text
+import std { math text }
 
 TableSelection {
     enabled: Bool = false
@@ -226,7 +225,7 @@ TableView {
         if prose.count <= slot {
             template = readers[0]
             child = MarkdownView {
-                toast: Label { hidden: true }
+                copy_notification: Label { hidden: true }
                 ink: template.ink dim: template.dim link: template.link inline_code: template.inline_code
                 code_fill: template.code_fill table_head: template.table_head line_color: template.line_color
                 palette: template.palette.clone() selectable: true

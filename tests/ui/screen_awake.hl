@@ -1,5 +1,4 @@
-import std.process
-import std.text
+import std { process text }
 
 AwakeDesktop: ui.View {
     title: ui.Label

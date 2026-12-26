@@ -1,5 +1,4 @@
-import std.file
-import std.system
+import std { file system }
 
 import C "hilen_ui" <hilen_ui.h> {
     EventsHandle = HlEvents

@@ -1,5 +1,4 @@
-import std.event
-import std.thread
+import std { event thread }
 
 test motion_callbacks {
     scene = ui.new_test<DynamicPanel>("callbacks", 180, 120, 1)?

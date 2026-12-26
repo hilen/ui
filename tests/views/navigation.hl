@@ -1,5 +1,4 @@
-import std.event
-import std.thread
+import std { event thread }
 
 DecisionRoot: ui.View {
     anchor: ui.Button

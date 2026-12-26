@@ -1,6 +1,4 @@
-import std.file
-import std.time
-import std.thread
+import std { file time thread }
 import ui
 
 Data { score: I64 = 7 place: Text = "ordinary" }

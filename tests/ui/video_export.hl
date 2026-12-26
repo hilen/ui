@@ -1,7 +1,4 @@
-import std.math
-import std.file
-import std.system
-import std.thread
+import std { math file system thread }
 
 ExportPage: ui.View {
     title: ui.Label

@@ -1,5 +1,4 @@
-import std.math
-import std.file
+import std { math file }
 
 import C <font_store.h> {
     ui_columns U32 -> I32

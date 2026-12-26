@@ -1,6 +1,4 @@
-import std.file
-import std.system
-import std.thread
+import std { file system thread }
 
 import C "hilen_ui" <hilen_ui.h> {
     hl_defer_failure -> Bool

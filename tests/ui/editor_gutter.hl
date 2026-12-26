@@ -1,5 +1,4 @@
-import std.math
-import std.thread
+import std { math thread }
 
 GutterPage: ui.View {
     editor: ui.CodeEditor

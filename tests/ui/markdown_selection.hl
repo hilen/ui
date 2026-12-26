@@ -1,6 +1,4 @@
-import std.math
-import std.text
-import std.thread
+import std { math text thread }
 
 markdown_point(view: ui.MarkdownView, name: Text, part: Text, after: Bool) {
     for label in view.labels {
@@ -193,11 +191,11 @@ test markdown_copy_buttons {
     scene.check_pixels(embed_text("probes/markdown_copy_buttons-01.txt"))?
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-01.txt"))?
     expect(scene.root.tapped == "https://192.168.0.100:47990")
-    expect(scene.root.body.toast.hidden)
+    expect(scene.root.body.copy_notification.hidden)
     expect(scene.root.body.copied.try_receive.value_or("").is_empty)
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-02.txt"))?
     expect(scene.root.body.copied.try_receive.value_or("") == "https://192.168.0.100:47990")
-    expect(scene.root.tapped.is_empty and not scene.root.body.toast.hidden)
+    expect(scene.root.tapped.is_empty and not scene.root.body.copy_notification.hidden)
     scene.check_pixels(embed_text("probes/markdown_copy_buttons-02.txt"))?
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-03.txt"))?
     expect(scene.root.body.copied.try_receive.value_or("") == "make fly")
@@ -213,5 +211,5 @@ test markdown_copy_buttons {
     expect(selected.contains("https://example.com/page. Run make fly now."))
     expect(not selected.contains(" "))
     scene.root.body.selection_changed(false)
-    scene.root.body.toast.hidden = true
+    scene.root.body.copy_notification.hidden = true
 }

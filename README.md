@@ -46,6 +46,11 @@ layout and child management. [src/views](src/views) groups widgets by purpose.
 For example, [buttons](src/views/basic/button.hl) and [labels](src/views/basic/label.hl)
 are basic views. The [code editor](src/views/complex/code_editor) has its own folder.
 
+Use [Avatar](src/views/basic/avatar.hl) to show a profile picture or fall
+back to an initial. Use [NotificationHost](src/views/basic/notification.hl)
+to stack temporary messages. The caller supplies the text, accent color,
+and how many seconds each notification stays visible.
+
 Every view inherits heap storage from `View in Heap`. A child field owns
 its own view. Use `self.weak` for a weak reference to the current view.
 The [counter](examples/counter/main.hl) links the button to a method with

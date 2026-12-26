@@ -1,0 +1,10 @@
+import ui
+
+test avatar_can_show_an_initial_or_explicit_text {
+    scene = ui.new_test<Avatar>("avatar_text", 28, 28, 1)?
+    scene.root.show("žemė", None)
+    expect(scene.root.letter.title == "Ž")
+    expect(scene.root.picture.hidden)
+    scene.root.show_text("+2")
+    expect(scene.root.letter.title == "+2")
+}

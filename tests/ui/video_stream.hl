@@ -1,9 +1,4 @@
-import std.math
-import std.thread
-import std.system
-import std.net
-import std.file
-import std.text
+import std { math thread system net file text }
 
 StreamFixture {
     listener: TcpListener

@@ -1,6 +1,4 @@
-import std.text
-import std.thread
-import std.math
+import std { text thread math }
 
 MarkdownHandle = markdown.MarkdownBlock
 
@@ -77,8 +75,8 @@ MarkdownView: View {
     labels: [Label] = []
     formulas: [MathView] = []
     copy_images: [ImageView] = []
-    toast: Label
-    toast_until: F64 = 0
+    copy_notification: Label
+    copy_notification_until: F64 = 0
     layouts: I64 = 0
     laid_width: F32 = 0
     height: F32 = 0
@@ -102,7 +100,7 @@ MarkdownView {
         dim = theme_pair("#6b7280", "#9aa3b2")?
         line_color = theme_pair("#dce0e6", "#2c3440")?
         table_head = theme_pair("#eaedf1", "#212731")?
-        toast.hidden = true
+        copy_notification.hidden = true
         copy_icon = Some(image(embed_bytes("../../../../icons/copy.svg"))?)
         palette = syntax_palette?
         code_fill = theme_pair("#eef1f5", "#0f1319")?

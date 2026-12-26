@@ -1,6 +1,4 @@
-import std.event
-import std.math
-import std.text
+import std { event math text }
 
 text_boundary(text: Text, byte: I64) {
     if byte >= text.size {

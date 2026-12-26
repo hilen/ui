@@ -1,5 +1,4 @@
-import std.math
-import std.text
+import std { math text }
 
 MathView: View {
     formula_ink: ThemeColor = fixed_color(gm.color(0, 0, 0))

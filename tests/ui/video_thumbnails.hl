@@ -1,6 +1,4 @@
-import std.thread
-import std.system
-import std.math
+import std { thread system math }
 
 ThumbnailPage: ui.View {
     title: ui.Label

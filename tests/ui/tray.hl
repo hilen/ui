@@ -1,6 +1,4 @@
-import std.thread
-import std.system
-import std.text
+import std { thread system text }
 
 TrayPage: ui.View {
     target: ui.Container

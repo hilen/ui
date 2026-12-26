@@ -1,5 +1,4 @@
-import std.math
-import std.thread
+import std { math thread }
 
 number_page(index: I64) {
     colors = [gm.color(0.20, 0.47, 0.96) gm.color(0.95, 0.45, 0.20) gm.color(0.18, 0.70, 0.42) gm.color(0.62, 0.33, 0.85) gm.color(0.90, 0.25, 0.40)]

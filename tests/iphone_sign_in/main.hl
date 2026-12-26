@@ -1,7 +1,4 @@
-import std.net
-import std.system
-import std.thread
-import std.time
+import std { net system thread time }
 import ui
 import web
 

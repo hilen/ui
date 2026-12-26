@@ -1,5 +1,4 @@
-import std.math
-import std.text
+import std { math text }
 
 CurveOp {
     X

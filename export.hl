@@ -682,3 +682,6 @@ notify_theme_tree
 notify_theme
 ImageDiff
 diff_word_range
+Avatar
+NotificationHost
+NotificationPalette

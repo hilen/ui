@@ -1,5 +1,4 @@
-import std.file
-import std.system
+import std { file system }
 
 Panel: ui.View {
     button: ui.Button

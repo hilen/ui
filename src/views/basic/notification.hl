@@ -1,0 +1,81 @@
+import std { math time }
+
+NotificationPalette { background: ThemeColor edge: ThemeColor ink: ThemeColor }
+
+Notification: View {
+    card: Container
+    accent: Container
+    label: Label
+    expires: F64 = 0.0
+}
+
+Notification {
+    setup {
+        card.place.all_sides(0)
+        accent.place.l(12).t(9).b(9).w(3)
+        accent.set_corner_radius(1.5)
+        label.place.l(25).r(12).tb(0)
+    }
+
+    style(palette: NotificationPalette?) {
+        label.size = 13
+        label.style.alignment = Left
+        label.style.inset = 8
+        label.style.multiline = true
+        card.set_corner_radius(12)
+        palette {
+            Some(colors) {
+                card.set_theme_fill(colors.background)
+                card.set_theme_border(colors.edge)
+                card.set_border_width(1)
+                label.set_theme_ink(colors.ink)
+            }
+            None {}
+        }
+    }
+}
+
+NotificationHost: View {
+    children: [Notification] = []
+    palette: NotificationPalette? = None
+}
+
+NotificationHost {
+    show(message: Text, tint: gm.Color, lifetime: F64) -> Result {
+        notification = create<Notification>()?
+        notification.expires = clock + lifetime
+        notification.style(palette.clone())
+        notification.label.set_text(message)
+        notification.accent.set_color(tint)
+        _ = add_subview(self, notification)
+        Ok
+    }
+
+    wants_frames = not children.is_empty
+
+    update {
+        index = children.count
+        while index > 0 {
+            index--
+            if clock >= children[index].expires {
+                _ = remove_subview(self, index)
+            }
+        }
+    }
+
+    arrange {
+        room = bounds.width - 32
+        if room <= 0 {
+            return
+        }
+        widest = min(F32(560), room)
+        y: F32 = 14
+        for i = 0..children.count {
+            label = children[i].label.weak
+            width = max(min(F32(200), widest), min(label.size_for_width(1000).width + 37, widest))
+            height = max(F32(36), label.size_for_width(width - 37).height + 18)
+            children[i].bounds = gm.rect((bounds.width - width) / 2, y, width, height)
+            y += height + 8
+        }
+    }
+}

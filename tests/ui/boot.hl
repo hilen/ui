@@ -1,7 +1,4 @@
-import std.thread
-import std.text
-import std.json
-import std.system
+import std { thread text json system }
 
 BootPanel: ui.View {
     spinner: ui.Spinner

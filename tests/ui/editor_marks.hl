@@ -1,5 +1,4 @@
-import std.math
-import std.text
+import std { math text }
 
 editor_dark(scene: T) {
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)

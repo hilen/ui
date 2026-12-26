@@ -1,5 +1,4 @@
-import std.event
-import std.thread
+import std { event thread }
 
 test foundation_live_siblings {
     scene = ui.new_test<DynamicPanel>("siblings", 180, 120, 1)?

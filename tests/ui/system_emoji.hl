@@ -1,5 +1,4 @@
-import std.file
-import std.system
+import std { file system }
 
 [os: linux]
 

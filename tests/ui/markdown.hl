@@ -1,6 +1,4 @@
-import std.text
-import std.thread
-import std.math
+import std { text thread math }
 
 MarkdownPair: ui.View {
     step: ui.Label

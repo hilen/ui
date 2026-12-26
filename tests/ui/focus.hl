@@ -1,5 +1,4 @@
-import std.system
-import std.thread
+import std { system thread }
 
 FieldsInOrder: ui.View {
     fields: [ui.TextField] = []

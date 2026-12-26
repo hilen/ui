@@ -1,7 +1,4 @@
-import std.json
-import std.thread
-import std.system
-import std.math
+import std { json thread system math }
 
 RecordedLayout {
     index: I64

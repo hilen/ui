@@ -1,5 +1,4 @@
-import std.thread
-import std.file
+import std { thread file }
 
 AssetBatch {
     paths: [Text]

@@ -1,6 +1,4 @@
-import std.event
-import std.thread
-import std.math
+import std { event thread math }
 
 import C "hilen_ui" <hilen_ui.h> {
     hl_ui_thread -> I64

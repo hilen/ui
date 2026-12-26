@@ -1,7 +1,4 @@
-import std.math
-import std.thread
-import std.text
-import std.json
+import std { math thread text json }
 
 EditorPage: ui.View {
     editor: ui.CodeEditor

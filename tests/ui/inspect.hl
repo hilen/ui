@@ -1,5 +1,4 @@
-import std.json
-import std.text
+import std { json text }
 
 InspectKeys: ui.View {
     field: ui.TextField

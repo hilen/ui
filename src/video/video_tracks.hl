@@ -1,7 +1,4 @@
-import std.process
-import std.thread
-import std.text
-import std.file
+import std { process thread text file }
 
 TrackInfo {
     index: I32
