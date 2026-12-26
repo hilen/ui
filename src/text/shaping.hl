@@ -65,6 +65,8 @@ Shaping {
 
 default_face = embed_bytes("../../native/text/Roboto-Regular.ttf")
 
+weighted_face = embed_bytes("../../native/text/Roboto.ttf")
+
 cluster_columns(value: Text, start: I64, end: I64) {
     columns = 0
     for at = start..end {
@@ -99,7 +101,11 @@ Typography {
         if system_emoji {
             faces.add(read_bytes(ui_match_font(128512, false, true))?)?
         } else if data.is_empty {
-            faces.add(default_face)?
+            faces.add(if weight > 0 and weight != 400 {
+                    weighted_face
+                } else {
+                    default_face
+            })?
         } else {
             faces.add(data)?
         }

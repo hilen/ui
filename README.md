@@ -27,6 +27,11 @@ On macOS, a bundle can register a URL scheme and receive links in an
 `opened_link` view method. The UI holds a link until a view can handle it.
 See the [link delivery test](tests/ui/links.hl).
 
+Stored table rows keep their [custom cells](tests/views/custom_cells.hl)
+while they are dragged. Escape closes an open dropdown inside a dialog
+before it closes the dialog. A label with a nonregular font weight uses
+the bundled variable font when it has no custom font.
+
 This checkout supports Apple silicon Macs, Linux arm64 and x86-64 and a subset of
 view features in a [browser](https://github.com/hilen/hilen/blob/main/docs/browser.md).
 The [graphics roadmap](https://github.com/hilen/hilen/blob/main/docs/roadmap/graphics.md)

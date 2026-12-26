@@ -339,5 +339,21 @@ close_lists(view: T, point: gm.Point, escape: Bool) {
         }
         _ {}
     }
-    false
+    dismissed = DismissLists { escape: escape }
+    visit_children(view, dismissed, point)
+    dismissed.closed
+}
+
+DismissLists {
+    escape: Bool
+    closed: Bool = false
+}
+
+DismissLists {
+    visit_child(child: T, name: Text, index: I64, point: gm.Point) {
+        if not closed and not child.layout_hidden {
+            local = gm.Point { x: point.x - child.bounds.x y: point.y - child.bounds.y }
+            closed = close_lists(child, local, escape)
+        }
+    }
 }

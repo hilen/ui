@@ -25,6 +25,21 @@ test label_font {
     expect(ui.regions_match(restored, first, original, first, 0))
 }
 
+test default_label_font_honors_bold_weight {
+    scene = ui.new_test<LetterSpacing>("default_label_font_honors_bold_weight", 600, 600, 1)?
+    scene.root.plain.set_text("Shopping")
+    scene.root.plain.size = 32
+    scene.root.plain.style = ui.Typography {}
+    region = gm.rect(20, 20, 400, 80)
+    regular = scene.render?
+    scene.root.plain.style.weight = 700
+    bold = scene.render?
+    expect(not ui.regions_match(regular, region, bold, region, 0))
+    scene.root.plain.style.font = embed_bytes("Roboto.ttf")
+    explicit = scene.render?
+    expect(ui.regions_match(bold, region, explicit, region, 0))
+}
+
 LabelFittedEllipsize: ui.View {
     fitted: ui.Label
     plain: ui.Label

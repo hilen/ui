@@ -41,6 +41,31 @@ ChatTableTest: ui.View {
     table: ChatTable
 }
 
+test custom_table_cell_follows_the_drag {
+    scene = ui.new_test<ChatTableTest>("custom_table_cell_follows_the_drag", 200, 160, 1)?
+    scene.root.table.place.all_sides(0)
+    scene.root.table.row_moves = true
+    scene.root.table.reload([
+            ui.TableRow { cell: "replies" height: 40 title: "First" }
+            ui.TableRow { cell: "replies" height: 40 title: "Second" }
+            ui.TableRow { cell: "replies" height: 40 title: "Third" }
+    ])
+    scene.next_frame?
+    scene.root.table.move.from = 0
+    scene.root.table.move.start = gm.Point { x: 160 y: 20 }
+    scene.root.table.move.finger = 100
+    scene.root.table.lift_row()
+    scene.next_frame?
+    expect(scene.root.table.lifted[0].hidden)
+    expect(scene.root.table.replies[0].label.title == "First")
+    expect(scene.root.table.replies[0].bounds.y == 80)
+    scene.root.table.finish_move(true)
+    move = scene.root.table.moved.try_receive!
+    expect(move.from == 0 and move.to == 2)
+    scene.next_frame?
+    expect(scene.root.table.replies[0].bounds.y == 0)
+}
+
 test custom_table_cells {
     scene = ui.new_test<ChatTableTest>("custom_table_cells", 200, 120, 1)?
     scene.root.table.place.all_sides(0)

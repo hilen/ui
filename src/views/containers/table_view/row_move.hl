@@ -81,6 +81,7 @@ TableView {
             target++
         }
         move.to = target
+        lifted[0].hidden = false
         lifted[0].bounds = gm.rect(left_margin, y + offset, cell_width, height)
         for i = 0..indices.count {
             index = indices[i]

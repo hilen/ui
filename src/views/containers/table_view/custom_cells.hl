@@ -91,7 +91,13 @@ arrange_table_cells(table: T) {
                             }
                             slot = table.custom_cells[i].slot
                             position = table.custom_cells[i].position
-                            box = table.visible[position].bounds
+                            dragged = table.move.active and table.custom_cells[i].index == table.move.from
+                            box = if dragged {
+                                table.lifted[0].hidden = true
+                                table.lifted[0].bounds
+                            } else {
+                                table.visible[position].bounds
+                            }
                             if not table.selection.enabled {
                                 table.visible[position].hidden = true
                             }

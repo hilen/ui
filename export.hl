@@ -322,6 +322,7 @@ DropDown
 DropRow
 DropPanel
 close_lists
+DismissLists
 DropCellStyle
 FocusNeighbor
 KeyFocus
