@@ -2,6 +2,7 @@ import std.math
 
 ViewAppearance {
     background: gm.Color = gm.Color {}
+    extend_bottom_background: Bool = false
     radius: F32 = 0
     radii: Corners = Corners {}
     border: gm.Color = gm.Color {}

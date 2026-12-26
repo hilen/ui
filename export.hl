@@ -460,6 +460,9 @@ FileBrowser
 FileSource
 FolderDialog
 open_url
+open_sign_in_page
+sign_in_page_dismissed
+close_sign_in_page
 FolderRequest
 FileTile
 FileEntry

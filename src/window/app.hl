@@ -40,6 +40,8 @@ Canvas {
     cover_shadow: Shadow = Shadow {}
     outside: gm.Color = gm.Color {}
     debug_frames: Bool = false
+    safe_frame: gm.Rect = gm.Rect {}
+    bottom_background: gm.Color = gm.Color {}
 }
 
 Canvas {
@@ -133,8 +135,23 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
     if view.identity.window.covered {
         return
     }
+    state = view.identity.window.clone()
+    width = w
+    height = h
+    if state.phone {
+        left = state.safe_left
+        top = state.safe_top
+        width = w - left - state.safe_right
+        height = h - top - state.safe_bottom
+        if width <= 0 or height <= 0 {
+            return
+        }
+        canvas.safe_frame = gm.rect(left, top, width, height)
+        canvas.bottom_background = gm.Color {}
+        canvas.clip(left, top, width, height)
+    }
     canvas.debug_frames = view.identity.window.debug_frames
-    layout(view, w, h)
+    layout(view, width, height)
     canvas.text_cover = gm.Rect {}
     T.type {
         Struct(info) {
@@ -150,7 +167,7 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
         }
         _ {}
     }
-    draw_view(view, canvas, w, h)
+    draw_view(view, canvas, width, height)
     T.type {
         Struct(info) {
             for field in info.fields {
@@ -160,6 +177,14 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
             }
         }
         _ {}
+    }
+    if state.phone {
+        canvas.restore()
+        if state.safe_bottom > 0 and canvas.bottom_background.alpha > 0 {
+            canvas.translate(0, state.safe_top + height)
+            canvas.fill(w, state.safe_bottom, canvas.bottom_background)
+            canvas.restore()
+        }
     }
 }
 
@@ -213,6 +238,14 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
                 None {
                     if view.appearance.background.alpha > 0 {
                         canvas.fill(w, h, view.appearance.background)
+                        if view.appearance.extend_bottom_background and canvas.safe_frame.width > 0 {
+                            full_width = abs(w - canvas.safe_frame.width) < 0.01
+                            bottom = canvas.safe_frame.y + canvas.safe_frame.height
+                            if full_width and abs(view.identity.absolute_y + h - bottom) < 0.01 {
+                                canvas.bottom_background = view.appearance.background
+                                canvas.bottom_background.alpha *= alpha
+                            }
+                        }
                     }
                 }
             }
@@ -396,13 +429,7 @@ draw_window(view: T, screen: window.Window, surface: gpu.Surface, inspector: Liv
         inspector.started = monotonic
     }
     canvas = new_canvas(pixels, rows, w, h)?
-    if state.phone {
-        canvas.clip(state.safe_left, state.safe_top, width, height)
-    }
-    paint(view, canvas, width, height)
-    if state.phone {
-        canvas.restore()
-    }
+    paint(view, canvas, w, h)
     if inspector.pending {
         inspector.painted = monotonic
     }

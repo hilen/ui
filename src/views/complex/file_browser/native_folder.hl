@@ -5,6 +5,9 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_ui_folder_path DialogHandle -> CText
     hl_ui_folder_release DialogHandle
     hl_ui_open_url Text -> CText
+    hl_ui_open_sign_in_page Text -> CText
+    hl_ui_sign_in_page_dismissed -> Bool
+    hl_ui_close_sign_in_page()
 }
 
 FolderDialog {
@@ -42,3 +45,15 @@ open_url(url: Text) -> Result {
     }
     Ok
 }
+
+open_sign_in_page(url: Text) -> Result {
+    error: Text = hl_ui_open_sign_in_page(url)
+    if not error.is_empty {
+        return Err(error.clone())
+    }
+    Ok
+}
+
+sign_in_page_dismissed = hl_ui_sign_in_page_dismissed
+
+close_sign_in_page { hl_ui_close_sign_in_page() }

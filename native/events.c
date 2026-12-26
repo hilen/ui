@@ -546,6 +546,12 @@ const char *hl_ui_open_url(const char *url) {
     return SDL_OpenURL(url) ? "" : SDL_GetError();
 }
 
+#ifndef SDL_PLATFORM_IOS
+const char *hl_ui_open_sign_in_page(const char *url) { return hl_ui_open_url(url); }
+bool hl_ui_sign_in_page_dismissed(void) { return false; }
+void hl_ui_close_sign_in_page(void) {}
+#endif
+
 bool hl_events_cover(HlEvents handle, int32_t x, int32_t y, int32_t width, int32_t height) {
     Events *events = handle;
     SDL_Window *window = SDL_GetWindowFromID(events->window);

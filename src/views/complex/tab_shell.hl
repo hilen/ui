@@ -13,6 +13,7 @@ TabBar: View {
 TabBar {
     apply_styles(styles: Styles) -> Result {
         interaction.touch_enabled = true
+        appearance.extend_bottom_background = true
         set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
         line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
         normal = fixed_color(gm.hex("#8e8e93")?)

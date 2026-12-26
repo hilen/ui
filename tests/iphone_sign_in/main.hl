@@ -1,0 +1,83 @@
+import std.net
+import std.system
+import std.thread
+import std.time
+import ui
+import web
+
+SignInTest: View {
+    replies: Channel<Result> = Channel.new
+}
+
+SignInTest {
+    window_opened {
+        start(replies.clone()) {
+            Ok {}
+            Err(why) {
+                eprint(why)
+                exit(1)
+            }
+        }
+    }
+
+    wants_frames = true
+
+    update {
+        replies.try_receive {
+            Some(result) {
+                close_sign_in_page()
+                result {
+                    Ok {
+                        print("sign-in page reached its loopback callback")
+                        exit(0)
+                    }
+                    Err(why) {
+                        eprint(why)
+                        exit(1)
+                    }
+                }
+            }
+            None {}
+        }
+    }
+}
+
+start(replies: Channel<Result>) -> Result {
+    listener = tcp_listen("127.0.0.1", 0)?
+    port = listener.port?
+    open_sign_in_page("http://127.0.0.1:{port}/sign-in")?
+    job = detach send_result(listener, replies)
+    Ok
+}
+
+async send_result(listener: TcpListener, replies: Channel<Result>) {
+    replies.send(serve_pages(listener).await);
+}
+
+async serve_pages(listener: TcpListener) -> Result {
+    deadline = clock + 10.0
+    while clock < deadline {
+        peer = listener.accept_for(deadline - clock).await?
+        stream = web.plain_stream(peer, web.HttpLimits { headers: 8192 body: 0 timeout: 2.0 })
+        stream.read_head {
+            Err(_) {}
+            Ok(request) {
+                if request.target == "/sign-in" {
+                    stream.write_body(web.HttpHead { status: 303 headers: ["Location": "/callback"] }, [])?
+                } else if request.target == "/callback" {
+                    stream.write_body(web.HttpHead { status: 200 }, [])?
+                    listener.stop()
+                    return Ok
+                } else {
+                    stream.write_body(web.HttpHead { status: 404 }, [])?
+                }
+            }
+        }
+    }
+    Err("sign-in callback did not reach the app")
+}
+
+main {
+    ui.run<SignInTest>("Sign-in browser test", 320, 480, 12.0)?
+    exit(1)
+}

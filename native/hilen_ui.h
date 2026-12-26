@@ -8,6 +8,9 @@ bool hl_ui_folder_ready(HlFolderDialog *dialog);
 const char *hl_ui_folder_path(HlFolderDialog *dialog);
 void hl_ui_folder_release(HlFolderDialog *dialog);
 const char *hl_ui_open_url(const char *url);
+const char *hl_ui_open_sign_in_page(const char *url);
+bool hl_ui_sign_in_page_dismissed(void);
+void hl_ui_close_sign_in_page(void);
 
 void hl_media_set(const char *title, const char *artist, const char *album, double duration);
 void hl_media_playback(bool playing, double position);

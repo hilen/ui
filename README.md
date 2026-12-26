@@ -68,6 +68,13 @@ keeps the window graphics result alive and borrows its surface for each
 frame. On macOS the canvas sends its actual row stride with the pixels.
 The [base view](src/view/view.hl) has methods to set the window clear color,
 read the frame time and use the clipboard.
+On iOS the clear color also covers the safe area around the content.
+A full-width tab bar at the bottom of the safe area extends its background
+to the screen edge while the tabs stay inside the safe area.
+Use `open_sign_in_page` for browser sign-in. On iOS it presents Safari
+inside the app so a loopback callback can reach the app during sign-in.
+Use `sign_in_page_dismissed` to detect cancellation and
+`close_sign_in_page` when sign-in finishes.
 In a test, use `scene.host.clock` to control time and `scene.replace_root`
 to keep the window state when changing the root view.
 

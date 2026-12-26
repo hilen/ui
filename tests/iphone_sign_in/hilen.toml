@@ -1,0 +1,7 @@
+[package]
+name = "iphone_sign_in"
+platforms = ["ios"]
+
+[dependencies]
+ui = { path = "../.." }
+web = { path = "../../../hilen/libraries/web" }

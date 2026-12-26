@@ -1,0 +1,28 @@
+import ui
+
+TabPage: View {
+    bar: TabBar
+}
+
+TabPage {
+    setup { bar.place.b(0).lr(0).h(49) }
+}
+
+test tab_bar_paints_phone_safe_area {
+    scene = new_test<TabPage>("tab_bar_paints_phone_safe_area", 400, 600, 1)?
+    scene.host.phone = true
+    scene.host.safe_top = 48
+    scene.host.safe_bottom = 34
+    clear = theme_pair("#eeeef4", "#202026")?
+    bar = theme_pair("#ffffff", "#303038")?
+    scene.root.set_theme_clear_color(clear)
+    scene.root.bar.set_theme_fill(bar)
+    for dark in [false true] {
+        set_system_dark(scene.root, dark)
+        frame = scene.render?
+        expect(frame.pixel(200, 8)?.packed == clear.resolve(dark).bytes.packed)
+        expect(frame.pixel(200, 592)?.packed == bar.resolve(dark).bytes.packed)
+        expect(scene.root.bar.bounds.height == 49)
+        expect(scene.root.bar.bounds.y == 600 - 48 - 34 - 49)
+    }
+}
