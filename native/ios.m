@@ -1,24 +1,25 @@
 #import <UIKit/UIKit.h>
-#import <SafariServices/SafariServices.h>
+#import <AuthenticationServices/AuthenticationServices.h>
 #include <stdatomic.h>
 #include "hilen_ui.h"
 
-__asm__(".linker_option \"-framework\", \"SafariServices\"");
+__asm__(".linker_option \"-framework\", \"AuthenticationServices\"");
 
-static SFSafariViewController *sign_in_page;
+static ASWebAuthenticationSession *sign_in_page;
 static atomic_bool sign_in_dismissed;
+static NSUInteger sign_in_attempt;
 
-@interface HilenSignInPageDelegate : NSObject <SFSafariViewControllerDelegate>
+@interface HilenSignInPresenter : NSObject <ASWebAuthenticationPresentationContextProviding>
+@property(nonatomic, strong) UIWindow *window;
 @end
 
-@implementation HilenSignInPageDelegate
-- (void)safariViewControllerDidFinish:(SFSafariViewController *)controller {
-    if (sign_in_page == controller) {
-        sign_in_page = nil;
-        atomic_store(&sign_in_dismissed, true);
-    }
+@implementation HilenSignInPresenter
+- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session {
+    return self.window;
 }
 @end
+
+static HilenSignInPresenter *sign_in_presenter;
 
 const char *hl_ui_open_sign_in_page(const char *url) {
     if (!NSThread.isMainThread) {
@@ -31,22 +32,34 @@ const char *hl_ui_open_sign_in_page(const char *url) {
     NSURL *page = address ? [NSURL URLWithString:address] : nil;
     if (!page.host || !([page.scheme isEqualToString:@"https"] || [page.scheme isEqualToString:@"http"]))
         return "invalid sign-in address";
-    UIViewController *presenter = nil;
+    UIWindow *window = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (scene.activationState != UISceneActivationStateForegroundActive ||
             ![scene isKindOfClass:UIWindowScene.class]) continue;
-        presenter = ((UIWindowScene *)scene).keyWindow.rootViewController;
-        if (presenter) break;
+        window = ((UIWindowScene *)scene).keyWindow;
+        if (window) break;
     }
-    if (!presenter) return "no active window for sign-in";
-    while (presenter.presentedViewController) presenter = presenter.presentedViewController;
-    static HilenSignInPageDelegate *delegate;
-    if (!delegate) delegate = [HilenSignInPageDelegate new];
+    if (!window) return "no active window for sign-in";
+    sign_in_presenter = [HilenSignInPresenter new];
+    sign_in_presenter.window = window;
     atomic_store(&sign_in_dismissed, false);
-    sign_in_page = [[SFSafariViewController alloc] initWithURL:page];
-    sign_in_page.delegate = delegate;
-    sign_in_page.modalPresentationStyle = UIModalPresentationFullScreen;
-    [presenter presentViewController:sign_in_page animated:YES completion:nil];
+    NSUInteger attempt = ++sign_in_attempt;
+    // The local HTTP listener receives the callback and closes the session.
+    sign_in_page = [[ASWebAuthenticationSession alloc] initWithURL:page callbackURLScheme:nil
+        completionHandler:^(NSURL *callback, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (attempt != sign_in_attempt || !sign_in_page) return;
+                sign_in_page = nil;
+                sign_in_presenter = nil;
+                atomic_store(&sign_in_dismissed, true);
+            });
+        }];
+    sign_in_page.presentationContextProvider = sign_in_presenter;
+    if (![sign_in_page start]) {
+        sign_in_page = nil;
+        sign_in_presenter = nil;
+        return "cannot start the sign-in session";
+    }
     return "";
 }
 
@@ -57,10 +70,11 @@ void hl_ui_close_sign_in_page(void) {
         dispatch_sync(dispatch_get_main_queue(), ^{ hl_ui_close_sign_in_page(); });
         return;
     }
-    SFSafariViewController *page = sign_in_page;
+    ASWebAuthenticationSession *page = sign_in_page;
     sign_in_page = nil;
+    [page cancel];
+    sign_in_presenter = nil;
     atomic_store(&sign_in_dismissed, false);
-    [page dismissViewControllerAnimated:YES completion:nil];
 }
 
 static unsigned requests;
