@@ -112,7 +112,8 @@ void hl_canvas_text(HlCanvas canvas, const char *text, float size, float w, floa
 int32_t hl_canvas_present(HlCanvas canvas, HlSurface surface) {
     int w = CGBitmapContextGetWidth(canvas);
     int h = CGBitmapContextGetHeight(canvas);
-    return hl_gpu_present_bgra(surface, CGBitmapContextGetData(canvas), (size_t)w * h * 4, w, h);
+    size_t stride = CGBitmapContextGetBytesPerRow(canvas);
+    return hl_gpu_present_bgra_rows(surface, CGBitmapContextGetData(canvas), stride * h, w, h, stride);
 }
 
 int32_t hl_canvas_rgb(HlCanvas canvas, int32_t x, int32_t y) {

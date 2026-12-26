@@ -28,7 +28,6 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_canvas_fill(handle: CanvasHandle, w: F32, h: F32, red: F32, green: F32, blue: F32, alpha: F32, precise: Bool)
     hl_canvas_text(handle: CanvasHandle, value: Text, size: F32, w: F32, h: F32, button: Bool)
     hl_canvas_present(handle: CanvasHandle, surface: gpu.SurfaceHandle) -> I32
-    hl_gpu_error -> CText
 }
 
 Canvas {
@@ -110,11 +109,7 @@ Canvas {
     restore { hl_canvas_restore(handle) }
 
     present(surface: gpu.Surface) -> Result<Bool> {
-        status = hl_canvas_present(handle, surface.handle)
-        if status == 0 {
-            return Err(hl_gpu_error)
-        }
-        Ok(status == 1)
+        Ok(gpu.frame_outcome(hl_canvas_present(handle, surface.handle))? == gpu.FrameOutcome.Presented)
     }
 
     drop { hl_canvas_drop(handle) }
@@ -451,18 +446,11 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     next_theme = monotonic + 1
     screen = window.open(title, width, height, true)?
     inspector = LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
-    device = gpu.request_device?
-    start = now
-    while not device.ready? {
-        if screen.poll == window.Event.Close {
-            return Ok
-        }
-        if now - start > 10 {
-            return Err("device request timed out")
-        }
-        sleep(0.001).join
+    window_gpu = gpu.request_surface(screen, 10.0)?
+    window_gpu {
+        None { return Ok }
+        Some(_) {}
     }
-    surface = device.surface(screen)?
     events = watch_input(screen)?
     pointer = Pointer {}
     host.clock.exit_stepped()
@@ -551,7 +539,11 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
             }
             events.sync_mouse(host.mouse)?
             events.set_cursor(pointer.hit.cursor)?
-            dirty = not draw_window(root, screen, surface, inspector, resizing)?
+            frame: Result<Bool> = window_gpu {
+                Some(ready) draw_window(root, screen, ready.surface, inspector, resizing)
+                None { return Ok }
+            }
+            dirty = not frame?
             if inspector.pending and not dirty {
                 inspector.complete(screen, root) {
                     Ok {}

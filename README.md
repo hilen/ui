@@ -58,6 +58,9 @@ Use `input_enabled` to disable input while keeping a view visible.
 implement `window_active_changed` to receive changes to `window.active`.
 Implement `window_opened` on the root to run once when the native window
 and input handlers are ready. Headless view tests skip this hook.
+The desktop run loop requests its GPU surface on the calling thread. It
+keeps the window graphics result alive and borrows its surface for each
+frame. On macOS the canvas sends its actual row stride with the pixels.
 The [base view](src/view/view.hl) has methods to set the window clear color,
 read the frame time and use the clipboard.
 In a test, use `scene.host.clock` to control time and `scene.replace_root`
