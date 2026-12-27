@@ -1,12 +1,14 @@
 import std.math
 
-Animation {
+Animation = AnimationRange
+
+AnimationRange {
     start: F32 = 0
     end: F32 = 0
     duration: F64 = 0
 }
 
-Animation {
+AnimationRange {
     value_at(elapsed: F64) {
         if duration <= 0 {
             return F32(0)

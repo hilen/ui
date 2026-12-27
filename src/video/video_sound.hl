@@ -54,6 +54,6 @@ VideoView {
     }
 }
 
-Image {
+RenderImage {
     same_image(other: Image) = hl_image_same(handle, other.handle)
 }

@@ -1,23 +1,21 @@
 import std { math thread system }
 
-import C <decoder_name.h> {
-    ui_decoder_name Text -> CText
-}
-
 VideoHandle = video.VideoClip
 
-VideoClip {
+VideoClip = DisplayClip
+
+DisplayClip {
     path: Text
     source: video.VideoClip
     pcm: [U8] = []
 }
 
 open_video(path: Text) -> Result<VideoClip> {
-    clip = video.open_video(path)?
+    clip = video.open_clip(path)?
     Ok(VideoClip { path: path.clone() source: clip })
 }
 
-VideoClip {
+DisplayClip {
     width = source.width
 
     height = source.height
@@ -30,7 +28,7 @@ VideoClip {
 
     audio_frames = source.audio_frames
 
-    decoder = ui_decoder_name(source.decoder)
+    decoder = source.decoder_name
 
     frame(index: I64, w: I32, h: I32) -> Result<Image> {
         picture = source.frame(index, w, h)?

@@ -28,21 +28,9 @@ MarkdownStyle {
     boxes: Bool = false
 }
 
-MarkdownSpan {
-    start: I64
-    end: I64
-    flags: I64
-    url: Text = ""
-}
+MarkdownSpan = markdown.MarkdownSpan
 
-MarkdownBlock {
-    kind: I64 = 0
-    level: I64 = 0
-    next: I64 = 1
-    text: Text
-    language: Text = ""
-    spans: [MarkdownSpan] = []
-}
+MarkdownBlock = markdown.MarkdownBlock
 
 MarkdownLink {
     row: I64
@@ -154,21 +142,7 @@ MarkdownView {
             own: style.own.clone()
             boxes: style.boxes
         }
-        for item in markdown.parse_with(source, options) {
-            block = MarkdownBlock {
-                text: item.text.clone()
-                language: item.language.clone()
-                kind: item.kind
-                level: item.level
-                next: item.next
-            }
-            for span in item.spans {
-                block.spans.append(MarkdownSpan {
-                        start: span.start end: span.end flags: span.flags url: span.url.clone()
-                })
-            }
-            blocks.append(block)
-        }
+        blocks = markdown.parse_with(source, options)
     }
 
     math_ratio {

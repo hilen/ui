@@ -1,14 +1,15 @@
 import std.math
 import ui
 import gm
+import images
 
 test native_photo_contract {
     data: [U8] = [255 0 0 255 0 255 0 255]
-    png = photo.encode_photo(data.clone(), 2, 1, false)?
+    png = images.encode_photo(data.clone(), 2, 1, false)?
     expect(png.width == 2 and png.height == 1 and png.bytes[0] == 137)
-    fitted = photo.fit_photo(png.bytes, 1)?
+    fitted = images.fit_photo(png.bytes, 1)?
     expect(fitted.width == 1 and fitted.height == 1)
-    jpeg = photo.encode_photo(data, 2, 1, true)?
+    jpeg = images.encode_photo(data, 2, 1, true)?
     expect(jpeg.bytes[0] == 255 and jpeg.bytes[1] == 216)
 }
 

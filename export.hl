@@ -4,6 +4,7 @@ ViewInteraction
 LayoutRule
 ViewAnimation
 Animation
+AnimationRange
 UIAnimation
 AnimationCompletion { on_finish }
 ui_animation
@@ -79,6 +80,7 @@ Tile
 draw_child
 ImageHandle
 Image
+RenderImage
 ImageMode
 ImageView
 image
@@ -135,6 +137,7 @@ MouseState
 capture_mouse
 Ellipsis
 TextColor
+TextColorRange
 text_color
 set_default_font
 Corners
@@ -416,6 +419,7 @@ log_range
 SyntaxHandle
 CodeScope
 CodeHighlighter
+EditorHighlighter
 code_highlighter
 DiffLine
 DiffHunk
@@ -601,6 +605,7 @@ hl_media_matches
 hl_media_empty
 VideoHandle
 VideoClip
+DisplayClip
 VideoPiece
 VideoView
 VideoState
@@ -608,9 +613,12 @@ open_video
 SoundOutput
 PlaybackHandle
 ThumbnailLoad
+DisplayThumbnailLoad
 ThumbnailCache
+DisplayThumbnailCache
 FrameTime
 Thumbnail
+DisplayThumbnail
 load_thumbnails
 VideoExport
 ExportSettings

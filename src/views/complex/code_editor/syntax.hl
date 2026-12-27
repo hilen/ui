@@ -1,12 +1,10 @@
 SyntaxHandle = syntax.CodeHighlighter
 
-CodeScope {
-    start: I64
-    end: I64
-    comment: Bool
-}
+CodeScope = syntax.CodeScope
 
-CodeHighlighter {
+CodeHighlighter = EditorHighlighter
+
+EditorHighlighter {
     handle: syntax.CodeHighlighter
     palette: [ThemeColor]
     scopes: [CodeScope] = []
@@ -28,16 +26,12 @@ syntax_palette -> Result<[ThemeColor]> {
 }
 
 code_highlighter(name: Text, file: Bool) -> Result<CodeHighlighter> {
-    Ok(CodeHighlighter {
-            handle: syntax.code_highlighter(name, file)?
-            palette: syntax_palette?
-    })
+    Ok(CodeHighlighter { handle: syntax.syntax_highlighter(name, file)? palette: syntax_palette? })
 }
 
-CodeHighlighter {
+EditorHighlighter {
     runs(text: Text) {
         colors: [TextColor] = []
-        scopes = []
         for token in handle.display_runs(text) {
             index = token.kind {
                 Comment 0
@@ -56,9 +50,7 @@ CodeHighlighter {
                     start: token.start end: token.end light: pair.light.bytes dark: pair.dark.bytes
             })
         }
-        for span in handle.scopes {
-            scopes.append(CodeScope { start: span.start end: span.end comment: span.comment })
-        }
+        scopes = handle.scopes.clone()
         colors
     }
 }

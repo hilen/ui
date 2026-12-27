@@ -4,7 +4,7 @@ name = "views"
 [dependencies]
 gm = { path = "../../../libs/gm" }
 ui = { path = "../.." }
-photo = { path = "../../photo" }
+images = { path = "../../../libs/images" }
 gpu = { path = "../../../gpu" }
 window = "0.3.0"
 

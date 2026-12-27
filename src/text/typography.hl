@@ -422,7 +422,9 @@ Ellipsis {
     Tail
 }
 
-TextColor {
+TextColor = TextColorRange
+
+TextColorRange {
     start: I64
     end: I64
     light: gm.Rgb

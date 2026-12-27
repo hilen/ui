@@ -13,13 +13,15 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_canvas_image(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, flip_x: Bool, flip_y: Bool, nearest: Bool, tint: I32)
 }
 
-Image {
+Image = RenderImage
+
+RenderImage {
     handle: ImageHandle
     nearest: Bool = false
     tint: I32 = -1
 }
 
-Image {
+RenderImage {
     cached(w: I32, h: I32) = hl_image_cached(handle, w, h)
 
     width = hl_image_dimension(handle, false)
@@ -44,7 +46,7 @@ image(bytes: [U8]) -> Result<Image> {
             None {}
         }
     }
-    decoded = images.image(bytes)?
+    decoded = images.decode_image(bytes)?
     raw_image(decoded.rgba, decoded.width, decoded.height)
 }
 

@@ -1,11 +1,10 @@
 import std { math thread }
 
-FrameTime {
-    index: I64
-    seconds: F64
-}
+FrameTime = video.FrameTime
 
-Thumbnail {
+Thumbnail = DisplayThumbnail
+
+DisplayThumbnail {
     path: Text
     stamp: FrameTime
     width: I32
@@ -13,11 +12,13 @@ Thumbnail {
     image: Image
 }
 
-ThumbnailCache {
+ThumbnailCache = DisplayThumbnailCache
+
+DisplayThumbnailCache {
     frames: [Thumbnail] = []
 }
 
-ThumbnailCache {
+DisplayThumbnailCache {
     get(path: Text, clip: VideoClip, stamp: FrameTime, w: I32, h: I32) -> Result<Thumbnail> {
         index = max(0, min(clip.count - 1, I64(round(stamp.seconds * clip.frame_rate))))
         seconds = F64(index) / clip.frame_rate
@@ -35,7 +36,9 @@ ThumbnailCache {
     }
 }
 
-ThumbnailLoad {
+ThumbnailLoad = DisplayThumbnailLoad
+
+DisplayThumbnailLoad {
     path: Text
     times: [FrameTime]
     width: I32
@@ -55,7 +58,7 @@ load_thumbnails(path: Text, times: [F64], w: I32, h: I32) {
     ThumbnailLoad { path: path times: order.sorted_by({ a.seconds < b.seconds }) width: w height: h worker: job }
 }
 
-ThumbnailLoad {
+DisplayThumbnailLoad {
     cancel { cancelled = true }
 
     ready = finished or not failure.is_empty
