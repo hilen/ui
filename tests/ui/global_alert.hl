@@ -1,0 +1,60 @@
+import std.thread
+
+GlobalAlertPage: ui.View {
+    button: ui.Button
+    taps: I64 = 0
+}
+
+GlobalAlertPage {
+    setup {
+        button.place.frame(0, 0, 80, 40)
+        button.on_tap(tapped)
+    }
+
+    tapped { taps++ }
+}
+
+test global_alerts_follow_the_window_and_keep_their_answers {
+    first = ui.new_test<GlobalAlertPage>("global_alert_first", 600, 600, 1)?
+    first.clear_color = gm.hex("#597c95")?
+    answers: Channel<Bool> = Channel.new
+    result = answers.clone()
+    ui.Alert.ask("First", ui.AlertOptions { dim_background: false }) {
+        result.send(a);
+    }?
+    result = answers.clone()
+    ui.Alert.ask("Second", ui.AlertOptions {}) {
+        result.send(a);
+    }?
+    first.next_frame?
+    first.check_color(100, 4, gm.rgb(89, 124, 149), 0)?
+
+    second = ui.new_test<ui.View>("global_alert_second", 600, 600, 1)?
+    expect(not second.host.alert_open)
+    ui.Alert.show("Other window")?
+    second.next_frame?
+    expect(second.host.alert_open)
+    expect(first.host.alert_open)
+
+    expect(first.send_tap(25, 20)?)
+    expect(first.root.taps == 0)
+    expect(answers.try_receive == Some(false))
+    first.next_frame?
+    first.check_color(100, 4, gm.rgb(67, 93, 112), 0)?
+    expect(first.inject_key("Enter"))
+    expect(answers.try_receive == Some(true))
+    expect(answers.try_receive == None)
+    expect(second.host.alert_open)
+    expect(second.inject_key("Enter"))
+    expect(not second.host.alert_open)
+
+    result = answers.clone()
+    ui.Alert.ask("Discard this?", ui.AlertOptions { group: "session" }) {
+        result.send(a);
+    }?
+    second.next_frame?
+    ui.Alert.cancel_group("session")
+    second.next_frame?
+    expect(not second.host.alert_open)
+    expect(answers.try_receive == Some(false))
+}

@@ -6,7 +6,6 @@ BrowserActions: ui.View {
     counter: ui.Label
     menu: ui.ContextMenu
     prompt: ui.FileNamePrompt
-    question: ui.ScrimView
     events: I64 = 0
 }
 
@@ -53,7 +52,7 @@ BrowserActions {
     }
 
     handle_action -> Result {
-        browser.process_menu(menu, prompt, question)?
+        browser.process_menu(menu, prompt)?
         if browser.menu_action.try_receive.value_or("") == "copy" {
             status.set_text("copy path: {browser.folder}/{browser.selection[0]}")
         }

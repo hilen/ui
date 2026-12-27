@@ -63,6 +63,7 @@ link_clicked
 begin_touch
 end_touch
 dispatch_touch
+dispatch_view_touch
 layout
 arrange_children
 layout_flow
@@ -109,6 +110,7 @@ MouseButton
 click
 hear_button
 process_pending
+process_view_pending
 register_tap
 Modifiers
 Shortcut
@@ -199,8 +201,14 @@ inspect_view
 remove_subview
 DialogScroll
 Alert
-ScrimView
-Question
+AlertOptions
+WindowAlerts
+AlertQueue
+start_window_alerts
+update_window_alerts
+DialogLayer
+AlertPanel
+submit_alert
 dialog_button
 touch_layers
 active_layer
@@ -281,6 +289,7 @@ find_target
 Contact
 dispatch_contact
 contact_input
+contact_view_input
 Page
 PageView
 PageSource
@@ -457,6 +466,7 @@ CompletionList
 EditorFloat
 IconStore
 FileBrowser
+BrowserDelete
 FileSource
 FolderDialog
 open_url

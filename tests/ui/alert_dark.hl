@@ -1,6 +1,5 @@
 AlertDark: ui.View {
     caption: ui.Label
-    scrim: ui.ScrimView
 }
 
 test alert_dark {
@@ -14,22 +13,22 @@ test alert_dark {
     scene.root.caption.place.right = 20
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
     scene.next_frame?
-    scene.root.scrim.present("Follows the theme, dark now, light after the switch", false)?
+    ui.Alert.show("Follows the theme, dark now, light after the switch")?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_dark-01.txt"))?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_dark-02.txt"))?
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     scene.next_frame?
     ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
     scene.next_frame?
-    scene.root.scrim.present("Remove it?", true)?
+    ui.Alert.ask("Remove it?", ui.AlertOptions {}) {}?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_dark-03.txt"))?
     scene.inject_touches("367 331 b\n367 331 e")?
     scene.next_frame?
-    expect(scene.root.scrim.alert.answer.value_or(false))
+    expect(scene.host.alerts!.layer.alert.answer.value_or(false))
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
     scene.next_frame?
 }

@@ -51,6 +51,10 @@ back to an initial. Use [NotificationHost](src/views/basic/notification.hl)
 to stack temporary messages. The caller supplies the text, accent color,
 and how many seconds each notification stays visible.
 
+Use `Alert.show` for a message and `Alert.ask` for a confirmation. The
+window displays alerts in order. `AlertOptions.dim_background` controls
+whether the content behind the alert is dimmed.
+
 Every view inherits heap storage from `View in Heap`. A child field owns
 its own view. Use `self.weak` for a weak reference to the current view.
 The [counter](examples/counter/main.hl) links the button to a method with

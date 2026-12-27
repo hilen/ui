@@ -1,8 +1,6 @@
 import std.math
 
-AlertPage: ui.View {
-    scrim: ui.ScrimView
-}
+AlertPage: ui.View {}
 
 ok_tap(frame: gm.Rect) {
     x = I64(round(frame.center_x))
@@ -13,23 +11,25 @@ ok_tap(frame: gm.Rect) {
 test alert_test_view {
     scene = ui.new_test<AlertPage>("alert_test_view", 600, 600, 1)?
     scene.clear_color = gm.hex("#597c95")?
-    scene.root.scrim.present("Forogorn\nSopokok\nFergel", false)?
+    ui.Alert.show("Forogorn\nSopokok\nFergel")?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_test_view-01.txt"))?
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_test_view-02.txt"))?
-    scene.root.scrim.present("Forogorn", false)?
-    scene.root.scrim.alert.scroll.label.set_text_color(gm.rgb(255, 0, 0))
-    scene.root.scrim.alert.scroll.label.size = 50
-    scene.root.scrim.alert.scroll.label.style.alignment = ui.TextAlignment.Left
+    ui.Alert.show("Forogorn")?
+    scene.next_frame?
+    label = scene.host.alerts!.layer.alert.scroll.label.weak
+    label.set_text_color(gm.rgb(255, 0, 0))
+    label.size = 50
+    label.style.alignment = ui.TextAlignment.Left
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_test_view-03.txt"))?
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     scene.next_frame?
-    scene.root.scrim.present("Forogorn\nSopokok\nFergel", false)?
+    ui.Alert.show("Forogorn\nSopokok\nFergel")?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_test_view-04.txt"))?
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     scene.next_frame?
 }

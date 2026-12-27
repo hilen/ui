@@ -129,6 +129,7 @@ Events {
         dirty = false
         while true {
             deliver_taps(root.identity.window.clone())
+            update_window_alerts(root.identity.window.clone())
             kind = hl_events_next(handle)
             if kind < 0 {
                 return Err("cannot queue window input")
@@ -244,7 +245,7 @@ Events {
             }
             root.identity.window.clipboard = clipboard.clone()
             dispatch_key(root, "v", "", Modifiers { meta: true })
-        } else if kind == 20 or kind == 21 {
+        } else if (kind == 20 or kind == 21) and not state.alert_open {
             clipboard = TextClipboard {}
             command = Modifiers { meta: true }
             if edit_with_clipboard(root, "c", command, clipboard) and not clipboard.value.is_empty {
@@ -305,6 +306,9 @@ FileRoute {
 }
 
 dispatch_file(view: T, event: FileEvent) -> Bool {
+    if view.identity.window.alive and view.identity.window.alert_open {
+        return false
+    }
     if view.layout_hidden or not view.input_enabled or not view.identity.attached {
         return false
     }

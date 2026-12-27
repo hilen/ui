@@ -173,6 +173,17 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
         }
         _ {}
     }
+    state.alerts {
+        Some(alerts) {
+            if alerts.shown {
+                apply_theme(alerts)
+                layout(alerts, width, height)
+                canvas.text_cover = gm.Rect {}
+                draw_view(alerts, canvas, width, height)
+            }
+        }
+        None {}
+    }
     if state.phone {
         canvas.restore()
         if state.safe_bottom > 0 and canvas.bottom_background.alpha > 0 {
@@ -461,6 +472,7 @@ desktop_dark(path: Text, fallback: Bool) {
 
 run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
     host = Heap.new(WindowState {})
+    start_window_alerts(host.weak)?
     root = build_view<T>(Styles {}, host.weak)?
     theme_path = env("MOONFLOE_THEME").value_or("")
     gtk_dark = env("GTK_THEME").value_or("").ends_with(":dark")
@@ -498,6 +510,8 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
             host.window_icon = []
         }
         frame_start = monotonic
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         if invoke_dispatched(host.weak) {
             dirty = true
         }
@@ -550,6 +564,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
             dirty = true
         }
         deliver_taps(host.weak)
+        update_window_alerts(host.weak)
         drawing = not host.paused and (dirty or continuous(root))
         if drawing {
             host.tree_changed = false

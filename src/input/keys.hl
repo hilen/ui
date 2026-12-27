@@ -201,6 +201,15 @@ dispatch_key(view: T, key: Text, physical: Text, held: Modifiers) {
 dispatch_input(view: T, key: Text, physical: Text, held: Modifiers, native: Bool) {
     view.ensure_window()
     view.identity.window.modifiers = held
+    if view.identity.window.alert_open {
+        if key == "Escape" or key == "Enter" or key == "Return" {
+            alerts = view.identity.window.alerts!.weak
+            alerts.alert_key(key)
+        } else {
+            owner_bindings(view, key, held, false);
+        }
+        return true
+    }
     restore_modal_focus(view)
     apply_focus_request(view)
     taken = KeyRoute { key: key.clone() held: held.clone() taking: false taken_only: true }

@@ -74,6 +74,11 @@ FileNamePrompt {
     }
 }
 
+BrowserDelete {
+    folder: Text
+    names: [Text]
+}
+
 FileBrowser {
     show_menu(menu: ContextMenu, point: gm.Point) {
         menu_index = -1
@@ -112,7 +117,7 @@ FileBrowser {
         }
     }
 
-    process_menu(menu: ContextMenu, prompt: FileNamePrompt, question: ScrimView) -> Result {
+    process_menu(menu: ContextMenu, prompt: FileNamePrompt) -> Result {
         menu.picked.try_receive {
             Some(action) {
                 if action == "open" {
@@ -130,7 +135,13 @@ FileBrowser {
                     } else {
                         "{selected.count} items"
                     }
-                    question.ask("Delete {what}?", "Cancel", "Delete", true)?
+                    output = delete_answers.clone()
+                    target = BrowserDelete { folder: folder.clone() names: selection }
+                    Alert.ask("Delete {what}?", AlertOptions { cancel: "Cancel" accept: "Delete" destructive: true }) { yes in
+                        if yes {
+                            output.send(target.clone());
+                        }
+                    }?
                 } else {
                     menu_action.send(action);
                 }
@@ -147,14 +158,12 @@ FileBrowser {
             }
             None {}
         }
-        question.alert.answer {
-            Some(yes) {
-                question.alert.answer = None
-                if yes {
-                    targets = selection
-                    for name in targets { source.delete_entry(folder + "/" + name)? }
-                    reload()
+        delete_answers.try_receive {
+            Some(target) {
+                for name in target.names {
+                    source.delete_entry(target.folder + "/" + name)?
                 }
+                reload()
             }
             None {}
         }

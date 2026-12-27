@@ -143,6 +143,13 @@ touch_layers(view: T) {
         }
         _ {}
     }
+    if view.identity.window.alive and view.identity.window.alert_open {
+        names = ["Layer: Alert" "Alert"]
+        for name in collect_touches(view.identity.window.alerts!.layer) {
+            names.append(name.clone())
+        }
+        layers.append(names)
+    }
     layers
 }
 
@@ -796,6 +803,20 @@ cancel_pointer(view: T, pointer: Pointer, x: F32, y: F32) {
 }
 
 process_pending(view: T, pointer: Pointer, time: F64) {
+    if T.type != WindowAlerts.type and view.identity.window.alive {
+        view.identity.window.alerts {
+            Some(alerts) {
+                if alerts.shown {
+                    return process_view_pending(alerts, pointer, time)
+                }
+            }
+            None {}
+        }
+    }
+    process_view_pending(view, pointer, time)
+}
+
+process_view_pending(view: T, pointer: Pointer, time: F64) {
     if not pointer.transient or pointer.owner.alive {
         pointer.target = capture_path(view, pointer.target, pointer.owner)
     }
@@ -945,6 +966,21 @@ end_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F32
 }
 
 dispatch_touch(view: T, pointer: Pointer, event: Touch, w: F32, h: F32, time: F64) {
+    view.ensure_window()
+    if T.type != WindowAlerts.type {
+        view.identity.window.alerts {
+            Some(alerts) {
+                if alerts.shown {
+                    return dispatch_view_touch(alerts, pointer, event, w, h, time)
+                }
+            }
+            None {}
+        }
+    }
+    dispatch_view_touch(view, pointer, event, w, h, time)
+}
+
+dispatch_view_touch(view: T, pointer: Pointer, event: Touch, w: F32, h: F32, time: F64) {
     if pointer.transient and not pointer.owner.alive {
         pointer.transient = false
     }
@@ -1016,6 +1052,9 @@ click(view: T, pointer: Pointer, x: F32, y: F32, w: F32, h: F32, button: MouseBu
         return dispatch_touch(view, pointer, End(x y), w, h, time) or pressed
     }
     view.ensure_window()
+    if view.identity.window.alert_open {
+        return true
+    }
     view.identity.window.mouse.position = gm.Point { x: x y: y }
     hear_button(view, button)
     if button == MouseButton.Middle {
@@ -1087,6 +1126,20 @@ dispatch_contact(view: T, contacts: [Contact], id: Text, event: Touch, w: F32, h
 }
 
 contact_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touch, w: F32, h: F32, time: F64) {
+    view.ensure_window()
+    view.identity.window.alerts {
+        Some(alerts) {
+            if alerts.shown {
+                contact_view_input(alerts, contacts, taps, id, event, w, h, time)
+                return
+            }
+        }
+        None {}
+    }
+    contact_view_input(view, contacts, taps, id, event, w, h, time)
+}
+
+contact_view_input(view: T, contacts: [Contact], taps: Pointer, id: Text, event: Touch, w: F32, h: F32, time: F64) {
     slot = contacts.count
     for i = 0..contacts.count {
         if contacts[i].id == id {

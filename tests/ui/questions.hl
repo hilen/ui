@@ -1,7 +1,6 @@
 QuestionExample: ui.View {
     red: ui.Container
     caption: ui.Label
-    scrim: ui.ScrimView
 }
 
 test question_test_view {
@@ -9,16 +8,16 @@ test question_test_view {
     scene.clear_color = gm.hex("#597c95")?
     scene.root.red.set_color(gm.color(1, 0, 0))
     scene.root.red.place.frame(0, 0, 300, 600)
-    scene.root.scrim.present("Remove it?", true)?
+    ui.Alert.ask("Remove it?", ui.AlertOptions {}) {}?
     scene.check_pixels(embed_text("probes/question_test_view-01.txt"))?
     scene.inject_touches("367 331 b\n367 331 e")?
     scene.next_frame?
-    expect(scene.root.scrim.alert.answer.value_or(false))
-    scene.root.scrim.present("Remove GemHunter1-FastTeleport and all of its files?", true)?
+    expect(scene.host.alerts!.layer.alert.answer.value_or(false))
+    ui.Alert.ask("Remove GemHunter1-FastTeleport and all of its files?", ui.AlertOptions {}) {}?
     scene.check_pixels(embed_text("probes/question_test_view-02.txt"))?
     scene.inject_touches("232 340 b\n232 340 e")?
     scene.next_frame?
-    expect(not scene.root.scrim.alert.answer.value_or(true))
+    expect(not scene.host.alerts!.layer.alert.answer.value_or(true))
     scene.check_pixels(embed_text("probes/question_test_view-03.txt"))?
 }
 
@@ -29,24 +28,24 @@ test dialog_style_test {
     scene.root.caption.set_text("app with a dark ember palette")
     scene.root.caption.set_text_color(gm.rgb(255, 138, 61))
     scene.root.caption.place.frame(20, 20, 560, 40)
-    scene.root.scrim.palette = Some(ui.DialogStyle {
+    scene.root.set_alert_style(ui.DialogStyle {
             background: ui.fixed_color(gm.hex("#1f1712")?)
             ink: ui.fixed_color(gm.hex("#f3e6d8")?)
             edge: ui.fixed_color(gm.hex("#4a3426")?)
             button: ui.fixed_color(gm.hex("#ff8a3d")?)
             destructive: ui.fixed_color(gm.hex("#e5484d")?)
     })
-    scene.root.scrim.ask("Keep this mod enabled?", "No", "Keep", false)?
+    ui.Alert.ask("Keep this mod enabled?", ui.AlertOptions { cancel: "No" accept: "Keep" }) {}?
     scene.check_pixels(embed_text("probes/dialog_style_test-01.txt"))?
     scene.inject_key("Escape")
-    expect(not scene.root.scrim.alert.answer.value_or(true))
-    scene.root.scrim.ask("Delete this mod?", "Cancel", "Delete", true)?
+    expect(not scene.host.alerts!.layer.alert.answer.value_or(true))
+    ui.Alert.ask("Delete this mod?", ui.AlertOptions { cancel: "Cancel" accept: "Delete" destructive: true }) {}?
     scene.check_pixels(embed_text("probes/dialog_style_test-02.txt"))?
     scene.inject_key("Escape")
-    expect(not scene.root.scrim.alert.answer.value_or(true))
-    scene.root.scrim.present("Mod deleted", false)?
+    expect(not scene.host.alerts!.layer.alert.answer.value_or(true))
+    ui.Alert.show("Mod deleted")?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/dialog_style_test-03.txt"))?
     scene.inject_key("Escape")
-    expect(scene.root.scrim.hidden)
+    expect(scene.host.alerts!.layer.hidden)
 }

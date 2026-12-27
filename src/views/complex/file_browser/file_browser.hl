@@ -59,6 +59,7 @@ FileBrowser: View {
     chosen: Channel<Text> = Channel.new
     extra_items: [MenuItem] = []
     menu_action: Channel<Text> = Channel.new
+    delete_answers: Channel<BrowserDelete> = Channel.new
     menu_index: I64 = -1
     opened: Channel<Text> = Channel.new
     palette: [ThemeColor] = []

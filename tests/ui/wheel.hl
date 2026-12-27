@@ -90,7 +90,6 @@ NestedScroll: ui.ScrollView {
 WheelScroll: ui.View {
     under: ui.ScrollView
     outer: NestedScroll
-    scrim: ui.ScrimView
 }
 
 WheelScroll {
@@ -116,11 +115,11 @@ test wheel_scroll_test {
     scene.inject_touches("450 400 m")?
     scene.inject_wheel(0, -100)
     scene.root.offsets(0, -100, -100)
-    scene.root.scrim.present("wheel", false)?
+    ui.Alert.show("wheel")?
     scene.next_frame?
     scene.inject_wheel(0, -100)
     scene.root.offsets(0, -100, -100)
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     scene.inject_wheel(0, -100)
     scene.root.offsets(0, -200, -100)
     scene.root.outer.hidden = true

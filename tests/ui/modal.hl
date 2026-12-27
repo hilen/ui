@@ -142,7 +142,6 @@ BusyLayer {
 
 BusyPage: ui.View {
     dialog: BusyLayer
-    scrim: ui.ScrimView
 }
 
 test alert_over_modal {
@@ -155,9 +154,9 @@ test alert_over_modal {
     scene.root.dialog.title.size = 40
     scene.root.dialog.title.set_text("Busy busy busy dialog")
     scene.check_pixels(embed_text("probes/alert_over_modal-01.txt"))?
-    scene.root.scrim.present("Covered", false)?
+    ui.Alert.show("Covered")?
     scene.check_pixels(embed_text("probes/alert_over_modal-02.txt"))?
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     scene.next_frame?
     scene.check_pixels(embed_text("probes/alert_over_modal-01.txt"))?
     scene.root.dialog.hidden = true

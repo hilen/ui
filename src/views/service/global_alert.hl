@@ -1,0 +1,196 @@
+import C <alert_queue.h> {
+    AlertQueueHandle = HlAlertQueueHandle
+    AlertRequestHandle = HlAlertRequestHandle
+    AlertTicket {
+        type: HlAlertTicket
+        ownership: external
+        destroyed: hl_alert_watch
+    }
+    hl_alert_queue_new -> AlertQueueHandle?
+    hl_alert_queue_activate AlertQueueHandle
+    hl_alert_queue_drop AlertQueueHandle
+    hl_alert_submit(message: Text, accept: Text, cancel: Text, group: Text, flags: I32) -> AlertTicket?
+    hl_alert_answer(request: AlertTicket, answer: Bool -> Void) {
+        lifetime: request
+        context: user_data
+    }
+    hl_alert_cancel_group Text
+    hl_alert_queue_pending AlertQueueHandle -> Bool
+    hl_alert_queue_take AlertQueueHandle -> AlertRequestHandle?
+    hl_alert_queue_finish(queue: AlertQueueHandle, accepted: Bool)
+    hl_alert_cancelled AlertRequestHandle -> Bool
+    hl_alert_flags AlertRequestHandle -> I32
+    hl_alert_message AlertRequestHandle -> CText
+    hl_alert_accept_label AlertRequestHandle -> CText
+    hl_alert_cancel_label AlertRequestHandle -> CText
+}
+
+AlertOptions {
+    dim_background: Bool = true
+    accept: Text = ""
+    cancel: Text = ""
+    destructive: Bool = false
+    group: Text = ""
+}
+
+Alert {}
+
+Alert {
+    static show(message: Text) -> Result {
+        Alert.show_with(message, AlertOptions {})
+    }
+
+    static show_with(message: Text, options: AlertOptions) -> Result {
+        submit_alert(message, options, false)?
+        Ok
+    }
+
+    static ask(message: Text, options: AlertOptions, answer: Bool -> Void) -> Result {
+        ticket = submit_alert(message, options, true)?
+        hl_alert_answer(ticket, answer)
+        Ok
+    }
+
+    static cancel_group(group: Text) { hl_alert_cancel_group(group) }
+}
+
+submit_alert(message: Text, options: AlertOptions, question: Bool) -> Result<AlertTicket> {
+    flags: I32 = 0
+    if question {
+        flags += 1
+    }
+    if options.dim_background {
+        flags += 2
+    }
+    if options.destructive {
+        flags += 4
+    }
+    hl_alert_submit(message, options.accept, options.cancel, options.group, flags) {
+        Some(ticket) Ok(ticket)
+        None Err("Cannot present an alert without an active window")
+    }
+}
+
+AlertQueue {
+    handle: AlertQueueHandle
+}
+
+AlertQueue {
+    drop { hl_alert_queue_drop(handle) }
+}
+
+WindowAlerts: View {
+    layer: DialogLayer
+    queue: AlertQueue? = None
+    shown: Bool = false
+    previous_focus: Weak<ViewIdentity> = Weak.empty
+}
+
+WindowAlerts {
+    pending = hl_alert_queue_pending(queue!.handle)
+
+    activate { hl_alert_queue_activate(queue!.handle) }
+
+    update_alerts {
+        if shown {
+            if pending {
+                layer.dismiss()
+            }
+            layer.alert.answer {
+                Some(accepted) { finish_alert(accepted) }
+                None {}
+            }
+            return
+        }
+        while pending {
+            request = hl_alert_queue_take(queue!.handle) else { return }
+            if hl_alert_cancelled(request) {
+                hl_alert_queue_finish(queue!.handle, false)
+                continue
+            }
+            flags = hl_alert_flags(request)
+            question = flags % 2 == 1
+            layer.present(hl_alert_message(request), question) {
+                Err(why) {
+                    eprint(why)
+                    hl_alert_queue_finish(queue!.handle, false)
+                    continue
+                }
+                Ok {}
+            }
+            if flags / 2 % 2 == 0 {
+                layer.set_color(gm.Color {})
+            } else {
+                layer.set_color(gm.color(0, 0, 0).with_alpha(0.25))
+            }
+            accept = hl_alert_accept_label(request)
+            cancel = hl_alert_cancel_label(request)
+            if not accept.is_empty {
+                layer.alert.ok_button.set_text(accept)
+            }
+            if not cancel.is_empty {
+                layer.alert.cancel_button.set_text(cancel)
+            }
+            if flags >= 4 {
+                layer.destructive()
+            }
+            previous_focus = if identity.window.restore_focus.alive {
+                focus = identity.window.restore_focus.clone()
+                identity.window.restore_focus = Weak.empty
+                focus
+            } else {
+                identity.window.suspend_focus
+            }
+            shown = true
+            identity.window.tree_changed = true
+            return
+        }
+    }
+
+    finish_alert(accepted: Bool) {
+        shown = false
+        layer.hidden = true
+        identity.window.resume_focus(previous_focus.clone())
+        previous_focus = Weak.empty
+        identity.window.tree_changed = true
+        hl_alert_queue_finish(queue!.handle, accepted)
+    }
+
+    alert_key(key: Text) {
+        if key == "Escape" {
+            layer.dismiss()
+        } else if key == "Enter" or key == "Return" {
+            layer.alert.ok_button_tapped()
+        }
+    }
+}
+
+start_window_alerts(host: Weak<WindowState>) -> Result {
+    alerts = build_view<WindowAlerts>(Styles {}, host.clone())?
+    handle = hl_alert_queue_new else { return Err("Cannot create the window alert queue") }
+    alerts.queue = Some(AlertQueue { handle: handle })
+    alerts.activate()
+    host.alerts = Some(alerts)
+    Ok
+}
+
+update_window_alerts(host: Weak<WindowState>) {
+    host.alerts {
+        Some(alerts) {
+            view = alerts.weak
+            view.update_alerts()
+        }
+        None {}
+    }
+}
+
+View {
+    set_alert_style(style: DialogStyle) {
+        if identity.window.alive {
+            identity.window.alerts {
+                Some(alerts) { alerts.layer.palette = Some(style) }
+                None {}
+            }
+        }
+    }
+}

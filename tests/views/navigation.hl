@@ -3,7 +3,6 @@ import std { event thread }
 DecisionRoot: ui.View {
     anchor: ui.Button
     menu: ui.ContextMenu
-    question: ui.Question
 }
 
 test compatibility_decisions {
@@ -25,22 +24,20 @@ test compatibility_decisions {
     scene.root.menu.choose(1)
     expect(count.load == 1 and scene.root.menu.hidden)
     ui.select_view(scene.root, "anchor")
-    scene.root.question.ask("Remove it?")?
-    scene.root.question.options("Keep", "Remove")
-    scene.root.question.destructive()
     cancelled = count.clone()
-    scene.root.question.callback { yes in
+    ui.Alert.ask("Remove it?", ui.AlertOptions { cancel: "Keep" accept: "Remove" destructive: true }) { yes in
         expect(not yes)
         cancelled.add(1);
-    }
-    scene.inject_key("Escape")
-    scene.root.question.dismiss()
+    }?
+    expect(scene.inject_key("Escape"))
     scene.next_frame?
     expect(scene.root.anchor.interaction.is_selected)
     expect(count.load == 2)
-    scene.root.question.ask("Continue?")?
     accepted = count.clone()
-    scene.root.question.on_yes { accepted.add(1); }
+    ui.Alert.ask("Continue?", ui.AlertOptions {}) { yes in
+        expect(yes)
+        accepted.add(1);
+    }?
     scene.next_frame?
     scene.inject_touches("367 331 b\n367 331 e")?
     expect(count.load == 3)

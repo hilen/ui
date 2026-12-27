@@ -65,6 +65,7 @@ styled_test<T>(name: Text, width: I32, height: I32, scale: I32, styles: Styles) 
     }
     scene_fonts = scene_font_scope
     host = Heap.new(WindowState {})
+    start_window_alerts(host.weak)?
     root = build_view<T>(styles, host.weak)?
     visible = test_mode("UI_TEST_HUMAN") or test_mode("UI_TEST_VISIBLE")
     recording = test_mode("UI_TEST_RECORD_COLORS")
@@ -102,10 +103,13 @@ Test {
     open_link(url: Text) { host.clock.pending_links.append(OpenedLink { url: url }) }
 
     next_frame -> Result {
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         if host.paused {
             return Ok
         }
         advance_frame(root)
+        update_window_alerts(host.weak)
         process_pending(root, pointer, host.clock.seconds)
         deliver_taps(host.weak)
         if not pointer.hit.path.is_empty {
@@ -186,16 +190,21 @@ Test {
     }
 
     inject_key(key: Text) {
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         host.key_layer = pointer.layers.last.value_or("")
         held = host.modifiers
         handled = dispatch_key(root, key, "", held)
         deliver_taps(host.weak)
+        update_window_alerts(host.weak)
         handled
     }
 
     inject_modifiers(held: Modifiers) { host.modifiers = held }
 
     inject_touches(sequence: Text) -> Result {
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         for line in sequence.lines {
             parts = line.words
             if parts.count == 4 {
@@ -203,6 +212,7 @@ Test {
                 time = input_time
                 contact_input(root, contacts, pointer, parts[3], events[0], F32(width) / zoom, F32(height) / zoom, time)
                 deliver_taps(host.weak)
+                update_window_alerts(host.weak)
                 events[0] {
                     End(x y) { show(x, y)? }
                     _ {}
@@ -215,10 +225,13 @@ Test {
     }
 
     inject(events: [Touch]) -> Result {
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         for event in events {
             time = input_time
             dispatch_touch(root, pointer, event, F32(width) / zoom, F32(height) / zoom, time)
             deliver_taps(host.weak)
+            update_window_alerts(host.weak)
             event {
                 End(x y) { show(x, y)? }
                 _ {}
@@ -238,9 +251,12 @@ Test {
     }
 
     send_click(x: F32, y: F32, button: MouseButton) -> Result<Bool> {
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         time = input_time
         handled = click(root, pointer, x, y, F32(width) / zoom, F32(height) / zoom, button, time)
         deliver_taps(host.weak)
+        update_window_alerts(host.weak)
         show(x, y)?
         Ok(handled)
     }
@@ -294,6 +310,8 @@ Test {
     }
 
     render -> Result<Canvas> {
+        host.alerts!.activate()
+        update_window_alerts(host.weak)
         canvas = new_canvas(width * scale, height * scale, F32(width) / zoom, F32(height) / zoom)?
         canvas.outside = clear_color
         if transparent {

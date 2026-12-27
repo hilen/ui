@@ -2,7 +2,6 @@ TouchStackTestView: ui.View {
     button: ui.Button
     button2: ui.Button
     children: [ui.Button] = []
-    scrim: ui.ScrimView
 }
 
 only_root(view: TouchStackTestView) {
@@ -39,15 +38,15 @@ test touch_stack_test_view {
     scene.root.button.disable_touch()
     scene.root.button2.disable_touch()
     expect(only_root(scene.root))
-    scene.root.scrim.present("Hello", false)?
+    ui.Alert.show("Hello")?
     scene.next_frame?
     layers = ui.touch_layers(scene.root)
     expect(layers.count == 2)
     expect(layers[0].count == 1 and layers[0][0] == "Layer: Root view")
     expect(layers[1].count == 3)
-    expect(layers[1][0] == "Layer: ScrimView")
-    expect(layers[1][1] == "ScrimView")
-    expect(layers[1][2] == "Alert.ok_button: Button")
-    scene.inject_touches(ok_tap(scene.root.scrim.alert.bounds))?
+    expect(layers[1][0] == "Layer: Alert")
+    expect(layers[1][1] == "Alert")
+    expect(layers[1][2] == "AlertPanel.ok_button: Button")
+    scene.inject_touches(ok_tap(scene.host.alerts!.layer.alert.bounds))?
     expect(only_root(scene.root))
 }

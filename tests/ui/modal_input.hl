@@ -54,7 +54,6 @@ FormLayer {
 ModalInput: ui.View {
     page: ui.Label
     form: FormLayer
-    question: ui.ScrimView
     results: [Text] = []
 }
 
@@ -69,10 +68,11 @@ ModalInput {
             results.append("form cancel")
             form.cancelled = false
         }
-        question.alert.answer {
+        panel = identity.window.alerts!.layer.alert.weak
+        panel.answer {
             Some(answer) {
                 results.append("question {answer}")
-                question.alert.answer = None
+                panel.answer = None
             }
             None {}
         }
@@ -92,7 +92,7 @@ test modal_escape {
     expect(scene.root.form.hidden and scene.root.results.join(", ") == "form cancel")
     scene.capture?
     scene.root.form.show_buttons()
-    scene.root.question.present("Question over the form", true)?
+    ui.Alert.ask("Question over the form", ui.AlertOptions {}) {}?
     scene.capture?
     scene.inject_key("Escape")
     scene.next_frame?
@@ -167,7 +167,6 @@ KeyBindingUnderModal: ui.View {
     screen: ui.Container
     title: ui.Label
     counts: ui.Label
-    alert: ui.ScrimView
     left: I64 = 0
     global: I64 = 0
 }
@@ -203,13 +202,13 @@ KeyBindingUnderModal {
 
 test key_binding_under_modal {
     scene = ui.new_test<KeyBindingUnderModal>("key_binding_under_modal", 600, 600, 1)?
-    scene.root.alert.present("An alert over the screen", false)?
+    ui.Alert.show("An alert over the screen")?
     scene.capture?
     scene.inject_key("g")
     expect(scene.root.left == 0 and scene.root.global == 1)
     scene.inject_key("Escape")
     expect(scene.root.left == 0 and scene.root.global == 1)
-    expect(scene.root.alert.hidden)
+    expect(not scene.host.alert_open)
     scene.capture?
     scene.inject_key("Escape")
     expect(scene.root.left == 1 and scene.root.global == 1)

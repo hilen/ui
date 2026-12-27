@@ -61,6 +61,9 @@ TextInput {
 }
 
 text_input(root: T, input: TextInput) {
+    if root.identity.window.alive and root.identity.window.alert_open {
+        return
+    }
     apply_focus_request(root)
     input.descend(root, gm.Point {})
 }

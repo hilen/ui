@@ -154,6 +154,11 @@ ScrollView {
 }
 
 wheel(view: T, pointer: Pointer, dx: F32, dy: F32) {
+    if view.identity.window.alive and view.identity.window.alert_open {
+        alert = view.identity.window.alerts!.layer.alert.weak
+        alert.scroll_by(dy)
+        return true
+    }
     layer = active_layer(view, pointer)
     delta = gm.Point { x: dx y: dy }
     if view.identity.window.modifiers.shift and dx == 0 {

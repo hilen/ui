@@ -1,4 +1,4 @@
-import std.event
+import std.math
 
 DialogScroll: View {
     label: Label
@@ -30,9 +30,7 @@ DialogScroll {
     }
 }
 
-Alert: View {
-    previous_focus: Weak<ViewIdentity> = Weak.empty
-    completion: OnceEvent<Bool> = OnceEvent {}
+AlertPanel: View {
     scroll: DialogScroll
     separator: Container
     button_separator: Container
@@ -53,7 +51,7 @@ dialog_button(button: Button, title: Text, ink: ThemeColor) {
     button.place.bottom = 0
 }
 
-Alert {
+AlertPanel {
     setup {
         ok_button.on_tap(ok_button_tapped)
         cancel_button.on_tap(cancel_button_tapped)
@@ -62,7 +60,6 @@ Alert {
     prepare(message: Text, ask: Bool) -> Result {
         question = ask
         hidden = false
-        completion.remove_subscribers()
         answer = None
         appearance.radius = 14
         set_theme_fill(ThemeColor { light: gm.hex("#f9f9f9")? dark: gm.hex("#2c2c2e")? })
@@ -123,15 +120,14 @@ Alert {
     scroll_pressed { drag_start = interaction.pointer_position.y + scroll.offset }
 
     scroll_moved {
-        offset = drag_start - interaction.pointer_position.y
+        scroll_to(drag_start - interaction.pointer_position.y)
+    }
+
+    scroll_by(dy: F32) { scroll_to(scroll.offset - dy) }
+
+    scroll_to(offset: F32) {
         limit = scroll.label.bounds.height - scroll.bounds.height
-        if offset > limit {
-            offset = limit
-        }
-        if offset < 0 {
-            offset = 0
-        }
-        scroll.offset = offset
+        scroll.offset = max(F32(0), min(offset, limit))
     }
 
     ok_button_tapped { respond(true) }
@@ -144,9 +140,5 @@ Alert {
         }
         answer = Some(yes)
         hidden = true
-        if identity.window.alive and previous_focus.alive {
-            identity.window.resume_focus(previous_focus.clone())
-        }
-        completion.trigger(yes)
     }
 }
