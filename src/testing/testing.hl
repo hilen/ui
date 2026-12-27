@@ -52,7 +52,7 @@ Test {
     host: Heap<WindowState>
 }
 
-new_test<T>(name: Text, width: I32, height: I32, scale: I32) {
+new_test<T>(name: Text, width: I32, height: I32, scale: I32 = 1) {
     styled_test<T>(name, width, height, scale, Styles {})
 }
 

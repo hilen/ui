@@ -185,7 +185,7 @@ Placer {
 
     center_x_offset(v: F32) = edge(Anchor.CenterX, v)
 
-    center_y_offset(v: F32) = edge(Anchor.CenterY, v)
+    center_y(offset: F32 = 0) = edge(Anchor.CenterY, offset)
 
     tb(v: F32) = t(v).b(v)
 
@@ -266,8 +266,6 @@ Placer {
     center = edge(Anchor.Center, 0)
 
     center_x = edge(Anchor.CenterX, 0)
-
-    center_y = edge(Anchor.CenterY, 0)
 
     back = push(PlaceRule { kind: Fill })
 
@@ -407,7 +405,7 @@ Placement {
 
     center_x_offset(v: F32) = placer.center_x_offset(v)
 
-    center_y_offset(v: F32) = placer.center_y_offset(v)
+    center_y(offset: F32 = 0) = placer.center_y(offset)
 
     tb(v: F32) = placer.tb(v)
 

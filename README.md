@@ -23,6 +23,9 @@ first for same-pass layout. Use a window sender to deliver owned worker
 results on the main thread. Direct event delivery runs on the calling thread.
 See [desktop interactions](tests/views/desktop.hl) and [dispatch](tests/dispatch).
 
+Use `center_y()` to center a view vertically. Pass an offset to move it
+relative to the center.
+
 On macOS, a bundle can register a URL scheme and receive links in an
 `opened_link` view method. The UI holds a link until a view can handle it.
 See the [link delivery test](tests/ui/links.hl).

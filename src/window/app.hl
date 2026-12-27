@@ -470,7 +470,7 @@ desktop_dark(path: Text, fallback: Bool) {
     fallback
 }
 
-run<T>(title: Text, width: I32, height: I32, seconds: F64) -> Result {
+run<T>(title: Text, width: I32, height: I32, seconds: F64 = 0) -> Result {
     host = Heap.new(WindowState {})
     start_window_alerts(host.weak)?
     root = build_view<T>(Styles {}, host.weak)?
