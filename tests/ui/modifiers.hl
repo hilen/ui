@@ -44,7 +44,7 @@ KeymapAlt {
         rows[7].set_text("the view heard: {heard}")
     }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "plain" {
             plain++
         } else if action == "alt" {
@@ -61,16 +61,17 @@ KeymapAlt {
             declined++
         }
         show()
-        action == "taken"
+        Some(action == "taken")
     }
 
-    key_input(value: Text) {
+    key_input(value: Text) -> Bool {
         if value.count == 1 {
             heard += value
         } else {
             heard += "[{value}]"
         }
         show()
+        true
     }
 
     counts(p: I64, a: I64, s: I64, m: I64, t: I64, pass: I64) {

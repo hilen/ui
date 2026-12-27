@@ -25,9 +25,9 @@ LoadingCellsTest {
         table.prefetch_lines = 2
         added = events.clone()
         removed = events.clone()
-        table.cell_added.append(added.send(a))
-        table.cell_removed.append(removed.send(-1 - a))
-        table.set_source(10000, 80, loading_row(a))
+        table.on_cell_add { added.send(a) }
+        table.on_cell_remove { removed.send(-1 - a) }
+        table.set_source(10000, 80) { loading_row(a) }
     }
 
     table_tapped {

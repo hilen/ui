@@ -99,25 +99,20 @@ StreamPage {
         video.volume = 0
     }
 
-    after_layout {
-        while true {
-            video.changes.try_receive {
-                Some(event) {
-                    states.append(event)
-                    name = event {
-                        Empty "Empty"
-                        Loading "Loading"
-                        Paused "Paused"
-                        Playing "Playing"
-                        Buffering "Buffering"
-                        Finished "Finished"
-                        Failed "Failed"
-                    }
-                    status.set_text("state: {name}")
-                }
-                None { break }
-            }
-        }
+    setup { video.on_change(state_changed) }
+
+    state_changed(event: ui.VideoState) {
+        states.append(event)
+        name = event {
+            Empty "Empty"
+            Loading "Loading"
+            Paused "Paused"
+            Playing "Playing"
+            Buffering "Buffering"
+            Finished "Finished"
+            Failed "Failed"
+    }
+    status.set_text("state: {name}")
     }
 }
 

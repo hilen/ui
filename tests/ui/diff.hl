@@ -6,6 +6,7 @@ DiffExample: ui.View {
     menu: ui.ContextMenu
     calls: [Text] = []
     patch: Text = ""
+    request_result: Result = Ok
 }
 
 sample_diff {
@@ -26,6 +27,9 @@ sample_diff {
 
 DiffExample {
     setup {
+        panel.on_secondary(panel_secondary)
+        menu.on_pick { panel.request_discard() }
+        panel.on_request { request_result = serve_request(a) }
         set_color(gm.color(1, 1, 1))
         panel.place.frame(10, 10, 580, 400)
         panel.font = embed_bytes("RobotoMono.ttf")
@@ -35,39 +39,28 @@ DiffExample {
         panel.show("src/main.rs", true)
     }
 
-    panel_secondary {
-        panel.open_menu(menu, interaction.pointer_position)
+    panel_secondary(touch: ui.TouchPoint) {
+        panel.open_menu(menu, touch.position)
     }
 
-    serve -> Result {
-        menu.picked.try_receive {
-            Some(_) { panel.request_discard() }
-            None {}
-        }
-        while true {
-            panel.requests.try_receive {
-                Some(event) {
-                    event {
-                        Load(file) {
-                            calls.append("load {file}")
-                            panel.loaded([sample_diff])?
-                        }
-                        Confirm(question action) {
-                            calls.append("confirm {question} {action}")
-                            panel.confirm(true)
-                        }
-                        Discard(value) {
-                            patch = value
-                            calls.append("discard {patch}")
-                            panel.discarded()
-                        }
-                        Report(message) { calls.append("report {message} Ok(())") }
-                        Close { calls.append("close") }
-                        Mode(split) { calls.append("split {split}") }
-                    }
-                }
-                None { break }
+    serve_request(request: ui.DiffRequest) -> Result {
+        request {
+            Load(file) {
+                calls.append("load {file}")
+                panel.loaded([sample_diff])?
             }
+            Confirm(question action) {
+                calls.append("confirm {question} {action}")
+                panel.confirm(true)
+            }
+            Discard(value) {
+                patch = value
+                calls.append("discard {patch}")
+                panel.discarded()
+            }
+            Report(message) { calls.append("report {message} Ok(())") }
+            Close { calls.append("close") }
+            Mode(split) { calls.append("split {split}") }
         }
         Ok
     }
@@ -82,7 +75,7 @@ test diff_panel_look {
     scene.probe_count = 64
     scene.root.status.set_text("unified: the file name on top, the old line red, the 2 new lines green, the numbers of both sides in the gutter")
     for i = 0..600 {
-        scene.root.serve?
+        scene.root.request_result.clone()?
         if scene.root.panel.runs > 0 {
             break
         }
@@ -108,7 +101,7 @@ test diff_panel_menu {
     scene = ui.new_test<DiffExample>("diff_panel_menu", 600, 600, 1)?
     scene.host.clock.enter_stepped()
     scene.probe_count = 48
-    scene.root.serve?
+    scene.root.request_result.clone()?
     scene.step_frames(2)?
     expect(scene.root.target(200, 52) == -2 and scene.root.panel.pending_hunk == 0)
     expect(scene.root.target(200, 71) == -1)
@@ -121,7 +114,7 @@ test diff_panel_menu {
     frame = scene.root.menu.frame
     expect(scene.send_tap(frame.x + 50, frame.y + 18)?)
     scene.next_frame?
-    scene.root.serve?
+    scene.root.request_result.clone()?
     expect(scene.root.menu.hidden)
     expect(scene.root.calls[1].starts_with("confirm Discard this line") and scene.root.calls[1].ends_with("Discard line"))
     expect(scene.root.calls[3] == "report Line discarded Ok(())")

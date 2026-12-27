@@ -38,14 +38,17 @@ DialogLayer {
         alert.bounds = alert.view_frame(bounds.width, bounds.height)
     }
 
-    modal_closed { alert.hidden }
+    modal_closed -> Bool? = Some(alert.hidden)
 
     dismiss {
         hidden = true
         alert.cancel_button_tapped()
     }
 
-    outside_tap { dismiss() }
+    outside_tap -> Bool {
+        dismiss()
+        true
+    }
 
     destructive {
         palette {

@@ -53,23 +53,23 @@ TextFieldTakenKeys {
         log.place.height = 200
         first = pressed.clone()
         second = pressed.clone()
-        chat.handlers.append(first.send(a.clone()))
-        name.handlers.append(second.send(a.clone()))
+        chat.on_key_take { first.send(a.clone()) }
+        name.on_key_take { second.send(a.clone()) }
         sent = submitted.clone()
         other = submitted.clone()
-        chat.on_submit(sent.send(a.clone()))
-        name.on_submit(other.send(a.clone()))
+        chat.on_submit { sent.send(a.clone()) }
+        name.on_submit { other.send(a.clone()) }
         done = endings.clone()
         another = endings.clone()
-        chat.on_ended(done.send(a.clone()))
-        name.on_ended(another.send(a.clone()))
+        chat.on_end { done.send(a.clone()) }
+        name.on_end { another.send(a.clone()) }
         interaction.add_key("Escape", ui.Shortcut.Plain, "leave")
         show()
     }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         escapes++
-        true
+        Some(true)
     }
 
     open_list(field: Text) {

@@ -1,0 +1,6 @@
+import ui
+
+main {
+    tint = theme_hex("#f2f2f6", 0x111113)
+    expect(tint.light.alpha == 1)
+}

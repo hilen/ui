@@ -13,6 +13,7 @@ StateImages {
 
 Switch: View {
     on: Bool = false
+    event_change: UIEvent<Bool> = UIEvent {}
     on_color: ThemeColor = ThemeColor {
         light: gm.Color { r: 0.034 g: 0.571 b: 0.1 alpha: 1 }
         dark: gm.Color { r: 0.03 g: 0.638 b: 0.098 alpha: 1 }
@@ -30,6 +31,8 @@ Switch: View {
 }
 
 Switch {
+    on_change(callback: Bool -> Void) { event_change.add_void(callback) }
+
     setup {
         interaction.touch_enabled = true
         appearance.clips = false
@@ -43,9 +46,11 @@ Switch {
         refresh()
     }
 
-    toggle_on_press {
-        set_on(not on)
-        on
+    toggle_on_press -> Bool? {
+        value = not on
+        set_on(value)
+        event_change.post(weak_view, value)
+        Some(value)
     }
 
     refresh {

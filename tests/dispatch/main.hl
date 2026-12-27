@@ -1,7 +1,7 @@
 import std { thread event }
 
 Panel: ui.View {
-    child: ui.Label
+    child: ui.TextField
 }
 
 post_text(sender: ui.MainSender<Text>) {
@@ -14,16 +14,21 @@ test worker_event {
     screen = window.open("idle", 120, 80, false)?
     scene = ui.new_test<Panel>("idle", 120, 80, 1)?
     scene.root.child.hidden = true
-    signal = UIEvent<Text> {}
     main_id = ui.hl_ui_thread
     received: Atomic<Bool> = Atomic.new(false)
     flag = received.clone()
-    signal.val(scene.root.child.lifecycle) { value in
+    scene.root.child.on_change { value in
         expect(ui.hl_ui_thread == main_id and value == "owned")
         flag.store(true)
+        true
     }
     expect(screen.poll != window.Event.Close)
-    worker = Thread.spawn(scene.root.child.weak_view.event_sender<Text>(signal), post_text)
+    child = scene.root.child.weak
+    sender = child.weak_view.main_sender<Text>() { value in
+        target = child.clone()
+        target.set_text(value)
+    }
+    worker = Thread.spawn(sender, post_text)
     start = ui.monotonic
     while not scene.host.dispatch.pending.load and ui.monotonic - start < 1 {
         scene.host.wait_dispatch(1)

@@ -20,14 +20,14 @@ TouchHighPriority {
         plain.set_color(gm.color(0.9, 0.3, 0.3))
         plain.place.frame(400, 170, 140, 40)
         normal = names.clone()
-        plain.on_tap(normal.send("plain"))
+        plain.on_tap { normal.send("plain") }
         high.set_text("high")
         high.size = 20
         high.set_color(gm.color(0.3, 0.5, 1))
         high.place.frame(400, 290, 140, 40)
         high.interaction.high_priority = true
         priority = names.clone()
-        high.on_tap(priority.send("high"))
+        high.on_tap { priority.send("high") }
         status.size = 22
         status.place.frame(40, 540, 520, 40)
         status.set_text("tapped: none")
@@ -47,7 +47,7 @@ TouchHighPriority {
             row.set_color(gm.color(shade, shade, shade))
             row.place.frame(0, F32(i) * 60, 520, 60)
             channel = names.clone()
-            row.on_tap(channel.send(name.clone()))
+            row.on_tap { channel.send(name.clone()) }
             list.children.append(row)
         }
     }

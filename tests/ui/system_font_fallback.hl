@@ -52,5 +52,5 @@ test system_font_fallback {
         expect(scene.root.text.style.fallback_name(text, at).is_empty)
     }
     ui.system_fallback(true)
-    held = scene.labeled_checkpoint("the 4 IPA chars draw with the named system font, no boxes", -1, -1)?
+    _ = scene.labeled_checkpoint("the 4 IPA chars draw with the named system font, no boxes", -1, -1)?
 }

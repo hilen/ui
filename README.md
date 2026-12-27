@@ -8,20 +8,23 @@ When a page closes, the previous page receives `on_return`.
 Use `enable_touch_for_backdrop` for a modal background. It receives
 presses left over after all the controls, including low priority rows.
 
-Use the [Hilen compiler](https://github.com/hilen/hilen) with trailing closures,
-`std.event` and package-aware event lookup. The [view tests](tests/views)
+Use the [Hilen compiler](https://github.com/hilen/hilen) with method references
+and closures that capture a view weakly. The [view tests](tests/views)
 include complete examples for [owned children](tests/views/ownership.hl),
 [Placer](tests/views/placer.hl), [reusable cells](tests/views/data_table.hl),
 [input](tests/views/input_compat.hl), [navigation](tests/views/navigation.hl),
 [paging](tests/views/pager.hl) and [animation](tests/views/animation.hl).
 
 Declare dynamic child types in the owning store and keep static children as
-fields. Bind lifecycle subscriptions to the weak owner. A recycled row keeps
+fields. Connect [view callbacks](docs/events.md) in setup. A recycled row keeps
 its view identity, so check the current row key before applying a delayed update.
 Retain the placer handle to change existing rules. Put a referenced sibling
 first for same-pass layout. Use a window sender to deliver owned worker
-results on the main thread. Direct event delivery runs on the calling thread.
+results to the UI thread.
 See [desktop interactions](tests/views/desktop.hl) and [dispatch](tests/dispatch).
+
+Use [`View.load`](docs/loading.md) to start an async call and handle its result
+in a view method on the main thread.
 
 Use `center_y()` to center a view vertically. Pass an offset to move it
 relative to the center.
@@ -30,7 +33,7 @@ On macOS, a bundle can register a URL scheme and receive links in an
 `opened_link` view method. The UI holds a link until a view can handle it.
 See the [link delivery test](tests/ui/links.hl).
 
-Stored table rows keep their [custom cells](tests/views/custom_cells.hl)
+Stored table rows keep their [custom cells](docs/events.md#custom-table-cells)
 while they are dragged. Escape closes an open dropdown inside a dialog
 before it closes the dialog. A label with a nonregular font weight uses
 the bundled variable font when it has no custom font.
@@ -57,22 +60,22 @@ and how many seconds each notification stays visible.
 Use `Alert.show` for a message and `Alert.ask` for a confirmation. The
 window displays alerts in order. `AlertOptions.dim_background` controls
 whether the content behind the alert is dimmed.
+Use [ModalLayer](docs/dialogs.md) to lay out a custom dialog inside a card.
 
 Every view inherits heap storage from `View in Heap`. A child field owns
 its own view. Use `self.weak` for a weak reference to the current view.
 The [counter](examples/counter/main.hl) links the button to a method with
 `increment.on_tap(increment_count)` in setup. The method can have any name.
 The callback holds a weak reference to the parent.
-Child views run their setup before their parent. A widget can implement
-`apply_styles` to apply defaults after setup and report errors.
+Child views run their setup before their parent. See the [view hook signatures](docs/view-hooks.md) for styling, layout, frame updates, and input.
 Layout, drawing, selection and accessibility share [child traversal](src/view/view_subviews.hl).
 
 Use `place` and `bounds` for layout, `geometry` for stacks and depth,
 `appearance` for drawing and `interaction` for input. A window owns its
 [clock, clipboard and input state](src/window/window_state.hl).
 Use `input_enabled` to disable input while keeping a view visible.
-`WindowState` holds focus, visibility and orientation. The root view can
-implement `window_active_changed` to receive changes to `window.active`.
+`WindowState` holds focus, visibility and orientation. Register
+`on_active_change` to receive changes to `window.active`.
 Implement `window_opened` on the root to run once when the native window
 and input handlers are ready. Headless view tests skip this hook.
 The desktop run loop requests its GPU surface on the calling thread. It
@@ -103,7 +106,7 @@ The wheel still scrolls while mouse selection is enabled.
 
 Native copy and paste shortcuts use [clipboard](https://github.com/hilen/clipboard).
 Text fields paste text first. If the clipboard has an image instead,
-a nonsecure field with an `image_pasted` listener receives the picture.
+a nonsecure field with an `on_image_paste` callback receives the picture.
 See the [native paste example](tests/clipboard/main.hl). Injected test
 keys use the window's in-memory clipboard.
 
@@ -168,7 +171,9 @@ public registry has these changes.
 - `open_camera` requests video only. Keep the returned `CameraStream` alive,
   pass its `camera` to `CameraView.set_camera` and call `next_frame` on the
   stream to refresh the image. Dropping the stream stops capture.
-- `keep_awake` requests a screen wake lock. Keep the returned guard alive.
+- `keep_awake` requests a screen wake lock. Keep the returned guard alive
+  while you need the lock. Call `release()` to end that request explicitly.
+  Other requests stay active.
   `screen_awake` reports whether the browser currently holds the lock.
   A hidden page can lose its lock. An active page requests it again on return.
 
@@ -185,7 +190,25 @@ these types need a direct dependency on `gm`. A view's `bounds` is a
 and `bounds.size`. Use `gm.rect` to set all four values at once.
 
 Layout and drawing use `F32`. Times and durations use `F64`.
-Use `gm.color`, `gm.hex` or `gm.rgb` for colors. Theme colors belong to `ui`.
+Use `gm.hex_rgb(0xf2f2f6)` for a fixed RGB color and
+`gm.hex("#f2f2f6")?` to parse a color from text.
+`ui.theme_hex(0xf2f2f6, 0x111113)` takes the light color first and
+the dark color second. It returns an opaque `ThemeColor` directly.
+Each argument uses the low 24 bits, like `gm.hex_rgb`. For transparency,
+build a `ThemeColor` with the alpha of each color set through `with_alpha`.
+Use `ui.theme_pair` when the two colors come from text.
+
+```hilen
+Palette {
+    background: ui.ThemeColor
+    text: ui.ThemeColor
+}
+
+const PALETTE = Palette {
+    background: ui.theme_hex(0xf2f2f6, 0x111113)
+    text: ui.theme_hex(0x1c1c1e, 0xf2f2f5)
+}
+```
 
 ## Run the tests
 

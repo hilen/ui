@@ -2,6 +2,9 @@ import std { thread math }
 
 CodeEditor {
     clipboard_key(key: Text, clipboard: TextClipboard) {
+        if clipboard.system and not system_paste(clipboard, false) {
+            return true
+        }
         if key == "v" {
             if not read_only {
                 apply_edit("paste", clipboard.value, CodePos {}, CodePos {}, 0)
@@ -231,8 +234,7 @@ CodeEditor {
             ], gm.Point { x: bounds.x + point.x y: bounds.y + point.y })
     }
 
-    handle_menu(menu: ContextMenu, clipboard: TextClipboard) {
-        action = menu.picked.try_receive.value_or("")
+    handle_menu(action: Text, clipboard: TextClipboard) {
         if action.is_empty {
             return
         }

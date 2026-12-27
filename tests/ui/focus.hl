@@ -82,7 +82,7 @@ FocusPage {
         button.appearance.radius = 10
         button.place.frame(box.x, box.y, box.width, box.height)
         queue = taps.clone()
-        button.on_tap(queue.send(name.clone()))
+        button.on_tap { queue.send(name.clone()) }
         buttons.append(button)
         ring.frames.append(box)
     }
@@ -225,6 +225,8 @@ FocusRows: ui.View {
 
 FocusRows {
     setup {
+        button.on_secondary(button_secondary)
+        table.on_secondary(table_secondary)
         button.on_tap(button_tapped)
         table.on_tap(table_tapped)
         title.place.frame(10, 10, 580, 40)
@@ -249,11 +251,11 @@ FocusRows {
 
     button_tapped { taps++ }
 
-    button_secondary { holds++ }
+    button_secondary(touch: ui.TouchPoint) { holds++ }
 
     table_tapped { selected_row = table.index_at(interaction.pointer_position) }
 
-    table_secondary { held_row = table.index_at(interaction.pointer_position) }
+    table_secondary(touch: ui.TouchPoint) { held_row = table.index_at(touch.position) }
 
     focus_input(key: Text, reverse: Bool) {
         if key == "Enter" and not ring.hidden {

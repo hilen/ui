@@ -45,13 +45,13 @@ ReportStyle {
 
 default_report_style -> Result<ReportStyle> {
     Ok(ReportStyle {
-            page: theme_pair("#f7f8fa", "#1e2126")?
-            text: theme_pair("#17191d", "#f2f4f7")?
-            muted: theme_pair("#5d6570", "#a8b0bc")?
-            panel: theme_pair("#ececef", "#2a2e35")?
-            line: theme_pair("#e0e2e6", "#343941")?
-            selected: theme_pair("#e6edfa", "#3a4250")?
-            accent: fixed_color(gm.hex("#3c78f0")?)
+            page: theme_hex(0xf7f8fa, 0x1e2126)
+            text: theme_hex(0x17191d, 0xf2f4f7)
+            muted: theme_hex(0x5d6570, 0xa8b0bc)
+            panel: theme_hex(0xececef, 0x2a2e35)
+            line: theme_hex(0xe0e2e6, 0x343941)
+            selected: theme_hex(0xe6edfa, 0x3a4250)
+            accent: fixed_color(gm.hex_rgb(0x3c78f0))
             accent_text: fixed_color(gm.color(1, 1, 1))
     })
 }
@@ -181,7 +181,7 @@ BugReport {
         send.on_tap(send_tapped)
         hidden = true
         interaction.modal = true
-        place.all_sides(0)
+        place.all_sides(0);
     }
 
     open(style: ReportStyle, address: Text, log_bytes: I64, recent: [ReportKey], shot: [U8]) -> Result {

@@ -22,7 +22,7 @@ test removed_while_paused {
     removed = child.identity.weak
     index = ui.add_subview(scene.root, child)
     scene.next_frame?
-    first = scene.labeled_checkpoint("the red view is there", -1, -1)?
+    _ = scene.labeled_checkpoint("the red view is there", -1, -1)?
     expect(removed.alive)
     frame = ui.render_frame
     ui.inspect_view(scene.root, ui.InspectorCommand.Pause) {
@@ -40,5 +40,5 @@ test removed_while_paused {
     expect(not alive)
     scene.root.status.set_text("the red view is removed and freed")
     scene.next_frame?
-    last = scene.labeled_checkpoint("the red view is gone", -1, -1)?
+    _ = scene.labeled_checkpoint("the red view is gone", -1, -1)?
 }

@@ -74,6 +74,9 @@ MarkdownView {
     }
 
     clipboard_key(key: Text, clipboard: TextClipboard) {
+        if clipboard.system and not system_paste(clipboard, false) {
+            return true
+        }
         if not selectable {
             return false
         }
@@ -141,8 +144,7 @@ MarkdownView {
 }
 
 MarkdownView {
-    handle_menu(menu: ContextMenu, clipboard: TextClipboard) {
-        action = menu.picked.try_receive.value_or("")
+    handle_menu(action: Text, clipboard: TextClipboard) {
         if action == "Copy" and not selected_text.is_empty {
             clipboard.value = selected_text
         } else if action == "Select All" {

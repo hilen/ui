@@ -1,4 +1,4 @@
-import std { event thread }
+import std.thread
 
 test foundation_live_siblings {
     scene = ui.new_test<DynamicPanel>("siblings", 180, 120, 1)?
@@ -6,17 +6,15 @@ test foundation_live_siblings {
     button = scene.root.children.add_view<ui.Button>()?
     rules = title.place.t(4).lr(10).h(20)
     button.place.below(title, 6).h(30)
-    parent = scene.root.lifecycle
-    sizes = button.lifecycle.size_changed.clone()
     order: Atomic<I64> = Atomic.new(0)
     child_order = order.clone()
     parent_order = order.clone()
     sibling = button.clone()
-    sizes.val(parent) { size in
+    button.on_size_change { size in
         expect(size.height == 30)
         child_order.add(1);
     }
-    parent.size_changed.val(button.lifecycle) { size in
+    scene.root.on_size_change { size in
         expect(sibling.bounds.width == size.width - 20)
         expect(parent_order.load == 1)
         parent_order.store(0)
@@ -30,7 +28,7 @@ test foundation_live_siblings {
     expect(order.load == 0)
     themes: Atomic<I64> = Atomic.new(0)
     received = themes.clone()
-    title.lifecycle.theme_changed.val(button.lifecycle) {
+    title.on_theme_change {
         expect(a)
         received.add(1);
     }
@@ -38,8 +36,6 @@ test foundation_live_siblings {
     scene.next_frame?
     scene.next_frame?
     expect(themes.load == 1)
-    sizes.unsubscribe(parent)
-    expect(not sizes.has_subscribers)
 }
 
 test foundation_remove_during_event {
@@ -48,25 +44,22 @@ test foundation_remove_during_event {
     label = scene.root.children.add_view<ui.Label>()?
     button.place.tl(10).size(80, 30)
     label.place.below(button, 4)
-    signal = UIEvent<I64> {}
     closed: Atomic<I64> = Atomic.new(0)
     link = label.weak_view
-    owner = label.lifecycle
     counter = closed.clone()
     target = link.clone()
-    owner.detached.sub { counter.add(1); }
-    signal.val(button.lifecycle) {
-        expect(a == 7)
+    label.on_detach { counter.add(1); }
+    button.on_tap { point in
+        expect(point.x == 7)
         target.remove_from_superview()
+        true
     }
-    signal.sub(owner) { expect(false) }
-    signal.trigger(7)
-    expect(not link.alive and not owner.alive and closed.load == 1)
+    expect(button.fire_tap(gm.Point { x: 7 }))
+    expect(not link.alive and closed.load == 1)
     expect(scene.root.children.subviews.count == 1)
     scene.next_frame?
     expect(not label.alive)
     button.remove_from_superview()
-    expect(not signal.has_subscribers)
     scene.next_frame?
     expect(not button.alive)
 }
@@ -77,19 +70,11 @@ test foundation_tap_removes_subtree {
     page = scene.root.children.add_view<AttachedPage>()?
     page.place.all_sides(0)
     page.close.place.tr(5).size(40, 30)
-    close = page.close.lifecycle
-    signal = UIEvent {}
-    target = page.weak_view
-    signal.sub(page.lifecycle) { target.remove_from_superview() }
-    signal.sub(close) { expect(false) }
-    click = signal.clone()
-    page.close.on_tap { point in
-        click.trigger()
-        true
-    }
+    close = page.close.weak_view
+    page.bind_close()
     scene.resize(300, 120)?
     scene.inject_touches("270 18 b\n270 18 e")?
-    expect(not close.alive and not signal.has_subscribers)
+    expect(not close.alive)
     scene.next_frame?
     expect(not page.alive and scene.root.children.subviews.is_empty)
 }
@@ -103,7 +88,7 @@ test foundation_resize_removes_anchor {
     ui.layout(root, 140, 80)
     expect(row.bounds == gm.rect(92, 32, 40, 20))
     target = anchor.weak_view
-    row.lifecycle.size_changed.sub(root.lifecycle) {
+    row.on_size_change {
         target.remove_from_superview()
     }
     saved.w(50)
@@ -115,4 +100,15 @@ test foundation_resize_removes_anchor {
     ui.layout(root, 200, 100)
     expect(not anchor.alive)
     expect(row.bounds == gm.rect(122, 32, 50, 20))
+}
+
+AttachedPage {
+    bind_close {
+        close.on_tap { remove_page }
+        close.on_tap {
+            expect(weak_view.alive)
+            expect(false)
+            true
+        }
+    }
 }

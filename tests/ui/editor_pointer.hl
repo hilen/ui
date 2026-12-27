@@ -16,11 +16,11 @@ CodePointer {
         set_color(gm.color(1, 1, 1))
         editor.place.frame(10, 10, 580, 380)
         editor.set_text(embed_text("editor-scad.txt"))
-        editor.colors.append(scad_runs(a))
+        editor.colors.append { scad_runs(a) }
         over = rests.clone()
         pressed = presses.clone()
-        editor.rest_events.append(over.send(a))
-        editor.presses.append(pressed.send(a))
+        editor.on_rest { over.send(a) }
+        editor.on_press { pressed.send(a) }
         status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
         status.size = 16
         status.place.frame(10, 400, 580, 190)

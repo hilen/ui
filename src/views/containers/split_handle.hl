@@ -1,4 +1,5 @@
 SplitHandle: View {
+    event_change: UIEvent<F32> = UIEvent {}
     line: Container
     vertical_motion: Bool = false
     dragging: Bool = false
@@ -8,8 +9,11 @@ SplitHandle: View {
 }
 
 SplitHandle {
+    on_change(callback: F32 -> Void) { event_change.add_void(callback) }
+
     setup {
         interaction.touch_enabled = true
+        interaction.drag_value_enabled = true
         interaction.high_priority = true
         interaction.hover.set_cursor(Column)
     }
@@ -19,7 +23,7 @@ SplitHandle {
         interaction.hover.set_cursor(Row)
     }
 
-    drag_value(point: gm.Point) {
+    drag_value(point: gm.Point) -> DragValue? {
         coordinate = if vertical_motion {
             bounds.y + point.y
         } else {
@@ -29,7 +33,14 @@ SplitHandle {
             start = coordinate
             dragging = true
         }
-        coordinate - start
+        delta = coordinate - start
+        event_change.post(weak_view, delta)
+        Some(DragValue.Number(delta))
+    }
+
+    drag_value_ended -> DragValue? {
+        dragging = false
+        Some(DragValue.Unchanged)
     }
 
     arrange {

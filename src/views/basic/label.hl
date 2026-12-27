@@ -55,7 +55,7 @@ Label {
 
     set_font_runs(values: [FontRun]) {
         style.fonts = []
-        for span in values.sorted_by(a.start < b.start) {
+        for span in values.sorted_by({ a.start < b.start }) {
             if span.start < 0 or span.start >= title.size or span.end <= span.start {
                 continue
             }
@@ -73,7 +73,7 @@ Label {
 
     set_colors(values: [TextColor]) {
         style.runs = []
-        for run in values.sorted_by(a.start < b.start) {
+        for run in values.sorted_by({ a.start < b.start }) {
             if run.start < 0 or run.start >= title.size or run.end <= run.start {
                 continue
             }

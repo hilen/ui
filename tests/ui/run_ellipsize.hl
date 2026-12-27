@@ -56,5 +56,5 @@ test label_run_ellipsize {
     expect(drawn.ends_with("…"))
     expect(width <= 234)
     scene.check_pixels(embed_text("probes/label_run_ellipsize-01.txt"))?
-    held = scene.labeled_checkpoint("a cut title ending in an ellipsis, a fitted run and its bold twin of the same width", -1, -1)?
+    _ = scene.labeled_checkpoint("a cut title ending in an ellipsis, a fitted run and its bold twin of the same width", -1, -1)?
 }

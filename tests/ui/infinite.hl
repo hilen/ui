@@ -28,9 +28,9 @@ InfiniteScrollTest {
         table.drag_enabled = true
         table.appearance.border = gm.color(0, 0, 0)
         table.appearance.border_width = 5
-        table.set_source(total, 80, infinite_cell(a))
+        table.set_source(total, 80) { infinite_cell(a) }
         requests = requested.clone()
-        table.bottom_reached.append(requests.send(a))
+        table.on_bottom_reach { requests.send(a) }
         spinner.place.center(60, 60, 0)
         spinner.hidden = true
     }
@@ -50,7 +50,7 @@ InfiniteScrollTest {
         }
         if requesting and ui.monotonic - started >= 0.5 {
             total += 100
-            table.set_source(total, 80, infinite_cell(a))
+            table.set_source(total, 80) { infinite_cell(a) }
             requesting = false
             spinner.hidden = true
         }

@@ -11,6 +11,8 @@ OutBounds: ui.View {
 
 OutBounds {
     setup {
+        horizontal.on_change(horizontal_changed)
+        vertical.on_change(vertical_changed)
         sample.place.frame(200, 200, 200, 200)
         sample.label.style = ui.Typography {}
         sample.label.set_text("AA")

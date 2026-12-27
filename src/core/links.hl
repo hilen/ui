@@ -37,13 +37,7 @@ deliver_link(view: T, link: OpenedLink) -> Bool {
     received = false
     T.type {
         Struct(info) {
-            info.method("opened_link") {
-                Some(callback) {
-                    callback.call(view, link)
-                    received = true
-                }
-                None {}
-            }
+            received = view.opened_link(link)
             for field in info.fields {
                 field.type {
                     Struct(child) {

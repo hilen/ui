@@ -49,7 +49,7 @@ ViewAnimation {
     motion: Motion = Motion {}
     keep_frames: Bool = false
     cycle: LoopAnimation = LoopAnimation { period: 0 }
-    repeats: [F64 -> Bool] = []
+    event_animation_frame: UIEvent<F64> = UIEvent {}
     endless_warned: Bool = false
 }
 
@@ -100,7 +100,7 @@ continuous(view: T) {
         if host.dispatch.wait_seconds(1, host.dispatch_time) <= 0 {
             return true
         }
-        if host.tree_changed or host.keyboard.moving or not host.animations.is_empty or requested_frames(host) {
+        if host.tree_changed or not host.pending_view_events.actions.is_empty or not host.pending_cell_bindings.actions.is_empty or host.keyboard.moving or not host.animations.is_empty or requested_frames(host) {
             return true
         }
     }
@@ -136,18 +136,8 @@ continuous_in(view: T, area: gm.Rect, bounded: Bool) {
     if view.animation_running {
         return true
     }
-    T.type {
-        Struct(info) {
-            info.method("wants_frames") {
-                Some(condition) {
-                    if condition.call(view) {
-                        return true
-                    }
-                }
-                None {}
-            }
-        }
-        _ {}
+    if view.wants_frames {
+        return true
     }
     check = FrameCheck { limited: limited }
     visit_children(view, check, clip)
@@ -191,9 +181,7 @@ update_frame(view: T, host: Weak<WindowState>) {
             if fading {
                 view.appearance.opacity = state.motion.current
             }
-            for callback in state.repeats {
-                callback(host.clock.seconds)
-            }
+            state.event_animation_frame.emit(host.clock.seconds)
         }
         None {}
     }
@@ -204,24 +192,15 @@ update_frame(view: T, host: Weak<WindowState>) {
     }
     T.type {
         Struct(info) {
-            info.method("loop_pose") {
-                Some(pose) {
-                    view.advance_loop_phase(host.clock.elapsed) {
-                        Some(phase) pose.call(view, phase)
-                        None {}
-                    }
-                }
-                None {}
-            }
-            if finished {
-                info.method("animation_finished") {
-                    Some(callback) callback.call(view)
+            if T.type != View.type {
+                view.advance_loop_phase(host.clock.elapsed) {
+                    Some(phase) view.loop_pose(phase)
                     None {}
                 }
-            }
-            info.method("update") {
-                Some(update) update.call(view)
-                None {}
+                if finished {
+                    view.animation_finished()
+                }
+                view.update()
             }
             for field in info.fields {
                 field.type {
@@ -234,13 +213,7 @@ update_frame(view: T, host: Weak<WindowState>) {
                                         select_view(view, field.name)
                                     }
                                 }
-                                done = update_frame(field.get(view), host.clone())
-                                if done {
-                                    info.method(field.name + "_finished") {
-                                        Some(callback) callback.call(view)
-                                        None {}
-                                    }
-                                }
+                                update_frame(field.get(view), host.clone());
                             }
                             None {}
                         }
@@ -267,6 +240,12 @@ update_frame(view: T, host: Weak<WindowState>) {
         _ {}
     }
     visit_dynamic(view, DynamicUpdate {}, host)
+    if finished {
+        view.identity.lifecycle {
+            Some(events) events.event_animation_finished.post_signal(view.weak_view)
+            None {}
+        }
+    }
     finished
 }
 
@@ -342,7 +321,7 @@ View {
     }
 
     animation_running = animation {
-        Some(state) state.motion.active or state.keep_frames or not state.repeats.is_empty or state.cycle.period > 0
+        Some(state) state.motion.active or state.keep_frames or state.event_animation_frame.has_callbacks or state.cycle.period > 0
         None false
     }
 
@@ -397,10 +376,10 @@ View {
         None None
     }
 
-    repeat_animation(action: F64 -> Bool) {
+    on_animation_frame(action: F64 -> Bool) {
         ensure_animation()
         animation {
-            Some(state) { state.repeats.append(action) }
+            Some(state) { state.event_animation_frame.add(action) }
             None {}
         }
         warn_endless()

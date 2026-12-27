@@ -25,15 +25,15 @@ Pages {
     setup {
         set_color(gm.color(0.1, 0.1, 0.12))
         pager.place.frame(0, 0, 400, 300)
-        pager.set_source(5, number_page(a))
+        pager.set_source(5) { number_page(a) }
         ahead = wills.clone()
         done = turns.clone()
         added = made.clone()
         gone = dropped.clone()
-        pager.will_turn.append(ahead.send(a))
-        pager.turned.append(done.send(a))
-        pager.made.append(added.send(a))
-        pager.dropped.append(gone.send(a))
+        pager.on_will_turn { ahead.send(a) }
+        pager.on_turn { done.send(a) }
+        pager.on_make { added.send(a) }
+        pager.on_drop { gone.send(a) }
         pager.set_page(1)
     }
 
@@ -263,7 +263,7 @@ button_page(count: Atomic<I64>) {
     button.set_text("tap")
     button.set_color(gm.color(1, 0.9, 0.5))
     button.place.frame(100, 50, 200, 80)
-    button.on_tap(count.add(1) >= 0)
+    button.on_tap { count.add(1) >= 0 }
     page.buttons.append(button)
     page
 }
@@ -273,7 +273,7 @@ test page_view_taps {
     scene.host.clock.enter_stepped()
     scene.root.pager.place.frame(0, 0, 400, 300)
     taps = scene.root.taps.clone()
-    scene.root.pager.set_source(2, button_page(taps.clone()))
+    scene.root.pager.set_source(2) { button_page(taps.clone()) }
     scene.root.pager.set_page(1)
     page_touch(scene, 200, 90, "b")?
     page_touch(scene, 200, 90, "e")?

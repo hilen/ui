@@ -3,7 +3,7 @@ import std.text
 EditorPage {
     search_code {
         prepare(embed_text("editor-scad.txt"), 50, 380)
-        editor.colors.append(scad_runs(a))
+        editor.colors.append { scad_runs(a) }
     }
 
     bar_point(box: gm.Rect) {

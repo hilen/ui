@@ -40,7 +40,7 @@ test surface_colors {
     scene = ui.new_test<SurfacePage>("surface_colors", 600, 600, 1)?
     scene.probe_count = 64
     surface_label(scene.root.status, "a roof, green left of the ridge, magenta right", 20, 0, 0, 600, 44)
-    scene.root.plot.set_function(roof_value(a))
+    scene.root.plot.set_function(roof_value)
     scene.next_frame?
     scene.next_frame?
     expect(scene.root.plot.has_surface)
@@ -51,12 +51,12 @@ test surface_plot {
     scene = ui.new_test<SurfacePage>("surface_plot", 600, 600, 1)?
     scene.probe_count = 96
     surface_label(scene.root.status, "saddle z = (x^2 - y^2) / 10", 20, 0, 0, 600, 44)
-    scene.root.plot.set_function(saddle_value(a))
+    scene.root.plot.set_function(saddle_value)
     scene.next_frame?
     scene.next_frame?
     expect(scene.root.plot.has_surface)
     scene.check_pixels(embed_text("probes/surface_plot-01.txt"))?
-    shot = scene.labeled_checkpoint("a drag to the left turns the camera around the saddle", -1, -1)?
+    _ = scene.labeled_checkpoint("a drag to the left turns the camera around the saddle", -1, -1)?
     before = scene.root.plot.camera.position
     scene.inject_touches("400 300 b\n380 300 m\n340 300 m\n300 300 m\n260 300 m\n250 300 e")?
     scene.next_frame?
@@ -65,7 +65,7 @@ test surface_plot {
     expect(sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z) > 1)
     scene.check_pixels(embed_text("probes/surface_plot-02.txt"))?
     scene.root.status.set_text("z = ln(-1) has no value, no surface")
-    scene.root.plot.set_function(no_value(a))
+    scene.root.plot.set_function(no_value)
     scene.next_frame?
     scene.next_frame?
     expect(not scene.root.plot.has_surface)
@@ -89,8 +89,8 @@ test surface_still {
     surface_label(scene.root.empty_name, "no value, only the floor", 14, 304, 52, 280, 24)
     scene.root.saddle.place.frame(12, 80, 280, 220)
     scene.root.empty.place.frame(304, 80, 280, 220)
-    saddle = ui.surface_mesh(saddle_value(a), 10, 80).picture(ui.SurfaceCamera {}, 280, 220, false)?
-    empty = ui.surface_mesh(no_value(a), 10, 80).picture(ui.SurfaceCamera {}, 280, 220, false)?
+    saddle = ui.surface_mesh(saddle_value, 10, 80).picture(ui.SurfaceCamera {}, 280, 220, false)?
+    empty = ui.surface_mesh(no_value, 10, 80).picture(ui.SurfaceCamera {}, 280, 220, false)?
     expect(saddle.width == 280 and saddle.height == 220)
     expect(empty.width == 280 and empty.height == 220)
     scene.root.saddle.set_image(saddle)

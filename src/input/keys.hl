@@ -158,38 +158,31 @@ run_bindings(view: T, key: Text, held: Modifiers, taking: Bool) {
 }
 
 owner_bindings(view: T, key: Text, held: Modifiers, taking: Bool) {
-    T.type {
-        Struct(info) {
-            info.method("key_action") {
-                Some(callback) {
-                    for alt_first in [true false] {
-                        actions: [Text] = []
-                        view.interaction.keys {
-                            Some(map) {
-                                for binding in map.bindings {
-                                    alt = binding.combo == Shortcut.Alt or binding.combo == Shortcut.AltShift
-                                    if taking == binding.taking and alt_first == alt and binding.matches(key, held) {
-                                        actions.append(binding.action.clone())
-                                    }
-                                }
-                            }
-                            None { return false }
-                        }
-                        if not actions.is_empty {
-                            kept = false
-                            for action in actions {
-                                if callback.call(view, action) {
-                                    kept = true
-                                }
-                            }
-                            return kept or not taking
+    if T.type != View.type {
+        for alt_first in [true false] {
+            actions: [Text] = []
+            view.interaction.keys {
+                Some(map) {
+                    for binding in map.bindings {
+                        alt = binding.combo == Shortcut.Alt or binding.combo == Shortcut.AltShift
+                        if taking == binding.taking and alt_first == alt and binding.matches(key, held) {
+                            actions.append(binding.action.clone())
                         }
                     }
                 }
-                None {}
+                None { return false }
+            }
+            if not actions.is_empty {
+                kept = false
+                for action in actions {
+                    view.key_action(action) {
+                        Some(handled) { kept = kept or handled or not taking }
+                        None {}
+                    }
+                }
+                return kept
             }
         }
-        _ {}
     }
     false
 }
@@ -286,17 +279,5 @@ dispatch_input(view: T, key: Text, physical: Text, held: Modifiers, native: Bool
     if not input_layer(view).is_empty {
         return ran
     }
-    T.type {
-        Struct(info) {
-            info.method("key_input") {
-                Some(callback) {
-                    callback.call(view, key)
-                    return true
-                }
-                None {}
-            }
-        }
-        _ {}
-    }
-    ran
+    view.key_input(key) or ran
 }

@@ -70,7 +70,7 @@ CodeEditor {
             index = pressed_icon
             pressed_icon = -1
             if index < tools.count and tools[index].bounds.contains(point.x, point.y) {
-                for notify in icon_events { notify(icons[index].line); }
+                event_gutter_icon.emit(icons[index].line)
             }
         }
         true

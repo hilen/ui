@@ -30,22 +30,16 @@ RingChartPage {
         Ok
     }
 
-    after_layout {
-        chart.taps.try_receive {
-            Some(value) {
-                last = value
-                status.set_text("tapped: {ring_name(last)}")
-            }
-            None {}
+    setup {
+        chart.on_ring_tap { value in
+            last = value
+            status.set_text("tapped: {ring_name(last)}")
         }
-        chart.changes.try_receive {
-            Some(value) {
-                if not dot.hidden {
-                    status.set_text("lit: {ring_name(value)}")
-                    changes.append(value)
-                }
+        chart.on_change { value in
+            if not dot.hidden {
+                status.set_text("lit: {ring_name(value)}")
+                changes.append(value)
             }
-            None {}
         }
     }
 }
@@ -72,9 +66,9 @@ ring_input(scene: T, point: gm.Point, tap: Bool) -> Result {
     if tap {
         scene.inject_touches("{x} {y} b\n{x} {y} e")?
     } else {
-        scene.inject_touches("{x} {y} m")?
         scene.root.dot.hidden = false
         scene.root.dot.place.frame(px - 6, py - 6, 12, 12)
+        scene.inject_touches("{x} {y} m")?
     }
     scene.next_frame
 }
@@ -85,12 +79,12 @@ test ring_charts {
     scene.root.status.set_text("tapped: nothing")
     first = scene.root.chart.add_piece(-1, 50)
     sub = scene.root.chart.add_piece(first, 30)
-    a = scene.root.chart.add_piece(sub, 20)
-    b = scene.root.chart.add_piece(sub, 6)
-    c = scene.root.chart.add_piece(first, 15)
+    _ = scene.root.chart.add_piece(sub, 20)
+    _ = scene.root.chart.add_piece(sub, 6)
+    _ = scene.root.chart.add_piece(first, 15)
     second = scene.root.chart.add_piece(-1, 30)
     next = scene.root.chart.add_piece(second, 30)
-    d = scene.root.chart.add_piece(next, 12)
+    _ = scene.root.chart.add_piece(next, 12)
     third = scene.root.chart.add_piece(-1, 10)
     scene.root.chart.pieces[third].tint = Some(ui.theme_pair("#7f8c8d", "#7f8c8d")?)
     for i = 0..4 { scene.next_frame? }
@@ -164,10 +158,10 @@ test ring_chart_hover {
     scene.root.prepare("ring chart under the pointer", 400, "#ffffff")?
     scene.root.status.set_text("lit: nothing")
     first = scene.root.chart.add_piece(-1, 50)
-    child = scene.root.chart.add_piece(first, 30)
-    sibling = scene.root.chart.add_piece(first, 15)
-    second = scene.root.chart.add_piece(-1, 30)
-    third = scene.root.chart.add_piece(-1, 10)
+    _ = scene.root.chart.add_piece(first, 30)
+    _ = scene.root.chart.add_piece(first, 15)
+    _ = scene.root.chart.add_piece(-1, 30)
+    _ = scene.root.chart.add_piece(-1, 10)
     scene.clear_hover_state()
     for i = 0..4 { scene.next_frame? }
     folder = scene.root.chart.piece_center("0")?

@@ -1,0 +1,8 @@
+import ui
+
+show_message(message: Text) { expect(not message.is_empty) }
+
+main {
+    view = View {}
+    view.load<Text>("already computed", show_message);
+}

@@ -1,3 +1,5 @@
+import std.thread
+
 ReplyCell: ui.View {
     action: ui.Button
     label: ui.Label
@@ -41,6 +43,15 @@ ChatTableTest: ui.View {
     table: ChatTable
 }
 
+ChatTableTest {
+    setup {
+        table.on_bind_cell("replies", bind_reply)
+        table.on_bind_cell("notes") { slot, index in table.notes_bind_cell(slot, index) }
+    }
+
+    bind_reply(slot: I64, index: I64) { table.replies_bind_cell(slot, index) }
+}
+
 test custom_table_cell_follows_the_drag {
     scene = ui.new_test<ChatTableTest>("custom_table_cell_follows_the_drag", 200, 160, 1)?
     scene.root.table.place.all_sides(0)
@@ -59,8 +70,12 @@ test custom_table_cell_follows_the_drag {
     expect(scene.root.table.lifted[0].hidden)
     expect(scene.root.table.replies[0].label.title == "First")
     expect(scene.root.table.replies[0].bounds.y == 80)
+    moved: Channel<ui.RowMove> = Channel.new
+    record = moved.clone()
+    scene.root.table.on_move { record.send(a); }
     scene.root.table.finish_move(true)
-    move = scene.root.table.moved.try_receive!
+    scene.next_frame?
+    move = moved.try_receive!
     expect(move.from == 0 and move.to == 2)
     scene.next_frame?
     expect(scene.root.table.replies[0].bounds.y == 0)
@@ -132,10 +147,27 @@ test custom_table_scroll {
     expect(scene.root.table.notes[0].hidden and scene.root.table.indices.is_empty)
 }
 
+test tap_table_cell_button {
+    scene = ui.new_test<ChatTableTest>("tap_table_cell_button", 260, 200)?
+    scene.root.table.place.frame(90, 50, 150, 100)
+    scene.root.table.reload([
+        ui.TableRow { cell: "replies" height: 40 }
+        ui.TableRow { cell: "replies" height: 40 }
+        ui.TableRow { cell: "replies" height: 40 }
+    ])
+    scene.next_frame?
+    scene.root.table.set_content_offset(-20)
+    scene.next_frame?
+    expect(scene.root.table.offset == -20)
+    scene.tap(scene.root.table.replies[1].action.weak_view)?
+    expect(scene.root.table.replies[1].label.title == "clicked 1")
+    expect(scene.root.table.replies[0].taps == 0 and scene.root.table.replies[2].taps == 0)
+}
+
 reply_item(height: F32, text: Text) {
     ui.TableItem {
-        measure: height
-        build: ui.TableRow { height: b cell: "replies" title: text.clone() }
+        measure: { height }
+        build: { ui.TableRow { height: b cell: "replies" title: text.clone() } }
     }
 }
 
@@ -166,7 +198,7 @@ test custom_table_items {
 test custom_table_source {
     scene = ui.new_test<ChatTableTest>("custom_table_source", 200, 120, 1)?
     scene.root.table.place.all_sides(0)
-    scene.root.table.set_source(1000000, 40, ui.TableRow { height: 40 cell: "notes" })
+    scene.root.table.set_source(1000000, 40) { (ui.TableRow { height: 40 cell: "notes" }) }
     scene.next_frame?
     scene.root.table.scroll_to_bottom()
     scene.next_frame?
@@ -179,4 +211,22 @@ test custom_table_source {
     scene.root.table.reload([ui.TableRow { cell: "missing" height: 40 title: "fallback" }])
     scene.next_frame?
     expect(not scene.root.table.cell_error.is_empty and not scene.root.table.visible[0].hidden)
+}
+
+test child_callback_bind_cell {
+    scene = ui.new_test<ChatTableTest>("child_callback_bind_cell", 200, 80, 1)?
+    scene.root.table.place.all_sides(0)
+    scene.root.table.reload([
+        ui.TableRow { height: 40 cell: "replies" title: "first" }
+        ui.TableRow { height: 40 cell: "replies" title: "second" }
+        ui.TableRow { height: 40 cell: "replies" title: "third" }
+    ])
+    scene.next_frame?
+    expect(scene.root.table.bound == [0 1])
+    expect(scene.root.table.replies[0].message == 0 and scene.root.table.replies[1].message == 1)
+    scene.root.table.bound = []
+    scene.root.table.set_content_offset(-40)
+    scene.next_frame?
+    expect(scene.root.table.bound == [2])
+    expect(scene.root.table.replies[0].message == 2 and scene.root.table.replies[1].message == 1)
 }

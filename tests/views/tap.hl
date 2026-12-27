@@ -1,0 +1,99 @@
+import std { event thread }
+
+TapDialog: ui.ModalLayer {
+    action: ui.Button
+    taps: I64 = 0
+}
+
+TapPage: ui.View {
+    action: ui.Button
+    dialog: TapDialog
+    taps: I64 = 0
+}
+
+TapPage {
+    setup {
+        action.place.frame(20, 30, 70, 30)
+        action.on_tap(action_tapped)
+        dialog.action.place.r(12).b(8).w(56).h(24)
+        dialog.action.on_tap(dialog_tapped)
+    }
+
+    action_tapped { taps++ }
+    dialog_tapped { dialog.taps++ }
+}
+
+test tap_root_button {
+    scene = ui.new_test<TapPage>("tap_root_button", 360, 240, 2)?
+    scene.set_zoom(2)?
+    events: Channel<ui.TouchPoint> = Channel.new
+    begins = events.clone()
+    ends = events.clone()
+    scene.root.action.on_touch_begin { begins.send(a); }
+    scene.root.action.on_touch_end { ends.send(a); }
+    scene.tap(scene.root.action.weak_view)?
+    expect(scene.root.taps == 1)
+    began = events.try_receive!
+    ended = events.try_receive!
+    center = gm.Point { x: 35 y: 15 }
+    expect(began.action == ui.PointerAction.Began and began.position == center)
+    expect(ended.action == ui.PointerAction.Ended and ended.position == center)
+    expect(events.try_receive == None)
+}
+
+TapCanvas: ui.CanvasView {
+    action: ui.Button
+}
+
+TapCanvasPage: ui.View {
+    canvas: TapCanvas
+    taps: I64 = 0
+}
+
+TapCanvasPage {
+    setup {
+        canvas.place.frame(30, 40, 260, 200)
+        canvas.action.place.frame(20, 10, 40, 20)
+        canvas.action.on_tap(action_tapped)
+    }
+
+    action_tapped { taps++ }
+}
+
+test tap_zoomed_canvas_button {
+    scene = ui.new_test<TapCanvasPage>("tap_zoomed_canvas_button", 320, 280)?
+    scene.root.canvas.zoom = 2
+    scene.root.canvas.offset = gm.Point { x: 16 y: 24 }
+    scene.tap(scene.root.canvas.action.weak_view)?
+    expect(scene.root.taps == 1)
+}
+
+test tap_dialog_button {
+    scene = ui.new_test<TapPage>("tap_dialog_button", 400, 300)?
+    scene.root.dialog.present(200, 120, 0.25, true)
+    scene.tap(scene.root.dialog.action.weak_view)?
+    expect(scene.root.dialog.taps == 1 and scene.root.taps == 0)
+    expect(not scene.root.dialog.hidden)
+    scene.root.dialog.dismiss()
+    scene.tap(scene.root.dialog.action.weak_view) {
+        Err(reason) { expect(reason.contains("hidden")) }
+        Ok { expect(false) }
+    }
+    expect(scene.root.dialog.taps == 1)
+}
+
+test tap_rejects_hidden_and_outside_views {
+    scene = ui.new_test<TapPage>("tap_rejects_hidden_and_outside_views", 180, 120)?
+    scene.root.action.hidden = true
+    scene.tap(scene.root.action.weak_view) {
+        Err(reason) { expect(reason.contains("hidden")) }
+        Ok { expect(false) }
+    }
+    scene.root.action.hidden = false
+    scene.root.action.place.frame(170, 30, 20, 30)
+    scene.tap(scene.root.action.weak_view) {
+        Err(reason) { expect(reason.contains("outside the test window")) }
+        Ok { expect(false) }
+    }
+    expect(scene.root.taps == 0)
+}

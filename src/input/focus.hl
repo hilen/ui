@@ -163,16 +163,7 @@ focus_pointer(view: T, point: gm.Point, pressed: Bool) {
 }
 
 focus_key(view: T, key: Text, reverse: Bool) {
-    T.type {
-        Struct(info) {
-            info.method("focus_input") {
-                Some(action) { return action.call(view, key, reverse) }
-                None {}
-            }
-        }
-        _ {}
-    }
-    false
+    view.focus_input(key, reverse)
 }
 
 activate_focus(view: T, area: gm.Rect, secondary: Bool) {

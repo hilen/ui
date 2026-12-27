@@ -49,9 +49,10 @@ LinkClicks {
         link_status()
     }
 
-    link_clicked(link: Text) {
+    link_clicked(link: Text) -> Bool {
         opened.append(link)
         link_status()
+        true
     }
 }
 
@@ -97,10 +98,11 @@ LinkListener {
         url.set_text("url: none")
     }
 
-    opened_link(link: ui.OpenedLink) {
+    opened_link(link: ui.OpenedLink) -> Bool {
         path.set_text("path: {link.path}")
         url.set_text("url: {link.url}")
         shown++
+        true
     }
 }
 

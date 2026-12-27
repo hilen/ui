@@ -37,13 +37,13 @@ ToolButton {
     }
 
     apply_styles(styles: Styles) -> Result {
-        tint = theme_pair("#1c1c1e", "#f2f2f4")?
-        on_tint = theme_pair("#0a6cff", "#5aa5ff")?
-        disabled_tint = theme_pair("#b4b4bc", "#5c5c64")?
-        hover_color = theme_pair("#ececf0", "#323236")?
-        pressed_color = theme_pair("#d6d6dd", "#46464c")?
-        default_on = theme_pair("#e1ecff", "#1f3352")?
-        default_on_hover = theme_pair("#d2e2ff", "#284068")?
+        tint = theme_hex(0x1c1c1e, 0xf2f2f4)
+        on_tint = theme_hex(0x0a6cff, 0x5aa5ff)
+        disabled_tint = theme_hex(0xb4b4bc, 0x5c5c64)
+        hover_color = theme_hex(0xececf0, 0x323236)
+        pressed_color = theme_hex(0xd6d6dd, 0x46464c)
+        default_on = theme_hex(0xe1ecff, 0x1f3352)
+        default_on_hover = theme_hex(0xd2e2ff, 0x284068)
         Ok
     }
 

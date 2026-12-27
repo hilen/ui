@@ -171,8 +171,9 @@ SurfacePlotView: View {
 
 SurfacePlotView {
     setup {
+        interaction.zoom_enabled = true
         interaction.touch_enabled = true
-        preview.place.all_sides(0)
+        preview.place.all_sides(0);
     }
 
     can_scroll = interaction.touch_enabled
@@ -212,7 +213,7 @@ SurfacePlotView {
         previous = point
     }
 
-    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) -> Bool {
         factor = if pinch {
             1 / amount
         } else {
@@ -220,6 +221,7 @@ SurfacePlotView {
         }
         camera.distance = max(F32(0.1), camera.distance * factor)
         moved = true
+        true
     }
 
     wants_frames = moved or refine_at > 0 and frame_seconds >= refine_at

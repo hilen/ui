@@ -1,0 +1,6 @@
+import ui
+
+main {
+    dropdown = create<DropDown>()?
+    dropdown.changes.try_receive;
+}

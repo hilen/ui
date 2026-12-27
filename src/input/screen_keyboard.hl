@@ -3,7 +3,7 @@ ScreenKeyboard {
     shift: F32 = 0
     visible: Bool = false
     moving: Bool = false
-    changed: [F32 -> Bool] = []
+    event_change: UIEvent<F32> = UIEvent {}
     start: F64 = 0
     from_top: F32 = 0
     from_shift: F32 = 0
@@ -12,6 +12,8 @@ ScreenKeyboard {
 }
 
 ScreenKeyboard {
+    on_change(callback: F32 -> Bool) { event_change.add(callback) }
+
     cover(view: T) = overlap(view.identity.absolute_y + view.bounds.height)
 
     overlap(bottom: F32) = if (visible or moving) and bottom > top {
@@ -70,9 +72,7 @@ ScreenKeyboard {
         progress = fraction * fraction * (3 - 2 * fraction)
         top = from_top + progress * (target - from_top)
         shift = from_shift + progress * (lift - from_shift)
-        for callback in changed {
-            callback(top)
-        }
+        event_change.emit(top)
     }
 
     anchor(screen: F32, margin: F32) {

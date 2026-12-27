@@ -5,7 +5,7 @@ TabPage: View {
 }
 
 TabPage {
-    setup { bar.place.b(0).lr(0).h(49) }
+    setup { bar.place.b(0).lr(0).h(49); }
 }
 
 test tab_bar_paints_phone_safe_area {

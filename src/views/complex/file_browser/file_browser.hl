@@ -51,17 +51,15 @@ FileBrowser: View {
     loading: Bool = false
     status: Text = ""
     path_box: gm.Rect = gm.Rect {}
-    submitted: Channel<Text> = Channel.new
     editing_path: Bool = false
-    paths: Channel<Text> = Channel.new
-    selections: Channel<Text> = Channel.new
-    cancelled: Channel<Bool> = Channel.new
-    chosen: Channel<Text> = Channel.new
+    event_path: UIEvent<Text> = UIEvent {}
+    event_select: UIEvent<Text> = UIEvent {}
+    event_cancel: UIEvent<Bool> = UIEvent {}
+    event_choose: UIEvent<Text> = UIEvent {}
     extra_items: [MenuItem] = []
-    menu_action: Channel<Text> = Channel.new
-    delete_answers: Channel<BrowserDelete> = Channel.new
+    event_menu_action: UIEvent<Text> = UIEvent {}
     menu_index: I64 = -1
-    opened: Channel<Text> = Channel.new
+    event_open: UIEvent<Text> = UIEvent {}
     palette: [ThemeColor] = []
     icons: [Image] = []
     panels: [Container] = []
@@ -83,6 +81,20 @@ FileBrowser: View {
 }
 
 FileBrowser {
+    setup { path_field.on_submit(submit_path) }
+
+    on_path(callback: Text -> Void) { event_path.add_void(callback) }
+
+    on_select(callback: Text -> Void) { event_select.add_void(callback) }
+
+    on_cancel(callback: Bool -> Void) { event_cancel.add_void(callback) }
+
+    on_choose(callback: Text -> Void) { event_choose.add_void(callback) }
+
+    on_menu_action(callback: Text -> Void) { event_menu_action.add_void(callback) }
+
+    on_open(callback: Text -> Void) { event_open.add_void(callback) }
+
     set_source(value: MemoryFiles) {
         external = None
         source = value
@@ -184,11 +196,11 @@ FileBrowser {
     choose {
         value = choice
         if not value.is_empty {
-            chosen.send(value.join(", "));
+            event_choose.post(weak_view, value.join(", "))
         }
     }
 
-    tell_selection { selections.send(selection.join(", ")); }
+    tell_selection { event_select.post(weak_view, selection.join(", ")) }
 
     clear_selection {
         anchor = -1
@@ -226,7 +238,7 @@ FileBrowser {
         } else {
             ""
         }
-        entries = shown.sorted_by(file_before(a, b, key, up))
+        entries = shown.sorted_by { file_before(a, b, key, up) }
         current = lookup(previous)
         anchor = current
         keep = selection
@@ -308,7 +320,7 @@ FileBrowser {
         editing_path = false
         tapped_row = -1
         reload()
-        paths.send(folder.clone());
+        event_path.post(weak_view, folder.clone())
     }
 
     open(path: Text) {
@@ -374,8 +386,8 @@ FileBrowser {
             anchor = index
         }
         current = index
-        tell_selection()
         scroll_to(index)
+        tell_selection()
     }
 
     activate(index: I64) {
@@ -386,7 +398,7 @@ FileBrowser {
         if entries[index].folder {
             open(path)
         } else if mode == FileMode.Browse {
-            opened.send(path);
+            event_open.post(weak_view, path)
         } else if mode != FileMode.PickFolder {
             if not has_file_name(selected, entries[index].name) {
                 pick(index, false, false)
@@ -455,7 +467,7 @@ FileBrowser {
                     choose()
                 }
                 if i == 6 {
-                    cancelled.send(true);
+                    event_cancel.post(weak_view, true)
                 }
                 if i == 7 {
                     reload()
@@ -544,8 +556,9 @@ FileBrowser {
 
     can_scroll = list_height > rows_box.height
 
-    wheel_by(dx: F32, dy: F32) {
+    wheel_by(dx: F32, dy: F32) -> Bool {
         offset = scroll_offset(offset + dy, list_height, rows_box.height)
+        true
     }
 
     visible_entry(name: Text) {

@@ -90,10 +90,19 @@ SelectableMarkdown: ui.View {
     step: ui.Label
     selected: ui.Label
     menu: ui.ContextMenu
+    links: Channel<Text> = Channel.new
+    copies: Channel<Text> = Channel.new
+    menu_pick: Text = ""
 }
 
 SelectableMarkdown {
     setup {
+        body.on_secondary(body_secondary)
+        link_log = links.clone()
+        copy_log = copies.clone()
+        body.on_link_tap { link_log.send(a); }
+        body.on_copy { copy_log.send(a); }
+        menu.on_pick { menu_pick = a }
         set_color(gm.color(1, 1, 1))
         selection_label(role, "selectable markdown view", 8, 20, 14)
         body.set_text(embed_text("markdown_selection-text.txt"))
@@ -105,8 +114,8 @@ SelectableMarkdown {
         selected.style.top = true
     }
 
-    body_secondary {
-        body.selection_menu(menu, interaction.pointer_position)
+    body_secondary(touch: ui.TouchPoint) {
+        body.selection_menu(menu, touch.position)
     }
 
     show(message: Text) {
@@ -162,19 +171,19 @@ test markdown_selection {
     row = scene.root.menu.rows[0].bounds
     sleep(0.3).join
     selection_click(scene, gm.Point { x: row.center_x y: row.center_y })?
-    scene.root.body.handle_menu(scene.root.menu, scene.host.clipboard)
+    scene.root.body.handle_menu(scene.root.menu_pick.clone(), scene.host.clipboard)
     expect(scene.root.menu.hidden and scene.root.body.selected_text == drawn)
     expect(scene.root.clipboard_text == drawn)
     link = scene.root.point("link to a page", "nk to a page", false)
     end = scene.root.point("link to a page", "link to a", true)
     sleep(0.3).join
     selection_click(scene, link)?
-    expect(scene.root.body.link_tapped.try_receive.value_or("") == "https://example.com/page")
+    expect(scene.root.links.try_receive.value_or("") == "https://example.com/page")
     expect(scene.root.show("click on the link, it is tapped").is_empty)
     inside = scene.root.point("link to a page", "k to a page", false)
     sleep(0.3).join
     selection_drag(scene, inside, end)?
-    expect(scene.root.body.link_tapped.try_receive.value_or("").is_empty)
+    expect(scene.root.links.try_receive.value_or("").is_empty)
     expect(scene.root.show("drag over the link, it is not tapped") == "k to a")
     scene.check_pixels(embed_text("probes/markdown_selection-06.txt"))?
 }
@@ -192,19 +201,19 @@ test markdown_copy_buttons {
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-01.txt"))?
     expect(scene.root.tapped == "https://192.168.0.100:47990")
     expect(scene.root.body.copy_notification.hidden)
-    expect(scene.root.body.copied.try_receive.value_or("").is_empty)
+    expect(scene.root.copies.try_receive.value_or("").is_empty)
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-02.txt"))?
-    expect(scene.root.body.copied.try_receive.value_or("") == "https://192.168.0.100:47990")
+    expect(scene.root.copies.try_receive.value_or("") == "https://192.168.0.100:47990")
     expect(scene.root.tapped.is_empty and not scene.root.body.copy_notification.hidden)
     scene.check_pixels(embed_text("probes/markdown_copy_buttons-02.txt"))?
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-03.txt"))?
-    expect(scene.root.body.copied.try_receive.value_or("") == "make fly")
+    expect(scene.root.copies.try_receive.value_or("") == "make fly")
     scene.check_pixels(embed_text("probes/markdown_copy_buttons-03.txt"))?
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-04.txt"))?
-    expect(scene.root.body.copied.try_receive.value_or("") == "echo copied")
+    expect(scene.root.copies.try_receive.value_or("") == "echo copied")
     scene.check_pixels(embed_text("probes/markdown_copy_buttons-04.txt"))?
     scene.inject_touches(embed_text("touches/markdown_copy_buttons-05.txt"))?
-    expect(scene.root.body.copied.try_receive.value_or("").is_empty)
+    expect(scene.root.copies.try_receive.value_or("").is_empty)
     expect(scene.root.tapped.is_empty)
     scene.root.body.select_all()
     selected = scene.root.body.selected_text

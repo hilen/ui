@@ -67,7 +67,7 @@ VideoExport {
             return Ok
         }
         child.terminate?
-        status = child.wait.join?
+        _ = child.wait.join?
         if file_exists(path) {
             remove_file(path)?
         }

@@ -34,6 +34,7 @@ SlidePage: ui.View {
 
 SlidePage {
     setup {
+        card.on_animation_finish(card_finished)
         button.on_tap(button_tapped)
     }
 

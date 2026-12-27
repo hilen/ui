@@ -178,6 +178,7 @@ inspect_input(view: &Heap<T>, pointer: Pointer, command: InspectInput) -> Result
                 view.identity.window.mouse.position = pointer.position.clone()
                 refresh_hover(view, pointer, true)
             }
+            deliver_view_events(view.identity.window.clone())
             if wait_ms > 0 {
                 sleep(F64(wait_ms) / 1000).join
                 advance_frame(view)

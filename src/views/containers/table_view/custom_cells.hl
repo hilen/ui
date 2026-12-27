@@ -8,6 +8,8 @@ TableCellSlot {
 }
 
 TableView {
+    on_bind_cell(kind: Text, bind: (I64, I64) -> Void) { cell_binders[kind] = bind }
+
     match_table_cells(requested_cells: [TableCellSlot]) {
         cell_error = ""
         old = 0
@@ -78,40 +80,63 @@ arrange_table_cells(table: T) {
                 }
                 None {}
             }
+            binders = table.cell_binders.clone()
             for field in info.fields {
-                info.method(field.name + "_bind_cell") {
-                    Some(bind) {
-                        reserve_table_cells(field.get(table), table.custom_cells, field.name, table.identity.window.clone()) {
-                            Ok {}
-                            Err(reason) { table.cell_error = reason }
-                        }
-                        for i = 0..table.custom_cells.count {
-                            if table.custom_cells[i].kind != field.name or table.custom_cells[i].slot < 0 {
-                                continue
+                field.type {
+                    Array(element) {
+                        element {
+                            Struct(child) {
+                                child.method("identify") {
+                                    Some(_) {
+                                        binders.get(field.name) {
+                                            Some(bind) {
+                                                reserve_table_cells(field.get(table), table.custom_cells, field.name, table.identity.window.clone()) {
+                                                    Ok {}
+                                                    Err(reason) { table.cell_error = reason }
+                                                }
+                                                for i = 0..table.custom_cells.count {
+                                                    if table.custom_cells[i].kind != field.name or table.custom_cells[i].slot < 0 {
+                                                        continue
+                                                    }
+                                                    slot = table.custom_cells[i].slot
+                                                    position = table.custom_cells[i].position
+                                                    dragged = table.move.active and table.custom_cells[i].index == table.move.from
+                                                    box = if dragged {
+                                                        table.lifted[0].hidden = true
+                                                        table.lifted[0].bounds
+                                                    } else {
+                                                        table.visible[position].bounds
+                                                    }
+                                                    if not table.selection.enabled {
+                                                        table.visible[position].hidden = true
+                                                    }
+                                                    field.get(table)[slot].set_dark(table.dark_theme)
+                                                    field.get(table)[slot].bounds = box
+                                                    if table.custom_cells[i].dirty or table.custom_cells[i].width != box.width {
+                                                        index = table.custom_cells[i].index
+                                                    owner = table.weak_view
+                                                    fill = bind.clone()
+                                                    queue = table.identity.window.pending_cell_bindings.clone()
+                                                    queue.actions.append {
+                                                        if owner.alive {
+                                                            fill(slot, index)
+                                                        }
+                                                    }
+                                                        table.custom_cells[i].dirty = false
+                                                        table.custom_cells[i].width = box.width
+                                                    }
+                                                }
+                                            }
+                                            None {}
+                                        }
+                                    }
+                                    None {}
+                                }
                             }
-                            slot = table.custom_cells[i].slot
-                            position = table.custom_cells[i].position
-                            dragged = table.move.active and table.custom_cells[i].index == table.move.from
-                            box = if dragged {
-                                table.lifted[0].hidden = true
-                                table.lifted[0].bounds
-                            } else {
-                                table.visible[position].bounds
-                            }
-                            if not table.selection.enabled {
-                                table.visible[position].hidden = true
-                            }
-                            field.get(table)[slot].set_dark(table.dark_theme)
-                            field.get(table)[slot].bounds = box
-                            if table.custom_cells[i].dirty or table.custom_cells[i].width != box.width {
-                                index = table.custom_cells[i].index
-                                bind.call(table, slot, index)
-                                table.custom_cells[i].dirty = false
-                                table.custom_cells[i].width = box.width
-                            }
+                            _ {}
                         }
                     }
-                    None {}
+                    _ {}
                 }
             }
         }
@@ -119,7 +144,7 @@ arrange_table_cells(table: T) {
     }
     for row in table.custom_cells {
         if row.slot < 0 and table.cell_error.is_empty {
-            table.cell_error = "no cell array with a {row.kind}_bind_cell method"
+            table.cell_error = "no cell array and binder registered for {row.kind}"
         }
     }
 }

@@ -2,14 +2,15 @@ import std { thread text }
 
 TimeField: View {
     field: TextField
-    changes: Channel<Text> = Channel.new
-    edits: Channel<Text> = Channel.new
+    event_change: UIEvent<Text> = UIEvent {}
     value: Text = ""
     bad: ThemeColor = fixed_color(gm.Color {})
     edge: ThemeColor = fixed_color(gm.Color {})
 }
 
 TimeField {
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         styles.dates {
             Some(style) { configure(style) }
@@ -21,8 +22,7 @@ TimeField {
     setup {
         field.place.all_sides(0)
         place.height = 36
-        queue = edits.clone()
-        field.on_ended(queue.send(a.clone()))
+        field.on_end(finish_edit)
     }
 
     configure(style: DateStyle) {
@@ -37,25 +37,20 @@ TimeField {
         field.set_theme_border(edge)
     }
 
-    update {
-        edits.try_receive {
-            Some(text) {
-                digits = text.split(":").join("")
-                if digits.size == 4 {
-                    hour = I64(digits.part(0, 1).number.value_or(-1))
-                    minute = I64(digits.part(2, 3).number.value_or(-1))
-                    if hour >= 0 and hour < 24 and minute >= 0 and minute < 60 {
-                        old = value.clone()
-                        set_time(hour, minute)
-                        if old != value {
-                            changes.send("{value}:00");
-                        }
-                        return
-                    }
+    finish_edit(text: Text) {
+        digits = text.split(":").join("")
+        if digits.size == 4 {
+            hour = I64(digits.part(0, 1).number.value_or(-1))
+            minute = I64(digits.part(2, 3).number.value_or(-1))
+            if hour >= 0 and hour < 24 and minute >= 0 and minute < 60 {
+                old = value.clone()
+                set_time(hour, minute)
+                if old != value {
+                    event_change.post(weak_view, "{value}:00")
                 }
-                field.set_theme_border(bad)
+                return
             }
-            None {}
         }
+        field.set_theme_border(bad)
     }
 }

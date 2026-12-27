@@ -7,6 +7,8 @@ PickerPage: ui.View {
 PickerPage {
     setup {
         open_button.on_tap(open_button_tapped)
+        picker.on_result { path in status.set_text("picked: {path}") }
+        picker.on_cancel { status.set_text("picked nothing") }
         open_button.set_text("Pick a folder")
         open_button.size = 16
         open_button.set_color(gm.color(217.0 / 255, 230.0 / 255, 1))
@@ -20,16 +22,6 @@ PickerPage {
 
     open_button_tapped {
         picker.pick(sample_files, ui.FileMode.PickFolder, "Select")
-    }
-
-    after_layout {
-        picker.result.try_receive {
-            Some(path) { status.set_text("picked: {path}") }
-            None {}
-        }
-        if picker.take_cancel {
-            status.set_text("picked nothing")
-        }
     }
 
     root_layer {

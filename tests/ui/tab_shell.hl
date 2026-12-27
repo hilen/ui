@@ -30,13 +30,16 @@ swipe_tab(pushes: Channel<Bool>) {
     button.set_text("push detail")
     button.set_color(gm.color(0.95, 0.95, 0.95))
     button.place.center(220, 64, 0)
-    button.on_tap(pushes.send(true))
+    button.on_tap { pushes.send(true) }
     page.buttons.append(button)
     page
 }
 
 ShellExample {
-    setup { shell.place.all_sides(0) }
+    setup {
+        shell.place.all_sides(0)
+        shell.on_change { index in opened += "{index}|" }
+    }
 
     tabs -> Result {
         shell.bar.add_tab("Lists", ui.image(embed_bytes("tab_lists.svg"))?)
@@ -47,10 +50,6 @@ ShellExample {
     update {
         builds.try_receive {
             Some(index) { built += "{index}|" }
-            None {}
-        }
-        shell.changed.try_receive {
-            Some(index) { opened += "{index}|" }
             None {}
         }
         pushes.try_receive {
@@ -101,7 +100,7 @@ test tab_shell_test {
     scene.root.shell.bar.add_tab("Account", ui.image(embed_bytes("tab_account.svg"))?)
     colors = [gm.hex("#f4d6d6")? gm.hex("#d6f4da")? gm.hex("#d6def4")?]
     queue = scene.root.builds.clone()
-    scene.root.shell.build.append(make_tab(a, queue, colors))
+    scene.root.shell.build.append { make_tab(a, queue, colors) }
     scene.root.shell.select(0)
     scene.next_frame?
     expect(scene.root.shell.selected == 0 and scene.root.shell.navigation.depth == 1)
@@ -125,7 +124,7 @@ test tab_shell_screen_edge {
     scene.root.shell.bar.line.set_theme_fill(ui.fixed_color(bar))
     scene.root.shell.bar.selected = ui.fixed_color(white)
     scene.root.shell.bar.normal = ui.fixed_color(white)
-    scene.root.shell.build.append(shell_page("page", white))
+    scene.root.shell.build.append { shell_page("page", white) }
     scene.root.shell.select(0)
     for inset in [F32(0) F32(34)] {
         scene.root.shell.bottom_inset = inset
@@ -146,7 +145,7 @@ test navigation_shell_swipe {
     scene.host.clock.enter_stepped()
     scene.root.tabs?
     queue = scene.root.pushes.clone()
-    scene.root.shell.build.append(swipe_tab(queue.clone()))
+    scene.root.shell.build.append { swipe_tab(queue.clone()) }
     scene.root.shell.select(0)
     shell_settled(scene, 1)?
     bar = scene.root.shell.bar.bounds

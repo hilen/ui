@@ -18,6 +18,11 @@ Popover: View {
 
 Popover {
     setup {
+        panel.on_touch_begin(panel_pressed)
+        panel.on_touch_move(panel_moved)
+        panel.on_touch_end(panel_released)
+        panel.on_touch_cancel(panel_released)
+        panel.on_animation_finish(panel_finished)
         hidden = true
         interaction.modal = true
         interaction.touch_enabled = true
@@ -32,7 +37,7 @@ Popover {
         action.hidden = true
     }
 
-    modal_closed = hidden
+    modal_closed -> Bool? = Some(hidden)
 
     open_at(box: gm.Rect, width: F32, height: F32) {
         anchor = box
@@ -63,24 +68,27 @@ Popover {
         }
     }
 
-    outside_tap { dismiss() }
+    outside_tap -> Bool {
+        dismiss()
+        true
+    }
 
-    panel_pressed {
+    panel_pressed(touch: TouchPoint) {
         if sheet {
-            held_y = interaction.pointer_position.y
+            held_y = touch.position.y
         }
     }
 
-    panel_moved {
+    panel_moved(touch: TouchPoint) {
         if sheet {
-            shift += interaction.pointer_position.y - held_y
+            shift += touch.position.y - held_y
             if shift < 0 {
                 shift = 0
             }
         }
     }
 
-    panel_released {
+    panel_released(touch: TouchPoint) {
         if sheet {
             closing = shift > frame.height / 3
             end = if closing {

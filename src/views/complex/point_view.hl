@@ -2,10 +2,17 @@ PointView: View {
     x: NumberView
     y: NumberView
     multiplier: F32 = 1
-    actions: [gm.Point -> Bool] = []
+    event_change: UIEvent<gm.Point> = UIEvent {}
 }
 
 PointView {
+    setup {
+        x.on_change(x_changed)
+        y.on_change(y_changed)
+    }
+
+    on_change(callback: gm.Point -> Bool) { event_change.add(callback) }
+
     point = gm.Point { x: F32(x.value) y: F32(y.value) }
 
     arrange {
@@ -16,9 +23,7 @@ PointView {
 
     changed {
         value = gm.Point { x: point.x * multiplier y: point.y * multiplier }
-        for callback in actions {
-            callback(value)
-        }
+        event_change.emit(value)
     }
 
     x_changed(value: F64) { changed() }

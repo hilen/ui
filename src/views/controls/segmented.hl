@@ -1,4 +1,5 @@
 SegmentedControl: View {
+    event_change: UIEvent<I64> = UIEvent {}
     style: SegmentedStyle = SegmentedStyle {}
     items: [ToolButton] = []
     lines: [Container] = []
@@ -6,6 +7,8 @@ SegmentedControl: View {
 }
 
 SegmentedControl {
+    on_change(callback: I64 -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         styles.segments {
             Some(value) { style = value }
@@ -38,14 +41,15 @@ SegmentedControl {
         items[picked].label.title.clone()
     }
 
-    pick_at(point: gm.Point) {
+    pick_at(point: gm.Point) -> Bool? {
         for i = 0..items.count {
             if i != picked and items[i].bounds.contains(point.x, point.y) {
                 picked = i
-                return true
+                event_change.post(weak_view, i)
+                return Some(true)
             }
         }
-        false
+        Some(false)
     }
 
     arrange {

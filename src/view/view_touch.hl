@@ -1,23 +1,24 @@
-import std.event
-
 TouchPoint {
     action: PointerAction
     position: gm.Point
 }
 
 ViewTouchEvents {
-    pinch: UIEvent<Pinch> = UIEvent {}
-    all: Event<TouchPoint> = Event {}
-    began: Event<TouchPoint> = Event {}
-    moved: Event<TouchPoint> = Event {}
-    ended: Event<TouchPoint> = Event {}
-    cancelled: Event<TouchPoint> = Event {}
-    up_inside: UIEvent<TouchPoint> = UIEvent {}
-    secondary: UIEvent<TouchPoint> = UIEvent {}
-    single_tap: UIEvent<TouchPoint> = UIEvent {}
-    double_tap: UIEvent<TouchPoint> = UIEvent {}
-    hovered: UIEvent<Bool> = UIEvent {}
-    hover_within: UIEvent<Bool> = UIEvent {}
+    owner: WeakView
+    event_pinch: UIEvent<Pinch> = UIEvent {}
+    event_touch: UIEvent<TouchPoint> = UIEvent {}
+    event_touch_began: UIEvent<TouchPoint> = UIEvent {}
+    event_touch_moved: UIEvent<TouchPoint> = UIEvent {}
+    event_touch_ended: UIEvent<TouchPoint> = UIEvent {}
+    event_touch_cancelled: UIEvent<TouchPoint> = UIEvent {}
+    event_up_inside: UIEvent<TouchPoint> = UIEvent {}
+    event_secondary: UIEvent<TouchPoint> = UIEvent {}
+    event_single_tap: UIEvent<TouchPoint> = UIEvent {}
+    event_double_tap: UIEvent<TouchPoint> = UIEvent {}
+    event_drag_began: UIEvent = UIEvent {}
+    event_drag_ended: UIEvent = UIEvent {}
+    event_hover: UIEvent<Bool> = UIEvent {}
+    event_hover_within: UIEvent<Bool> = UIEvent {}
 }
 
 ViewTouchEvents {
@@ -25,48 +26,46 @@ ViewTouchEvents {
         event = TouchPoint { action: action position: point }
         action {
             Began {
-                began.trigger(event.clone())
-                all.trigger(event)
+                event_touch_began.post(owner.clone(), event.clone())
+                event_touch.post(owner.clone(), event)
             }
             Moved {
-                all.trigger(event.clone())
-                moved.trigger(event)
+                event_touch.post(owner.clone(), event.clone())
+                event_touch_moved.post(owner.clone(), event)
             }
             Ended {
-                all.trigger(event.clone())
-                ended.trigger(event)
+                event_touch.post(owner.clone(), event.clone())
+                event_touch_ended.post(owner.clone(), event)
             }
             Cancelled {
-                all.trigger(event.clone())
-                cancelled.trigger(event)
+                event_touch.post(owner.clone(), event.clone())
+                event_touch_cancelled.post(owner.clone(), event)
             }
-            Tap { up_inside.trigger(event) }
+            Tap { event_up_inside.post(owner.clone(), event) }
             Secondary {
-                if not secondary.has_subscribers {
+                if not event_secondary.has_callbacks {
                     return false
                 }
-                secondary.trigger(event)
+                event_secondary.post(owner.clone(), event)
             }
-            Waits { return single_tap.has_subscribers or double_tap.has_subscribers }
-            Single { single_tap.trigger(event) }
-            Double { double_tap.trigger(event) }
+            Waits { return event_single_tap.has_callbacks or event_double_tap.has_callbacks }
+            Single { event_single_tap.post(owner.clone(), event) }
+            Double { event_double_tap.post(owner.clone(), event) }
             _ { return false }
         }
         true
     }
 }
 
-TapHandlers {
-    actions: [gm.Point -> Bool]
-}
-
 ViewInteraction {
     events: Heap<ViewTouchEvents>? = None
     pinch_enabled: Bool = false
+    zoom_enabled: Bool = false
+    drag_value_enabled: Bool = false
     low_priority: Bool = false
     backdrop: Bool = false
     modal: Bool = false
-    taps: Heap<TapHandlers>? = None
+    taps: UIEvent<gm.Point>? = None
     touch_time: F64 = 0
     touch_enabled: Bool = false
     high_priority: Bool = false
@@ -78,9 +77,51 @@ ViewInteraction {
 }
 
 View {
-    touch {
+    on_pinch(callback: Pinch -> Void) { touch_events.event_pinch.add_void(callback) }
+
+    on_touch(callback: TouchPoint -> Void) { touch_events.event_touch.add_void(callback) }
+
+    on_touch_begin(callback: TouchPoint -> Void) { touch_events.event_touch_began.add_void(callback) }
+
+    on_touch_move(callback: TouchPoint -> Void) { touch_events.event_touch_moved.add_void(callback) }
+
+    on_touch_end(callback: TouchPoint -> Void) { touch_events.event_touch_ended.add_void(callback) }
+
+    on_touch_cancel(callback: TouchPoint -> Void) { touch_events.event_touch_cancelled.add_void(callback) }
+
+    on_up_inside(callback: TouchPoint -> Void) { touch_events.event_up_inside.add_void(callback) }
+
+    on_secondary(callback: TouchPoint -> Void) { touch_events.event_secondary.add_void(callback) }
+
+    on_single_tap(callback: TouchPoint -> Void) { touch_events.event_single_tap.add_void(callback) }
+
+    on_double_tap(callback: TouchPoint -> Void) { touch_events.event_double_tap.add_void(callback) }
+
+    on_drag_begin(callback: () -> Void) { touch_events.event_drag_began.add_signal(callback) }
+
+    on_drag_end(callback: () -> Void) { touch_events.event_drag_ended.add_signal(callback) }
+
+    notify_drag_began {
         interaction.events {
-            None { interaction.events = Some(Heap.new(ViewTouchEvents {})) }
+            Some(events) events.event_drag_began.post_signal(weak_view)
+            None {}
+        }
+    }
+
+    notify_drag_ended {
+        interaction.events {
+            Some(events) events.event_drag_ended.post_signal(weak_view)
+            None {}
+        }
+    }
+
+    on_hover(callback: Bool -> Void) { touch_events.event_hover.add_void(callback) }
+
+    on_hover_within(callback: Bool -> Void) { touch_events.event_hover_within.add_void(callback) }
+
+    touch_events {
+        interaction.events {
+            None { interaction.events = Some(Heap.new(ViewTouchEvents { owner: weak_view })) }
             Some(_) {}
         }
         interaction.events!.weak
@@ -133,8 +174,12 @@ View {
     on_tap(action: gm.Point -> Bool) {
         interaction.touch_time = monotonic
         interaction.taps {
-            Some(handlers) { handlers.actions.append(action) }
-            None { interaction.taps = Some(Heap.new(TapHandlers { actions: [action] })) }
+            Some(event) { event.add(action) }
+            None {
+                event = UIEvent<gm.Point> {}
+                event.add(action)
+                interaction.taps = Some(event)
+            }
         }
         interaction.touch_enabled = true
     }
@@ -156,10 +201,8 @@ View {
     }
 
     fire_tap(point: gm.Point) = interaction.taps {
-        Some(handlers) {
-            for action in handlers.actions {
-                action(point)
-            }
+        Some(event) {
+            run_tap_callbacks(weak_view, event.snapshot, point)
             true
         }
         None false
@@ -174,7 +217,7 @@ View {
         if interaction.hover.inside != value {
             interaction.hover.inside = value
             interaction.events {
-                Some(events) events.hovered.trigger(value)
+                Some(events) events.event_hover.post(weak_view, value)
                 None {}
             }
         }
@@ -184,7 +227,7 @@ View {
         if interaction.hover.within != value {
             interaction.hover.within = value
             interaction.events {
-                Some(events) events.hover_within.trigger(value)
+                Some(events) events.event_hover_within.post(weak_view, value)
                 None {}
             }
         }

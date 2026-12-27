@@ -1,0 +1,8 @@
+import ui
+
+accept_text(value: Text) {}
+
+main {
+    slider = create<Slider>()?
+    slider.on_change(accept_text)
+}

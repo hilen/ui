@@ -8,11 +8,11 @@ CursorCapture {
 
     capture_changed(value: Bool) { captures.append(value) }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "escape" {
             escapes++
         }
-        false
+        Some(false)
     }
 
     state(captured: Bool, count: I64, expected: I64) {

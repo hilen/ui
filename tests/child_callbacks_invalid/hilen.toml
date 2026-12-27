@@ -1,0 +1,5 @@
+[package]
+name = "child_callbacks_invalid"
+
+[dependencies]
+ui = { path = "../.." }

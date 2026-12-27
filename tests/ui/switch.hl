@@ -4,7 +4,10 @@ SwitchTestView: ui.View {
 }
 
 SwitchTestView {
-    setup { switch.place.center(100, 50, 0) }
+    setup {
+        switch.on_change(switch_changed)
+        switch.place.center(100, 50, 0)
+    }
 
     switch_changed(value: Bool) { selected = value }
 }

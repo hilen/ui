@@ -9,7 +9,10 @@ DrawerExample: ui.View {
 }
 
 DrawerExample {
-    setup { shell.place.all_sides(0) }
+    setup {
+        shell.place.all_sides(0)
+        shell.on_open { changes.append(a) }
+    }
 
     title_example(title: Text, message: Text) -> Result {
         shell.bar.title.set_text(title)
@@ -48,10 +51,6 @@ DrawerExample {
             }
             None {}
         }
-        shell.opened.try_receive {
-            Some(value) { changes.append(value) }
-            None {}
-        }
     }
 
     prepare_shell -> Result {
@@ -65,14 +64,14 @@ DrawerExample {
         side.set_color(gm.hex("#e0a030")?)
         side.place.frame(20, 100, 160, 50)
         first = taps.clone()
-        side.on_tap(first.send(true))
+        side.on_tap { first.send(true) }
         shell.side.buttons.append(side)
         page = ui.Button { size: 32 }
         page.set_text("page")
         page.set_color(gm.hex("#e0a030")?)
         page.place.frame(100, 200, 160, 50)
         second = taps.clone()
-        page.on_tap(second.send(false))
+        page.on_tap { second.send(false) }
         shell.content.buttons.append(page)
         status = ui.Label { size: 16 style: ui.Typography { alignment: ui.TextAlignment.Left } }
         status.place.frame(0, 0, 0, 40)

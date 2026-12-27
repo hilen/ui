@@ -17,5 +17,5 @@ test symbol_fallback {
     scene.clear_color = gm.hex("#597c95")?
     scene.probe_count = 48
     scene.check_pixels(embed_text("probes/symbol_fallback-01.txt"))?
-    held = scene.labeled_checkpoint("stars, checks, arrows, keys and shapes drawn, no empty boxes", -1, -1)?
+    _ = scene.labeled_checkpoint("stars, checks, arrows, keys and shapes drawn, no empty boxes", -1, -1)?
 }

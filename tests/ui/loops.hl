@@ -97,7 +97,7 @@ test declared_loop {
     scene.step_frames(15)?
     scene.check_pixels(embed_text("probes/loop_test-covered_probes.txt"))?
     scene.host.clock.exit_stepped()
-    scene.root.status.repeat_animation(a >= 0)
+    scene.root.status.on_animation_frame { a >= 0 }
     expect(scene.root.status.animation!.endless_warned)
 }
 

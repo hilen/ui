@@ -10,7 +10,7 @@ test motion_callbacks {
         moving.place.left = part
     }.animation(ui.Animation { start: 0 end: 100 duration: 0.1 })
     next = square.clone()
-    effect.on_finish.sub {
+    effect.on_finish {
         expect(next.place.left == 100)
         moved = next.clone()
         moved.place.left = 105
@@ -51,7 +51,7 @@ test motion_removed_and_idle {
     playing.store(false)
     expect(not ui.continuous(scene.root))
     done = square.animate_range(0, 1, 0.1) { expect(a < 1) }
-    done.sub { expect(false) }
+    done.on_finish { expect(false) }
     scene.step_frames(2)?
     square.remove_from_superview()
     playing.store(true)
@@ -155,7 +155,7 @@ test motion_repeat {
         moving = target.clone()
         moving.set_opacity(part)
     }.animation(ui.Animation { start: 1 end: 0 duration: 0.1 }).repeat
-    effect.on_finish.sub { expect(false) }
+    effect.on_finish { expect(false) }
     square.add_animation(effect)
     expect(square.animation!.endless_warned)
     scene.step_frames(6)?

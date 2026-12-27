@@ -64,7 +64,7 @@ test label_effect_made_again {
     }
     scene.next_frame?
     scene.next_frame?
-    hidden = scene.labeled_checkpoint("the texts are gone, the boxes have new pictures", -1, -1)?
+    _ = scene.labeled_checkpoint("the texts are gone, the boxes have new pictures", -1, -1)?
     scene.root.hide_texts(false)
     scene.next_frame?
     scene.next_frame?

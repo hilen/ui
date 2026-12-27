@@ -13,10 +13,10 @@ TabBar {
     apply_styles(styles: Styles) -> Result {
         interaction.touch_enabled = true
         appearance.extend_bottom_background = true
-        set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
-        line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
-        normal = fixed_color(gm.hex("#8e8e93")?)
-        selected = theme_pair("#007aff", "#0a84ff")?
+        set_theme_fill(theme_hex(0xf9f9f9, 0x161616))
+        line.set_theme_fill(theme_hex(0xd1d1d6, 0x38383a))
+        normal = fixed_color(gm.hex_rgb(0x8e8e93))
+        selected = theme_hex(0x007aff, 0x0a84ff)
         Ok
     }
 
@@ -54,11 +54,13 @@ TabShell: View {
     navigation: NavigationView
     bar: TabBar
     build: [I64 -> NavigationPage] = []
-    changed: Channel<I64> = Channel.new
+    event_change: UIEvent<I64> = UIEvent {}
     bottom_inset: F32 = 0
 }
 
 TabShell {
+    on_change(callback: I64 -> Void) { event_change.add_void(callback) }
+
     setup {
         bar.on_tap(bar_tapped)
     }
@@ -73,7 +75,7 @@ TabShell {
         bar.picked = index
         navigation = NavigationView {}
         navigation.push(make(index))
-        changed.send(index);
+        event_change.post(weak_view, index)
     }
 
     bar_tapped {

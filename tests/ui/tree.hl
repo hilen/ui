@@ -2,6 +2,7 @@ TreeExample: ui.View {
     tree: ui.TreeTable
     status: ui.Label
     events: Text = ""
+    selected_rows: [I64] = []
     taps: Text = ""
     loading: Bool = false
 }
@@ -15,6 +16,8 @@ tree_row(level: I64, key: I64, title: Text, shade: F32, pending: Bool) {
 
 TreeExample {
     setup {
+        tree.on_fold(fold_changed)
+        tree.on_select(row_selected)
         set_color(gm.color(0.2, 0.2, 0.25))
         tree.place.frame(0, 0, 400, 520)
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
@@ -32,37 +35,27 @@ TreeExample {
         list.join("|")
     }
 
-    update {
-        while true {
-            tree.folded.try_receive {
-                Some(change) {
-                    events += "{change.key}:{change.closed}|"
-                    if loading {
-                        for row in tree.rows {
-                            if row.key == change.key {
-                                verb = if change.closed {
-                                    "folded"
-                                } else {
-                                    "asked to open"
-                                }
-                                status.set_text("{verb} {row.cell.title}")
-                            }
-                        }
+    fold_changed(change: ui.TreeFold) {
+        events += "{change.key}:{change.closed}|"
+        if loading {
+            for row in tree.rows {
+                if row.key == change.key {
+                    verb = if change.closed {
+                        "folded"
+                    } else {
+                        "asked to open"
                     }
+                    status.set_text("{verb} {row.cell.title}")
                 }
-                None { break }
             }
-        }
-        while true {
-            tree.selected.try_receive {
-                Some(index) {
-                    title = tree.rows[index].cell.title.clone()
-                    taps += "|{title}|"
-                    status.set_text("selected {title}")
-                }
-                None { break }
-            }
-        }
+    }
+    }
+
+    row_selected(index: I64) {
+        selected_rows.append(index)
+        title = tree.rows[index].cell.title.clone()
+        taps += "|{title}|"
+        status.set_text("selected {title}")
     }
 }
 
@@ -101,8 +94,7 @@ test tree_table_folds {
     expect(scene.root.names == "epic A|task A1|task A2|epic B|task B1|subtask B1a|epic C")
     scene.check_pixels(embed_text("probes/tree_table_folds-03.txt"))?
     scene.inject_touches("200 260 b\n200 260 e")?
-    expect(scene.root.tree.selected.try_receive.value_or(-1) == 8)
-    expect(scene.root.tree.selected.try_receive.value_or(-1) == -1)
+    expect(scene.root.selected_rows == [8])
     scene.root.status.set_text("selected epic C")
     scene.capture?
 }

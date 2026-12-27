@@ -92,26 +92,30 @@ RingChart: View {
     pieces: [RingPiece] = []
     plot: DrawingView
     lit: Text = ""
-    taps: Channel<Text> = Channel.new
-    changes: Channel<Text> = Channel.new
+    event_ring_tap: UIEvent<Text> = UIEvent {}
+    event_change: UIEvent<Text> = UIEvent {}
     pointer: gm.Point = gm.Point {}
 }
 
 RingChart {
+    on_ring_tap(callback: Text -> Void) { event_ring_tap.add_void(callback) }
+
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         interaction.touch_enabled = true
         interaction.hover.enabled = true
         plot.place.all_sides(0)
-        center_color = theme_pair("#e5e5ea", "#3a3a3c")?
+        center_color = theme_hex(0xe5e5ea, 0x3a3a3c)
         palette = [
-            theme_pair("#f25c5c", "#ff6b6b")?
-            theme_pair("#f2ae2e", "#ffd166")?
-            theme_pair("#06b88f", "#06d6a0")?
-            theme_pair("#2fa4d9", "#4cc9f0")?
-            theme_pair("#8c5bdb", "#a783f5")?
-            theme_pair("#e2407a", "#f72585")?
-            theme_pair("#ee7a2f", "#ff9f5a")?
-            theme_pair("#4f72d9", "#7c9bff")?
+            theme_hex(0xf25c5c, 0xff6b6b)
+            theme_hex(0xf2ae2e, 0xffd166)
+            theme_hex(0x06b88f, 0x06d6a0)
+            theme_hex(0x2fa4d9, 0x4cc9f0)
+            theme_hex(0x8c5bdb, 0xa783f5)
+            theme_hex(0xe2407a, 0xf72585)
+            theme_hex(0xee7a2f, 0xff9f5a)
+            theme_hex(0x4f72d9, 0x7c9bff)
         ]
         Ok
     }
@@ -172,7 +176,7 @@ RingChart {
         if action == PointerAction.Tap {
             key = hit(point)
             if not key.is_empty {
-                taps.send(key);
+                event_ring_tap.post(weak_view, key)
             }
         }
     }
@@ -182,7 +186,7 @@ RingChart {
             return
         }
         lit = value
-        changes.send(lit.clone());
+        event_change.post(weak_view, lit.clone())
     }
 
     arrange {

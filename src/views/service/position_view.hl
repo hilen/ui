@@ -7,6 +7,8 @@ PositionView: View {
 
 PositionView {
     setup {
+        label.on_touch_begin(label_pressed)
+        label.on_touch_move(label_moved)
         appearance.clips = false
         place.frame(0, 0, 250, 50)
         dot.set_color(gm.color(0, 0, 0))
@@ -17,11 +19,11 @@ PositionView {
         label.interaction.touch_enabled = true
     }
 
-    label_pressed { origin = interaction.pointer_position.clone() }
+    label_pressed(touch: TouchPoint) { origin = touch.position.clone() }
 
-    label_moved {
-        x = bounds.x + interaction.pointer_position.x - origin.x
-        y = bounds.y + interaction.pointer_position.y - origin.y
+    label_moved(touch: TouchPoint) {
+        x = bounds.x + touch.position.x - origin.x
+        y = bounds.y + touch.position.y - origin.y
         position = gm.Point { x: x y: y }
         place.left = x
         place.top = y

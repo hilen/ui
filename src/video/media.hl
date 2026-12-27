@@ -28,10 +28,12 @@ NowPlaying {
 
 MediaSession {
     active: Bool = false
-    on_command: [MediaCommand -> Bool] = []
+    event_command: UIEvent<MediaCommand> = UIEvent {}
 }
 
 MediaSession {
+    on_command(callback: MediaCommand -> Bool) { event_command.add(callback) }
+
     set_now_playing(info: NowPlaying?) {
         info {
             Some(data) {
@@ -90,7 +92,7 @@ MediaSession {
             if kind == 7 {
                 command = SeekTo(position)
             }
-            for callback in on_command { callback(command.clone()) }
+            event_command.emit(command)
         }
     }
 

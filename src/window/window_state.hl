@@ -1,16 +1,24 @@
-import std.event
-
 WindowChange {
     Focused(Bool)
     Visible(Bool)
     Resumed(Bool)
 }
 
+PendingViewEvents {
+    actions: [() -> Void] = []
+}
+
+PendingCellBindings {
+    actions: [() -> Void] = []
+}
+
 WindowState {
     alerts: WindowAlerts? = None
     pending_taps: [PointerTaps] = []
+    pending_view_events: Shared<PendingViewEvents> = Shared.new(PendingViewEvents {})
+    pending_cell_bindings: Shared<PendingCellBindings> = Shared.new(PendingCellBindings {})
     pending_title: Text? = None
-    active_changed: UIEvent<Bool> = UIEvent {}
+    event_active_changed: UIEvent<Bool> = UIEvent {}
     window_icon: [U8] = []
     smooth_edges: Bool? = None
     dispatch: MainQueue = MainQueue {}
@@ -53,15 +61,60 @@ WindowState {
 }
 
 deliver_taps(window: Weak<WindowState>) {
+    deliver_cell_bindings(window.clone())
+    deliver_view_events(window.clone())
     while window.alive and not window.pending_taps.is_empty {
         tap = window.pending_taps.remove(0)
-        for callback in tap.actions {
-            callback(tap.point)
+        run_tap_callbacks(tap.target, tap.actions, tap.point)
+    }
+    deliver_view_events(window)
+}
+
+deliver_cell_bindings(window: Weak<WindowState>) {
+    if not window.alive {
+        return false
+    }
+    queue = window.pending_cell_bindings.clone()
+    if queue.actions.is_empty {
+        return false
+    }
+    actions = queue.actions.clone()
+    queue.actions = []
+    for bind in actions {
+        bind()
+    }
+    if window.alive {
+        window.tree_changed = true
+    }
+    true
+}
+
+deliver_view_events(window: Weak<WindowState>) {
+    if not window.alive {
+        return
+    }
+    queue = window.pending_view_events.clone()
+    while window.alive and not queue.actions.is_empty {
+        action = queue.actions.remove(0)
+        action()
+        if window.alive {
+            window.tree_changed = true
         }
     }
 }
 
+run_tap_callbacks(target: WeakView, actions: [gm.Point -> Bool], point: gm.Point) {
+    for callback in actions {
+        if not target.alive {
+            break
+        }
+        callback(point)
+    }
+}
+
 WindowState {
+    on_active_change(callback: Bool -> Void) { event_active_changed.add_void(callback) }
+
     alert_open = alerts {
         Some(window_alerts) window_alerts.shown
         None false
@@ -105,14 +158,6 @@ update_window_state(view: T, change: WindowChange) {
         return
     }
     hl_screen_active(active)
-    view.identity.window.active_changed.trigger(active)
-    T.type {
-        Struct(info) {
-            info.method("window_active_changed") {
-                Some(callback) callback.call(view, active)
-                None {}
-            }
-        }
-        _ {}
-    }
+    view.identity.window.event_active_changed.emit(active)
+    view.window_active_changed(active)
 }

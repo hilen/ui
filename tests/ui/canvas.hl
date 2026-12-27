@@ -88,7 +88,9 @@ ZoomScene {
         Ok
     }
 
-    pad_pressed { pad_touch = interaction.pointer_position.clone() }
+    wire_pad { pad.on_touch_begin(pad_pressed) }
+
+    pad_pressed(touch: ui.TouchPoint) { pad_touch = touch.position.clone() }
 }
 
 CanvasZoom: ui.View {
@@ -97,13 +99,16 @@ CanvasZoom: ui.View {
 }
 
 CanvasZoom {
-    setup { canvas.button.on_tap(button_tapped) }
+    setup {
+        canvas.button.on_tap(button_tapped)
+        canvas.wire_pad()
+    }
 
     button_tapped { canvas.taps++ }
 
     after_layout { status.set_text("zoom {zoom_text(canvas.zoom)}   taps {canvas.taps}") }
 
-    under_cursor = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 300 - canvas.bounds.y })
+    under_cursor = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 300 - canvas.bounds.y })!
 }
 
 test canvas_zoom {
@@ -169,7 +174,7 @@ PinchScene {
     laptop_tapped { blue_taps++ }
 
     node_center {
-        p = screen_point(gm.Point { x: node.bounds.center_x y: node.bounds.center_y })
+        p = screen_point(gm.Point { x: node.bounds.center_x y: node.bounds.center_y })!
         gm.Point { x: p.x + bounds.x y: p.y + bounds.y }
     }
 }
@@ -198,7 +203,7 @@ CanvasPinch {
         status.set_text("zoom {zoom_text(canvas.zoom)}   node {canvas.taps}   blue {canvas.blue_taps}   left {left_taps}   right {right_taps}")
     }
 
-    middle = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 282 - canvas.bounds.y })
+    middle = canvas.content_point(gm.Point { x: 300 - canvas.bounds.x y: 282 - canvas.bounds.y })!
 }
 
 test canvas_pinch {

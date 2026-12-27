@@ -11,7 +11,7 @@ ResizeGrip {
         place.frame(0, 0, 24, 24)
         place.right = 0
         place.bottom = 0
-        triangle.place.all_sides(0)
+        triangle.place.all_sides(0);
     }
 
     arrange {

@@ -31,7 +31,7 @@ ImagePaste {
         paste_title(picture_title, "the pasted picture", 230)
         photo.place.frame(20, 262, 120, 80)
         queue = inbox.clone()
-        field.image_pasted.append(queue.send(a))
+        field.on_image_paste { queue.send(a) }
     }
 
     receive -> Result {

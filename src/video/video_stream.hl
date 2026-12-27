@@ -82,7 +82,7 @@ VideoTransfer {
     close -> Result {
         if process.poll? == None {
             process.terminate?
-            code = process.wait.join?
+            _ = process.wait.join?
         }
         if file_exists(path) {
             remove_file(path)?

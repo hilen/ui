@@ -189,14 +189,14 @@ KeyBindingUnderModal {
 
     show_counts { counts.set_text("screen left: {left}, g key: {global}") }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "leave" {
             left++
         } else if action == "global" {
             global++
         }
         show_counts()
-        true
+        Some(true)
     }
 }
 

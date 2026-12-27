@@ -8,11 +8,18 @@ VSplitView: View {
     bottom_min: F32 = 0
     bottom_height: F32 = 0
     drag_start: F32 = 0
-    resized: [F32 -> Bool] = []
+    event_resize: UIEvent<F32> = UIEvent {}
 }
 
 VSplitView {
-    setup { handle.lay_flat() }
+    on_resize(callback: F32 -> Bool) { event_resize.add(callback) }
+
+    setup {
+        handle.on_drag_begin(handle_drag_began)
+        handle.on_change(handle_changed)
+        handle.on_drag_end(handle_drag_ended)
+        handle.lay_flat()
+    }
 
     arrange {
         h: F32 = if bottom.hidden {
@@ -33,6 +40,6 @@ VSplitView {
     }
 
     handle_drag_ended {
-        for callback in resized { callback(bottom_height) }
+        event_resize.emit(bottom_height)
     }
 }

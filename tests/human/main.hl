@@ -65,25 +65,29 @@ InputPanel: ui.View {
 
 InputPanel {
     setup {
+        button.on_touch_begin(button_pressed)
+        button.on_touch_move(button_moved)
+        button.on_touch_end(button_released)
+        button.on_secondary(button_secondary)
         button.on_tap(button_tapped)
         button.place.center(100, 44, 0)
         interaction.add_key("b", ui.Shortcut.Command, "bold")
     }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         log += action
-        false
+        Some(false)
     }
 
-    button_pressed { log += " down" }
+    button_pressed(touch: ui.TouchPoint) { log += " down" }
 
-    button_moved { log += " move" }
+    button_moved(touch: ui.TouchPoint) { log += " move" }
 
-    button_released { log += " up" }
+    button_released(touch: ui.TouchPoint) { log += " up" }
 
     button_tapped { log += " tap" }
 
-    button_secondary { log += " right" }
+    button_secondary(touch: ui.TouchPoint) { log += " right" }
 }
 
 test native_input_routes_into_the_view {

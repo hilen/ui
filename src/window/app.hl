@@ -112,7 +112,7 @@ Canvas {
     drop { hl_canvas_drop(handle) }
 }
 
-paint(view: T, canvas: Canvas, w: F32, h: F32) {
+paint<T>(view: &Heap<T>, canvas: Canvas, w: F32, h: F32) {
     view.ensure_window()
     view.identity.window.smooth_edges {
         Some(enabled) { canvas.smooth(enabled) }
@@ -147,6 +147,10 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
     }
     canvas.debug_frames = view.identity.window.debug_frames
     layout(view, width, height)
+    // A binder can change the parent once layout releases it.
+    while deliver_cell_bindings(state.clone()) {
+        layout(view, width, height)
+    }
     canvas.text_cover = gm.Rect {}
     T.type {
         Struct(info) {
@@ -163,21 +167,15 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
         _ {}
     }
     draw_view(view, canvas, width, height)
-    T.type {
-        Struct(info) {
-            for field in info.fields {
-                if field.type == RenderBatch.type {
-                    field.get(view).submit(canvas)
-                }
-            }
-        }
-        _ {}
-    }
+    submit_view_batches(view, canvas)
     state.alerts {
         Some(alerts) {
             if alerts.shown {
                 apply_theme(alerts)
                 layout(alerts, width, height)
+                while deliver_cell_bindings(state.clone()) {
+                    layout(alerts, width, height)
+                }
                 canvas.text_cover = gm.Rect {}
                 draw_view(alerts, canvas, width, height)
             }
@@ -191,6 +189,19 @@ paint(view: T, canvas: Canvas, w: F32, h: F32) {
             canvas.fill(w, state.safe_bottom, canvas.bottom_background)
             canvas.restore()
         }
+    }
+}
+
+submit_view_batches(view: T, canvas: Canvas) {
+    T.type {
+        Struct(info) {
+            for field in info.fields {
+                if field.type == RenderBatch.type {
+                    field.get(view).submit(canvas)
+                }
+            }
+        }
+        _ {}
     }
 }
 
@@ -311,29 +322,20 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
             if T.type != Button.type and T.type != Label.type and (not view.appearance.clips or border_only) {
                 canvas.restore()
             }
-            info.method("transform_canvas") {
-                Some(transform) transform.call(view, canvas)
-                None {}
-            }
-            deferred = ""
-            info.method("vertical_bar") {
-                Some(method) { deferred = method.call(view) }
-                None {}
-            }
-            info.method("draw_back_button") {
-                Some(draw) {
+            if T.type != View.type {
+                transformed = view.transform_canvas(canvas)
+                if view.has_back_button {
                     visit_children(view, canvas, "back_button")
-                    draw.call(view, canvas)
+                    view.draw_back_button(canvas)
+                } else {
+                    visit_children(view, canvas, view.vertical_bar)
                 }
-                None visit_children(view, canvas, deferred)
-            }
-            info.method("draw_scroll_bars") {
-                Some(draw) draw.call(view, canvas)
-                None {}
-            }
-            info.method("transform_canvas") {
-                Some(_) canvas.restore()
-                None {}
+                view.draw_scroll_bars(canvas)
+                if transformed {
+                    canvas.restore()
+                }
+            } else {
+                visit_children(view, canvas, "")
             }
             if canvas.debug_frames {
                 canvas.translate(0, 0)
@@ -406,11 +408,11 @@ draw_child(view: T, canvas: Canvas) {
     }
 }
 
-redraw(view: T, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
+redraw<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
     draw_window(view, screen, surface, LiveInspector { folder: "" }, false)
 }
 
-draw_window(view: T, screen: window.Window, surface: gpu.Surface, inspector: LiveInspector, resizing: Bool) -> Result<Bool> {
+draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, inspector: LiveInspector, resizing: Bool) -> Result<Bool> {
     w = F32(screen.width)
     h = F32(screen.height)
     if w <= 0 or h <= 0 {
@@ -488,15 +490,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64 = 0) -> Result {
     events = watch_input(screen)?
     pointer = Pointer {}
     host.clock.exit_stepped()
-    T.type {
-        Struct(info) {
-            info.method("window_opened") {
-                Some(opened) opened.call(root)
-                None {}
-            }
-        }
-        _ {}
-    }
+    root.window_opened()
     dirty = true
     last_resize = monotonic - 1
     resizing = false
@@ -574,6 +568,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64 = 0) -> Result {
                 layout(root, F32(screen.width) - host.safe_left - host.safe_right, F32(screen.height) - host.safe_top - host.safe_bottom)
                 refresh_hover(root, pointer, false)
             }
+            deliver_view_events(host.weak)
             events.sync_mouse(host.mouse)?
             events.set_cursor(pointer.hit.cursor)?
             frame: Result<Bool> = window_gpu {

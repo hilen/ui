@@ -36,7 +36,7 @@ test integration_table_return {
         cell = target.clone()
         cell.appearance.opacity = value
     }
-    done.sub { expect(false) }
+    done.on_finish { expect(false) }
     scene.step_frames(12)?
     expect(reply.appearance.opacity == 0.75)
     scene.inject_touches("30 95 b")?

@@ -53,7 +53,7 @@ SideSwipeTest {
         button.set_color(gm.color(1, 0.9, 0.5))
         button.place.frame(200, 100, 200, 100)
         count = taps.clone()
-        button.on_tap(count.add(1) >= 0)
+        button.on_tap { count.add(1) >= 0 }
         scroll.content.buttons.append(button)
         strip.set_color(gm.color(0.3, 0.7, 0.4))
         strip.place.frame(0, 480, 600, 120)
@@ -65,7 +65,7 @@ SideSwipeTest {
         strip.content.labels.append(label)
     }
 
-    swipe_area = bounds
+    swipe_area -> gm.Rect? = Some(bounds.clone())
 
     swiped(event: ui.SwipeEvent) {
         position: F32 = 0
@@ -133,6 +133,7 @@ SlideExample: ui.View {
 
 SlideExample {
     setup {
+        page.on_animation_finish(page_finished)
         button.on_tap(button_tapped)
         set_color(gm.color(0.2, 0.2, 0.25))
         swipe_status(status)
@@ -153,7 +154,7 @@ SlideExample {
         title.set_text("page {index + 1}")
     }
 
-    swipe_area = page.bounds
+    swipe_area -> gm.Rect? = Some(page.bounds.clone())
 
     button_tapped {
         taps++

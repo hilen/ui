@@ -1,4 +1,4 @@
-import std { event math }
+import std.math
 
 Animation {
     start: F32 = 0
@@ -17,16 +17,28 @@ Animation {
     }
 }
 
+AnimationCompletion {
+    event_finish: UIEvent = UIEvent {}
+}
+
+AnimationCompletion {
+    on_finish(callback: () -> Void) { event_finish.add_signal(callback) }
+
+    finish { event_finish.signal_once() }
+}
+
 UIAnimation {
     action: F32 -> Void
     range: Animation = Animation {}
-    on_finish: OnceEvent = OnceEvent {}
+    completion: AnimationCompletion = AnimationCompletion {}
     repeats: Bool = false
 }
 
 ui_animation(action: F32 -> Void) = UIAnimation { action: action }
 
 UIAnimation {
+    on_finish(callback: () -> Void) { completion.on_finish(callback) }
+
     animation(value: Animation) {
         built = self.clone()
         built.range = value
@@ -95,7 +107,7 @@ commit_animations(host: Weak<WindowState>) {
                 item.effect.action(item.effect.range.end)
             }
             if item.owner.alive {
-                item.effect.on_finish.trigger()
+                item.effect.completion.finish()
             }
         }
     }
@@ -122,7 +134,7 @@ View {
 
     animate_range(start: F32, end: F32, seconds: F64, action: F32 -> Void) {
         effect = UIAnimation { action: action range: Animation { start: start end: end duration: seconds } }
-        done = effect.on_finish.clone()
+        done = effect.completion.clone()
         add_animation(effect)
         done
     }

@@ -2,10 +2,10 @@ ViewAppearance
 ViewGeometry
 ViewInteraction
 LayoutRule
-TapHandlers
 ViewAnimation
 Animation
 UIAnimation
+AnimationCompletion { on_finish }
 ui_animation
 requested_frames
 commit_animations
@@ -28,6 +28,7 @@ Canvas
 CanvasHandle
 run
 paint
+submit_view_batches
 redraw
 draw_window
 hl_ui_resize_preview
@@ -186,9 +187,12 @@ ViewIdentity
 WindowChange
 WindowState
 deliver_taps
+deliver_cell_bindings
+deliver_view_events
 MainQueue
 invoke_dispatched
 MainSender
+send_load
 close_inbox
 timer_closed
 DispatchToken
@@ -270,6 +274,7 @@ next_boundary
 masked_text
 ModalLayer
 ModalView
+ModalReply { on_result }
 show_modally_with_input
 modal_blur_radius
 modal_scrim
@@ -279,6 +284,7 @@ fit_modal_side
 fitted_modal_size
 DialogStyle
 dismiss_modal
+is_modal_open
 Popover
 TableBand
 deliver_wheel
@@ -322,6 +328,7 @@ SplitPanel
 ResizeGrip
 ToolButton
 theme_pair
+theme_hex
 RadioOption
 RadioGroup
 SegmentedStyle
@@ -521,6 +528,8 @@ Accessibility
 FileEvent
 dispatch_file
 DragPayload
+DragValue
+TapValue
 DragItem
 DropZone
 DragSession
@@ -629,6 +638,7 @@ SurfaceCamera
 RenderBatch
 UniformRect
 ResolveChildren
+ChildLayoutPass
 StackChildren
 ChildNames
 visit_children
@@ -665,6 +675,7 @@ HoverChange
 DynamicTouches
 PointerTaps
 route_pointer
+route_child_pointer
 remove_child_at
 ViewEvents
 update_theme

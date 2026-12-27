@@ -22,15 +22,7 @@ update_selection(view: T, active: Bool) {
                 view.identity.window.selected = Weak.empty
             }
         }
-        T.type {
-            Struct(info) {
-                info.method("selection_changed") {
-                    Some(callback) callback.call(view, active)
-                    None {}
-                }
-            }
-            _ {}
-        }
+        view.selection_changed(active)
     }
 }
 
@@ -120,28 +112,11 @@ edit_with_clipboard(view: T, key: Text, held: Modifiers, clipboard: TextClipboar
                 }
             }
             if view.interaction.is_selected {
-                if held.command {
-                    info.method("clipboard_key") {
-                        Some(handle) {
-                            if clipboard.system {
-                                pictures = false
-                                if T.type == TextField.type {
-                                    pictures = not view.image_pasted.is_empty and not view.secure
-                                }
-                                if not system_paste(clipboard, pictures) {
-                                    return true
-                                }
-                            }
-                            if handle.call(view, key_lower(key), clipboard) {
-                                return true
-                            }
-                        }
-                        None {}
-                    }
+                if held.command and view.clipboard_key(key_lower(key), clipboard) {
+                    return true
                 }
-                info.method("edit_key") {
-                    Some(edit) { return edit.call(view, key, held) }
-                    None {}
+                if view.edit_key(key, held) {
+                    return true
                 }
             }
         }
@@ -243,14 +218,9 @@ input_layer(view: T) {
     if T.type == NavigationView.type and view.depth > 0 {
         return "pages[{view.depth - 1}]"
     }
-    T.type {
-        Struct(info) {
-            info.method("stack_input_layer") {
-                Some(active) { return active.call(view) }
-                None {}
-            }
-        }
-        _ {}
+    view.stack_input_layer {
+        Some(layer) { return layer }
+        None {}
     }
     layer = active_layer(view, Pointer {})
     if layer.is_empty and not view.identity.parent.alive and view.identity.window.alive {

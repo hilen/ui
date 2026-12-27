@@ -57,7 +57,7 @@ band_button(band: ui.TableBand, width: F32, tint: gm.Color, count: Atomic<I64>) 
     band.button.place.frame(0, 0, width, 40)
     band.button.place.right = 10
     band.button.place.center_y = true
-    band.button.on_tap(count.add(1) >= 0)
+    band.button.on_tap { count.add(1) >= 0 }
 }
 
 footer_at(scene: T, top: F32) -> Result {
@@ -234,7 +234,7 @@ test buttons_on_table_view {
     button.place.right = 20
     button.place.center_y = true
     log = scene.root.events.clone()
-    button.on_tap(log.send("button_pressed: 0"))
+    button.on_tap { log.send("button_pressed: 0") }
     scene.root.table.add_button(0, button)
     scene.next_frame?
     layers = ui.touch_layers(scene.root)

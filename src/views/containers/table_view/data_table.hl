@@ -105,15 +105,17 @@ CellStore {
         reader = source.clone()
         pool = registry.clone()
         TableData {
-            number_of_cells: if counter.alive {
-                counter.number_of_cells
-            } else {
-                0
+            number_of_cells: {
+                if counter.alive {
+                    counter.number_of_cells
+                } else {
+                    0
+                }
             }
-            cell_height: measure_data_row(measure.clone(), a)
-            cell_selected: select_data_row(select.clone(), a)
-            setup_cell: setup_data_row(source.clone(), a, registry.clone())
-            read_text: read_cell_text(reader.clone(), pool.clone(), a, b)
+            cell_height: { measure_data_row(measure.clone(), a) }
+            cell_selected: { select_data_row(select.clone(), a) }
+            setup_cell: { setup_data_row(source.clone(), a, registry.clone()) }
+            read_text: { read_cell_text(reader.clone(), pool.clone(), a, b) }
         }
     }
 
@@ -210,21 +212,10 @@ PlaceCell {
         } else {
             child.bounds = box
         }
-        T.type {
-            Struct(info) {
-                if remove {
-                    info.method("cell_removed") {
-                        Some(callback) callback.call(child)
-                        None {}
-                    }
-                } else if add {
-                    info.method("cell_added") {
-                        Some(callback) callback.call(child)
-                        None {}
-                    }
-                }
-            }
-            _ {}
+        if remove {
+            child.cell_removed()
+        } else if add {
+            child.cell_added()
         }
     }
 }

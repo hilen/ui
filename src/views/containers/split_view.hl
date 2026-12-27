@@ -17,10 +17,21 @@ SplitView: View {
     center_min: F32 = 0
     right_min: F32 = 0
     drag_start: F32 = 0
-    resized: [F32 -> Bool] = []
+    event_resize: UIEvent<F32> = UIEvent {}
 }
 
 SplitView {
+    setup {
+        leading.on_drag_begin(leading_drag_began)
+        trailing.on_drag_begin(trailing_drag_began)
+        leading.on_change(leading_changed)
+        trailing.on_change(trailing_changed)
+        leading.on_drag_end(leading_drag_ended)
+        trailing.on_drag_end(trailing_drag_ended)
+    }
+
+    on_resize(callback: F32 -> Bool) { event_resize.add(callback) }
+
     arrange {
         l: F32 = if left.hidden {
             0.0
@@ -58,10 +69,10 @@ SplitView {
     }
 
     leading_drag_ended {
-        for callback in resized { callback(left_width) }
+        event_resize.emit(left_width)
     }
 
     trailing_drag_ended {
-        for callback in resized { callback(right_width) }
+        event_resize.emit(right_width)
     }
 }

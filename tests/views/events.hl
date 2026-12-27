@@ -1,0 +1,50 @@
+import std.thread
+
+EventReceiver: ui.View {
+    calls: Atomic<I64> = Atomic.new(0)
+}
+
+EventReceiver {
+    listen(field: Weak<ui.TextField>) {
+        field.on_change(record_change)
+        field.on_change { value in
+            expect(value == "first")
+            expect(calls.add(1) == 1)
+            true
+        }
+    }
+
+    record_change(value: Text) {
+        expect(value == "first")
+        expect(calls.add(1) == 0)
+    }
+}
+
+EventRoot: ui.View {
+    fields: [ui.TextField] = []
+    listeners: [EventReceiver] = []
+}
+
+test callbacks_keep_order_and_skip_removed_view {
+    scene = ui.new_test<EventRoot>("events", 180, 120, 1)?
+    scene.root.fields.append(ui.create<ui.TextField>()?)
+    scene.root.listeners.append(ui.create<EventReceiver>()?)
+    field = scene.root.fields[0].weak
+    receiver = scene.root.listeners[0].weak
+    calls = receiver.calls.clone()
+    receiver.listen(field.clone())
+    thread = ui.hl_ui_thread
+    seen: Channel<Text> = Channel.new
+    log = seen.clone()
+    field.on_change { value in
+        expect(ui.hl_ui_thread == thread)
+        log.send(value)
+    }
+
+    field.set_text("first")
+    expect(calls.load == 2 and seen.try_receive == Some("first"))
+    scene.root.listeners.remove(0)
+    expect(not receiver.alive)
+    field.set_text("second")
+    expect(calls.load == 2 and seen.try_receive == Some("second"))
+}

@@ -5,6 +5,7 @@ AnimatedGif: ui.View {
 
 AnimatedGif {
     setup {
+        anim.on_animation_finish(anim_finished)
         anim.appearance.image_mode = ui.ImageMode.Fill
         anim.place.frame(100, 100, 320, 200)
     }

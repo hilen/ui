@@ -1,0 +1,115 @@
+import std { system thread }
+
+LoadView: ui.View {
+    main_thread: I64 = 0
+    messages: [Text] = []
+}
+
+LoadView {
+    setup { main_thread = ui.hl_ui_thread }
+
+    start(gate: Channel<Bool>, message: Text) = load(load_message(gate, message, main_thread), show_message)
+
+    show_message(reply: Result<Text>) {
+        expect(ui.hl_ui_thread == main_thread)
+        messages.append(reply!)
+    }
+}
+
+async load_message(gate: Channel<Bool>, message: Text, main_thread: I64) -> Result<Text> {
+    expect(ui.hl_ui_thread != main_thread)
+    expect(gate.receive.await!)
+    Ok(message)
+}
+
+wait_for_load_post(host: Weak<ui.WindowState>) {
+    start = ui.monotonic
+    while not host.dispatch.pending.load and ui.monotonic - start < 3 {
+        sleep(0.001).join
+    }
+    expect(host.dispatch.pending.load)
+}
+
+test load_wakes_main_thread_without_requesting_frames {
+    set_env("SDL_VIDEO_DRIVER", "dummy")?
+    screen = window.open("load", 120, 80, false)?
+    scene = ui.new_test<LoadView>("load", 120, 80)?
+    scene.next_frame?
+    expect(not ui.continuous(scene.root))
+    gate: Channel<Bool> = Channel.new
+    scene.root.start(gate.clone(), "friends")
+    expect(not ui.continuous(scene.root))
+    expect(scene.root.messages.is_empty)
+    expect(screen.poll != window.Event.Close)
+    waiting = scene.host.dispatch.waiting.clone()
+    job = spawn release_waiting_load(gate, waiting)
+    start = ui.monotonic
+    while not scene.host.dispatch.pending.load and ui.monotonic - start < 3 {
+        scene.host.wait_dispatch(3)
+        expect(screen.poll != window.Event.Close)
+    }
+    expect(job.join and ui.monotonic - start < 2)
+    expect(scene.root.messages.is_empty)
+    expect(ui.invoke_dispatched(scene.host.weak))
+    expect(scene.root.messages == ["friends"])
+}
+
+async release_waiting_load(gate: Channel<Bool>, waiting: Mutex<Bool>) {
+    start = ui.monotonic
+    while not waiting.lock.await.load {
+        if ui.monotonic - start >= 1 {
+            gate.send(true)
+            return false
+        }
+        sleep(0.001).await
+    }
+    gate.send(true)
+}
+
+LoadParent: ui.View {
+    children: [ui.View] = []
+}
+
+test load_skips_removed_view {
+    scene = ui.new_test<LoadParent>("removed_load", 120, 80)?
+    index = ui.add_subview(scene.root, ui.create<ui.View>()?)
+    child = scene.root.children[index].weak
+    gate: Channel<Bool> = Channel.new
+    child.load(load_message(gate.clone(), "removed", ui.hl_ui_thread)) { expect(false) }
+    expect(gate.send(true))
+    wait_for_load_post(scene.host.weak)
+    ui.remove_subview(scene.root, index)?
+    expect(not child.alive)
+    expect(not ui.invoke_dispatched(scene.host.weak))
+    expect(scene.host.dispatch.entries.is_empty)
+}
+
+test load_cancel_skips_queued_result {
+    scene = ui.new_test<LoadView>("cancelled_load", 120, 80)?
+    gate: Channel<Bool> = Channel.new
+    token = scene.root.start(gate.clone(), "cancelled")
+    expect(gate.send(true))
+    wait_for_load_post(scene.host.weak)
+    token.cancel()
+    expect(not ui.invoke_dispatched(scene.host.weak))
+    expect(scene.root.messages.is_empty)
+    expect(scene.host.dispatch.entries.is_empty)
+}
+
+test two_loads_deliver_independently {
+    scene = ui.new_test<LoadView>("two_loads", 120, 80)?
+    first: Channel<Bool> = Channel.new
+    second: Channel<Bool> = Channel.new
+    scene.root.start(first.clone(), "first")
+    scene.root.start(second.clone(), "second")
+    expect(second.send(true))
+    wait_for_load_post(scene.host.weak)
+    expect(ui.invoke_dispatched(scene.host.weak))
+    expect(scene.root.messages == ["second"])
+    expect(first.send(true))
+    while scene.root.messages.count == 1 {
+        wait_for_load_post(scene.host.weak)
+        ui.invoke_dispatched(scene.host.weak);
+    }
+    expect(scene.root.messages == ["second" "first"])
+}

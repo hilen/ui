@@ -10,7 +10,7 @@ PasteWindow {
         field.place.all_sides(20)
         field.set_text("Clipboard test")
         queue = pictures.clone()
-        field.image_pasted.append(queue.send(a))
+        field.on_image_paste { queue.send(a) }
     }
 
     window_opened {

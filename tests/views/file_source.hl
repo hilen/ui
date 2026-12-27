@@ -7,8 +7,8 @@ test file_source_keeps_newest_reply_and_root {
     scene.root.set_file_source(ui.FileSource {
             root: "/" home: "/home" places: []
             request: queue
-            parse: Some(a.clone())
-            display: a.clone()
+            parse: { Some(a.clone()) }
+            display: { a.clone() }
     })
     first = requests.try_receive!
     expect(first.folder == "/home")

@@ -53,6 +53,8 @@ dialog_button(button: Button, title: Text, ink: ThemeColor) {
 
 AlertPanel {
     setup {
+        scroll.on_touch_begin(scroll_pressed)
+        scroll.on_touch_move(scroll_moved)
         ok_button.on_tap(ok_button_tapped)
         cancel_button.on_tap(cancel_button_tapped)
     }
@@ -62,9 +64,9 @@ AlertPanel {
         hidden = false
         answer = None
         appearance.radius = 14
-        set_theme_fill(ThemeColor { light: gm.hex("#f9f9f9")? dark: gm.hex("#2c2c2e")? })
+        set_theme_fill(theme_hex(0xf9f9f9, 0x2c2c2e))
         scroll.label.style = Typography { multiline: true }
-        scroll.label.set_theme_ink(ThemeColor { light: gm.hex("#1c1c1e")? dark: gm.hex("#ffffff")? })
+        scroll.label.set_theme_ink(theme_hex(0x1c1c1e, 0xffffff))
         scroll.label.set_text(message)
         scroll.label.size = if ask {
             17.0
@@ -72,7 +74,7 @@ AlertPanel {
             15.0
         }
         scroll.offset = 0
-        edge = ThemeColor { light: gm.hex("#c6c6c8")? dark: gm.hex("#38383a")? }
+        edge = theme_hex(0xc6c6c8, 0x38383a)
         separator.set_theme_fill(edge)
         separator.place.frame(0, 0, 0, 1)
         separator.place.right = 0
@@ -83,7 +85,7 @@ AlertPanel {
         button_separator.place.bottom = 0
         button_separator.hidden = not ask
         cancel_button.hidden = not ask
-        ink = ThemeColor { light: gm.hex("#007aff")? dark: gm.hex("#0a84ff")? }
+        ink = theme_hex(0x007aff, 0x0a84ff)
         dialog_button(ok_button, "OK", ink)
         if ask {
             dialog_button(cancel_button, "No", ink)
@@ -117,10 +119,10 @@ AlertPanel {
         place.center(270, shown + 84, 0)
     }
 
-    scroll_pressed { drag_start = interaction.pointer_position.y + scroll.offset }
+    scroll_pressed(touch: TouchPoint) { drag_start = touch.position.y + scroll.offset }
 
-    scroll_moved {
-        scroll_to(drag_start - interaction.pointer_position.y)
+    scroll_moved(touch: TouchPoint) {
+        scroll_to(drag_start - touch.position.y)
     }
 
     scroll_by(dy: F32) { scroll_to(scroll.offset - dy) }

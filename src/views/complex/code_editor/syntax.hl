@@ -13,17 +13,17 @@ CodeHighlighter {
 }
 
 syntax_palette -> Result<[ThemeColor]> {
-    number = theme_pair("#b45309", "#d19a66")?
+    number = theme_hex(0xb45309, 0xd19a66)
     Ok([
-            theme_pair("#6b7280", "#7c8696")?
-            theme_pair("#2e7d32", "#98c379")?
+            theme_hex(0x6b7280, 0x7c8696)
+            theme_hex(0x2e7d32, 0x98c379)
             number
             number
-            theme_pair("#8250df", "#c678dd")?
-            theme_pair("#0969da", "#61afef")?
-            theme_pair("#0e7490", "#56b6c2")?
-            theme_pair("#16a34a", "#22c55e")?
-            theme_pair("#dc2626", "#ef4444")?
+            theme_hex(0x8250df, 0xc678dd)
+            theme_hex(0x0969da, 0x61afef)
+            theme_hex(0x0e7490, 0x56b6c2)
+            theme_hex(0x16a34a, 0x22c55e)
+            theme_hex(0xdc2626, 0xef4444)
     ])
 }
 

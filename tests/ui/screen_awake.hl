@@ -116,10 +116,10 @@ test screen_awake_lifecycle {
     scene.inject_touches("100 50 b\n100 50 e")?
     expect(ui.screen_awake)
     scene.capture?
-    second: Heap<ui.DisplayRequest>? = Some(ui.keep_awake?)
+    second = ui.keep_awake?
     scene.inject_touches("100 50 b\n100 50 e")?
     expect(ui.screen_awake)
-    second = None
+    second.release()
     expect(not ui.screen_awake)
     scene.capture?
     for change in [ui.WindowChange.Focused(false) ui.WindowChange.Resumed(false) ui.WindowChange.Visible(false)] {
@@ -135,4 +135,16 @@ test screen_awake_lifecycle {
         expect(scene.root.status.title == "Stopped")
     }
     scene.capture?
+}
+
+test screen_awake_release_only_ends_its_request {
+    scene = ui.new_test<AwakeLifecycle>("screen_awake_release", 120, 80, 1)?
+    scene.root.restore()
+    first = ui.keep_awake?
+    second = ui.keep_awake?
+    second.release()
+    second.drop()
+    expect(ui.screen_awake)
+    first.release()
+    expect(not ui.screen_awake)
 }

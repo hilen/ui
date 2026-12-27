@@ -26,7 +26,7 @@ markdown_widths(least: [F32], most: [F32], room: F32) {
     if low >= room {
         left = room
         count = F32(least.count)
-        for width in least.sorted_by(a < b) {
+        for width in least.sorted_by({ a < b }) {
             if width * count > left {
                 break
             }
@@ -78,13 +78,6 @@ MarkdownView {
             col = (i - first) % columns
             widths[col] = max(widths[col], ceilf(label.size_for_width(100000).width) + 20)
             labels.append(label)
-            if i > first {
-                lead = if col == 0 {
-                    "\n"
-                } else {
-                    "\t"
-                }
-            }
             note(labels.count - 1)
         }
         pad: F32 = 10

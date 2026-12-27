@@ -97,7 +97,7 @@ test log_view_follow {
     scene.root.log.place.frame(10, 10, 420, 300)
     scene.root.status.place.frame(10, 320, 580, 260)
     scene.root.status.set_text("40 lines, the log shows its end\nno button")
-    scene.root.log.set_source(40, follow_line(a))
+    scene.root.log.set_source(40) { follow_line(a) }
     log_settle(scene)?
     expect(scene.root.log.following and scene.root.end_shown)
     scene.check_pixels(embed_text("probes/log_view_follow-01.txt"))?
@@ -187,7 +187,7 @@ test log_view_resize {
     scene = ui.new_test<LogExample>("log_view_resize", 600, 600, 1)?
     scene.probe_count = 64
     queue = scene.root.asked.clone()
-    scene.root.log.set_source(20000, resize_line(a, queue))
+    scene.root.log.set_source(20000) { resize_line(a, queue) }
     scene.root.status.set_text("20000 lines")
     log_settle(scene)?
     expect(scene.root.find_line("line 19999 is") >= 0)
@@ -221,7 +221,7 @@ test log_view_resize {
 test log_view_append {
     scene = ui.new_test<LogExample>("log_view_append", 600, 600, 1)?
     queue = scene.root.asked.clone()
-    scene.root.log.set_source(200, append_line(a, queue))
+    scene.root.log.set_source(200) { append_line(a, queue) }
     scene.root.status.set_text("200 lines")
     log_settle(scene)?
     expect(scene.root.find_line("line 199:") >= 0)
@@ -375,7 +375,7 @@ test log_view_trim {
     base = Atomic.new(0)
     first = base.clone()
     asked = scene.root.asked.clone()
-    scene.root.log.set_source(60, trim_line(first.load + a, asked))
+    scene.root.log.set_source(60) { trim_line(first.load + a, asked) }
     log_settle(scene)?
     scene.inject_touches("300 150 b\n300 150 e")?
     scene.inject_wheel(0, 520)
@@ -495,7 +495,7 @@ test log_view_big {
     scene.root.status.hidden = true
     scene.root.log.place.all_sides(0)
     scene.root.log.size = 12
-    scene.root.log.set_source(100000, ui.LogLine { prefix: big_prefix(a) text: big_text(a) })
+    scene.root.log.set_source(100000) { (ui.LogLine { prefix: big_prefix(a) text: big_text(a) }) }
     log_settle(scene)?
     expect(scene.root.find_line("#99999") >= 0 and scene.root.log.following)
     scene.capture?

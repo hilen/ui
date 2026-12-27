@@ -318,45 +318,14 @@ dispatch_file(view: T, event: FileEvent) -> Bool {
     if route.handled or not layer.is_empty {
         return route.handled
     }
-    T.type {
-        Struct(info) {
-            event {
-                Hover(path) {
-                    info.method("file_hovered") {
-                        Some(callback) {
-                            callback.call(view, path)
-                            return true
-                        }
-                        None {}
-                    }
-                }
-                Leave {
-                    info.method("file_hover_ended") {
-                        Some(callback) {
-                            callback.call(view)
-                            return true
-                        }
-                        None {}
-                    }
-                }
-                Drop(path) {
-                    info.method("file_hover_ended") {
-                        Some(callback) callback.call(view)
-                        None {}
-                    }
-                    info.method("file_dropped") {
-                        Some(callback) {
-                            callback.call(view, path)
-                            return true
-                        }
-                        None {}
-                    }
-                }
-            }
+    return event {
+        Hover(path) view.file_hovered(path)
+        Leave view.file_hover_ended
+        Drop(path) {
+            view.file_hover_ended
+            view.file_dropped(path)
         }
-        _ {}
     }
-    false
 }
 
 Test {

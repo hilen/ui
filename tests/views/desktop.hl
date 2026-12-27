@@ -122,7 +122,10 @@ LinkPage: ui.View {
     path: Text = ""
 }
 LinkPage {
-    opened_link(link: ui.OpenedLink) { path = link.path }
+    opened_link(link: ui.OpenedLink) -> Bool {
+        path = link.path
+        true
+    }
 }
 LinkChild {
     Page(Heap<LinkPage>)
@@ -142,7 +145,7 @@ test desktop_links_and_activity_reach_owned_views {
     expect(scene.host.clock.pending_links.is_empty)
     changed: Channel<Bool> = Channel.new
     output = changed.clone()
-    scene.host.active_changed.val(page.clone()) { output.send(a); }
+    scene.host.on_active_change { output.send(a); }
     ui.update_window_state(scene.root, ui.WindowChange.Focused(false))
     expect(changed.try_receive == Some(false))
     ui.update_window_state(scene.root, ui.WindowChange.Focused(true))

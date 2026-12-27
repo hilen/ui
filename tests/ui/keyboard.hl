@@ -30,7 +30,7 @@ keyboard_field(field: ui.TextField, top: F32, queue: Channel<Text>) {
     field.label.size = 24
     field.label.style.alignment = ui.TextAlignment.Center
     field.place.frame(20, top, 560, 50)
-    field.on_ended(queue.send(a.clone()))
+    field.on_end { queue.send(a.clone()) }
 }
 
 KeyboardFields {
@@ -39,8 +39,8 @@ KeyboardFields {
         keyboard_field(field, 90, ended.clone())
         sent = submitted.clone()
         changed = changes.clone()
-        field.on_submit(sent.send(a.clone()))
-        field.on_change(changed.send(a.clone()))
+        field.on_submit { sent.send(a.clone()) }
+        field.on_change { changed.send(a.clone()) }
         field_title(log, "", 170)
         log.style.multiline = true
         log.place.height = 80
@@ -192,12 +192,12 @@ ReturnFields {
         log.place.height = 60
         first = taken.clone()
         second = taken.clone()
-        notes.handlers.append(first.add(1) >= 0)
-        name.handlers.append(second.add(1) >= 0)
+        notes.on_key_take { first.add(1) >= 0 }
+        name.on_key_take { second.add(1) >= 0 }
         text = submitted.clone()
         value = submitted.clone()
-        notes.on_submit(text.send(a.clone()))
-        name.on_submit(value.send(a.clone()))
+        notes.on_submit { text.send(a.clone()) }
+        name.on_submit { value.send(a.clone()) }
         take(false)
     }
 

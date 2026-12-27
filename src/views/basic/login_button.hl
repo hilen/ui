@@ -12,8 +12,8 @@ LoginButton: View {
     waiting_title: Text = "Waiting for login"
     waiting: Bool = false
     starts: [LoginProvider -> Text] = []
-    failures: [Text -> Bool] = []
-    cancellations: [LoginProvider -> Bool] = []
+    event_failure: UIEvent<Text> = UIEvent {}
+    event_cancel: UIEvent<LoginProvider> = UIEvent {}
     mark: ImageView
     dark_mark: ImageView
     spinner: RingSpinner
@@ -22,6 +22,10 @@ LoginButton: View {
 }
 
 LoginButton {
+    on_failure(callback: Text -> Bool) { event_failure.add(callback) }
+
+    on_cancel(callback: LoginProvider -> Bool) { event_cancel.add(callback) }
+
     setup {
         cancel.on_tap(cancel_tapped)
     }
@@ -31,25 +35,25 @@ LoginButton {
         appearance.radius = 4
         appearance.border_width = 1
         interaction.touch_enabled = true
-        fill = theme_pair("#ffffff", "#131314")?
-        edge = theme_pair("#747775", "#8e918f")?
-        ink = theme_pair("#1f1f1f", "#e3e3e3")?
-        faint = theme_pair("#5f6368", "#9aa0a6")?
+        fill = theme_hex(0xffffff, 0x131314)
+        edge = theme_hex(0x747775, 0x8e918f)
+        ink = theme_hex(0x1f1f1f, 0xe3e3e3)
+        faint = theme_hex(0x5f6368, 0x9aa0a6)
         sign_in = "Sign in with Google"
         if kind == LoginProvider.Apple {
             sign_in = "Sign in with Apple"
-            fill = theme_pair("#000000", "#ffffff")?
+            fill = theme_hex(0x000000, 0xffffff)
             edge = fill
-            ink = theme_pair("#ffffff", "#000000")?
-            faint = theme_pair("#a1a1a6", "#6e6e73")?
+            ink = theme_hex(0xffffff, 0x000000)
+            faint = theme_hex(0xa1a1a6, 0x6e6e73)
             mark.set_image(image(embed_bytes("../../../icons/apple_logo_white.svg"))?)
             dark_mark.set_image(image(embed_bytes("../../../icons/apple_logo_black.svg"))?)
         } else if kind == LoginProvider.Discord {
             sign_in = "Sign in with Discord"
-            fill = fixed_color(gm.hex("#5865f2")?)
+            fill = fixed_color(gm.hex_rgb(0x5865f2))
             edge = fill
             ink = fixed_color(gm.color(1, 1, 1))
-            faint = fixed_color(gm.hex("#e0e3ff")?)
+            faint = fixed_color(gm.hex_rgb(0xe0e3ff))
             mark.set_image(image(embed_bytes("../../../icons/discord_logo_white.svg"))?)
         } else {
             if kind == LoginProvider.GoogleLink {
@@ -91,7 +95,7 @@ LoginButton {
 
     fail(message: Text) {
         waiting = false
-        for callback in failures { callback(message) }
+        event_failure.emit(message)
     }
 
     start {
@@ -118,7 +122,7 @@ LoginButton {
     }
 
     cancel_tapped {
-        for callback in cancellations { callback(provider) }
+        event_cancel.emit(provider)
         waiting = false
     }
 }

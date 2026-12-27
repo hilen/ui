@@ -48,8 +48,8 @@ TableView: View {
     total: I64 = 0
     row_height: F32 = 0
     prefetch_lines: I64 = 0
-    cell_added: [I64 -> Bool] = []
-    cell_removed: [I64 -> Bool] = []
+    event_cell_added: UIEvent<I64> = UIEvent {}
+    event_cell_removed: UIEvent<I64> = UIEvent {}
     grid_width: F32 = 0
     grid_color: gm.Color = gm.Color {}
     grid: [Container] = []
@@ -66,11 +66,11 @@ TableView: View {
     drag_enabled: Bool = false
     row_moves: Bool = false
     move: RowDrag = RowDrag {}
-    moved: Channel<RowMove> = Channel.new
+    event_move: UIEvent<RowMove> = UIEvent {}
     dragging: Bool = false
     held: Bool = false
     velocity: F32 = 0
-    bottom_reached: [F32 -> Bool] = []
+    event_bottom_reached: UIEvent<F32> = UIEvent {}
     previous_y: F32 = 0
     previous_x: F32 = 0
     sideways: Bool = false
@@ -87,6 +87,7 @@ TableView: View {
     readers: [MarkdownView] = []
     indices: [I64] = []
     custom_cells: [TableCellSlot] = []
+    cell_binders: [Text: (I64, I64) -> Void] = [:]
     cell_error: Text = ""
     sections: [I64] = []
     pinned: [Label] = []
@@ -102,6 +103,14 @@ TableView: View {
 }
 
 TableView {
+    on_cell_add(callback: I64 -> Bool) { event_cell_added.add(callback) }
+
+    on_cell_remove(callback: I64 -> Bool) { event_cell_removed.add(callback) }
+
+    on_bottom_reach(callback: F32 -> Bool) { event_bottom_reached.add(callback) }
+
+    on_move(callback: RowMove -> Void) { event_move.add_void(callback) }
+
     setup {
         interaction.touch_enabled = true
         style_scroll_bar(bar)
@@ -477,18 +486,17 @@ TableView {
         }
     }
 
-    wheel_by(dx: F32, dy: F32) {
+    wheel_by(dx: F32, dy: F32) -> Bool {
         velocity = 0
         set_content_offset_x(offset_x + dx)
         scroll(dy)
+        true
     }
 
     scroll(distance: F32) {
         apply_offset(offset + distance)
         if distance < 0 and extent > bounds.height and at_end {
-            for reached in bottom_reached {
-                reached(offset);
-            }
+            event_bottom_reached.emit(offset)
         }
     }
 
@@ -618,7 +626,7 @@ TableView {
             }
         }
         previous: [I64] = []
-        if not cell_added.is_empty or not cell_removed.is_empty {
+        if event_cell_added.has_callbacks or event_cell_removed.has_callbacks {
             previous = indices.clone()
         }
         line = line_at(-offset)
@@ -729,23 +737,21 @@ TableView {
             }
             paint_text_selection()
         }
-        if not cell_added.is_empty or not cell_removed.is_empty {
-            notify_cells(previous, indices, cell_removed)
-            notify_cells(indices, previous, cell_added)
+        if event_cell_added.has_callbacks or event_cell_removed.has_callbacks {
+            notify_cells(previous, indices, event_cell_removed)
+            notify_cells(indices, previous, event_cell_added)
         }
     }
 }
 
-notify_cells(current: [I64], other: [I64], listeners: [I64 -> Bool]) {
+notify_cells(current: [I64], other: [I64], listeners: UIEvent<I64>) {
     j = 0
     for index in current {
         while j < other.count and other[j] < index {
             j++
         }
         if j >= other.count or other[j] != index {
-            for notify in listeners {
-                notify(index);
-            }
+            listeners.emit(index)
         }
     }
 }
@@ -954,6 +960,8 @@ TableView {
 }
 
 TableView {
+    captures_table_row = not data_source.is_empty
+
     capture_row(point: gm.Point, taps: PointerTaps) {
         if data_source.is_empty {
             return false
@@ -963,7 +971,7 @@ TableView {
             return true
         }
         selected = data_source[0].cell_selected.clone()
-        taps.actions.append(select_row(selected, index))
+        taps.actions.append { select_row(selected, index) }
         true
     }
 }

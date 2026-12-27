@@ -1,0 +1,103 @@
+UIEventSignal {}
+
+UIEventState<Payload> {
+    callbacks: [Payload -> Bool] = []
+    thread: I64 = 0
+}
+
+UIEvent<Payload = UIEventSignal> {
+    delivery: Shared<UIEventState<Payload>> = Shared.new(UIEventState<Payload> {})
+}
+
+UIEvent {
+    add(callback: Payload -> Bool) {
+        state = delivery.clone()
+        if state.callbacks.is_empty {
+            state.thread = hl_ui_thread
+        }
+        expect(state.thread == hl_ui_thread)
+        state.callbacks.append(callback)
+    }
+
+    add_void(callback: Payload -> Void) {
+        add { value in
+            callback(value)
+            true
+        }
+    }
+
+    has_callbacks = not delivery.callbacks.is_empty
+
+    clear {
+        state = delivery.clone()
+        state.callbacks = []
+    }
+
+    snapshot -> [Payload -> Bool] {
+        if has_callbacks {
+            expect(delivery.thread == hl_ui_thread)
+        }
+        delivery.callbacks.clone()
+    }
+
+    emit(value: Payload) {
+        expect(not has_callbacks or delivery.thread == hl_ui_thread)
+        running = delivery.callbacks.clone()
+        for i = 0..running.count {
+            call = running[i].clone()
+            call(value.clone());
+        }
+    }
+
+    post(owner: WeakView, value: Payload) {
+        if not has_callbacks or not owner.alive {
+            return
+        }
+        host = owner.link.window.clone()
+        if not host.alive {
+            emit(value)
+            return
+        }
+        running = snapshot
+        queue = host.pending_view_events.clone()
+        queue.actions.append {
+            if owner.alive {
+                for i = 0..running.count {
+                    call = running[i].clone()
+                    call(value.clone());
+                }
+            }
+        }
+    }
+
+    emit_once(value: Payload) {
+        expect(not has_callbacks or delivery.thread == hl_ui_thread)
+        running = delivery.callbacks.clone()
+        clear()
+        for i = 0..running.count {
+            call = running[i].clone()
+            call(value.clone());
+        }
+    }
+
+    handled(value: Payload) {
+        result = false
+        expect(not has_callbacks or delivery.thread == hl_ui_thread)
+        running = delivery.callbacks.clone()
+        for i = 0..running.count {
+            call = running[i].clone()
+            result = call(value.clone()) or result
+        }
+        result
+    }
+}
+
+UIEvent<UIEventSignal> {
+    add_signal(callback: () -> Void) { add_void { callback() } }
+
+    signal { emit(UIEventSignal {}) }
+
+    post_signal(owner: WeakView) { post(owner, UIEventSignal {}) }
+
+    signal_once { emit_once(UIEventSignal {}) }
+}

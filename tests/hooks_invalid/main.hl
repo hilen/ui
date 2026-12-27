@@ -1,0 +1,9 @@
+import ui
+
+WrongHook: View {}
+
+WrongHook {
+    arrange(width: F32) {}
+}
+
+main {}

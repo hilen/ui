@@ -14,11 +14,11 @@ CodeRest {
 CodeEditor {
     notify_rest(pos: CodePos) {
         resting.told = pos
-        for send in rest_events { send(pos); }
+        event_rest.emit(pos)
     }
 
     update_rest {
-        if rest_events.is_empty or pitch <= 0 {
+        if not event_rest.has_callbacks or pitch <= 0 {
             return
         }
         if not floating.scroll.hidden and floating.scroll.interaction.hover.inside {
@@ -54,5 +54,5 @@ CodeEditor {
 }
 
 CodeEditor {
-    wants_frames = resting.leave_at >= 0 or (not rest_events.is_empty and resting.pending.line >= 0 and resting.told.line < 0)
+    wants_frames = resting.leave_at >= 0 or (event_rest.has_callbacks and resting.pending.line >= 0 and resting.told.line < 0)
 }

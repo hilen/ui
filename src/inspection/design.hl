@@ -97,7 +97,9 @@ DesignView {
             buttons.append(button)
         } else if kind == "Switch" {
             slot = switches.count
-            switches.append(create<Switch>()?)
+            toggle = create<Switch>()?
+            toggle.on_change { on in switch_changed(slot, on) }
+            switches.append(toggle)
         } else {
             return Err("unknown view type {kind}")
         }
@@ -134,8 +136,7 @@ DesignView {
         }
     }
 
-    switches_item_pressed(index: I64) {
-        on = switches[index].toggle_on_press
+    switch_changed(index: I64, on: Bool) {
         for part in parts {
             if part.kind != "Switch" or part.slot != index {
                 continue
@@ -240,7 +241,7 @@ DesignView {
         }
         name = line.split(".")[0].clone()
         index = find_part(name)?
-        if line.contains(".on_tap(") or line.contains(".selected.val(") {
+        if line.contains(".on_tap(") or line.contains(".on_change(") {
             bind(index, line)?
             return Ok
         }

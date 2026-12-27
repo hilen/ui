@@ -57,11 +57,11 @@ InspectHost {
 
     button_tapped { taps++ }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "count" {
             shortcuts++
         }
-        false
+        Some(false)
     }
 }
 

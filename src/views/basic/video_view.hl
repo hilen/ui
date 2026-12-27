@@ -89,12 +89,16 @@ VideoView: View {
     previous_time: F64 = 0
     displayed_piece: I64 = -1
     displayed_frame: I64 = -1
-    finishes: Channel<Bool> = Channel.new
-    changes: Channel<VideoState> = Channel.new
+    event_finish: UIEvent<Bool> = UIEvent {}
+    event_change: UIEvent<VideoState> = UIEvent {}
     error: Text = ""
 }
 
 VideoView {
+    on_change(callback: VideoState -> Void) { event_change.add_void(callback) }
+
+    on_finish(callback: Bool -> Void) { event_finish.add_void(callback) }
+
     is_loaded = not pieces.is_empty and state != VideoState.Failed
 
     is_playing = state == VideoState.Playing or state == VideoState.Buffering
@@ -106,7 +110,7 @@ VideoView {
             return
         }
         state = next
-        changes.send(next);
+        event_change.post(weak_view, next)
     }
 
     set_source(path: Text) -> Result {
@@ -254,7 +258,7 @@ VideoView {
                     position = duration
                     output = None
                     transition(VideoState.Finished)
-                    finishes.send(true);
+                    event_finish.post(weak_view, true)
                 }
             }
         }

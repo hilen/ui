@@ -29,12 +29,12 @@ nav_button(text: Text, queue: Channel<Text>) {
     button.size = 32
     button.set_color(gm.color(0.95, 0.95, 0.95))
     button.place.center(220, 64, 0)
-    button.on_tap(queue.send(text.clone()))
+    button.on_tap { queue.send(text.clone()) }
     button
 }
 
 NavigationExample {
-    setup { nav.place.all_sides(0) }
+    setup { nav.place.all_sides(0); }
 
     start {
         first = ui.NavigationPage { back: ui.Button { hidden: true } back_label: ui.Label {} }
@@ -42,9 +42,9 @@ NavigationExample {
         first.labels.append(nav_title("first page", gm.color(0.95, 0.75, 0.75)))
         first.buttons.append(nav_button("push second", commands.clone()))
         returns = returned.clone()
-        first.return_actions.append(returns.add(1) >= 0)
+        first.on_page_return { returns.add(1) >= 0 }
         keys_first = first_keys.clone()
-        first.key_actions.append(keys_first.send(a.clone()))
+        first.on_key { keys_first.send(a.clone()) }
         nav.push(first)
     }
 
@@ -59,7 +59,7 @@ NavigationExample {
         edge.place.frame(0, 0, 200, 100)
         edge.place.center_y = true
         count = taps.clone()
-        edge.on_tap(count.add(1) >= 0)
+        edge.on_tap { count.add(1) >= 0 }
         page.buttons.append(edge)
         push = nav_button("push third", commands.clone())
         push.place.center_y = false
@@ -75,10 +75,10 @@ NavigationExample {
         page.back_label.size = 20
         pops = popped.clone()
         living = alive.clone()
-        page.pop_actions.append(pops.add(1) >= 0)
-        page.pop_actions.append(not a.is_empty and living.add(1) >= 0)
+        page.on_page_pop { pops.add(1) >= 0 }
+        page.on_page_pop { not a.is_empty and living.add(1) >= 0 }
         keys_second = second_keys.clone()
-        page.key_actions.append(keys_second.send(a.clone()))
+        page.on_key { keys_second.send(a.clone()) }
         nav.push(page)
     }
 
@@ -281,7 +281,7 @@ test navigation_back_over_content_test {
     content.set_text("content button, added after Back")
     content.place.all_sides(0)
     counter = scene.root.taps.clone()
-    content.on_tap(counter.add(1) >= 0)
+    content.on_tap { counter.add(1) >= 0 }
     page.buttons.append(content)
     scene.root.nav.push(page)
     nav_settle(scene, 2)?

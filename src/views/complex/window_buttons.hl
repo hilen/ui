@@ -50,10 +50,12 @@ WindowButtons: View {
     minimize: WindowControl
     maximize: WindowControl
     close: WindowControl
-    actions: [WindowAction -> Bool] = []
+    event_action: UIEvent<WindowAction> = UIEvent {}
 }
 
 WindowButtons {
+    on_action(callback: WindowAction -> Bool) { event_action.add(callback) }
+
     setup {
         minimize.on_tap(minimize_tapped)
         maximize.on_tap(maximize_tapped)
@@ -73,7 +75,7 @@ WindowButtons {
         close.highlighted_icon = fixed_color(gm.color(1, 1, 1))
         minimize.highlight = palette.hover
         maximize.highlight = palette.hover
-        close.highlight = fixed_color(gm.hex("#e81123")?)
+        close.highlight = fixed_color(gm.hex_rgb(0xe81123))
         Ok
     }
 
@@ -84,9 +86,9 @@ WindowButtons {
         close.bounds = gm.rect(width * 2, 0, width, bounds.height)
     }
 
-    minimize_tapped { for action in actions { action(WindowAction.Minimize) } }
+    minimize_tapped { event_action.emit(WindowAction.Minimize) }
 
-    maximize_tapped { for action in actions { action(WindowAction.ToggleMaximize) } }
+    maximize_tapped { event_action.emit(WindowAction.ToggleMaximize) }
 
-    close_tapped { for action in actions { action(WindowAction.Close) } }
+    close_tapped { event_action.emit(WindowAction.Close) }
 }

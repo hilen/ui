@@ -26,7 +26,7 @@ test charts {
     scene.root.line.bands = [ui.ChartBand { low: 19 high: 24 tint: gm.hex("#e3f6e8")? }]
     scene.root.line.series = [ui.ChartSeries { points: readings tint: gm.hex("#0a84ff")? }]
     scene.root.line.markers = [ui.ChartMarker { x: 9000 tint: gm.hex("#ff3b30")? }]
-    scene.root.line.x_formats.append(chart_day(a))
+    scene.root.line.x_formats.append { chart_day(a) }
     scene.root.bars.place.frame(10, 250, 580, 0)
     scene.root.bars.values = [
         ui.BarValue { name: "Zone 1" value: 420 display: "420 l" }
@@ -42,7 +42,7 @@ test charts {
         Some(2) Some(6) Some(0.5) Some(3)
         None Some(0) Some(8) Some(1)
     ]
-    scene.root.heat.formats.append(chart_hours(a))
+    scene.root.heat.formats.append { chart_hours(a) }
     for i = 0..4 { scene.next_frame? }
     expect(abs(scene.root.line.x0) < 0.01 and abs(scene.root.line.x1 - 19999) < 0.01)
     expect(scene.root.line.y0 < 18 and scene.root.line.y1 > 24)

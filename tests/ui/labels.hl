@@ -133,7 +133,7 @@ LabelFitText {
         centered.size = 40
         centered.place.top = 400
         centered.place.center_x = true
-        centered.place.fit_text()
+        centered.place.fit_text();
     }
 }
 

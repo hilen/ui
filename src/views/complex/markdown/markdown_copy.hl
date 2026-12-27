@@ -57,7 +57,7 @@ MarkdownView {
 
     copy_piece(value: Text, over: gm.Rect) {
         copy_text(value.clone())
-        copied.send(value)
+        event_copy.post(weak_view, value)
         copy_notification.set_text("Copied")
         copy_notification.size = 13
         copy_notification.style = Typography {}

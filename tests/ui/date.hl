@@ -1,6 +1,8 @@
-import std.time
+import std { thread time }
 
 DateExample: ui.View {
+    date_changes: Channel<Text> = Channel.new
+    empty_changes: Channel<Text> = Channel.new
     status: ui.Label
     below: ui.Container
     caption: ui.Label
@@ -12,6 +14,13 @@ DateExample: ui.View {
 }
 
 DateExample {
+    setup {
+        date_changes_out = date_changes.clone()
+        date.on_change { date_changes_out.send(a); }
+        empty_changes_out = empty_changes.clone()
+        empty.on_change { empty_changes_out.send(a); }
+    }
+
     prepare(text: Text) -> Result {
         set_theme_fill(ui.theme_pair("#f7f7fa", "#1c1c1e")?)
         field_title(status, text, 10)
@@ -112,7 +121,7 @@ test date_field_format_test {
     scene.inject_key("Enter")
     scene.next_frame?
     expect(scene.root.date.field.text == "Nov 9")
-    expect(scene.root.date.changes.try_receive.value_or("").is_empty)
+    expect(scene.root.date_changes.try_receive.value_or("").is_empty)
     scene.root.status.set_text("Enter: Nov 9 again, no change")
     scene.capture?
     scene.inject_touches("120 168 b\n120 168 e")?
@@ -121,15 +130,15 @@ test date_field_format_test {
     scene.inject_key("Enter")
     scene.next_frame?
     expect(scene.root.empty.field.text == "Dec 1" and scene.root.empty.value == "2026-12-01")
-    expect(scene.root.empty.changes.try_receive.value_or("") == "2026-12-01")
-    expect(scene.root.empty.changes.try_receive.value_or("").is_empty)
+    expect(scene.root.empty_changes.try_receive.value_or("") == "2026-12-01")
+    expect(scene.root.empty_changes.try_receive.value_or("").is_empty)
     scene.root.status.set_text("typed 2026-12-01 into the second: Dec 1")
     scene.capture?
     scene.root.date.set_open(true)
     tap_calendar_day(scene, 20)?
     expect(scene.root.date.field.text == "Nov 20")
-    expect(scene.root.date.changes.try_receive.value_or("") == "2026-11-20")
-    expect(scene.root.date.changes.try_receive.value_or("").is_empty)
+    expect(scene.root.date_changes.try_receive.value_or("") == "2026-11-20")
+    expect(scene.root.date_changes.try_receive.value_or("").is_empty)
     scene.root.status.set_text("picked the 20th in the first: Nov 20")
     scene.check_pixels(embed_text("probes/date_field_format_test-02.txt"))?
 }
@@ -148,8 +157,8 @@ test date_field_range_and_position {
     expect(scene.root.date.calendar.bounds.bottom == -4)
     expect(not scene.root.date.calendar.days[8].input_enabled and not scene.root.date.calendar.days[20].input_enabled)
     expect(scene.root.date.calendar.days[9].input_enabled and scene.root.date.calendar.days[19].input_enabled)
-    expect(scene.root.date.changes.try_receive.value_or("").is_empty)
+    expect(scene.root.date_changes.try_receive.value_or("").is_empty)
     scene.capture?
     tap_calendar_day(scene, 20)?
-    expect(scene.root.date.changes.try_receive.value_or("") == "2026-11-20")
+    expect(scene.root.date_changes.try_receive.value_or("") == "2026-11-20")
 }

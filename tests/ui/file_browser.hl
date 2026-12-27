@@ -59,11 +59,21 @@ BrowserStatus: ui.View {
     browser: ui.FileBrowser
     status: ui.Label
     changes: I64 = 0
+    selected_names: Text? = None
+    opened_folder: Text = ""
+    opened_path: Text = ""
+    chosen_paths: Text = ""
+    cancelled: Bool = false
 }
 
 BrowserStatus {
     setup {
         browser.place.frame(0, 0, 600, 560)
+        browser.on_select(record_selection)
+        browser.on_path { opened_folder = a }
+        browser.on_open { opened_path = a }
+        browser.on_choose { chosen_paths = a }
+        browser.on_cancel { cancelled = a }
         browser.set_source(sample_files)
         status.place.frame(12, 560, 576, 40)
         status.size = 16
@@ -71,15 +81,15 @@ BrowserStatus {
         status.set_text("picked:")
     }
 
+    record_selection(value: Text) {
+        changes++
+        selected_names = Some(value)
+    }
+
     update_pick {
-        while true {
-            browser.selections.try_receive {
-                Some(value) {
-                    changes++
-                    status.set_text("picked: {value}")
-                }
-                None { break }
-            }
+        selected_names.take {
+            Some(value) { status.set_text("picked: {value}") }
+            None {}
         }
     }
 
@@ -192,14 +202,7 @@ BrowserStatus {
 
     trail = browser.crumbs.join("/")
 
-    show_path {
-        while true {
-            browser.paths.try_receive {
-                Some(path) { status.set_text("open folder: {path}") }
-                None { break }
-            }
-        }
-    }
+    show_path { status.set_text("open folder: {opened_folder}") }
 
     show_count {
         hidden_state = if browser.hidden_files {
@@ -275,7 +278,7 @@ test file_browser_navigate {
     scene.check_pixels(embed_text("probes/file_browser_navigate-03.txt"))?
     browser_double(scene, "notes.txt")?
     expect(scene.root.trail == "Disk/Documents")
-    expect(scene.root.browser.opened.try_receive.value_or("") == "Disk/Documents/notes.txt")
+    expect(scene.root.opened_path == "Disk/Documents/notes.txt")
 }
 
 test file_browser_loading {
@@ -457,12 +460,13 @@ test file_browser_dark {
 
 BrowserStatus {
     show_choice {
-        browser.chosen.try_receive {
-            Some(paths) { status.set_text("chosen: {paths}") }
-            None {}
+        if not chosen_paths.is_empty {
+            status.set_text("chosen: {chosen_paths}")
+            chosen_paths = ""
         }
-        if browser.cancelled.try_receive.value_or(false) {
+        if cancelled {
             status.set_text("cancelled")
+            cancelled = false
         }
     }
 }
@@ -557,8 +561,8 @@ test file_browser_path {
     scene.host.clock.enter_stepped()
     scene.root.browser.place.frame(0, 40, 600, 520)
     scene.root.browser.open("Disk/Projects/engine/source/views/buttons")
-    scene.root.show_path()
     scene.next_frame?
+    scene.root.show_path()
     expect(scene.root.names == "round.rs")
     expect(scene.root.trail == ".../source/views/buttons")
     scene.check_pixels(embed_text("probes/file_browser_path-01.txt"))?

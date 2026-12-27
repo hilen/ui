@@ -5,11 +5,11 @@ KeymapPage: ui.View {
 }
 
 KeymapPage {
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "press" {
             presses.add(1)
         }
-        false
+        Some(false)
     }
 }
 
@@ -49,7 +49,7 @@ KeymapNamedKey {
         interaction.add_key("g", ui.Shortcut.Plain, "chars")
     }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "left" {
             left++
         } else if action == "right" {
@@ -57,7 +57,7 @@ KeymapNamedKey {
         } else if action == "chars" {
             chars++
         }
-        false
+        Some(false)
     }
 
     counts(l: I64, r: I64, c: I64) = left == l and right == r and chars == c
@@ -94,7 +94,7 @@ KeymapCombo {
         interaction.add_key("Enter", ui.Shortcut.Command, "cmd_enter")
     }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "plain" {
             plain++
         } else if action == "cmd" {
@@ -104,7 +104,7 @@ KeymapCombo {
         } else if action == "cmd_enter" {
             cmd_enter++
         }
-        false
+        Some(false)
     }
 
     counts(p: I64, c: I64, s: I64, e: I64) = plain == p and cmd == c and cmd_shift == s and cmd_enter == e

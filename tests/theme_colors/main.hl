@@ -1,0 +1,23 @@
+import gm
+import ui
+
+Palette {
+    background: ThemeColor
+    ink: ThemeColor
+    accent: Color
+}
+
+const PALETTE = Palette {
+    background: theme_hex(0xf2f2f6, 0x111113)
+    ink: theme_hex(0x1c1c1e, 0xf2f2f5)
+    accent: hex_rgb(0x20a0ff).with_alpha(0.5)
+}
+
+main {
+    expect(PALETTE.background.resolve(false).bytes.packed == 0xf2f2f6)
+    expect(PALETTE.background.resolve(true).bytes.packed == 0x111113)
+    expect(PALETTE.ink.resolve(false).bytes.packed == 0x1c1c1e)
+    expect(PALETTE.ink.resolve(true).bytes.packed == 0xf2f2f5)
+    expect(PALETTE.accent.bytes.packed == 0x20a0ff)
+    expect(PALETTE.accent.alpha == 0.5)
+}

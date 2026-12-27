@@ -91,23 +91,15 @@ update_theme(view: T, dark: Bool, notify_hook: Bool) {
 notify_theme(view: T, dark: Bool, notify_hook: Bool) {
     view.identity.lifecycle {
         Some(_) {
-            changed = view.identity.lifecycle!.theme_changed.clone()
-            changed.trigger(dark)
+            changed = view.identity.lifecycle!.event_theme_changed.clone()
+            changed.emit(dark)
         }
         None {}
     }
     if not notify_hook {
         return
     }
-    T.type {
-        Struct(info) {
-            info.method("theme_changed") {
-                Some(callback) callback.call(view)
-                None {}
-            }
-        }
-        _ {}
-    }
+    view.theme_changed()
 }
 
 set_theme_mode(view: T, mode: ThemeMode) {
@@ -123,3 +115,5 @@ set_system_dark(view: T, value: Bool) {
 }
 
 fixed_color(value: gm.Color) = ThemeColor { light: value dark: value }
+
+theme_hex(light: U32, dark: U32) = ThemeColor { light: gm.hex_rgb(light) dark: gm.hex_rgb(dark) }

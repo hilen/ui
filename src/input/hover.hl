@@ -125,17 +125,9 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
                                 within = inside or selected.starts_with("{here}.")
                                 if entering == inside and field.get(view).interaction.hover.inside != inside {
                                     field.get(view).set_hovered(inside)
-                                    info.method(field.name + "_hovered") {
-                                        Some(callback) callback.call(view, inside)
-                                        None {}
-                                    }
                                 }
                                 if entering == within and field.get(view).interaction.hover.within != within {
                                     field.get(view).set_within(within)
-                                    info.method(field.name + "_within") {
-                                        Some(callback) callback.call(view, within)
-                                        None {}
-                                    }
                                 }
                                 apply_hover(field.get(view), here, selected, entering)
                             }
@@ -152,10 +144,6 @@ apply_hover(view: T, path: Text, selected: Text, entering: Bool) -> Void {
                                             inside = selected == here
                                             if entering == inside and field.get(view)[i].interaction.hover.inside != inside {
                                                 field.get(view)[i].set_hovered(inside)
-                                                info.method(field.name + "_hovered") {
-                                                    Some(callback) callback.call(view, i, inside)
-                                                    None {}
-                                                }
                                             }
                                             within = inside or selected.starts_with("{here}.")
                                             if entering == within {
@@ -229,15 +217,7 @@ capture_mouse(view: T, active: Bool) {
     }
     view.identity.window.mouse.captured = active
     view.identity.window.mouse.motion = gm.Point {}
-    T.type {
-        Struct(info) {
-            info.method("capture_changed") {
-                Some(callback) callback.call(view, active)
-                None {}
-            }
-        }
-        _ {}
-    }
+    view.capture_changed(active)
 }
 
 DynamicHover {

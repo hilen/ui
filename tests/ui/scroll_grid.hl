@@ -96,7 +96,7 @@ test horizontal_scroll {
     scene.inject_touches("250 230 b\n350 240 m")?
     scene.root.offsets(-700, -100)
     scene.inject_touches("350 240 e")?
-    settled = settle_scroll(scene)?
+    _ = settle_scroll(scene)?
     scene.root.status.set_text("dragged right with a finger, then the fling settled")
     expect(scene.root.scroll.offset_x > -700)
     expect(abs(scene.root.scroll.offset + 100) < 0.001)
@@ -143,7 +143,7 @@ test scroll_bar_drag {
     scene.root.status.set_text("the sideways bar was dragged right by 100\nthe content moved left by 231")
     scene.check_pixels(embed_text("probes/bar_drag-04.txt"))?
     bar_drag(scene, 250, 330, 0, -100)?
-    settled = settle_scroll(scene)?
+    _ = settle_scroll(scene)?
     expect(abs(scene.root.scroll.offset_x - x) < 1.5)
     expect(scene.root.scroll.offset <= -99)
     scene.root.status.set_text("a finger dragged the content up by 100 and let it fly\nthe vertical bar followed")

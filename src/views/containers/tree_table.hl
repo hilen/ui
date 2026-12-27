@@ -23,21 +23,25 @@ TreeTable: View {
     rows: [TreeRow] = []
     shown: [I64] = []
     closed: [I64] = []
-    folded: Channel<TreeFold> = Channel.new
-    selected: Channel<I64> = Channel.new
+    event_fold: UIEvent<TreeFold> = UIEvent {}
+    event_select: UIEvent<I64> = UIEvent {}
 }
 
 TreeTable {
+    on_fold(callback: TreeFold -> Void) { event_fold.add_void(callback) }
+
+    on_select(callback: I64 -> Void) { event_select.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         right = Some(image(embed_bytes("../../../icons/fb_chevron_right.svg"))?)
         down = Some(image(embed_bytes("../../../icons/tree_chevron_down.svg"))?)
-        tint = theme_pair("#1c1c1e", "#f2f2f4")?
+        tint = theme_hex(0x1c1c1e, 0xf2f2f4)
         Ok
     }
 
     setup {
         table.on_tap(table_tapped)
-        table.place.all_sides(0)
+        table.place.all_sides(0);
     }
 
     has_children(index: I64) {
@@ -100,9 +104,9 @@ TreeTable {
             key = rows[index].key
             fold = has_children(index) and not is_folded(key)
             set_folded(key, fold)
-            folded.send(TreeFold { key: key closed: fold })
+            event_fold.post(weak_view, TreeFold { key: key closed: fold })
         } else {
-            selected.send(index)
+            event_select.post(weak_view, index)
         }
     }
 

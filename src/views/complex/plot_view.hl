@@ -64,6 +64,7 @@ PlotView: View {
 
 PlotView {
     setup {
+        interaction.zoom_enabled = true
         interaction.touch_enabled = true
         appearance.border_behind_children = true
     }
@@ -88,22 +89,24 @@ PlotView {
         gm.Point { x: left_x + point.x * units y: top_y - point.y * units }
     }
 
-    move_anchor(before: gm.Point, after: gm.Point, factor: F32) {
+    move_anchor(before: gm.Point, after: gm.Point, factor: F32) -> Bool {
         anchor = graph_point(before)
         span = min(1e9, max(1e-9, span / factor))
         moved = graph_point(after)
         center_x += anchor.x - moved.x
         center_y += anchor.y - moved.y
+        true
     }
 
     zoom_at(point: gm.Point, factor: F32) { move_anchor(point, point, factor) }
 
-    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) -> Bool {
         zoom_at(point, if pinch {
                 amount
             } else {
                 expf(amount * 0.002)
         })
+        true
     }
 
     press_at(action: PointerAction, point: gm.Point) {

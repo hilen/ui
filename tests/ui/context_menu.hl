@@ -7,10 +7,14 @@ MenuScreen: ui.View {
     second_items: [ui.MenuItem] = []
     taps: I64 = 0
     reopen: Bool = false
+    last_pick: Text = ""
 }
 
 MenuScreen {
     setup {
+        first.on_secondary(first_secondary)
+        second.on_secondary(second_secondary)
+        menu.on_pick { last_pick = a }
         second.on_tap(second_tapped)
         first.interaction.touch_enabled = true
         second.interaction.touch_enabled = true
@@ -23,19 +27,19 @@ MenuScreen {
         status.place.frame(40, 140, 520, 40)
     }
 
-    first_secondary {
+    first_secondary(touch: ui.TouchPoint) {
         if reopen {
             status.set_text("first")
         }
-        at = gm.Point { x: first.bounds.x + interaction.pointer_position.x y: first.bounds.y + interaction.pointer_position.y }
+        at = gm.Point { x: first.bounds.x + touch.position.x y: first.bounds.y + touch.position.y }
         menu.show(first_items.clone(), at)
     }
 
-    second_secondary {
+    second_secondary(touch: ui.TouchPoint) {
         if reopen {
             status.set_text("second")
         }
-        at = gm.Point { x: second.bounds.x + interaction.pointer_position.x y: second.bounds.y + interaction.pointer_position.y }
+        at = gm.Point { x: second.bounds.x + touch.position.x y: second.bounds.y + touch.position.y }
         menu.show(second_items.clone(), at)
     }
 
@@ -51,7 +55,8 @@ MenuScreen {
     }
 
     picked(name: Text) {
-        action = menu.picked.try_receive.value_or("")
+        action = last_pick.clone()
+        last_pick = ""
         expect(action == name and menu.hidden)
         status.set_text(action)
     }
@@ -78,7 +83,7 @@ test context_menu_test {
     expect(scene.root.menu.frame.x == 100 and scene.root.menu.frame.y == 70)
     scene.check_pixels(embed_text("probes/context_menu_test-01.txt"))?
     scene.inject_touches("150 116 b\n150 116 e")?
-    expect(not scene.root.menu.hidden and scene.root.menu.picked.try_receive.value_or("").is_empty)
+    expect(not scene.root.menu.hidden and scene.root.last_pick.is_empty)
     scene.inject_touches("300 300 b\n300 300 e")?
     expect(scene.root.menu.hidden)
     scene.root.expect_layer(false)
@@ -125,7 +130,7 @@ test context_menu_reopen {
     scene.check_pixels(embed_text("probes/context_menu_reopen-01.txt"))?
     expect(scene.send_click(100, 70, ui.MouseButton.Right)?)
     expect(scene.root.menu.rows[0].label.title == "First card" and scene.root.status.title == "first")
-    empty = scene.send_click(300, 300, ui.MouseButton.Right)?
+    _ = scene.send_click(300, 300, ui.MouseButton.Right)?
     expect(scene.root.menu.hidden and scene.root.status.title == "first")
     scene.root.expect_layer(false)
     expect(scene.send_click(100, 70, ui.MouseButton.Right)?)
@@ -424,6 +429,7 @@ MenuKeys: ui.View {
 
 MenuKeys {
     setup {
+        menu.on_pick { choice = a }
         anchor.on_tap(anchor_tapped)
         anchor.set_text("the menu opens under this label")
         anchor.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
@@ -463,10 +469,6 @@ MenuKeys {
     }
 
     update {
-        menu.picked.try_receive {
-            Some(name) { choice = name }
-            None {}
-        }
         if use_ring and menu.hidden and restore {
             ring.frames = [anchor.bounds]
             ring.focus(0)

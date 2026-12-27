@@ -1,0 +1,5 @@
+[package]
+name = "theme_colors_invalid"
+
+[dependencies]
+ui = { path = "../.." }

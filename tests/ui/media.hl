@@ -42,7 +42,7 @@ test media_session_test {
     scene.clear_color = gm.hex("#597c95")?
     session = ui.MediaSession {}
     queue = scene.root.inbox.clone()
-    session.on_command.append(queue.send(a))
+    session.on_command { queue.send(a) }
     session.set_now_playing(Some(ui.NowPlaying { title: "A test film" artist: "hilen" album: "" duration: 5400 }))
     session.set_playback(true, 12)
     expect(ui.hl_media_matches("A test film", 5400, 12, true))

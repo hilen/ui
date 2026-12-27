@@ -17,19 +17,19 @@ test touch_stack_test_view {
     button.identify("Button")
     index = ui.add_subview(scene.root, button)
     expect(only_root(scene.root))
-    scene.root.children[index].on_tap(true)
+    scene.root.children[index].on_tap { true }
     added = ui.touch_layers(scene.root)
     expect(added.count == 1 and added[0].count == 2)
     expect(added[0][0] == "Layer: Root view")
     expect(added[0][1] == scene.root.children[index].identity.view_label)
     ui.remove_subview(scene.root, index)?
     expect(only_root(scene.root))
-    scene.root.button.on_tap(true)
+    scene.root.button.on_tap { true }
     one = ui.touch_layers(scene.root)
     expect(one.count == 1 and one[0].count == 2)
     expect(one[0][0] == "Layer: Root view")
     expect(one[0][1] == scene.root.button.identity.view_label)
-    scene.root.button2.on_tap(true)
+    scene.root.button2.on_tap { true }
     two = ui.touch_layers(scene.root)
     expect(two.count == 1 and two[0].count == 3)
     expect(two[0][0] == "Layer: Root view")

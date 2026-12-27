@@ -8,6 +8,11 @@ ImageViewerTest: ui.View {
 
 ImageViewerTest {
     setup {
+        viewer.on_close {
+            if a {
+                closed++
+            }
+        }
         status.set_text("the page under the viewer")
         status.style = ui.Typography {}
         status.size = 20
@@ -20,10 +25,7 @@ ImageViewerTest {
         viewer.show([wide small], at)
     }
 
-    count_closed {
-        while viewer.closed.try_receive.value_or(false) { closed++ }
-        closed
-    }
+    count_closed = closed
 }
 
 test image_viewer_test {

@@ -12,6 +12,7 @@ TableRowMoves: ui.View {
 TableRowMoves {
     setup {
         table.on_tap(table_tapped)
+        table.on_move(move_row)
         set_color(gm.color(0.2, 0.2, 0.25))
         table.place.frame(0, 0, 400, 520)
         table.row_moves = true
@@ -45,18 +46,13 @@ TableRowMoves {
         show_order()
     }
 
-    update {
-        table.moved.try_receive {
-            Some(change) {
-                name = order[change.from]
-                order.remove(change.from)
-                order.insert(change.to, name)
-                moves += "{change.from}>{change.to};"
-                last = change.to
-                load_order()
-            }
-            None {}
-        }
+    move_row(change: ui.RowMove) {
+        name = order[change.from]
+        order.remove(change.from)
+        order.insert(change.to, name)
+        moves += "{change.from}>{change.to};"
+        last = change.to
+        load_order()
     }
 }
 

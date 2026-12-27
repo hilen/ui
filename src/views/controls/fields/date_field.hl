@@ -14,15 +14,15 @@ DateStyle {
 
 default_date_style -> Result<DateStyle> {
     Ok(DateStyle {
-            fill: theme_pair("#ffffff", "#1c1c1e")?
-            edge: theme_pair("#d1d1d6", "#48484e")?
-            invalid: theme_pair("#ff3b30", "#ff453a")?
-            ink: theme_pair("#1c1c1e", "#f2f2f4")?
-            faint: theme_pair("#8e8e93", "#8e8e93")?
-            button: theme_pair("#1c1c1e", "#f2f2f4")?
-            hover: theme_pair("#ececf0", "#323236")?
-            picked: theme_pair("#e1ecff", "#1f3352")?
-            picked_ink: theme_pair("#0a6cff", "#5aa5ff")?
+            fill: theme_hex(0xffffff, 0x1c1c1e)
+            edge: theme_hex(0xd1d1d6, 0x48484e)
+            invalid: theme_hex(0xff3b30, 0xff453a)
+            ink: theme_hex(0x1c1c1e, 0xf2f2f4)
+            faint: theme_hex(0x8e8e93, 0x8e8e93)
+            button: theme_hex(0x1c1c1e, 0xf2f2f4)
+            hover: theme_hex(0xececf0, 0x323236)
+            picked: theme_hex(0xe1ecff, 0x1f3352)
+            picked_ink: theme_hex(0x0a6cff, 0x5aa5ff)
     })
 }
 
@@ -53,10 +53,12 @@ CalendarPanel: View {
     chosen: Time? = None
     first: Time? = None
     last: Time? = None
-    picks: Channel<I64> = Channel.new
+    event_pick: UIEvent<I64> = UIEvent {}
 }
 
 CalendarPanel {
+    on_pick(callback: I64 -> Void) { event_pick.add_void(callback) }
+
     setup {
         previous.on_tap(previous_tapped)
         next.on_tap(next_tapped)
@@ -92,8 +94,10 @@ CalendarPanel {
             day.on_hover_color = Some(style.picked)
             day.on_tint = style.picked_ink
             day.interaction.high_priority = true
-            selected = picks.clone()
-            day.on_tap(selected.send(i))
+            day.on_tap {
+                event_pick.post(weak_view, i)
+                true
+            }
             days.append(day)
         }
         Ok
@@ -164,7 +168,7 @@ DateField: View {
     parent_height: F32 = 0
     format: Text = "%Y-%m-%d"
     value: Text = ""
-    changes: Channel<Text> = Channel.new
+    event_change: UIEvent<Text> = UIEvent {}
     editing: Bool = false
     invalid: Bool = false
     edge: ThemeColor = fixed_color(gm.Color {})
@@ -172,6 +176,8 @@ DateField: View {
 }
 
 DateField {
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         styles.dates {
             Some(style) { configure(style)? }
@@ -182,6 +188,7 @@ DateField {
 
     setup {
         button.on_tap(button_tapped)
+        calendar.on_pick(pick_day)
         appearance.clips = false
         place.height = 36
     }
@@ -227,7 +234,7 @@ DateField {
         old = value.clone()
         set_date(date)
         if old != value {
-            changes.send(value.clone());
+            event_change.post(weak_view, value.clone())
         }
     }
 
@@ -238,16 +245,13 @@ DateField {
         set_open(open)
     }
 
+    pick_day(day: I64) {
+        date = time(calendar.shown.year, calendar.shown.month, day, 12, 0, 0)
+        set_open(false)
+        user_date(date)
+    }
+
     update {
-        picked = calendar.picks.try_receive
-        picked {
-            Some(day) {
-                date = time(calendar.shown.year, calendar.shown.month, day, 12, 0, 0)
-                user_date(date)
-                set_open(false)
-            }
-            None {}
-        }
         if editing != field.interaction.is_selected {
             editing = field.interaction.is_selected
             if editing {

@@ -35,7 +35,10 @@ StickExample: ui.View {
 }
 
 StickExample {
-    setup { stick.place.frame(50, 50, 280, 280) }
+    setup {
+        stick.on_change(stick_changed)
+        stick.place.frame(50, 50, 280, 280)
+    }
 
     stick_changed(value: gm.Point) {
         dx += value.x
@@ -62,7 +65,7 @@ test point_test_view {
     scene.root.label.place.frame(195, 545, 400, 50)
     points: Channel<gm.Point> = Channel.new
     events = points.clone()
-    scene.root.control.actions.append(events.send(a))
+    scene.root.control.on_change { events.send(a) }
     scene.inject_touches(embed_text("touches/point_test_view-01.txt"))?
     total = gm.Point {}
     while true {

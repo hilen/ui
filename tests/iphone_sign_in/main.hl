@@ -43,7 +43,7 @@ start(replies: Channel<Result>) -> Result {
     listener = tcp_listen("127.0.0.1", 0)?
     port = listener.port?
     open_sign_in_page("http://127.0.0.1:{port}/sign-in")?
-    job = detach send_result(listener, replies)
+    detach send_result(listener, replies)
     Ok
 }
 

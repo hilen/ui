@@ -41,7 +41,7 @@ PopoverPage {
         popover.action.set_color(gm.color(207.0 / 255, 216.0 / 255, 227.0 / 255))
         popover.action.appearance.radius = 6
         count = taps.clone()
-        popover.action.on_tap(count.add(1) >= 0)
+        popover.action.on_tap { count.add(1) >= 0 }
     }
 
     note_tapped {

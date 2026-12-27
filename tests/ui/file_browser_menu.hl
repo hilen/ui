@@ -7,10 +7,13 @@ BrowserActions: ui.View {
     menu: ui.ContextMenu
     prompt: ui.FileNamePrompt
     events: I64 = 0
+    selected_names: Text? = None
+    menu_error: Result = Ok
 }
 
 BrowserActions {
     setup {
+        browser.on_secondary(browser_secondary)
         browser.place.frame(0, 0, 600, 560)
         browser.set_source(sample_files)
         status.place.frame(12, 560, 576, 40)
@@ -18,24 +21,38 @@ BrowserActions {
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
         status.set_text("no menu entry was used yet")
         counter.hidden = true
+        browser.on_select(record_selection)
+        browser.on_menu_action(show_menu_action)
+        menu.on_pick { menu_error = browser.handle_menu_action(a, prompt) }
+        prompt.on_answer { menu_error = browser.apply_name(prompt.original.clone(), a) }
     }
 
-    browser_secondary { browser.show_menu(menu, interaction.pointer_position) }
+    browser_secondary(touch: ui.TouchPoint) { browser.show_menu(menu, touch.position) }
 
-    picked = browser.selection.join(", ")
+    record_selection(names: Text) {
+        events++
+        selected_names = Some(names)
+    }
 
     update_pick {
-        while true {
-            browser.selections.try_receive {
-                Some(names) {
-                    events++
-                    status.set_text("picked: {names}")
-                    counter.set_text("events: {events}")
-                }
-                None { break }
+        selected_names.take {
+            Some(names) {
+                status.set_text("picked: {names}")
+                counter.set_text("events: {events}")
             }
+            None {}
         }
     }
+
+    show_menu_action(action: Text) {
+        if action == "copy" {
+            status.set_text("copy path: {browser.folder}/{browser.selection[0]}")
+        }
+    }
+
+    handle_action = menu_error.clone()
+
+    picked = browser.selection.join(", ")
 
     seen(text: Text, count: I64) {
         update_pick()
@@ -51,13 +68,6 @@ BrowserActions {
         names.join(", ")
     }
 
-    handle_action -> Result {
-        browser.process_menu(menu, prompt)?
-        if browser.menu_action.try_receive.value_or("") == "copy" {
-            status.set_text("copy path: {browser.folder}/{browser.selection[0]}")
-        }
-        Ok
-    }
 }
 
 browser_right(scene: T, name: Text, below: F32) -> Result {
@@ -131,6 +141,7 @@ test file_browser_selection_event {
     scene.capture?
     scene.root.browser.set_mode(ui.FileMode.PickFolder)
     expect(scene.root.browser.selection.is_empty)
+    scene.next_frame?
     scene.root.seen("", 14)
     scene.root.browser.set_mode(ui.FileMode.PickFile)
     scene.root.seen("", 14)

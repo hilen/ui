@@ -97,13 +97,15 @@ TableView {
     }
 
     finish_move(commit: Bool) {
-        if move.active and commit and move.from != move.to {
-            moved.send(RowMove { from: move.from to: move.to })
-        }
+        changed = move.active and commit and move.from != move.to
+        result = RowMove { from: move.from to: move.to }
         lifted = []
         move.active = false
         move.from = -1
         set_keep_frames(false)
+        if changed {
+            event_move.post(weak_view, result)
+        }
     }
 
     edit_key(key: Text, held: Modifiers) {

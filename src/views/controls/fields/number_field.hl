@@ -9,17 +9,18 @@ NumberField: View {
     high: F64 = 1.0e30
     step: F64 = 1
     value: F64 = 0
-    changes: Channel<Text> = Channel.new
-    edits: Channel<Text> = Channel.new
+    event_change: UIEvent<Text> = UIEvent {}
 }
 
 NumberField {
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         defaults = default_date_style?
         set_theme_fill(defaults.fill)
         set_theme_border(defaults.edge)
         field.ink = defaults.ink
-        unit.set_theme_ink(theme_pair("#6e6e73", "#a1a1a6")?)
+        unit.set_theme_ink(theme_hex(0x6e6e73, 0xa1a1a6))
         Ok
     }
 
@@ -38,8 +39,7 @@ NumberField {
         field.label.style.alignment = TextAlignment.Right
         field.label.size = 15
         field.set_color(gm.Color {})
-        queue = edits.clone()
-        field.on_ended(queue.send(a.clone()))
+        field.on_end(finish_edit)
         set_value(0)
     }
 
@@ -89,7 +89,7 @@ NumberField {
         old = value
         set_value(number)
         if old != value {
-            changes.send(field.text.clone());
+            event_change.post(weak_view, field.text.clone())
         }
     }
 
@@ -97,10 +97,7 @@ NumberField {
 
     plus_tapped { change(value + step) }
 
-    update {
-        edits.try_receive {
-            Some(text) { change(text.number.value_or(value)) }
-            None {}
-        }
+    finish_edit(input: Text) {
+        change(input.number.value_or(value))
     }
 }

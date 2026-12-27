@@ -1,4 +1,5 @@
 Chips: View {
+    event_change: UIEvent<I64> = UIEvent {}
     items: [ToolButton] = []
     multiple: Bool = false
     picked: I64 = -1
@@ -6,6 +7,8 @@ Chips: View {
 }
 
 Chips {
+    on_change(callback: I64 -> Void) { event_change.add_void(callback) }
+
     setup { interaction.touch_enabled = true }
 
     set_texts(titles: [Text]) -> Result {
@@ -61,21 +64,22 @@ Chips {
         result
     }
 
-    pick_at(point: gm.Point) {
+    pick_at(point: gm.Point) -> Bool? {
         for i = 0..items.count {
             if items[i].bounds.contains(point.x, point.y) {
                 if multiple {
                     picked = i
                     items[i].on = not items[i].on
                 } else if items[i].on {
-                    return false
+                    return Some(false)
                 } else {
                     set_on_indexes([i])
                 }
-                return true
+                event_change.post(weak_view, i)
+                return Some(true)
             }
         }
-        false
+        Some(false)
     }
 
     arrange {

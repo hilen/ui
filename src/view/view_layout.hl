@@ -2,8 +2,10 @@ ViewGeometry {
     scroll_shift: gm.Point = gm.Point {}
     dropped: Bool = false
     stack: Stack = Stack {}
+    full_parent_bounds: Bool = false
     content_height: F32 = 0
     measured: gm.Size = gm.Size {}
+    hook_size: gm.Size = gm.Size {}
     z_position: F32 = 0.5
     custom_z: Bool = false
 }
@@ -226,6 +228,12 @@ layout(view: T, w: F32, h: F32) {
     restore_modal_focus(view)
 }
 
+ChildLayoutPass {
+    FullBounds
+    Remaining
+    ChildBox
+}
+
 ResolveChildren {
     parent_link: Weak<ViewIdentity>
     host: Weak<WindowState>
@@ -234,10 +242,14 @@ ResolveChildren {
     covered: F32 = 0
     count: I64 = 0
     free: Bool = true
+    pass: ChildLayoutPass = ChildLayoutPass.FullBounds
 }
 
 ResolveChildren {
     visit_child(child: T, name: Text, index: I64, parent: gm.Rect) {
+        if child.geometry.full_parent_bounds != (pass == ChildLayoutPass.FullBounds) {
+            return
+        }
         child.identity.parent = parent_link.clone()
         count++
         child.geometry.dropped = false
@@ -253,7 +265,11 @@ ResolveChildren {
         }
         update_theme(child, dark, dynamic)
         child.place.book.owner = child.identity.weak
-        resolve_in(child, parent, covered)
+        if pass == ChildLayoutPass.ChildBox {
+            resolve_in(child, gm.rect(0, 0, parent.width, parent.height), covered, parent.origin)
+        } else {
+            resolve_in(child, parent, covered)
+        }
         child.identity.absolute_y = origin + child.bounds.y
         if free and not child.hidden and not child.place.book.tiles.is_empty {
             arrange_children(child)
@@ -267,11 +283,18 @@ StackChildren {
     bottom: F32 = 0
     first: Bool = true
     origin: F32 = 0
+    offset: gm.Point = gm.Point {}
 }
 
 StackChildren {
     visit_child(child: T, name: Text, index: I64, stack: Stack) {
         child.identity.absolute_y = origin + child.bounds.y
+        if child.geometry.full_parent_bounds {
+            if stack.axis != StackAxis.Free or child.place.book.tiles.is_empty {
+                arrange_children(child)
+            }
+            return
+        }
         if stack.axis == StackAxis.Free {
             if child.place.book.tiles.is_empty and (index >= 0 or not child.hidden) {
                 arrange_children(child)
@@ -283,7 +306,7 @@ StackChildren {
                 cursor += stack.gap
             }
             first = false
-            stack_child(child, stack, width, cursor)
+            stack_child(child, stack, width, cursor, origin, offset)
             if stack.axis == StackAxis.Vertical {
                 cursor = child.bounds.bottom
             } else if stack.axis == StackAxis.Horizontal {
@@ -311,47 +334,80 @@ arrange_children(view: T) {
                 view.place.book.corner.wrap_corner = true
             }
             parent_bounds = view.bounds.clone()
+            offset = gm.Point {}
             visit_children(view, resolve, parent_bounds)
-            info.method("position_content") {
-                Some(_) arrange_scroll_children(view)
-                None {
-                    info.method("arrange") {
-                        Some(method) method.call(view)
+            resolve.pass = ChildLayoutPass.Remaining
+            view.child_layout_box {
+                Some(box) {
+                    parent_bounds = box
+                    offset = box.origin.clone()
+                    resolve.pass = ChildLayoutPass.ChildBox
+                    if resolve.host.alive {
+                        resolve.covered = resolve.host.keyboard.overlap(resolve.origin + box.bottom)
+                    }
+                }
+                None {}
+            }
+            visit_children(view, resolve, parent_bounds)
+            scroll = false
+            info.field("requested_height") {
+                Some(height) {
+                    info.field("content") {
+                        Some(content) {
+                            if height.type == F32.type and content.type == ScrollContent.type {
+                                arrange_scroll_children(view)
+                                scroll = true
+                            }
+                        }
                         None {}
                     }
                 }
+                None {}
             }
-            info.method("match_table_cells") {
-                Some(_) arrange_table_cells(view)
+            if not scroll {
+                view.arrange()
+            }
+            info.field("custom_cells") {
+                Some(cells) {
+                    cells.type {
+                        Array(item) if item == TableCellSlot.type { arrange_table_cells(view) }
+                        _ {}
+                    }
+                }
                 None {}
             }
             if view.place.book.tiles.is_empty {
-                children = StackChildren { width: view.bounds.width cursor: view.geometry.stack.padding origin: view.identity.absolute_y }
+                width = if resolve.pass == ChildLayoutPass.ChildBox {
+                    parent_bounds.width
+                } else {
+                    view.bounds.width
+                }
+                cursor = if view.geometry.stack.axis == StackAxis.Horizontal {
+                    offset.x
+                } else {
+                    offset.y
+                }
+                children = StackChildren {
+                    width: width cursor: cursor + view.geometry.stack.padding bottom: offset.y
+                    origin: view.identity.absolute_y offset: offset
+                }
                 parent_stack = view.geometry.stack.clone()
                 visit_children(view, children, parent_stack)
-                view.geometry.content_height = children.bottom
-                if view.geometry.stack.axis != StackAxis.Free {
+                view.geometry.content_height = children.bottom - offset.y
+                if view.geometry.stack.axis != StackAxis.Free and resolve.pass == ChildLayoutPass.Remaining {
                     view.bounds.size.height = children.bottom + view.geometry.stack.padding
                 }
             } else {
                 layout_flow(view, resolve.count)
             }
             view.identity.frame = view.bounds.clone()
-            info.method("paint_cell_text") {
-                Some(paint) paint.call(view)
-                None {}
-            }
-            info.method("after_layout") {
-                Some(method) method.call(view)
-                None {}
-            }
-            info.method("size_changed") {
-                Some(method) {
-                    if view.size_updated() {
-                        method.call(view)
-                    }
+            if T.type != View.type {
+                view.paint_cell_text()
+                view.after_layout()
+                if view.geometry.hook_size != view.bounds.size {
+                    view.geometry.hook_size = view.bounds.size
+                    view.size_changed()
                 }
-                None {}
             }
             view.identity.notify_size(view.bounds.size)
         }
@@ -375,7 +431,7 @@ resolve_child(child: T, parent: gm.Rect) {
     resolve_in(child, parent, 0)
 }
 
-resolve_in(child: T, parent: gm.Rect, covered: F32) {
+resolve_in(child: T, parent: gm.Rect, covered: F32, offset: gm.Point = gm.Point {}) {
     if T.type == CodeEditor.type {
         child.parent = parent
     }
@@ -383,10 +439,12 @@ resolve_in(child: T, parent: gm.Rect, covered: F32) {
         child.parent_height = parent.height
     }
     box = child.bounds.clone()
+    box.origin.x -= offset.x
+    box.origin.y -= offset.y
     if child.place.has_fields {
         box = child.place.fields(parent.width, parent.height)
     }
-    child.place.book.solve(box, parent, covered)
+    child.place.book.solve(box, parent, covered, offset)
     if T.type == Label.type or T.type == Tile.type {
         fit_w = child.place.fit_width or child.place.book.fits(Anchor.Width)
         fit_h = child.place.fit_height or child.place.book.fits(Anchor.Height)
@@ -404,18 +462,20 @@ resolve_in(child: T, parent: gm.Rect, covered: F32) {
             if child.place.center_y {
                 box.origin.y = (parent.height - box.height) / 2 + child.place.top
             }
-            child.place.book.solve(box, parent, covered)
+            child.place.book.solve(box, parent, covered, offset)
         }
     }
     if child.place.book.tiles.is_empty {
         child.place.book.finish(box)
     }
+    box.origin.x += offset.x
+    box.origin.y += offset.y
     child.set_bounds(box)
 }
 
-stack_child(child: T, stack: Stack, width: F32, cursor: F32) {
+stack_child(child: T, stack: Stack, width: F32, cursor: F32, origin: F32, offset: gm.Point) {
     if stack.axis == StackAxis.Vertical {
-        child.bounds.origin.x = stack.padding
+        child.bounds.origin.x = offset.x + stack.padding
         child.bounds.origin.y = cursor
         child.bounds.size.width = width - 2 * stack.padding
         if T.type == Label.type {
@@ -430,7 +490,8 @@ stack_child(child: T, stack: Stack, width: F32, cursor: F32) {
             }
         }
         child.bounds.origin.x = cursor
-        child.bounds.origin.y = stack.padding
+        child.bounds.origin.y = offset.y + stack.padding
     }
+    child.identity.absolute_y = origin + child.bounds.y
     arrange_children(child)
 }

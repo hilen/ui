@@ -6,13 +6,15 @@ ContactPage: ui.View {
 
 ContactPage {
     setup {
+        button.on_single_tap(button_single)
+        button.on_double_tap(button_double)
         button.place.frame(0, 0, 100, 50)
         button.interaction.touch_enabled = true
     }
 
-    button_single { singles++ }
+    button_single(touch: ui.TouchPoint) { singles++ }
 
-    button_double { doubles++ }
+    button_double(touch: ui.TouchPoint) { doubles++ }
 }
 
 test contact_taps_survive_finger_lift {

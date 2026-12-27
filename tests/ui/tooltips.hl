@@ -8,7 +8,11 @@ HintPage: ui.View {
 }
 
 HintPage {
-    plain_secondary { secondary++ }
+    setup {
+        plain.on_secondary(plain_secondary)
+    }
+
+    plain_secondary(touch: ui.TouchPoint) { secondary++ }
 }
 
 test tooltip_hover {

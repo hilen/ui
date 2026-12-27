@@ -63,7 +63,7 @@ SessionOrder {
             button = handle.downcast_view<ui.Button>()!
             button.set_text("Terminal")
             counter = taps.clone()
-            button.on_tap(counter.add(1) >= 0)
+            button.on_tap { counter.add(1) >= 0 }
         } else {
             editor = handle.downcast_view<DraftPage>()!
             expect(editor.ready)
@@ -93,9 +93,9 @@ PagerHost {
         pager.place.all_sides(0)
         source = pager.children.make_page_source(order.weak)
         ahead = wills.clone()
-        source.will_turn.append { key in ahead.send(key); }
+        source.on_will_turn { key in ahead.send(key); }
         done = turns.clone()
-        pager.turned.append(done.send(a))
+        pager.on_turn { done.send(a) }
         pager.set_page_source(source)
         pager.set_page("")
     }

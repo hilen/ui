@@ -229,17 +229,17 @@ GraphView {
         plot.interaction.touch_enabled = live
         plot.set_x_range(graph.low, graph.high, 0)
         palette = [
-            theme_pair("#C1121F", "#FF6B6B")?
-            theme_pair("#1F5FBF", "#6EA8FE")?
-            theme_pair("#2D8A3E", "#63C174")?
-            theme_pair("#C2610C", "#F5A65B")?
-            theme_pair("#7B3FA0", "#C49BE6")?
+            theme_hex(0xC1121F, 0xFF6B6B)
+            theme_hex(0x1F5FBF, 0x6EA8FE)
+            theme_hex(0x2D8A3E, 0x63C174)
+            theme_hex(0xC2610C, 0xF5A65B)
+            theme_hex(0x7B3FA0, 0xC49BE6)
         ]
         plot.curves = []
         for formula in graph.expressions {
             evaluator = formula.clone()
             curve = PlotCurve { tint: gm.Color {} }
-            curve.functions.append(evaluator.evaluate(a))
+            curve.functions.append { evaluator.evaluate(a) }
             plot.curves.append(curve)
         }
         Ok

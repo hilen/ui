@@ -26,7 +26,7 @@ test code_editor_completions {
     scene.root.scad(380)
     events: Channel<I64> = Channel.new
     send = events.clone()
-    scene.root.editor.picked.append(send.send(a))
+    scene.root.editor.on_pick { send.send(a) }
     scene.next_frame?
     editor_click(scene, 11, 2)?
     scene.root.editor.show_completions(ui.code_pos(11, 0), completion_items)
@@ -87,7 +87,7 @@ test code_editor_completion_marked {
     scene.root.status.place.frame(10, 520, 580, 70)
     events: Channel<I64> = Channel.new
     send = events.clone()
-    scene.root.editor.marked.append(send.send(a))
+    scene.root.editor.on_mark { send.send(a) }
     marks: [Text] = []
     scene.next_frame?
     editor_click(scene, 11, 5)?

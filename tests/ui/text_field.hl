@@ -174,7 +174,7 @@ test text_field_insert {
     scene.root.state.set_text("no change yet")
     log: Channel<Text> = Channel.new
     changes = log.clone()
-    scene.root.field.on_change(changes.send(a.clone()))
+    scene.root.field.on_change { changes.send(a.clone()) }
     scene.inject_touches("540 115 b\n540 115 e")?
     expect(scene.root.field.interaction.is_selected)
     scene.type_text("ab")
@@ -459,9 +459,9 @@ SubmitFields {
         names = results.clone()
         passwords = results.clone()
         messages = results.clone()
-        name.on_submit(names.send(a.clone()))
-        password.on_submit(passwords.send(a.clone()))
-        notes.on_submit(messages.send(a.clone()))
+        name.on_submit { names.send(a.clone()) }
+        password.on_submit { passwords.send(a.clone()) }
+        notes.on_submit { messages.send(a.clone()) }
         update()
     }
 
@@ -535,8 +535,8 @@ ChatFields {
         plain.place.frame(20, 340, 560, 110)
         first = messages.clone()
         second = messages.clone()
-        chat.on_submit(first.send(a.clone()))
-        plain.on_submit(second.send(a.clone()))
+        chat.on_submit { first.send(a.clone()) }
+        plain.on_submit { second.send(a.clone()) }
     }
 
     update {

@@ -187,7 +187,7 @@ RichHost {
         page = ui.create<RichScreen>()?
         page.configure(second, animated)?
         actions = taps.clone()
-        page.next.on_tap(actions.send(not second))
+        page.next.on_tap { actions.send(not second) }
         if not second {
             setups++
         }

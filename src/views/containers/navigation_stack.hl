@@ -1,12 +1,12 @@
-import std { event math }
+import std.math
 
 StackEntry {
     layer: Text
     page: WeakView
     position: (gm.Rect, Bool) -> Void
     key: Text -> Bool
-    popped: Event = Event {}
-    returned: Event = Event {}
+    event_pop: UIEvent = UIEvent {}
+    event_return: UIEvent = UIEvent {}
 }
 
 NavigationStack: View {
@@ -48,12 +48,12 @@ WeakView {
 View {
     on_pop(action: () -> Void) {
         entry = weak_view.stack_entry
-        entry.popped.sub(action)
+        entry.event_pop.add_signal(action)
     }
 
     on_return(action: () -> Void) {
         entry = weak_view.stack_entry
-        entry.returned.sub(action)
+        entry.event_return.add_signal(action)
     }
 }
 
@@ -74,8 +74,8 @@ push_view<T, U>(nav: T, owner: Heap<U>) -> Result<Weak<U>> {
     entry = Heap.new(StackEntry {
             layer: child_name("children", nav.children.next_key)
             page: link
-            position: position_stack_page(position, a, b)
-            key: stack_page_key<U>(key, a)
+            position: { position_stack_page(position, a, b) }
+            key: { stack_page_key<U>(key, a) }
     })
     owner.identity.stack_entry = entry.weak
     page = nav.children.add_subview(owner)?
@@ -96,29 +96,17 @@ stack_page_key<T>(page: Weak<T>, key: Text) {
     if not page.alive {
         return false
     }
-    T.type {
-        Struct(info) {
-            info.method("key_input") {
-                Some(method) {
-                    method.call(page, key)
-                    return true
-                }
-                None {}
-            }
-        }
-        _ {}
-    }
-    false
+    page.key_input(key)
 }
 
 NavigationStack {
     depth = stack.count
 
-    stack_input_layer = if depth > 0 {
+    stack_input_layer -> Text? = Some(if depth > 0 {
         stack[depth - 1].layer.clone()
     } else {
         ""
-    }
+    })
 
     wants_frames = sliding
 
@@ -129,6 +117,8 @@ NavigationStack {
         back_button.place.frame(0, 0, 44, 44)
         back_button.set_text("Back")
     }
+
+    has_back_button = true
 
     draw_back_button(canvas: Canvas) { draw_child(back_button, canvas) }
 
@@ -150,15 +140,17 @@ NavigationStack {
         popping = true
         top = depth - 1
         gone = stack[top].page.clone()
-        before = stack[top].popped.clone()
-        after = stack[top - 1].returned.clone()
-        before.trigger()
+        before = stack[top].event_pop.clone()
+        after = stack[top - 1].event_return.clone()
+        before.signal()
         gone.remove_from_superview()
         stack.remove(top)
         reset_motion()
         arrange()
-        after.trigger()
+        after.signal()
     }
+
+    can_navigate_back = depth > 1
 
     navigate(key: Text) {
         if depth == 0 {

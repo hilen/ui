@@ -1,6 +1,7 @@
 import std { math thread text }
 
 SelectableRows: ui.View {
+    menu_pick: Text = ""
     role: ui.Label
     table: ui.TableView
     step: ui.Label
@@ -55,6 +56,8 @@ rows_copy(first: I64, end: I64) {
 
 SelectableRows {
     setup {
+        table.on_touch_end(table_released)
+        menu.on_pick { menu_pick = a }
         table.on_tap(table_tapped)
     }
 
@@ -72,11 +75,11 @@ SelectableRows {
         table.place.frame(12, 32, 576, 380)
         table.drag_enabled = touch
         if touch {
-            table.set_source(40, 36, hold_row(a))
+            table.set_source(40, 36) { hold_row(a) }
         } else {
             data: [ui.TableItem] = []
             for i = 0..60 {
-                data.append(ui.TableItem { measure: selection_height(a) build: selection_row(a, b) })
+                data.append(ui.TableItem { measure: { selection_height(a) } build: { selection_row(a, b) } })
             }
             table.reload_items(data)
         }
@@ -87,7 +90,7 @@ SelectableRows {
         Ok
     }
 
-    table_released { table.show_selection_menu(menu) }
+    table_released(touch: ui.TouchPoint) { table.show_selection_menu(menu) }
 
     table_tapped { taps.append(table.index_at(interaction.pointer_position)) }
 
@@ -134,7 +137,7 @@ test text_selection_hold {
     scene.check_pixels(embed_text("probes/text_selection_hold-01.txt"))?
     copy = scene.root.menu.rows[0].bounds
     selection_click(scene, gm.Point { x: copy.center_x y: copy.center_y })?
-    scene.root.table.handle_selection_menu(scene.root.menu, scene.host.clipboard)
+    scene.root.table.handle_selection_menu(scene.root.menu_pick.clone(), scene.host.clipboard)
     expect(scene.root.menu.hidden and scene.root.clipboard_text == "single")
     expect(scene.root.show("tap on Copy, the word stays selected") == "single")
     other = scene.root.point(5, "text", false)

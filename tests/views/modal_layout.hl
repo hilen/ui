@@ -1,0 +1,52 @@
+StackDialog: ui.ModalLayer {
+    first: ui.Container
+    second: ui.Container
+}
+
+PlacedDialog: ui.ModalLayer {
+    top: ui.Container
+    bottom: ui.Container
+    next: ui.Container
+}
+
+DialogLayoutPage: ui.View {
+    stacked: StackDialog
+    placed: PlacedDialog
+}
+
+test modal_card_stack_layout {
+    scene = ui.new_test<DialogLayoutPage>("modal_card_stack_layout", 400, 300, 1)?
+    dialog = scene.root.stacked.weak
+    dialog.geometry.stack = ui.Stack { axis: ui.StackAxis.Vertical padding: 8 gap: 6 }
+    dialog.first.place.h(20)
+    dialog.second.place.h(30)
+    dialog.present(200, 120, 0.25, true)
+    scene.next_frame?
+    expect(dialog.bounds == gm.rect(0, 0, 400, 300))
+    card = dialog.card.bounds
+    expect(card == gm.rect(100, 90, 200, 120))
+    expect(dialog.first.bounds == gm.rect(card.x + 8, card.y + 8, card.width - 16, 20))
+    expect(dialog.second.bounds == gm.rect(card.x + 8, dialog.first.bounds.bottom + 6, card.width - 16, 30))
+}
+
+test modal_card_place_layout {
+    scene = ui.new_test<DialogLayoutPage>("modal_card_place_layout", 400, 300, 1)?
+    dialog = scene.root.placed.weak
+    dialog.top.place.lr(12).t(10).h(24)
+    dialog.bottom.place.r(12).b(8).w(70).h(28)
+    dialog.next.place.below(dialog.top, 5)
+    dialog.present(200, 120, 0.25, true)
+    scene.next_frame?
+    expect_placed_dialog(dialog, 100, 90)
+    scene.resize(460, 340)?
+    scene.next_frame?
+    expect_placed_dialog(dialog, 130, 110)
+}
+
+expect_placed_dialog(dialog: Weak<PlacedDialog>, x: F32, y: F32) {
+    card = dialog.card.bounds
+    expect(card == gm.rect(x, y, 200, 120))
+    expect(dialog.top.bounds == gm.rect(card.x + 12, card.y + 10, card.width - 24, 24))
+    expect(dialog.bottom.bounds == gm.rect(card.right - 82, card.bottom - 36, 70, 28))
+    expect(dialog.next.bounds == gm.rect(card.x + 12, dialog.top.bounds.bottom + 5, card.width - 24, 24))
+}

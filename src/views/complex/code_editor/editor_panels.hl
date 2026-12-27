@@ -168,7 +168,7 @@ CodeEditor {
         floating.width = floating.list.width
         floating.height = floating.list.height
         for i = 0..floating.list.backgrounds.count { floating.list.backgrounds[i].set_theme_fill(palette[19]) }
-        for tell in marked { tell(0); }
+        event_mark.emit(0)
     }
 
     hide_completions {
@@ -181,7 +181,7 @@ CodeEditor {
             return
         }
         hide_completions()
-        for send in picked { send(index); }
+        event_pick.emit(index)
     }
 
     completion_key(key: Text) {
@@ -198,7 +198,7 @@ CodeEditor {
             if index != floating.list.selected {
                 floating.list.selected = index
                 floating.list.top = max(index - 7, min(floating.list.top, index))
-                for tell in marked { tell(index); }
+                event_mark.emit(index)
             }
             return true
         }

@@ -1,5 +1,15 @@
 import std.math
 
+ModalReply<Output> {
+    event_result: UIEvent<Output> = UIEvent {}
+}
+
+ModalReply {
+    on_result(callback: Output -> Void) { event_result.add_void(callback) }
+
+    finish(value: Output) { event_result.emit_once(value) }
+}
+
 ModalView: View {
     requested: gm.Size = gm.Size {}
     previous_focus: Weak<ViewIdentity> = Weak.empty
@@ -27,7 +37,7 @@ ModalView {
         interaction.touch_enabled = true
     }
 
-    modal_closed = hidden
+    modal_closed -> Bool? = Some(hidden)
 
     set_modal_size(size: gm.Size) { requested = size }
 
@@ -42,7 +52,7 @@ show_modally_with_input<T, ModalInput, Output>(layer: T, input: ModalInput, call
         return Err("modal already open")
     }
     layer.previous_focus = layer.identity.window.suspend_focus
-    layer.modal_event.val(callback)
+    layer.modal_reply.on_result(callback)
     layer.hidden = false
 
     layer.body.interaction.touch_enabled = true
@@ -54,29 +64,11 @@ show_modally_with_input<T, ModalInput, Output>(layer: T, input: ModalInput, call
 }
 
 modal_blur_radius(body: T) -> F32 {
-    T.type {
-        Struct(info) {
-            info.method("modal_blur") {
-                Some(method) { return method.call(body) }
-                None {}
-            }
-        }
-        _ {}
-    }
-    0
+    body.modal_blur
 }
 
 modal_scrim(body: T) {
-    T.type {
-        Struct(info) {
-            info.method("modal_scrim_color") {
-                Some(method) { return method.call(body) }
-                None {}
-            }
-        }
-        _ {}
-    }
-    gm.Color {}
+    body.modal_scrim_color
 }
 
 hide_modal<T, Output>(layer: T, result: Output) {
@@ -85,7 +77,7 @@ hide_modal<T, Output>(layer: T, result: Output) {
     }
     layer.hidden = true
     layer.identity.window.resume_focus(layer.previous_focus.clone())
-    layer.modal_event.trigger(result)
+    layer.modal_reply.finish(result)
 }
 
 modal_cancel(layer: T) {

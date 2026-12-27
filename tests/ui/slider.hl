@@ -8,6 +8,7 @@ SliderExample: ui.View {
 
 SliderExample {
     setup {
+        control.on_change(control_changed)
         control.set_color(gm.color(1, 1, 1))
         control.place.center(50, 400, 0)
         label.place.frame(135, 275, 100, 50)
@@ -69,6 +70,9 @@ SliderDrag: ui.View {
 
 SliderDrag {
     setup {
+        control.on_drag_begin(control_drag_began)
+        control.on_drag_end(control_drag_ended)
+        control.on_change(control_changed)
         control.horizontal = true
         control.place.center(400, 50, 0)
         control.set_color(gm.color(1, 1, 1))

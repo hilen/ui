@@ -14,7 +14,7 @@ ImageViewer: View {
     next: Button
     close: Button
     position: Label
-    closed: Channel<Bool> = Channel.new
+    event_close: UIEvent<Bool> = UIEvent {}
     down: gm.Point = gm.Point {}
 }
 
@@ -28,7 +28,11 @@ viewer_button(button: Button, icon: Image) {
 }
 
 ImageViewer {
+    on_close(callback: Bool -> Void) { event_close.add_void(callback) }
+
     setup {
+        page.on_touch_begin(page_pressed)
+        page.on_double_tap(page_double)
         previous.on_tap(previous_tapped)
         next.on_tap(next_tapped)
         close.on_tap(close_tapped)
@@ -48,7 +52,7 @@ ImageViewer {
         position.appearance.radius = 12
     }
 
-    modal_closed = hidden
+    modal_closed -> Bool? = Some(hidden)
 
     show(pictures: [Image], at: I64) -> Result {
         if at < 0 or at >= pictures.count {
@@ -118,7 +122,7 @@ ImageViewer {
         hidden = true
         pages = []
         page.photo.appearance.picture = None
-        closed.send(true);
+        event_close.post(weak_view, true)
     }
 
     previous_tapped { open_page(index - 1) }
@@ -127,21 +131,21 @@ ImageViewer {
 
     close_tapped { dismiss() }
 
-    page_pressed { down = interaction.pointer_position.clone() }
+    page_pressed(touch: TouchPoint) { down = touch.position.clone() }
 
-    on_photo {
-        point = page.content_point(interaction.pointer_position)
-        page.photo.bounds.contains(point.x, point.y)
+    on_photo(point: gm.Point) {
+        local = child_point(page, point)
+        page.photo.bounds.contains(local.x, local.y)
     }
 
-    page_tapped {
-        if down.distance_squared(interaction.pointer_position) <= 100 and not on_photo {
+    page_tapped(point: gm.Point) {
+        if down.distance_squared(point) <= 100 and not on_photo(point) {
             dismiss()
         }
     }
 
-    page_double {
-        if hidden or not on_photo {
+    page_double(touch: TouchPoint) {
+        if hidden or not on_photo(touch.position) {
             return
         }
         if page.zoom > 1.01 {
@@ -149,7 +153,7 @@ ImageViewer {
             page.offset = gm.Point {}
         } else {
             real = F32(pages[index].width) / page.photo.bounds.width
-            page.zoom_at(interaction.pointer_position, if real >= 1.5 {
+            page.zoom_at(touch.position, if real >= 1.5 {
                     real
                 } else {
                     2.5

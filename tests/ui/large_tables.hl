@@ -36,13 +36,13 @@ test long_table_test {
     scene.root.table.drag_enabled = true
     scene.root.table.grid_width = 4
     scene.root.table.grid_color = gm.hex("#bcbcbc")?
-    scene.root.table.set_source(2000000, 40, numbered_row(a, b))
+    scene.root.table.set_source(2000000, 40) { numbered_row(a, b) }
     scene.next_frame?
     expect(scene.root.table.extent == 80000000)
     expect(scene.root.table.rows.is_empty and scene.root.table.starts.is_empty)
     expect(scene.root.table.visible.count == 25)
     scene.inject_touches(embed_text("touches/long_table_test-01.txt"))?
-    scene.root.table.set_source(1999995, 40, numbered_row(a, b))
+    scene.root.table.set_source(1999995, 40) { numbered_row(a, b) }
     scene.inject_touches(embed_text("touches/long_table_test-02.txt"))?
     scene.next_frame?
     while scene.root.table.wants_frames { scene.next_frame? }
@@ -79,7 +79,7 @@ test table_view_2_test {
     for tint in ["#000000" "#ffffff" "#ff0000" "#00ff00" "#0000e7" "#00daff" "#ffff00" "#ffcb00" "#ff00ff" "#00ffff" "#daaa7c" "#e7e7e7" "#f3f3f3"] {
         palette.append(gm.hex(tint)?)
     }
-    scene.root.table.set_source(100000, 100, colored_row(a, palette))
+    scene.root.table.set_source(100000, 100) { colored_row(a, palette) }
     scene.inject_touches(embed_text("touches/table_view_2_test-01.txt"))?
     scene.root.check_taps("|0||1||2||3||4||5|")
     scene.capture?

@@ -29,7 +29,7 @@ EditorFocusPage {
         set_color(gm.color(1, 1, 1))
         editor.place.frame(10, 10, 580, 380)
         editor.set_text(embed_text("editor-scad.txt"))
-        editor.colors.append(scad_runs(a))
+        editor.colors.append { scad_runs(a) }
         status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
         status.size = 16
         status.place.frame(10, 400, 580, 190)
@@ -39,7 +39,7 @@ EditorFocusPage {
         dialog.hidden = true
         dialog.interaction.modal = true
         dialog.interaction.touch_enabled = true
-        dialog.place.all_sides(0)
+        dialog.place.all_sides(0);
     }
 
     point(line: I64, byte: I64) {
@@ -148,7 +148,7 @@ test code_editor_editing_ended {
     scene.root.count.place.frame(10, 454, 580, 30)
     scene.root.status.place.frame(10, 494, 580, 96)
     count = scene.root.ended.clone()
-    scene.root.editor.endings.append(count.add(1) >= 0)
+    scene.root.editor.on_end { count.add(1) >= 0 }
     scene.next_frame?
     editor_click(scene, 11, 2)?
     expect(scene.root.editor.interaction.is_selected and scene.root.ended.load == 0)

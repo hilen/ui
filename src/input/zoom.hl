@@ -40,32 +40,15 @@ ZoomRoute {
         if pinch and child.interaction.pinch_enabled {
             if not pair or amount != 1 or start != end {
                 delta = gm.Point { x: end.x - start.x y: end.y - start.y }
-                child.touch.pinch.trigger(Pinch { center: end scale: amount shift: delta })
+                child.touch_events.event_pinch.post(child.weak_view, Pinch { center: end scale: amount shift: delta })
             }
             handled = true
             return
         }
-        T.type {
-            Struct(info) {
-                if pair {
-                    info.method("move_anchor") {
-                        Some(move) {
-                            move.call(child, start, end, amount)
-                            handled = true
-                        }
-                        None {}
-                    }
-                } else {
-                    info.method("zoom_gesture") {
-                        Some(gesture) {
-                            gesture.call(child, end, amount, pinch)
-                            handled = true
-                        }
-                        None {}
-                    }
-                }
-            }
-            _ {}
+        handled = if pair {
+            child.move_anchor(start, end, amount)
+        } else {
+            child.zoom_gesture(end, amount, pinch)
         }
     }
 }
@@ -88,7 +71,9 @@ pinch_at(view: T, pointer: Pointer, point: gm.Point, factor: F32) {
 Test {
     inject_pinch(x: F32, y: F32, factor: F32) {
         layout(root, F32(width) / zoom, F32(height) / zoom)
-        pinch_at(root, pointer, gm.Point { x: x y: y }, factor)
+        handled = pinch_at(root, pointer, gm.Point { x: x y: y }, factor)
+        deliver_view_events(host.weak)
+        handled
     }
 }
 
@@ -117,17 +102,7 @@ PinchHit {
             return
         }
         if inside {
-            enabled = child.interaction.pinch_enabled
-            T.type {
-                Struct(info) {
-                    info.method("zoom_gesture") {
-                        Some(_) { enabled = true }
-                        None {}
-                    }
-                }
-                _ {}
-            }
-            if enabled {
+            if child.interaction.pinch_enabled or child.interaction.zoom_enabled {
                 path = part
                 owner = child.weak_view
             }

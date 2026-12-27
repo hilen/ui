@@ -1,4 +1,6 @@
 DropPage: ui.View {
+    first_changes: Channel<Text> = Channel.new
+    second_changes: Channel<Text> = Channel.new
     card: ui.Container
     title: ui.Label
     caption: ui.Label
@@ -12,6 +14,10 @@ DropPage: ui.View {
 
 DropPage {
     setup {
+        first_changes_out = first_changes.clone()
+        first.on_change { first_changes_out.send(a); }
+        second_changes_out = second_changes.clone()
+        second.on_change { second_changes_out.send(a); }
         first.on_tap(first_tapped)
         second.on_tap(second_tapped)
         under.on_tap(under_tapped)
@@ -42,8 +48,8 @@ test drop_down_test_view {
     expect(scene.root.first.value == "Dog" and scene.root.second.value == "Car")
     scene.inject_touches("334 35 b\n334 35 e\n322 109 b\n321 109 e\n352 585 b\n352 585 e\n326 491 b\n326 491 e")?
     expect(scene.root.first.value == "Cat" and scene.root.second.value == "Boat")
-    expect(scene.root.first.changes.try_receive.value_or("") == "Cat")
-    expect(scene.root.second.changes.try_receive.value_or("") == "Boat")
+    expect(scene.root.first_changes.try_receive.value_or("") == "Cat")
+    expect(scene.root.second_changes.try_receive.value_or("") == "Boat")
     expect(scene.root.second.set_value("Plane"))
     scene.next_frame?
     expect(scene.root.second.value == "Plane" and scene.root.second.label.title == "Plane")
@@ -56,11 +62,11 @@ test drop_down_test_view {
     expect(scene.root.second.set_value("Plane"))
     scene.next_frame?
     expect(scene.root.second.value == "Plane" and scene.root.second.label.title == "Plane")
-    expect(scene.root.second.changes.try_receive.value_or("").is_empty)
+    expect(scene.root.second_changes.try_receive.value_or("").is_empty)
     scene.inject_touches("352 585 b\n352 585 e\n352 527 b\n352 527 e")?
     scene.next_frame?
     expect(scene.root.second.value == "Rocket" and scene.root.second.label.title == "Rocket")
-    expect(scene.root.second.changes.try_receive.value_or("") == "Rocket")
+    expect(scene.root.second_changes.try_receive.value_or("") == "Rocket")
     scene.inject_touches("228 32 b\n228 32 e")?
 }
 
@@ -311,7 +317,7 @@ test drop_down_cells {
     scene.inject_touches("190 92 b\n190 92 e")?
     scene.check_pixels(embed_text("probes/drop_down_cells-02.txt"))?
     scene.inject_touches("190 190 b\n190 190 e")?
-    expect(scene.root.first.changes.try_receive.value_or("") == "Ball")
+    expect(scene.root.first_changes.try_receive.value_or("") == "Ball")
     expect(scene.root.first.selected_index.load == 1)
     scene.check_pixels(embed_text("probes/drop_down_cells-03.txt"))?
     scene.inject_touches("190 92 b\n190 92 e")?
@@ -500,6 +506,10 @@ DropForm {
         if not choice.has_taps {
             choice.on_tap(choice_tapped)
             close.on_tap(close_tapped)
+            title.geometry.full_parent_bounds = true
+            choice.geometry.full_parent_bounds = true
+            close.geometry.full_parent_bounds = true
+            panel.geometry.full_parent_bounds = true
         }
         card.set_color(gm.color(1, 1, 1))
         choice.set_values(["One" "Two" "Three"])
@@ -540,7 +550,7 @@ DropFormPage {
     setup {
         page.style = ui.Typography {}
         page.set_color(gm.color(1, 1, 1))
-        page.place.all_sides(0)
+        page.place.all_sides(0);
     }
 
     focus_input(key: Text, reverse: Bool) {

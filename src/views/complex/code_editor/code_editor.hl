@@ -19,13 +19,13 @@ CodeEditor: View {
     text_range: LabelRange = LabelRange {}
     buffer: EditorBuffer = EditorBuffer {}
     read_only: Bool = false
-    changes: [I64 -> Bool] = []
-    endings: [Text -> Bool] = []
+    event_change: UIEvent<I64> = UIEvent {}
+    event_ended: UIEvent<Text> = UIEvent {}
     editing: Bool = false
     resume_after: Text = ""
     colors: [Text -> [TextColor]] = []
     decor: [CodeLineStyle] = []
-    scrolled: [F32 -> Bool] = []
+    event_scroll: UIEvent<F32> = UIEvent {}
     told_top: F32 = 0
     grounds_in_gutter: Bool = false
     inlays: [CodeInlay] = []
@@ -54,11 +54,11 @@ CodeEditor: View {
     tools: [ToolButton] = []
     pressed_icon: I64 = -1
     keep_icons: Bool = false
-    icon_events: [I64 -> Bool] = []
+    event_gutter_icon: UIEvent<I64> = UIEvent {}
     floating: EditorFloat
     parent: gm.Rect = gm.Rect {}
-    marked: [I64 -> Bool] = []
-    picked: [I64 -> Bool] = []
+    event_mark: UIEvent<I64> = UIEvent {}
+    event_pick: UIEvent<I64> = UIEvent {}
     search: FindBar
     scroll_bar: Container
     horizontal: Container
@@ -68,8 +68,8 @@ CodeEditor: View {
     start_x: F32 = 0
     first: I64 = 0
     dragging: Bool = false
-    presses: [CodePress -> Bool] = []
-    rest_events: [CodePos -> Bool] = []
+    event_press: UIEvent<CodePress> = UIEvent {}
+    event_rest: UIEvent<CodePos> = UIEvent {}
     resting: CodeRest = CodeRest {}
     load_top: I64 = -1
     reveal: Bool = false
@@ -79,32 +79,48 @@ CodeEditor: View {
 }
 
 CodeEditor {
+    on_change(callback: I64 -> Bool) { event_change.add(callback) }
+
+    on_end(callback: Text -> Bool) { event_ended.add(callback) }
+
+    on_scroll(callback: F32 -> Bool) { event_scroll.add(callback) }
+
+    on_gutter_icon(callback: I64 -> Bool) { event_gutter_icon.add(callback) }
+
+    on_mark(callback: I64 -> Bool) { event_mark.add(callback) }
+
+    on_pick(callback: I64 -> Bool) { event_pick.add(callback) }
+
+    on_press(callback: CodePress -> Bool) { event_press.add(callback) }
+
+    on_rest(callback: CodePos -> Bool) { event_rest.add(callback) }
+
     apply_styles(styles: Styles) -> Result {
         search.prepare_find?
         interaction.touch_enabled = true
         interaction.hover.enabled = true
-        set_theme_fill(theme_pair("#ffffff", "#0d1117")?)
+        set_theme_fill(theme_hex(0xffffff, 0x0d1117))
         palette = [
-            theme_pair("#24292f", "#e6edf3")?
-            theme_pair("#f6f8fa", "#161b22")?
-            theme_pair("#8c959f", "#6e7681")?
-            theme_pair("#0969da", "#58a6ff")?
-            theme_pair("#fff8c5", "#3b2e00")?
-            theme_pair("#cf222e", "#ff7b72")?
-            theme_pair("#ffebe9", "#3d1d1f")?
-            theme_pair("#9a6700", "#d29922")?
-            theme_pair("#fff1d6", "#3a2c12")?
-            theme_pair("#0969da", "#58a6ff")?
-            theme_pair("#ddf4ff", "#12233a")?
-            theme_pair("#656d76", "#8b949e")?
-            theme_pair("#eef1f4", "#1c2129")?
-            theme_pair("#fff1a8", "#4d3d00")?
-            theme_pair("#f9c513", "#9e6a03")?
-            theme_pair("#e4e8ec", "#262c36")?
-            theme_pair("#d0d7de", "#30363d")?
-            theme_pair("#ffffff", "#161b22")?
-            theme_pair("#d0d7de", "#30363d")?
-            theme_pair("#ddf4ff", "#1f3a5f")?
+            theme_hex(0x24292f, 0xe6edf3)
+            theme_hex(0xf6f8fa, 0x161b22)
+            theme_hex(0x8c959f, 0x6e7681)
+            theme_hex(0x0969da, 0x58a6ff)
+            theme_hex(0xfff8c5, 0x3b2e00)
+            theme_hex(0xcf222e, 0xff7b72)
+            theme_hex(0xffebe9, 0x3d1d1f)
+            theme_hex(0x9a6700, 0xd29922)
+            theme_hex(0xfff1d6, 0x3a2c12)
+            theme_hex(0x0969da, 0x58a6ff)
+            theme_hex(0xddf4ff, 0x12233a)
+            theme_hex(0x656d76, 0x8b949e)
+            theme_hex(0xeef1f4, 0x1c2129)
+            theme_hex(0xfff1a8, 0x4d3d00)
+            theme_hex(0xf9c513, 0x9e6a03)
+            theme_hex(0xe4e8ec, 0x262c36)
+            theme_hex(0xd0d7de, 0x30363d)
+            theme_hex(0xffffff, 0x161b22)
+            theme_hex(0xd0d7de, 0x30363d)
+            theme_hex(0xddf4ff, 0x1f3a5f)
         ]
         gutter_fill.set_theme_fill(palette[1])
         caret_line.set_theme_fill(palette[3])
@@ -236,7 +252,7 @@ CodeEditor {
             if not language.is_empty {
                 refresh_colors()
             }
-            for changed in changes { changed(version); }
+            event_change.emit(version)
         }
     }
 
@@ -293,7 +309,7 @@ CodeEditor {
         update_rest()
         active = interaction.is_selected or search.query.interaction.is_selected or search.replacement.interaction.is_selected
         if editing and not active and resume_after.is_empty {
-            for action in endings { action(text); }
+            event_ended.emit(text)
         }
         editing = active or not resume_after.is_empty
     }
@@ -356,7 +372,7 @@ CodeEditor {
             } else {
                 move_to(pos, identity.window.modifiers.shift)
                 dragging = not identity.window.modifiers.command
-                for action in presses { action(CodePress { pos: pos command: identity.window.modifiers.command }); }
+                event_press.emit(CodePress { pos: pos command: identity.window.modifiers.command })
             }
         } else if action == PointerAction.Moved and dragging {
             move_to(position(point), true)

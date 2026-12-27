@@ -39,7 +39,7 @@ scad_runs(text: Text) {
 EditorPage {
     scad(height: F32) {
         prepare(embed_text("editor-scad.txt"), 10, height)
-        editor.colors.append(scad_runs(a))
+        editor.colors.append { scad_runs(a) }
     }
 
     report_selection(message: Text) {
@@ -62,7 +62,7 @@ test code_editor_typing {
     scene.probe_count = 64
     source = "module part() \{\n}"
     scene.root.prepare(source.clone(), 10, 200)
-    scene.root.editor.colors.append(scad_runs(a))
+    scene.root.editor.colors.append { scad_runs(a) }
     scene.next_frame?
     editor_click(scene, 0, 15)?
     expect(scene.root.editor.interaction.is_selected)
@@ -172,7 +172,7 @@ test code_editor_read_only {
 }
 
 EditorPage {
-    editor_secondary { editor.open_menu(menu, interaction.pointer_position) }
+    editor_secondary(touch: ui.TouchPoint) { editor.open_menu(menu, touch.position) }
 
     report_tail(step: Text) {
         lines: [Text] = []
@@ -222,7 +222,7 @@ test code_editor_clipboard {
         }
     }
     selection_click(scene, p)?
-    scene.root.editor.handle_menu(scene.root.menu, scene.host.clipboard)
+    scene.root.editor.handle_menu(scene.root.menu_pick.clone(), scene.host.clipboard)
     scene.root.report_tail("Paste of the menu puts the cut line back")
     scene.next_frame?
     end = scene.root.editor.line_count
@@ -287,7 +287,7 @@ test code_editor_menu {
     scene.capture?
     scene.inject_key("Enter")
     scene.next_frame?
-    picked = scene.root.menu.picked.try_receive.value_or("")
+    picked = scene.root.menu_pick.clone()
     expect(not picked.is_empty)
     ui.select_view(scene.root, "editor")
     expect(scene.root.unchanged(false))

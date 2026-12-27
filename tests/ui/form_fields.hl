@@ -10,34 +10,18 @@ FormFields: ui.View {
 }
 
 FormFields {
-    collect {
-        number.changes.try_receive {
-            Some(value) { events += "number {value}\n" }
-            None {}
-        }
-        header.changes.try_receive {
-            Some(value) { events += "sort {value}\n" }
-            None {}
-        }
-        picker.changes.try_receive {
-            Some(value) { events += "color {value}\n" }
-            None {}
-        }
-        clock.changes.try_receive {
-            Some(value) { events += "time {value}\n" }
-            None {}
-        }
-        date.changes.try_receive {
-            Some(value) { events += "date {value}\n" }
-            None {}
-        }
+    setup {
+        number.on_change { events += "number {a}\n" }
+        header.on_change { events += "sort {a}\n" }
+        picker.on_change { events += "color {a}\n" }
+        clock.on_change { events += "time {a}\n" }
+        date.on_change { events += "date {a}\n" }
     }
 }
 
 form_settle(scene: T) -> Result {
     for i = 0..3 {
         scene.next_frame?
-        scene.root.collect()
     }
     Ok
 }

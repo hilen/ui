@@ -1,15 +1,20 @@
-import std.event
-
 ViewEvents {
     measured: gm.Size = gm.Size {}
-    size_changed: UIEvent<gm.Size> = UIEvent {}
-    theme_changed: UIEvent<Bool> = UIEvent {}
-    detached: Event = Event {}
+    event_size_changed: UIEvent<gm.Size> = UIEvent {}
+    event_theme_changed: UIEvent<Bool> = UIEvent {}
+    event_detached: UIEvent = UIEvent {}
+    event_animation_finished: UIEvent = UIEvent {}
     children: [Weak<ViewIdentity>] = []
 }
 
 View {
-    lifecycle = weak_view.lifecycle
+    on_size_change(callback: gm.Size -> Void) { weak_view.lifecycle.event_size_changed.add_void(callback) }
+
+    on_theme_change(callback: Bool -> Void) { weak_view.lifecycle.event_theme_changed.add_void(callback) }
+
+    on_detach(callback: () -> Void) { weak_view.lifecycle.event_detached.add_signal(callback) }
+
+    on_animation_finish(callback: () -> Void) { weak_view.lifecycle.event_animation_finished.add_signal(callback) }
 }
 
 WeakView {
@@ -34,14 +39,14 @@ WeakView {
     }
 
     detach {
-        pending: [Event] = []
+        pending: [UIEvent] = []
         invalidate(pending)
         for event in pending {
-            event.trigger()
+            event.signal()
         }
     }
 
-    invalidate(pending: [Event]) -> Void {
+    invalidate(pending: [UIEvent]) -> Void {
         if not link.alive or not link.attached {
             return
         }
@@ -50,7 +55,7 @@ WeakView {
         link.lifecycle {
             Some(_) {
                 children = link.lifecycle!.children.clone()
-                detached = link.lifecycle!.detached.clone()
+                detached = link.lifecycle!.event_detached.clone()
                 link.lifecycle = None
                 for child in children {
                     view = WeakView { link: child.clone() }
@@ -69,8 +74,8 @@ ViewIdentity {
             Some(_) {
                 if lifecycle!.measured != size {
                     lifecycle!.measured = size
-                    changed = lifecycle!.size_changed.clone()
-                    changed.trigger(size)
+                    changed = lifecycle!.event_size_changed.clone()
+                    changed.emit(size)
                 }
             }
             None {}

@@ -166,7 +166,7 @@ ScrollTables {
         table.right_margin = 10
         table.heading.configure("TABLEVIEW", "10 million messages")
         table.data = rows.slice(200, 399).clone()
-        table.set_source(10000000, 56, demo_empty_row(a))
+        table.set_source(10000000, 56) { demo_empty_row(a) }
         heading = demo_label("Scrolling", 28, demo_ink, gm.rect(28, 22, 0, 34))
         heading.style.font = embed_bytes("RussoOne-Regular.ttf")
         heading.place.right = 20

@@ -6,12 +6,18 @@ NavigationPage: View {
     buttons: [Button] = []
     back: Button
     back_label: Label
-    pop_actions: [Text -> Bool] = []
-    return_actions: [Text -> Bool] = []
-    key_actions: [Text -> Bool] = []
+    event_pop: UIEvent<Text> = UIEvent {}
+    event_return: UIEvent<Text> = UIEvent {}
+    event_key: UIEvent<Text> = UIEvent {}
 }
 
 NavigationPage {
+    on_page_pop(callback: Text -> Bool) { event_pop.add(callback) }
+
+    on_page_return(callback: Text -> Bool) { event_return.add(callback) }
+
+    on_key(callback: Text -> Bool) { event_key.add(callback) }
+
     setup {
         back.hidden = true
         back.interaction.high_priority = true
@@ -95,13 +101,9 @@ NavigationView {
         position = 0
         if popping {
             top = depth - 1
-            for callback in pages[top].pop_actions {
-                callback(pages[top].scene_title)
-            }
+            pages[top].event_pop.emit(pages[top].scene_title)
             pages.remove(top)
-            for callback in pages[top - 1].return_actions {
-                callback(pages[top - 1].scene_title)
-            }
+            pages[top - 1].event_return.emit(pages[top - 1].scene_title)
             popping = false
         }
     }
@@ -128,6 +130,8 @@ NavigationView {
         }
     }
 
+    can_navigate_back = depth > 1
+
     navigate(key: Text) {
         if depth == 0 {
             return false
@@ -136,12 +140,7 @@ NavigationView {
             pop()
             return true
         }
-        for callback in pages[depth - 1].key_actions {
-            if callback(key) {
-                return true
-            }
-        }
-        false
+        pages[depth - 1].event_key.handled(key)
     }
 
     release_swipe {
@@ -205,31 +204,14 @@ track_back_swipe(nav: T, action: PointerAction, point: gm.Point, enabled: Bool) 
 }
 
 back_action(view: T) {
-    T.type {
-        Struct(info) {
-            info.method("dismiss") {
-                Some(dismiss) {
-                    if view.interaction.modal {
-                        dismiss.call(view)
-                        return true
-                    }
-                    if T.type == DrawerShell.type and not view.modal_closed {
-                        dismiss.call(view)
-                        return true
-                    }
-                }
-                None {}
-            }
-            info.method("release_swipe") {
-                Some(_) {
-                    if view.depth > 1 {
-                        return view.navigate("Escape")
-                    }
-                }
-                None {}
-            }
+    if T.type != View.type {
+        if view.interaction.modal or (T.type == DrawerShell.type and is_modal_open(view)) {
+            view.dismiss()
+            return true
         }
-        _ {}
+        if view.can_navigate_back {
+            return view.navigate("Escape")
+        }
     }
     view.interaction.modal
 }
@@ -243,7 +225,7 @@ navigation_key(view: T, key: Text) {
             for field in info.fields {
                 field.type {
                     Struct(child) {
-                        child.method("release_swipe") {
+                        child.method("identify") {
                             Some(_) {
                                 if not field.get(view).hidden and field.get(view).navigate(key) {
                                     return true

@@ -5,15 +5,21 @@ EditorPage: ui.View {
     status: ui.Label
     menu: ui.ContextMenu
     changes: Atomic<I64> = Atomic.new(0)
+    menu_pick: Text = ""
 }
 
 EditorPage {
+    setup {
+        editor.on_secondary(editor_secondary)
+        menu.on_pick { menu_pick = a }
+    }
+
     prepare(source: Text, top: F32, height: F32) {
         set_color(gm.color(1, 1, 1))
         editor.place.frame(10, top, 580, height)
         editor.set_text(source)
         count = changes.clone()
-        editor.changes.append(count.add(1) >= 0)
+        editor.on_change { count.add(1) >= 0 }
         status.style = ui.Typography { alignment: ui.TextAlignment.Left multiline: true }
         status.size = 16
         status.place.frame(10, top + height + 10, 580, 580 - top - height)
@@ -348,7 +354,7 @@ test code_editor_scroll_place {
     scene.root.pair.left.set_text(text.clone())
     scene.root.pair.right.set_text(text)
     queue = scene.root.tops.clone()
-    scene.root.pair.left.scrolled.append(queue.send(a))
+    scene.root.pair.left.on_scroll { queue.send(a) }
     scene.next_frame?
     scene.root.pair.status.set_text("both editors at the top")
     scene.capture?

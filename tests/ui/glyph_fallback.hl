@@ -23,11 +23,11 @@ test glyph_fallback {
     scene.clear_color = gm.hex("#597c95")?
     expect(scene.root.plain.title.part(3, 9) == "กข ")
     scene.check_pixels(embed_text("probes/glyph_fallback-01.txt"))?
-    first = scene.labeled_checkpoint("no fallback registered, the Thai span is boxes", -1, -1)?
+    _ = scene.labeled_checkpoint("no fallback registered, the Thai span is boxes", -1, -1)?
     ui.register_fallback(embed_bytes("NotoSansThai.ttf"))?
     scene.check_pixels(embed_text("probes/glyph_fallback-02.txt"))?
-    second = scene.labeled_checkpoint("NotoSansThai registered as fallback, the Thai span is drawn", -1, -1)?
+    _ = scene.labeled_checkpoint("NotoSansThai registered as fallback, the Thai span is drawn", -1, -1)?
     ui.reset_fallbacks?
     scene.check_pixels(embed_text("probes/glyph_fallback-01.txt"))?
-    last = scene.labeled_checkpoint("fallbacks cleared, the boxes are back", -1, -1)?
+    _ = scene.labeled_checkpoint("fallbacks cleared, the boxes are back", -1, -1)?
 }

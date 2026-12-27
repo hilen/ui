@@ -27,6 +27,7 @@ NumberValue: ui.View {
 
 NumberValue {
     setup {
+        stepper.on_change(stepper_changed)
         set_color(gm.color(1, 1, 1))
         stepper.place.frame(100, 100, 160, 60)
         stepper.shown.hidden = false
@@ -70,6 +71,7 @@ LabelSettings: ui.View {
 
 LabelSettings {
     setup {
+        stepper.on_change(stepper_changed)
         label.place.frame(80, 80, 280, 280)
         label.style = ui.Typography {}
         label.size = 32
@@ -134,6 +136,12 @@ prepare_stepper(control: ui.NumberView, label: ui.Label, x: F32) -> Result {
 }
 
 NumberSteps {
+    setup {
+        middle.on_change(middle_changed)
+        right.on_change(right_changed)
+        left.on_change(left_changed)
+    }
+
     middle_changed(value: F64) { middle_label.set_text("{I64(value)}.00") }
 
     right_changed(value: F64) { right_label.set_text("{I64(value)}.00") }

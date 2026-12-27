@@ -107,8 +107,8 @@ DragSession {
 finish_drag(view: T, drop: Bool) {
     T.type {
         Struct(info) {
-            info.method("drag_source") {
-                Some(_) {
+            info.field("drag") {
+                Some(slot) if slot.type == DragSession.type {
                     view.drag.watching = false
                     if not view.drag.active {
                         return false
@@ -130,7 +130,7 @@ finish_drag(view: T, drop: Bool) {
                     }
                     return true
                 }
-                None {}
+                _ {}
             }
         }
         _ {}
@@ -148,8 +148,8 @@ lift_drag(view: T, pointer: Pointer) {
 tick_drag(view: T, pointer: Pointer, time: F64) {
     T.type {
         Struct(info) {
-            info.method("drag_source") {
-                Some(_) {
+            info.field("drag") {
+                Some(slot) if slot.type == DragSession.type {
                     if view.drag.watching and view.drag.horizontal_threshold == 0 and time - view.drag.started >= 0.4 {
                         lift_drag(view, pointer)
                         view.drag.last_step = time
@@ -157,16 +157,10 @@ tick_drag(view: T, pointer: Pointer, time: F64) {
                     }
                     if view.drag.active and view.drag.over >= 0 and time - view.drag.last_step >= 0.0166666 {
                         view.drag.last_step = time
-                        info.method("drag_scroll") {
-                            Some(step) {
-                                step.call(view)
-                                return true
-                            }
-                            None {}
-                        }
+                        return view.drag_scroll
                     }
                 }
-                None {}
+                _ {}
             }
         }
         _ {}
@@ -177,13 +171,13 @@ tick_drag(view: T, pointer: Pointer, time: F64) {
 drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) {
     T.type {
         Struct(info) {
-            info.method("drag_source") {
-                Some(source) {
+            info.field("drag") {
+                Some(slot) if slot.type == DragSession.type {
                     event {
                         Begin(x y) {
                             if not view.drag.active and active_layer(view, pointer).is_empty {
                                 point = gm.Point { x: x y: y }
-                                next = source.call(view, point)
+                                next = view.drag_source(point)
                                 view.drag.watch(next, point, time, pointer.mouse_input)
                             }
                         }
@@ -207,10 +201,7 @@ drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) {
                                 pointer.position = point
                                 zones = view.drop_zones
                                 view.drag.aim(point, zones)
-                                info.method("drag_position_changed") {
-                                    Some(callback) callback.call(view, point)
-                                    None {}
-                                }
+                                view.drag_position_changed(point)
                                 return true
                             }
                         }
@@ -223,7 +214,7 @@ drag_touch(view: T, pointer: Pointer, event: Touch, time: F64) {
                         Cancel { return finish_drag(view, false) }
                     }
                 }
-                None {}
+                _ {}
             }
         }
         _ {}

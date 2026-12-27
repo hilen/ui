@@ -1,6 +1,7 @@
 import std { math thread }
 
 PiecesPage: ui.View {
+    finished_events: Channel<Bool> = Channel.new
     title: ui.Label
     list: ui.Label
     video: ui.VideoView
@@ -17,6 +18,9 @@ movie_note(label: ui.Label, y: F32, text: Text) {
 
 PiecesPage {
     setup {
+        finished_events_out = finished_events.clone()
+        video.on_finish { finished_events_out.send(a); }
+        video.on_change { states.append(a) }
         movie_note(title, 50, "a list of pieces plays as 1 video")
         movie_note(list, 80, "ramp 10 to 15, ramp 50 to 55, blue for 0.5 s, ramp 30 to 35")
         movie_note(status, 320, "the first frame, ramp 10")
@@ -24,14 +28,6 @@ PiecesPage {
         video.appearance.image_mode = ui.ImageMode.Fill
     }
 
-    update {
-        while true {
-            video.changes.try_receive {
-                Some(event) { states.append(event) }
-                None { break }
-            }
-        }
-    }
 }
 
 ramp_piece(clip: ui.VideoClip, first: I64, end: I64) {
@@ -75,7 +71,7 @@ test video_pieces {
     expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 1.1) < 0.001)
     check_cut(scene, "the first frame, ramp 10", 10)?
     scene.check_pixels(embed_text("probes/video_pieces-first_frame.txt"))?
-    finished = scene.root.video.finishes.clone()
+    finished = scene.root.finished_events.clone()
     scene.root.video.seek_to(0.25 / 30)
     scene.root.video.play()
     frames = [10 11 12 13 14 15 50 51 52 53 54 55]
@@ -152,7 +148,7 @@ wait_piece(scene: T, target: F64, finish: Bool) -> Result {
         if not scene.root.video.error.is_empty {
             return Err(scene.root.video.error.clone())
         }
-        if finish and scene.root.video.finishes.try_receive.value_or(false) {
+        if finish and scene.root.finished_events.try_receive.value_or(false) {
             break
         }
         if not finish and scene.root.video.position > target {

@@ -88,7 +88,7 @@ DiffPanel: View {
     discardable: Bool = false
     pending_hunk: I64 = -1
     pending_line: I64 = -1
-    requests: Channel<DiffRequest> = Channel.new
+    event_request: UIEvent<DiffRequest> = UIEvent {}
     header: Container
     border_line: Container
     title: Label
@@ -126,6 +126,8 @@ DiffPanel: View {
 }
 
 DiffPanel {
+    on_request(callback: DiffRequest -> Void) { event_request.add_void(callback) }
+
     setup {
         mode.on_tap(mode_tapped)
         close.on_tap(close_tapped)
@@ -138,11 +140,11 @@ DiffPanel {
         enable_hover()
         mode.enable_hover()
         close.enable_hover()
-        muted = theme_pair("#6e6e6e", "#7a7f8a")?
-        ink = theme_pair("#1c1c1c", "#e4e6eb")?
-        band = theme_pair("#ededed", "#181b24")?
-        edge = theme_pair("#dcdcdc", "#262a35")?
-        set_theme_fill(theme_pair("#f6f6f6", "#11131a")?)
+        muted = theme_hex(0x6e6e6e, 0x7a7f8a)
+        ink = theme_hex(0x1c1c1c, 0xe4e6eb)
+        band = theme_hex(0xededed, 0x181b24)
+        edge = theme_hex(0xdcdcdc, 0x262a35)
+        set_theme_fill(theme_hex(0xf6f6f6, 0x11131a))
         sticky.set_theme_fill(band.clone())
         sticky_label.set_theme_ink(muted.clone())
         sticky_label.size = 11
@@ -168,7 +170,7 @@ DiffPanel {
 
     show(path: Text, editable: Bool) {
         begin_show(path, editable)
-        requests.send(DiffRequest.Load(file.clone()));
+        event_request.post(weak_view, DiffRequest.Load(file.clone()))
     }
 
     begin_show(path: Text, editable: Bool) {
@@ -221,10 +223,10 @@ DiffPanel {
 
     mode_tapped {
         set_split(not split)
-        requests.send(DiffRequest.Mode(split));
+        event_request.post(weak_view, DiffRequest.Mode(split))
     }
 
-    close_tapped { requests.send(DiffRequest.Close); }
+    close_tapped { event_request.post(weak_view, DiffRequest.Close) }
 
     rebuild {
         clear_selection()
@@ -284,10 +286,11 @@ DiffPanel {
 
     can_scroll = height > bounds.height - 32 or text_width > code_width
 
-    wheel_by(dx: F32, dy: F32) {
+    wheel_by(dx: F32, dy: F32) -> Bool {
         offset_x = scroll_offset(offset_x + dx, text_width, code_width)
         offset = scroll_offset(offset + dy, height, bounds.height - 32)
         laid = -1
+        true
     }
 
     discard_at(point: gm.Point) {
@@ -353,7 +356,7 @@ DiffPanel {
             } else {
                 "This cannot be undone."
             }
-            requests.send(DiffRequest.Confirm("Discard this {kind} in '{file}'?\n\n{warning}" "Discard {kind}"));
+            event_request.post(weak_view, DiffRequest.Confirm("Discard this {kind} in '{file}'?\n\n{warning}" "Discard {kind}"))
         }
     }
 
@@ -361,7 +364,7 @@ DiffPanel {
         frozen_patch.take {
             Some(patch) {
                 if yes {
-                    requests.send(DiffRequest.Discard(patch));
+                    event_request.post(weak_view, DiffRequest.Discard(patch))
                 }
             }
             None {}
@@ -375,8 +378,8 @@ DiffPanel {
         } else {
             "Line discarded"
         }
-        requests.send(DiffRequest.Report(message))
-        requests.send(DiffRequest.Load(file.clone()));
+        event_request.post(weak_view, DiffRequest.Report(message))
+        event_request.post(weak_view, DiffRequest.Load(file.clone()))
     }
 }
 

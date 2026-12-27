@@ -10,6 +10,8 @@ TabsExample: ui.View {
 
 TabsExample {
     setup {
+        strip.on_touch_begin(strip_pressed)
+        row.on_event(tab_event)
         set_color(gm.color(89.0 / 255, 124.0 / 255, 149.0 / 255))
         strip.hidden = true
         label.hidden = true
@@ -31,23 +33,16 @@ TabsExample {
         asks.append(value)
     }
 
-    strip_pressed { ask("strip") }
+    strip_pressed(touch: ui.TouchPoint) { ask("strip") }
 
-    update {
-        while true {
-            row.events.try_receive {
-                Some(event) {
-                    event {
-                        Pick(i) { ask("pick {i}") }
-                        Close(i) { ask("close {i}") }
-                        Restore(i) { ask("restore {i}") }
-                        Add { ask("add") }
-                        Move(first last) { ask("move {first} {last}") }
-                    }
-                }
-                None { break }
-            }
-        }
+    tab_event(event: ui.TabEvent) {
+        event {
+            Pick(i) { ask("pick {i}") }
+            Close(i) { ask("close {i}") }
+            Restore(i) { ask("restore {i}") }
+            Add { ask("add") }
+            Move(first last) { ask("move {first} {last}") }
+    }
     }
 
     x(index: I64, mark: Bool) {

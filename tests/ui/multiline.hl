@@ -9,7 +9,7 @@ MultilineTextField {
         field.label.style.multiline = true
         field.label.size = 32
         field.placeholder = "Type here"
-        field.place.all_sides(20)
+        field.place.all_sides(20);
     }
 }
 

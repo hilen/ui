@@ -28,7 +28,7 @@ ScaleView {
         table.place.frame(0, 0, 200, 280)
         table.place.right = 20
         table.place.bottom = 20
-        table.set_source(4, 50, scale_cell(a))
+        table.set_source(4, 50) { scale_cell(a) }
         tr_button.place.frame(0, 20, 50, 50)
         tr_button.place.right = 20
         bl_button.place.frame(20, 0, 50, 50)

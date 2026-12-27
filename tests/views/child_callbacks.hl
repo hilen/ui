@@ -1,0 +1,170 @@
+CallbackPad: ui.View {
+    inner: ui.Container
+}
+
+CallbackPad {
+    setup {
+        enable_touch()
+        enable_hover()
+        inner.place.frame(0, 0, 10, 10)
+        inner.enable_hover()
+    }
+}
+
+CallbackScene: ui.View {
+    pad: CallbackPad
+    slider: ui.Slider
+    items: [ui.Container] = []
+    pressed: [ui.TouchPoint] = []
+    moved: [ui.TouchPoint] = []
+    released: [ui.TouchPoint] = []
+    secondary: [ui.TouchPoint] = []
+    singles: [ui.TouchPoint] = []
+    doubles: [ui.TouchPoint] = []
+    hovered: [Bool] = []
+    within: [Bool] = []
+    item_index: I64 = -1
+    item_point: gm.Point = gm.Point {}
+    values: [F32] = []
+    drag_log: [Text] = []
+    finish_positions: [F32] = []
+}
+
+CallbackScene {
+    setup {
+        pad.place.frame(20, 10, 60, 40)
+        pad.on_touch_begin(record_down)
+        pad.on_touch_move { touch in moved.append(touch) }
+        pad.on_touch_end { touch in released.append(touch) }
+        pad.on_secondary { touch in secondary.append(touch) }
+        pad.on_single_tap { touch in singles.append(touch) }
+        pad.on_double_tap { touch in doubles.append(touch) }
+        pad.on_hover { inside in hovered.append(inside) }
+        pad.on_hover_within { inside in within.append(inside) }
+        pad.on_animation_finish { finish_positions.append(pad.place.left) }
+
+        slider.horizontal = true
+        slider.thumb_radius = 10
+        slider.set_range(0, 4)
+        slider.place.frame(20, 60, 100, 25)
+        slider.on_change(record_value)
+        slider.on_drag_begin { drag_log.append("begin") }
+        slider.on_drag_end { drag_log.append("end") }
+
+        for i = 0..2 {
+            item = ui.Container {}
+            item.place.frame(20 + 40 * F32(i), 100, 30, 20)
+            item.enable_touch()
+            item.on_touch_begin { touch in
+                item_index = i
+                item_point = touch.position.clone()
+            }
+            items.append(item)
+        }
+    }
+
+    record_down(touch: ui.TouchPoint) { pressed.append(touch) }
+
+    record_value(value: F32) {
+        values.append(value)
+        drag_log.append("change")
+    }
+}
+
+callback_scene -> Result<ui.Test<CallbackScene>> {
+    scene = ui.new_test<CallbackScene>("child_callbacks", 160, 140, 1)?
+    scene.host.clock.enter_stepped()
+    Ok(scene)
+}
+
+check_callback_touch(events: [ui.TouchPoint], action: ui.PointerAction, x: F32, y: F32) {
+    expect(events.count == 1)
+    touch = events[0]
+    expect(touch.action == action and touch.position.x == x and touch.position.y == y)
+}
+
+test child_callback_changed {
+    scene = callback_scene?
+    scene.inject_touches("30 72 b\n70 72 m\n70 72 e")?
+    expect(scene.root.values == [F32(0) F32(2)])
+}
+
+test child_callback_pressed {
+    scene = callback_scene?
+    scene.inject_touches("40 30 b")?
+    check_callback_touch(scene.root.pressed, ui.PointerAction.Began, 20, 20)
+}
+
+test child_callback_moved {
+    scene = callback_scene?
+    scene.inject_touches("40 30 b\n45 32 m")?
+    check_callback_touch(scene.root.moved, ui.PointerAction.Moved, 25, 22)
+}
+
+test child_callback_released {
+    scene = callback_scene?
+    scene.inject_touches("40 30 b\n45 32 e")?
+    check_callback_touch(scene.root.released, ui.PointerAction.Ended, 25, 22)
+}
+
+test child_callback_drag_began {
+    scene = callback_scene?
+    scene.inject_touches("30 72 b\n70 72 m")?
+    expect(scene.root.drag_log == ["begin" "change" "change"])
+}
+
+test child_callback_drag_ended {
+    scene = callback_scene?
+    scene.inject_touches("30 72 b\n70 72 e")?
+    expect(scene.root.drag_log == ["begin" "change" "end"])
+}
+
+test child_callback_single {
+    scene = callback_scene?
+    scene.inject_touches("40 30 b\n40 30 e")?
+    expect(scene.root.singles.is_empty)
+    scene.step_frames(30)?
+    check_callback_touch(scene.root.singles, ui.PointerAction.Single, 20, 20)
+}
+
+test child_callback_double {
+    scene = callback_scene?
+    scene.inject_touches("40 30 b\n40 30 e\n41 30 b\n41 30 e")?
+    scene.step_frames(30)?
+    check_callback_touch(scene.root.doubles, ui.PointerAction.Double, 21, 20)
+    expect(scene.root.singles.is_empty)
+}
+
+test child_callback_secondary {
+    scene = callback_scene?
+    scene.send_click(40, 30, ui.MouseButton.Right)?
+    check_callback_touch(scene.root.secondary, ui.PointerAction.Secondary, 20, 20)
+}
+
+test child_callback_hovered {
+    scene = callback_scene?
+    scene.inject_touches("40 30 m\n100 30 m")?
+    expect(scene.root.hovered == [true false])
+}
+
+test child_callback_within {
+    scene = callback_scene?
+    scene.inject_touches("25 15 m\n40 30 m\n100 30 m")?
+    expect(scene.root.within == [true false])
+}
+
+test child_callback_item_pressed {
+    scene = callback_scene?
+    scene.inject_touches("65 107 b")?
+    expect(scene.root.item_index == 1)
+    expect(scene.root.item_point.x == 5 and scene.root.item_point.y == 7)
+}
+
+test child_callback_finished {
+    scene = callback_scene?
+    scene.root.pad.animate(ui.Property.X, 20, 50, 0.1)
+    scene.step_frames(2)?
+    expect(scene.root.finish_positions.is_empty)
+    scene.step_frames(10)?
+    expect(scene.root.finish_positions == [F32(50)])
+}

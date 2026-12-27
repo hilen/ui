@@ -1,0 +1,9 @@
+[package]
+name = "theme_colors"
+
+[dependencies]
+gm = { path = "../../../libs/gm" }
+ui = { path = "../.." }
+
+[profile.debug]
+flags = ["-Inative", "-Ltarget/package"]

@@ -6,10 +6,12 @@ SortHeader: View {
     buttons: [ToolButton] = []
     picked: I64 = -1
     descending: Bool = false
-    changes: Channel<Text> = Channel.new
+    event_change: UIEvent<Text> = UIEvent {}
 }
 
 SortHeader {
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     setup {
         interaction.touch_enabled = true
         place.height = 32
@@ -30,7 +32,7 @@ SortHeader {
         Ok
     }
 
-    pick_at(point: gm.Point) {
+    pick_at(point: gm.Point) -> Bool? {
         for i = 0..buttons.count {
             if buttons[i].bounds.contains(point.x, point.y) {
                 descending = i == picked and not descending
@@ -40,11 +42,11 @@ SortHeader {
                 } else {
                     "Up"
                 }
-                changes.send("{i} {order}")
-                return true
+                event_change.post(weak_view, "{i} {order}")
+                return Some(true)
             }
         }
-        false
+        Some(false)
     }
 
     arrange {

@@ -2,10 +2,13 @@ import std { math thread }
 
 FilePicker: ModalLayer {
     browser: FileBrowser
-    result: Channel<Text> = Channel.new
+    event_result: UIEvent<Text> = UIEvent {}
+    connected: Bool = false
 }
 
 FilePicker {
+    on_result(callback: Text -> Void) { event_result.add_void(callback) }
+
     pick_folder(source: FileSource, title: Text) {
         show_picker(FileMode.PickFolder, title)
         browser.set_file_source(source)
@@ -17,32 +20,27 @@ FilePicker {
     }
 
     show_picker(mode: FileMode, title: Text) {
+        if not connected {
+            connected = true
+            connect_browser()
+        }
         present(min(F32(760.0), bounds.width - 32), min(F32(520.0), bounds.height - 32), 0.25, true)
         card.appearance.radius = 10
         card.appearance.border_width = 1
         card.set_theme_border(browser.palette[3])
+        browser.place.all_sides(1)
         browser.set_mode(mode)
         browser.choose_title = title
         browser.interaction.is_selected = true
     }
 
-    arrange {
-        browser.bounds = gm.rect(card.bounds.x + 1, card.bounds.y + 1, card.bounds.width - 2, card.bounds.height - 2)
-        browser.chosen.try_receive {
-            Some(paths) {
-                result.send(paths)
-                hidden = true
-            }
-            None {}
-        }
-        if browser.cancelled.try_receive.value_or(false) {
-            dismiss()
-        }
+    connect_browser {
+        browser.on_choose(finish_pick)
+        browser.on_cancel { dismiss() }
     }
 
-    take_cancel {
-        value = cancelled
-        cancelled = false
-        value
+    finish_pick(paths: Text) {
+        hidden = true
+        event_result.post(weak_view, paths)
     }
 }

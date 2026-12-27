@@ -1,6 +1,7 @@
 import std.math
 
 StickView: View {
+    event_change: UIEvent<gm.Point> = UIEvent {}
     base: ImageView
     knob: ImageView
     direction: gm.Point = gm.Point {}
@@ -9,6 +10,8 @@ StickView: View {
 }
 
 StickView {
+    on_change(callback: gm.Point -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         base.set_image(image(embed_bytes("../../../icons/joystick.png"))?)
         knob.set_image(image(embed_bytes("../../../icons/handle.png"))?)
@@ -17,11 +20,12 @@ StickView {
 
     setup {
         interaction.touch_enabled = true
+        interaction.drag_value_enabled = true
         appearance.clips = false
-        base.place.all_sides(0)
+        base.place.all_sides(0);
     }
 
-    drag_value(point: gm.Point) {
+    drag_value(point: gm.Point) -> DragValue? {
         dx = point.x - bounds.width / 2
         dy = point.y - bounds.height / 2
         length = sqrtf(dx * dx + dy * dy)
@@ -32,7 +36,19 @@ StickView {
             dy = dy * ratio
         }
         direction = gm.Point { x: dx y: dy }
-        gm.Point { x: dx * 0.1 y: dy * 0.1 }
+        value = gm.Point { x: dx * 0.1 y: dy * 0.1 }
+        event_change.post(weak_view, value.clone())
+        Some(DragValue.Point(value))
+    }
+
+    drag_value_ended -> DragValue? {
+        dragging = false
+        if not keep_position {
+            direction = gm.Point {}
+            event_change.post(weak_view, gm.Point {})
+            return Some(DragValue.Point(gm.Point {}))
+        }
+        Some(DragValue.Unchanged)
     }
 
     arrange {

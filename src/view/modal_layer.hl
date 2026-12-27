@@ -2,14 +2,18 @@ ModalLayer: View {
     cancellable: Bool = false
     cancelled: Bool = false
     card: Container
+    event_cancel: UIEvent = UIEvent {}
 }
 
 ModalLayer {
+    on_cancel(callback: () -> Void) { event_cancel.add_signal(callback) }
+
     setup {
         hidden = true
         interaction.modal = true
         interaction.touch_enabled = true
         place.all_sides(0)
+        card.geometry.full_parent_bounds = true
     }
 
     present(width: F32, height: F32, dim: F32, cancel: Bool) {
@@ -21,16 +25,26 @@ ModalLayer {
         hidden = false
     }
 
+    child_layout_box -> gm.Rect? = Some(card.bounds.clone())
+
     dismiss {
-        if cancellable {
+        if cancellable and not hidden {
             cancelled = true
             hidden = true
+            event_cancel.post_signal(weak_view)
         }
     }
 
-    outside_tap { dismiss() }
+    outside_tap -> Bool {
+        dismiss()
+        true
+    }
 
-    modal_closed = hidden
+    modal_closed -> Bool? = Some(hidden)
+}
+
+is_modal_open(view: T) {
+    not view.modal_closed.value_or(true)
 }
 
 dismiss_modal(view: T, layer: Text) {
@@ -42,11 +56,13 @@ dismiss_modal(view: T, layer: Text) {
             for field in info.fields {
                 field.type {
                     Struct(child) {
-                        child.method("dismiss") {
-                            Some(action) {
-                                if field.name == layer {
-                                    action.call(field.get(view))
-                                    return true
+                        child.method("identify") {
+                            Some(_) {
+                                if field.type != View.type {
+                                    if field.name == layer {
+                                        field.get(view).dismiss()
+                                        return true
+                                    }
                                 }
                             }
                             None {}

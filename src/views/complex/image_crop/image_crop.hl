@@ -42,9 +42,10 @@ ImageCropView: View {
 
 ImageCropView {
     setup {
+        interaction.zoom_enabled = true
         appearance.clips = true
         interaction.touch_enabled = true
-        mask.place.all_sides(0)
+        mask.place.all_sides(0);
     }
 
     set_photo(bytes: [U8]) -> Result {
@@ -84,9 +85,9 @@ ImageCropView {
         clamp_center()
     }
 
-    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) -> Bool {
         if not has_photo {
-            return
+            return true
         }
         factor = if pinch {
             amount
@@ -98,6 +99,7 @@ ImageCropView {
         center.x += (point.x - bounds.width / 2) * (1 / old - 1 / scale)
         center.y += (point.y - bounds.height / 2) * (1 / old - 1 / scale)
         clamp_center()
+        true
     }
 
     set_zoom(value: F32) {

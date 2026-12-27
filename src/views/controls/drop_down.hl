@@ -21,7 +21,7 @@ DropDown: View {
     icons: [Image] = []
     selected_index: Atomic<I64> = Atomic.new(0)
     opened: Atomic<Bool> = Atomic.new(false)
-    changes: Channel<Text> = Channel.new
+    event_change: UIEvent<Text> = UIEvent {}
     accent: ThemeColor = fixed_color(gm.color(0, 218.0 / 255, 1))
     ink: ThemeColor = ThemeColor { light: gm.color(0, 0, 0) dark: gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255) }
     fill: ThemeColor = ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(42.0 / 255, 45.0 / 255, 51.0 / 255) }
@@ -32,6 +32,8 @@ DropDown: View {
 }
 
 DropDown {
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         arrow_light = Some(image(embed_bytes("../../../icons/chevron_down.svg"))?)
         arrow_dark = Some(image(embed_bytes("../../../icons/chevron_down_dark.svg"))?)
@@ -173,7 +175,7 @@ DropRow {
 DropPanel: View {
     owner: Atomic<Bool> = Atomic.new(false)
     selection: Atomic<I64> = Atomic.new(0)
-    changes: Channel<Text> = Channel.new
+    control_view: Weak<DropDown> = Weak.empty
     rows: [DropRow] = []
     box: gm.Rect = gm.Rect {}
     bar: Container
@@ -208,7 +210,7 @@ DropPanel {
         owner = control.opened.clone()
         owner.store(true)
         selection = control.selected_index.clone()
-        changes = control.changes.clone()
+        control_view = control.weak
         offset = 0
         row_height = control.row_height
         set_theme_fill(control.fill)
@@ -279,23 +281,28 @@ DropPanel {
 
     can_scroll = F32(rows.count) * row_height > bounds.height - 8
 
-    wheel_by(dx: F32, dy: F32) {
+    wheel_by(dx: F32, dy: F32) -> Bool {
         offset = scroll_offset(offset + dy, F32(rows.count) * row_height, bounds.height - 8)
+        true
     }
 
-    pick_at(point: gm.Point) {
+    pick_at(point: gm.Point) -> Bool? {
         if point.y < 4 or point.y >= bounds.height - 4 {
-            return false
+            return Some(false)
         }
         index = I64((point.y - offset - 4) / row_height)
         if index < 0 or index >= rows.count {
-            return false
+            return Some(false)
         }
         selection.store(index)
         picked = index
-        changes.send(rows[index].label.title.clone())
+        title = rows[index].label.title.clone()
+        control = control_view.clone()
         dismiss()
-        true
+        if control.alive {
+            control.event_change.post(control.weak_view, title)
+        }
+        Some(true)
     }
 
     arrange {

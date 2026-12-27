@@ -11,6 +11,10 @@ MovableView: View {
 
 MovableView {
     setup {
+        title.on_touch_begin(start_drag)
+        corner.on_touch_begin(start_drag)
+        title.on_touch_move(title_moved)
+        corner.on_touch_move(corner_moved)
         title.style = Typography {}
         title.set_theme_fill(ThemeColor { light: gm.color(1, 1, 1) dark: gm.color(42.0 / 255, 45.0 / 255, 51.0 / 255) })
         title.set_theme_ink(ThemeColor { light: gm.color(0, 0, 0) dark: gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255) })
@@ -26,24 +30,20 @@ MovableView {
         corner.paths[0].tint = corner_color.resolve(dark_theme)
     }
 
-    start_drag {
+    start_drag(touch: TouchPoint) {
         place = Placement {}
         place.frame(bounds.x, bounds.y, bounds.width, bounds.height)
-        origin = interaction.pointer_position.clone()
+        origin = touch.position.clone()
     }
 
-    title_pressed { start_drag() }
-
-    corner_pressed { start_drag() }
-
-    title_moved {
-        place.left = bounds.x + interaction.pointer_position.x - origin.x
-        place.top = bounds.y + interaction.pointer_position.y - origin.y
+    title_moved(touch: TouchPoint) {
+        place.left = bounds.x + touch.position.x - origin.x
+        place.top = bounds.y + touch.position.y - origin.y
     }
 
-    corner_moved {
-        place.width = bounds.width + interaction.pointer_position.x - origin.x
-        place.height = bounds.height + interaction.pointer_position.y - origin.y
+    corner_moved(touch: TouchPoint) {
+        place.width = bounds.width + touch.position.x - origin.x
+        place.height = bounds.height + touch.position.y - origin.y
         if place.width < 100 {
             place.width = 100
         }

@@ -5,6 +5,7 @@ HoverRow: ui.View {
 
 HoverRow {
     setup {
+        add.on_hover(add_hovered)
         interaction.hover.enabled = true
         caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         caption.place.frame(20, 0, 200, 0)
@@ -46,6 +47,8 @@ HoverWithin: ui.View {
 
 HoverWithin {
     setup {
+        first.on_hover_within(first_within)
+        second.on_hover_within(second_within)
         first.place.frame(20, 40, 0, 100)
         first.place.right = 20
         first.caption.set_text("first row")
@@ -108,6 +111,7 @@ FrontRow: ui.View {
 
 FrontRow {
     setup {
+        button.on_hover(button_hovered)
         caption.set_text("row")
         caption.style = ui.Typography { alignment: ui.TextAlignment.Left ink: gm.rgb(255, 255, 255) }
         caption.place.all_sides(0)
@@ -137,6 +141,7 @@ HoverViewport: ui.View {
 
 HoverViewport {
     setup {
+        clipped.on_hover(clipped_hovered)
         clipped.place.frame(0, 80, 560, 160)
         clipped.caption.set_text("clipped row, its lower half is hidden")
         clipped.caption.place.frame(0, 0, 560, 80)
@@ -163,6 +168,7 @@ HoverFront: ui.View {
 
 HoverFront {
     setup {
+        row.on_hover(row_hovered)
         row.place.frame(20, 20, 560, 100)
         scroll.place.frame(20, 160, 560, 160)
         scroll.set_color(gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255))

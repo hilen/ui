@@ -71,7 +71,7 @@ test empty_view_has_no_handlers_or_effects {
         None {}
     }
     expect(not view.has_taps)
-    view.on_tap(true)
+    view.on_tap { true }
     expect(view.fire_tap(gm.Point {}))
     view.disable_touch()
     expect(not view.has_taps)
@@ -161,7 +161,7 @@ AttachedPage {
 
     theme_changed { themes++ }
 
-    dismiss {
+    remove_page {
         remove_from_superview()
         true
     }
@@ -179,7 +179,7 @@ test ownership_attachment_and_teardown {
     expect(saved.setups == 1 and child.field.text == "saved")
     child.place.all_sides(0)
     target = saved.clone()
-    child.on_tap(target.dismiss())
+    child.on_tap { target.remove_page() }
     scene.next_frame?
     expect(saved.updates == 1 and saved.setups == 1)
     expect(saved.superview.frame.width == 120)
@@ -237,7 +237,7 @@ test ownership_press_does_not_transfer {
     scene = ui.new_test<DynamicPanel>("replace", 100, 100, 1)?
     old = scene.root.children.add_view<ui.Button>()?
     old.place.all_sides(0)
-    old.on_tap(true)
+    old.on_tap { true }
     scene.inject_touches("30 30 b")?
     old.remove_from_superview()
     button = scene.root.children.add_view<ui.Button>()?
@@ -245,7 +245,7 @@ test ownership_press_does_not_transfer {
     button.set_tooltip("new")
     calls: Atomic<I64> = Atomic.new(0)
     counter = calls.clone()
-    button.on_tap(counter.add(1) >= 0)
+    button.on_tap { counter.add(1) >= 0 }
     scene.inject_touches("30 30 e")?
     expect(calls.load == 0)
     expect(not old.alive)
@@ -266,7 +266,7 @@ test ownership_nested_tap_releases_page {
     page.place.all_sides(0)
     page.close.place.all_sides(0)
     owner = page.clone()
-    page.close.on_tap(owner.dismiss())
+    page.close.on_tap { owner.remove_page() }
     scene.inject_touches("30 30 b\n30 30 e")?
     expect(scene.root.children.subviews.is_empty)
     scene.next_frame?

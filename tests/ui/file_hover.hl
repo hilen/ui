@@ -35,20 +35,23 @@ FileHover {
         order.set_text("events: none")
     }
 
-    file_hovered(path: Text) {
+    file_hovered(path: Text) -> Bool {
         zone.set_text("drop zone: holds {held_name(path)}")
         zone.set_color(gm.color(0, 1, 0))
         note("hover")
+        true
     }
 
-    file_hover_ended {
+    file_hover_ended -> Bool {
         clear_zone()
         note("end")
+        true
     }
 
-    file_dropped(path: Text) {
+    file_dropped(path: Text) -> Bool {
         zone.set_text("drop zone: got {held_name(path)}")
         note("drop")
+        true
     }
 }
 

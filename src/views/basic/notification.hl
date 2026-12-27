@@ -14,7 +14,7 @@ Notification {
         card.place.all_sides(0)
         accent.place.l(12).t(9).b(9).w(3)
         accent.set_corner_radius(1.5)
-        label.place.l(25).r(12).tb(0)
+        label.place.l(25).r(12).tb(0);
     }
 
     style(palette: NotificationPalette?) {

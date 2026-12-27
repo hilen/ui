@@ -121,9 +121,9 @@ touch_layers(view: T) {
             for field in info.fields {
                 field.type {
                     Struct(child) {
-                        child.method("modal_closed") {
-                            Some(closed) {
-                                if not field.get(view).hidden and not closed.call(field.get(view)) {
+                        child.method("identify") {
+                            Some(_) {
+                                if not field.get(view).hidden and is_modal_open(field.get(view)) {
                                     names = ["Layer: {child.name}" "{child.name}"]
                                     if field.type == ContextMenu.type {
                                         names[0] = "Layer: Context menu backdrop"
@@ -160,9 +160,9 @@ active_layer(view: T, pointer: Pointer) {
             for field in info.fields {
                 field.type {
                     Struct(child) {
-                        child.method("modal_closed") {
-                            Some(closed) {
-                                if not field.get(view).hidden and not closed.call(field.get(view)) {
+                        child.method("identify") {
+                            Some(_) {
+                                if not field.get(view).hidden and is_modal_open(field.get(view)) {
                                     layer = field.name
                                 }
                             }
@@ -182,13 +182,10 @@ target_at(view: T, layer: Text, x: F32, y: F32, w: F32, h: F32) {
     hit_path(view, layer, x, y, w, h, false)
 }
 
-wheel_target(view: T) = T.type {
-    Struct(info) info.method("can_scroll") {
-        Some(method) view.input_enabled and method.call(view)
-        None false
-    }
-    _ false
+wheel_target(view: T) {
+    view.input_enabled and view.can_scroll
 }
+
 
 HitTarget {
     modal: Bool = false
@@ -219,18 +216,8 @@ HitTarget {
         }
         local = gm.Point { x: point.x - box.x y: point.y - box.y }
         nested = find_target(child, "", child_point(child, local), scrolling)
-        T.type {
-            Struct(info) {
-                info.method("capture_row") {
-                    Some(_) {
-                        if nested.cell_text and not child.data_source.is_empty {
-                            nested = HitTarget {}
-                        }
-                    }
-                    None {}
-                }
-            }
-            _ {}
+        if nested.cell_text and child.captures_table_row {
+            nested = HitTarget {}
         }
         if nested.path.is_empty {
             if not inside {
@@ -311,7 +298,7 @@ HitTarget {
 find_target(view: T, layer: Text, point: gm.Point, scrolling: Bool) {
     target = HitTarget {}
     if T.type == DrawerShell.type {
-        if not view.modal_closed {
+        if is_modal_open(view) {
             if view.side.bounds.contains(point.x, point.y) {
                 target.consider(view.side, "side", point, scrolling, false)
             } else {
@@ -371,6 +358,17 @@ hit_path(view: T, layer: Text, x: F32, y: F32, w: F32, h: F32, scrolling: Bool) 
     hit.path.clone()
 }
 
+TapValue {
+    State(Bool)
+    Number(F64)
+}
+
+DragValue {
+    Unchanged
+    Number(F32)
+    Point(gm.Point)
+}
+
 PointerAction {
     Wheel
     Began
@@ -411,6 +409,7 @@ PointerTaps {
     intercepted: Bool = false
     events: Weak<ViewTouchEvents> = Weak.empty
     actions: [gm.Point -> Bool] = []
+    target: WeakView = WeakView { link: Weak.empty }
     point: gm.Point = gm.Point {}
 }
 
@@ -427,22 +426,14 @@ PointerTaps {
     }
 
     capture(child: T, local: gm.Point) {
-        T.type {
-            Struct(info) {
-                info.method("capture_row") {
-                    Some(capture) {
-                        if capture.call(child, local, self) {
-                            return true
-                        }
-                    }
-                    None {}
-                }
-            }
-            _ {}
+        if child.capture_row(local, self) {
+            target = child.weak_view
+            return true
         }
         child.interaction.taps {
-            Some(handlers) {
-                actions = handlers.actions.clone()
+            Some(event) {
+                actions = event.snapshot
+                target = child.weak_view
                 point = local
                 return true
             }
@@ -450,6 +441,59 @@ PointerTaps {
         }
         false
     }
+}
+
+route_child_pointer(child: T, action: PointerAction, local: gm.Point, taps: PointerTaps) -> Bool {
+    taps.observe(child, local)
+    if T.type != View.type {
+        child.press_at(action, local)
+        if action == PointerAction.Ended {
+            if child.drag_value_ended is Some(_) {
+                child.notify_drag_ended()
+                return true
+            }
+        } else if action == PointerAction.Began or action == PointerAction.Moved {
+            if action == PointerAction.Began and child.interaction.drag_value_enabled {
+                child.notify_drag_began()
+            }
+            if child.drag_value(local) is Some(_) {
+                return true
+            }
+        }
+    }
+    action {
+        Began {
+            if T.type == TextField.type {
+                return true
+            }
+            child.toggle_on_press {
+                Some(_) { return true }
+                None {}
+            }
+        }
+        Tap {
+            if child.outside_tap {
+                return true
+            }
+            if taps.capture(child, local) {
+                return true
+            }
+            if child.pick_at(local) is Some(_) {
+                return true
+            }
+            child.toggle_on_tap {
+                Some(_) { return true }
+                None {}
+            }
+        }
+        MiddleClick {
+            if T.type == TabRow.type {
+                return child.middle_click(local)
+            }
+        }
+        _ {}
+    }
+    false
 }
 
 route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: PointerTaps) -> Bool {
@@ -473,17 +517,12 @@ route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: 
                                         return route_pointer(field.get(view), path.part(prefix.size, path.size - 1), action, x, y, taps)
                                     }
                                 }
-                                child.method("scroll_gesture") {
-                                    Some(handle) {
-                                        if path == field.name or path.starts_with(field.name + ".") {
-                                            local = gm.Point { x: x - box.x y: y - box.y }
-                                            if handle.call(field.get(view), action, local) {
-                                                taps.intercepted = true
-                                                return true
-                                            }
-                                        }
+                                if (path == field.name or path.starts_with(field.name + ".")) {
+                                    local = gm.Point { x: x - box.x y: y - box.y }
+                                    if field.get(view).scroll_gesture(action, local) {
+                                        taps.intercepted = true
+                                        return true
                                     }
-                                    None {}
                                 }
                                 if path == field.name {
                                     if field.get(view).hidden {
@@ -494,172 +533,7 @@ route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: 
                                     if not field.get(view).input_enabled {
                                         return true
                                     }
-                                    taps.observe(field.get(view), view.interaction.pointer_position)
-                                    child.method("press_at") {
-                                        Some(press) press.call(field.get(view), action, view.interaction.pointer_position)
-                                        None {}
-                                    }
-                                    child.method("drag_value") {
-                                        Some(drag) {
-                                            if action == PointerAction.Ended {
-                                                field.get(view).dragging = false
-                                                if field.type == StickView.type {
-                                                    if not field.get(view).keep_position {
-                                                        field.get(view).direction = gm.Point {}
-                                                        info.method(field.name + "_changed") {
-                                                            Some(callback) callback.call(view, gm.Point {})
-                                                            None {}
-                                                        }
-                                                    }
-                                                }
-                                                info.method(field.name + "_drag_ended") {
-                                                    Some(callback) callback.call(view)
-                                                    None {}
-                                                }
-                                                return true
-                                            }
-                                            if action == PointerAction.Began or action == PointerAction.Moved {
-                                                if action == PointerAction.Began {
-                                                    info.method(field.name + "_drag_began") {
-                                                        Some(callback) callback.call(view)
-                                                        None {}
-                                                    }
-                                                }
-                                                number = drag.call(field.get(view), view.interaction.pointer_position)
-                                                info.method(field.name + "_changed") {
-                                                    Some(callback) callback.call(view, number)
-                                                    None {}
-                                                }
-                                                return true
-                                            }
-                                        }
-                                        None {}
-                                    }
-                                    action {
-                                        Cancelled { return false }
-                                        Wheel { return false }
-                                        Began {
-                                            if field.type == TextField.type {
-                                                return true
-                                            }
-                                            child.method("toggle_on_press") {
-                                                Some(toggle) {
-                                                    selected = toggle.call(field.get(view))
-                                                    info.method(field.name + "_changed") {
-                                                        Some(callback) callback.call(view, selected)
-                                                        None {}
-                                                    }
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                            info.method(field.name + "_pressed") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        Moved {
-                                            info.method(field.name + "_moved") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        Ended {
-                                            info.method(field.name + "_released") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        Tap {
-                                            child.method("outside_tap") {
-                                                Some(cancel) {
-                                                    cancel.call(field.get(view))
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                            if taps.capture(field.get(view), view.interaction.pointer_position) {
-                                                return true
-                                            }
-                                            child.method("pick_at") {
-                                                Some(pick) {
-                                                    if pick.call(field.get(view), view.interaction.pointer_position) {
-                                                        info.method(field.name + "_changed") {
-                                                            Some(callback) {
-                                                                index = field.get(view).picked
-                                                                callback.call(view, index)
-                                                            }
-                                                            None {}
-                                                        }
-                                                    }
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                            child.method("toggle_on_tap") {
-                                                Some(toggle) {
-                                                    selected = toggle.call(field.get(view))
-                                                    info.method(field.name + "_changed") {
-                                                        Some(callback) callback.call(view, selected)
-                                                        None {}
-                                                    }
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        Secondary {
-                                            info.method(field.name + "_secondary") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        Single {
-                                            info.method(field.name + "_single") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        Double {
-                                            info.method(field.name + "_double") {
-                                                Some(callback) {
-                                                    callback.call(view)
-                                                    return true
-                                                }
-                                                None {}
-                                            }
-                                        }
-                                        MiddleClick {
-                                            if field.type == TabRow.type {
-                                                return field.get(view).middle_click(view.interaction.pointer_position)
-                                            }
-                                        }
-                                        Waits {
-                                            info.method(field.name + "_single") {
-                                                Some(_) { return true }
-                                                None {}
-                                            }
-                                            info.method(field.name + "_double") {
-                                                Some(_) { return true }
-                                                None {}
-                                            }
-                                        }
-                                    }
+                                    return route_child_pointer(field.get(view), action, view.interaction.pointer_position, taps)
                                 }
                                 prefix = "{field.name}."
                                 if path.starts_with(prefix) {
@@ -681,41 +555,16 @@ route_pointer(view: T, path: Text, action: PointerAction, x: F32, y: F32, taps: 
                                             box = field.get(view)[i].bounds
                                             local = gm.Point { x: x - box.x y: y - box.y }
                                             if action != PointerAction.Wheel and (path == key or path.starts_with(key + ".")) {
-                                                child.method("scroll_gesture") {
-                                                    Some(scroll) {
-                                                        if scroll.call(field.get(view)[i], action, local) {
-                                                            taps.intercepted = true
-                                                            return true
-                                                        }
-                                                    }
-                                                    None {}
+                                                if field.get(view)[i].scroll_gesture(action, local) {
+                                                    taps.intercepted = true
+                                                    return true
                                                 }
                                             }
                                             if path == key and field.get(view)[i].input_enabled and not field.get(view)[i].layout_hidden {
-                                                if action != PointerAction.Wheel {
-                                                    taps.observe(field.get(view)[i], local)
-                                                    child.method("press_at") {
-                                                        Some(press) press.call(field.get(view)[i], action, local)
-                                                        None {}
-                                                    }
+                                                if action == PointerAction.Wheel {
+                                                    return deliver_wheel(field.get(view)[i], x, y)
                                                 }
-                                                action {
-                                                    Began {
-                                                        info.method(field.name + "_item_pressed") {
-                                                            Some(callback) {
-                                                                callback.call(view, i)
-                                                                return true
-                                                            }
-                                                            None { return false }
-                                                        }
-                                                    }
-                                                    Wheel { return deliver_wheel(field.get(view)[i], x, y) }
-                                                    Tap {
-                                                        point = gm.Point { x: x - box.x y: y - box.y }
-                                                        return taps.capture(field.get(view)[i], point)
-                                                    }
-                                                    _ { return false }
-                                                }
+                                                return route_child_pointer(field.get(view)[i], action, local, taps)
                                             }
                                             prefix = key + "."
                                             if path.starts_with(prefix) {
@@ -882,19 +731,7 @@ external_link(link: Text) {
 }
 
 link_clicked(view: T, link: Text) {
-    T.type {
-        Struct(info) {
-            info.method("link_clicked") {
-                Some(callback) {
-                    callback.call(view, link)
-                    return true
-                }
-                None {}
-            }
-        }
-        _ {}
-    }
-    false
+    view.link_clicked(link)
 }
 
 begin_touch(view: T, pointer: Pointer, layer: Text, x: F32, y: F32, w: F32, h: F32, time: F64) {
@@ -1035,15 +872,7 @@ dispatch_view_touch(view: T, pointer: Pointer, event: Touch, w: F32, h: F32, tim
 }
 
 hear_button(view: T, button: MouseButton) {
-    T.type {
-        Struct(info) {
-            info.method("touch_began") {
-                Some(callback) callback.call(view, button)
-                None {}
-            }
-        }
-        _ {}
-    }
+    view.touch_began(button)
 }
 
 click(view: T, pointer: Pointer, x: F32, y: F32, w: F32, h: F32, button: MouseButton, time: F64) {
@@ -1260,15 +1089,10 @@ DynamicPointer {
         }
         T.type {
             Struct(info) {
-                info.method("scroll_gesture") {
-                    Some(scroll) {
-                        if scroll.call(child, action, local) {
-                            taps.intercepted = true
-                            handled = true
-                            return
-                        }
-                    }
-                    None {}
+                if child.scroll_gesture(action, local) {
+                    taps.intercepted = true
+                    handled = true
+                    return
                 }
                 if path != name {
                     point = child_point(child, local)
@@ -1280,29 +1104,18 @@ DynamicPointer {
                     return
                 }
                 taps.observe(child, local)
-                info.method("press_at") {
-                    Some(press) press.call(child, action, local)
-                    None {}
-                }
+                child.press_at(action, local)
                 if action == PointerAction.Began {
                     handled = T.type == TextField.type
-                    info.method("toggle_on_press") {
-                        Some(toggle) {
-                            selected = toggle.call(child)
-                            handled = true
-                        }
-                        None {}
+                    if child.toggle_on_press is Some(_) {
+                        handled = true
                     }
                 }
                 if action == PointerAction.Tap {
                     handled = taps.capture(child, local)
                     if not handled {
-                        info.method("toggle_on_tap") {
-                            Some(toggle) {
-                                selected = toggle.call(child)
-                                handled = true
-                            }
-                            None {}
+                        if child.toggle_on_tap is Some(_) {
+                            handled = true
                         }
                     }
                 }

@@ -33,11 +33,11 @@ find_field(field: TextField, placeholder: Text, fill: ThemeColor, text: ThemeCol
 FindBar {
     prepare_find -> Result {
         hidden = true
-        set_theme_fill(theme_pair("#eaeef2", "#21262d")?)
-        on = theme_pair("#b6e3ff", "#1f6feb")?
-        ink = theme_pair("#24292f", "#e6edf3")?
-        hint = theme_pair("#8c959f", "#6e7681")?
-        fill = theme_pair("#ffffff", "#0d1117")?
+        set_theme_fill(theme_hex(0xeaeef2, 0x21262d))
+        on = theme_hex(0xb6e3ff, 0x1f6feb)
+        ink = theme_hex(0x24292f, 0xe6edf3)
+        hint = theme_hex(0x8c959f, 0x6e7681)
+        fill = theme_hex(0xffffff, 0x0d1117)
         find_field(query, "Find", fill, ink, hint)
         find_field(replacement, "Replace", fill, ink, hint)
         count.size = 13

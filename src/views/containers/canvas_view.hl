@@ -17,37 +17,40 @@ CanvasView: View {
 
 CanvasView {
     setup {
+        interaction.zoom_enabled = true
         appearance.clips = true
         interaction.touch_enabled = true
     }
 
     can_scroll = true
 
-    transform_canvas(canvas: Canvas) {
+    transform_canvas(canvas: Canvas) -> Bool {
         canvas.translate(offset.x, offset.y)
         hl_canvas_scale(canvas.handle, zoom)
+        true
     }
 
-    content_point(point: gm.Point) {
-        gm.Point { x: (point.x - offset.x) / zoom y: (point.y - offset.y) / zoom }
+    content_point(point: gm.Point) -> gm.Point? {
+        Some(gm.Point { x: (point.x - offset.x) / zoom y: (point.y - offset.y) / zoom })
     }
 
-    screen_point(point: gm.Point) {
-        gm.Point { x: point.x * zoom + offset.x y: point.y * zoom + offset.y }
+    screen_point(point: gm.Point) -> gm.Point? {
+        Some(gm.Point { x: point.x * zoom + offset.x y: point.y * zoom + offset.y })
     }
 
     zoom_at(point: gm.Point, factor: F32) {
-        anchor = content_point(point)
+        anchor = content_point(point)!
         zoom = min(max_zoom, max(min_zoom, zoom * factor))
         offset = gm.Point { x: point.x - anchor.x * zoom y: point.y - anchor.y * zoom }
     }
 
-    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) {
+    zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) -> Bool {
         zoom_at(point, if pinch {
                 amount
             } else {
                 expf(amount * 0.002)
         })
+        true
     }
 
     press_at(action: PointerAction, point: gm.Point) {
@@ -65,19 +68,16 @@ CanvasView {
     }
 }
 
-child_point(view: T, point: gm.Point) = T.type {
-    Struct(info) info.method("content_point") {
-        Some(convert) convert.call(view, point)
-        None point
-    }
-    _ point
+child_point(view: T, point: gm.Point) {
+    view.content_point(point).value_or(point)
 }
 
 CanvasView {
-    move_anchor(before: gm.Point, after: gm.Point, factor: F32) {
+    move_anchor(before: gm.Point, after: gm.Point, factor: F32) -> Bool {
         zoom_at(before, factor)
         offset.x += after.x - before.x
         offset.y += after.y - before.y
+        true
     }
 }
 

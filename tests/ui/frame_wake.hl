@@ -23,7 +23,7 @@ WakeCounter {
         set_color(gm.color(0, 218.0 / 255, 1))
         count.size = 24
         count.style = ui.Typography { alignment: ui.TextAlignment.Left }
-        count.place.all_sides(0)
+        count.place.all_sides(0);
     }
 
     wants_frames = changed.load or (deadline > 0 and ui.monotonic >= deadline)

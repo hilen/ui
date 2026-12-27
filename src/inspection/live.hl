@@ -67,18 +67,7 @@ LiveInspector {
     complete(screen: window.Window, view: T) -> Result {
         elapsed = monotonic - painted
         pending = false
-        content = ""
-        T.type {
-            Struct(info) {
-                info.method("inspect_content") {
-                    Some(describe) {
-                        content = describe.call(view)
-                    }
-                    None {}
-                }
-            }
-            _ {}
-        }
+        content = view.inspect_content
         reply(json(ResizeReport {
                     content: content
                     width: screen.width height: screen.height

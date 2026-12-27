@@ -28,7 +28,7 @@ CodeEditor {
                     value: item.value.clone() leads: item.leads
             })
         }
-        inlays = kept.sorted_by(a.line < b.line or (a.line == b.line and (a.byte < b.byte or (a.byte == b.byte and a.leads and not b.leads))))
+        inlays = kept.sorted_by { a.line < b.line or (a.line == b.line and (a.byte < b.byte or (a.byte == b.byte and a.leads and not b.leads))) }
         measured_version = -1
     }
 

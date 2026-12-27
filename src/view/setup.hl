@@ -84,14 +84,8 @@ initialize_view<T>(made: T, styles: Styles, host: Weak<WindowState>, parent: Wea
             }
             if not made.identity.initialized {
                 made.identity.initialized = true
-                info.method("setup") {
-                    Some(setup) setup.call(made)
-                    None {}
-                }
-                info.method("apply_styles") {
-                    Some(apply) apply.call(made, styles)?
-                    None {}
-                }
+                made.setup()
+                made.apply_styles(styles)?
             }
         }
         _ refuse("expected a view")

@@ -99,7 +99,7 @@ EditorBuffer {
         saved = stops.clone()
         stops = []
         change(a, b, out, false)
-        stops = saved.sorted_by(a.number < b.number)
+        stops = saved.sorted_by { first, second in first.number < second.number }
         if not stops.is_empty and stops[0].number == 0 {
             last = stops[0]
             stops.remove(0)
@@ -403,7 +403,8 @@ EditorBuffer {
         } else if action == "queue" {
             edits.append(BufferEdit { start: a end: b value: value.clone() })
         } else if action == "apply" {
-            for edit in edits.sorted_by(a.start > b.start) {
+            ordered = edits.sorted_by { first, second in first.start > second.start }
+            for edit in ordered {
                 change(edit.start, edit.end, edit.value, true)
             }
             edits = []

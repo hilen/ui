@@ -52,7 +52,7 @@ load_thumbnails(path: Text, times: [F64], w: I32, h: I32) {
     order: [FrameTime] = []
     for i = 0..times.count { order.append(FrameTime { index: i seconds: times[i] }) }
     job = Thread.spawn(path.clone(), open_video)
-    ThumbnailLoad { path: path times: order.sorted_by(a.seconds < b.seconds) width: w height: h worker: job }
+    ThumbnailLoad { path: path times: order.sorted_by({ a.seconds < b.seconds }) width: w height: h worker: job }
 }
 
 ThumbnailLoad {

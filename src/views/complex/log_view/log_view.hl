@@ -52,35 +52,35 @@ LogView {
 
     apply_styles(styles: Styles) -> Result {
         interaction.touch_enabled = true
-        paper = theme_pair("#f6f8fa", "#0d1117")?
+        paper = theme_hex(0xf6f8fa, 0x0d1117)
         set_theme_fill(paper)
         palette = [
-            theme_pair("#24292f", "#484f58")?
-            theme_pair("#cf222e", "#ff7b72")?
-            theme_pair("#116329", "#3fb950")?
-            theme_pair("#9a6700", "#d29922")?
-            theme_pair("#0969da", "#58a6ff")?
-            theme_pair("#8250df", "#bc8cff")?
-            theme_pair("#1b7c83", "#39c5cf")?
-            theme_pair("#6e7781", "#b1bac4")?
-            theme_pair("#57606a", "#6e7681")?
-            theme_pair("#a40e26", "#ffa198")?
-            theme_pair("#1a7f37", "#56d364")?
-            theme_pair("#7d4e00", "#e3b341")?
-            theme_pair("#218bff", "#79c0ff")?
-            theme_pair("#a475f9", "#d2a8ff")?
-            theme_pair("#3192aa", "#56d4dd")?
-            theme_pair("#8c959f", "#ffffff")?
+            theme_hex(0x24292f, 0x484f58)
+            theme_hex(0xcf222e, 0xff7b72)
+            theme_hex(0x116329, 0x3fb950)
+            theme_hex(0x9a6700, 0xd29922)
+            theme_hex(0x0969da, 0x58a6ff)
+            theme_hex(0x8250df, 0xbc8cff)
+            theme_hex(0x1b7c83, 0x39c5cf)
+            theme_hex(0x6e7781, 0xb1bac4)
+            theme_hex(0x57606a, 0x6e7681)
+            theme_hex(0xa40e26, 0xffa198)
+            theme_hex(0x1a7f37, 0x56d364)
+            theme_hex(0x7d4e00, 0xe3b341)
+            theme_hex(0x218bff, 0x79c0ff)
+            theme_hex(0xa475f9, 0xd2a8ff)
+            theme_hex(0x3192aa, 0x56d4dd)
+            theme_hex(0x8c959f, 0xffffff)
         ]
-        ink = theme_pair("#24292f", "#e6edf3")?
-        faint = theme_pair("#6e7781", "#8b949e")?
+        ink = theme_hex(0x24292f, 0xe6edf3)
+        faint = theme_hex(0x6e7781, 0x8b949e)
         style_scroll_bar(bar)
         jump.interaction.high_priority = true
         jump.interaction.touch_enabled = true
-        jump.set_theme_fill(theme_pair("#ffffff", "#30363d")?)
+        jump.set_theme_fill(theme_hex(0xffffff, 0x30363d))
         jump.appearance.radius = 16
         jump.set_shadow(Shadow { y: 3 radius: 12 tint: gm.color(0, 0, 0).with_alpha(0.5) })
-        arrow.set_icon(image(embed_bytes("../../../../icons/arrow_down.svg"))?, theme_pair("#57606a", "#c9d1d9")?)
+        arrow.set_icon(image(embed_bytes("../../../../icons/arrow_down.svg"))?, theme_hex(0x57606a, 0xc9d1d9))
         Ok
     }
 
@@ -231,9 +231,10 @@ LogView {
         }
     }
 
-    wheel_by(dx: F32, dy: F32) {
+    wheel_by(dx: F32, dy: F32) -> Bool {
         offset = scroll_offset(offset + dy, extent, bounds.height)
         following = extent + offset <= bounds.height + 1
+        true
     }
 
     jump_tapped {

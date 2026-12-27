@@ -8,8 +8,7 @@ ColorPicker: View {
     blue: Slider
     code: TextField
     presets: [Container] = []
-    edits: Channel<Text> = Channel.new
-    changes: Channel<Text> = Channel.new
+    event_change: UIEvent<Text> = UIEvent {}
     picked: I64 = -1
 }
 
@@ -22,12 +21,17 @@ color_slider(slider: Slider, top: F32) {
 }
 
 ColorPicker {
+    on_change(callback: Text -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         configure(default_date_style?)
         Ok
     }
 
     setup {
+        red.on_change(red_changed)
+        green.on_change(green_changed)
+        blue.on_change(blue_changed)
         interaction.touch_enabled = true
         place.height = 164
         appearance.clips = false
@@ -38,8 +42,7 @@ ColorPicker {
         color_slider(green, 32)
         color_slider(blue, 64)
         code.place.frame(0, 98, 88, 32)
-        queue = edits.clone()
-        code.on_ended(queue.send(a.clone()))
+        code.on_end(finish_edit)
     }
 
     configure(style: DateStyle) {
@@ -82,7 +85,7 @@ ColorPicker {
         old = sample.appearance.background.bytes.packed
         set_value(tint)
         if old != tint.bytes.packed {
-            changes.send(tint.bytes.hex_text);
+            event_change.post(weak_view, tint.bytes.hex_text)
         }
     }
 
@@ -97,27 +100,22 @@ ColorPicker {
 
     blue_changed(value: F32) { slid() }
 
-    pick_at(point: gm.Point) {
+    pick_at(point: gm.Point) -> Bool? {
         for i = 0..presets.count {
             if presets[i].bounds.contains(point.x, point.y) {
                 picked = i
                 tint = presets[i].appearance.background
                 change(tint)
-                return true
+                return Some(true)
             }
         }
-        false
+        Some(false)
     }
 
-    update {
-        edits.try_receive {
-            Some(value) {
-                gm.hex(value) {
-                    Ok(tint) { change(tint) }
-                    Err(_) { code.set_text(sample.appearance.background.bytes.hex_text.uppercase) }
-                }
-            }
-            None {}
+    finish_edit(value: Text) {
+        gm.hex(value) {
+            Ok(tint) { change(tint) }
+            Err(_) { code.set_text(sample.appearance.background.bytes.hex_text.uppercase) }
         }
     }
 }

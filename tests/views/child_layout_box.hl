@@ -1,0 +1,39 @@
+BoxLayoutView: ui.View {
+    first: ui.Container
+    second: ui.Container
+    inset: ui.Container
+}
+
+BoxLayoutView {
+    setup {
+        inset.geometry.full_parent_bounds = true
+        inset.place.center(180, 120, 0)
+        first.place.lr(10).t(8).h(20)
+        second.place.below(first, 5);
+    }
+
+    child_layout_box -> gm.Rect? = Some(inset.bounds.clone())
+}
+
+BoxLayoutPage: ui.View {
+    region: BoxLayoutView
+}
+
+test custom_child_box_and_full_bounds_child {
+    scene = ui.new_test<BoxLayoutPage>("custom_child_box_and_full_bounds_child", 400, 300, 1)?
+    region = scene.root.region.weak
+    region.place.frame(15, 25, 300, 240)
+    scene.next_frame?
+    expect(region.inset.bounds == gm.rect(60, 60, 180, 120))
+    expect(region.first.bounds == gm.rect(70, 68, 160, 20))
+    expect(region.second.bounds == gm.rect(70, 93, 160, 20))
+
+    region.geometry.stack = ui.Stack { axis: ui.StackAxis.Vertical padding: 6 gap: 4 }
+    region.place.frame(15, 25, 340, 260)
+    scene.next_frame?
+    expect(region.bounds == gm.rect(15, 25, 340, 260))
+    expect(region.inset.bounds == gm.rect(80, 70, 180, 120))
+    expect(region.first.bounds == gm.rect(86, 76, 168, 20))
+    expect(region.second.bounds == gm.rect(86, 100, 168, 20))
+    expect(region.geometry.content_height == 50)
+}

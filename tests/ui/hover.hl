@@ -8,6 +8,10 @@ HoverTest: ui.View {
 
 HoverTest {
     setup {
+        first.on_hover(first_hovered)
+        second.on_hover(second_hovered)
+        top.on_hover(top_hovered)
+        ghost.on_hover(ghost_hovered)
         first.place.frame(20, 20, 100, 100)
         first.set_color(gm.color(0, 0, 231.0 / 255))
         first.interaction.hover.enabled = true
@@ -65,6 +69,7 @@ test hover_test {
     expect(not scene.root.ghost.interaction.hover.inside)
     scene.inject_touches(embed_text("touches/hover_test-04.txt"))?
     scene.clear_hover_state()
+    scene.next_frame?
     expect(scene.root.log.last.value_or("") == "first false")
     expect(not scene.root.first.interaction.hover.inside)
 }
@@ -115,16 +120,19 @@ HoverHost {
         row.set_color(gm.color(0, 0, 231.0 / 255))
         row.interaction.hover.enabled = true
         row.identify(name)
-        rows.append(row)
-    }
-
-    rows_hovered(index: I64, entered: Bool) {
-        log.append("{rows[index].identity.view_label} {entered}")
-        if entered {
-            rows[index].set_color(gm.color(0, 1, 0))
-        } else {
-            rows[index].set_color(gm.color(0, 0, 231.0 / 255))
+        target = row.weak
+        row.on_hover { entered in
+            if target.alive {
+                current = target.clone()
+                log.append("{current.identity.view_label} {entered}")
+                if entered {
+                    current.set_color(gm.color(0, 1, 0))
+                } else {
+                    current.set_color(gm.color(0, 0, 231.0 / 255))
+                }
+            }
         }
+        rows.append(row)
     }
 }
 

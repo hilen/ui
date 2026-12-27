@@ -1,4 +1,4 @@
-import std { event thread math }
+import std { thread math }
 
 import C "hilen_ui" <hilen_ui.h> {
     hl_ui_thread -> I64
@@ -155,7 +155,7 @@ MainQueue {
                     due.append(item.clone())
                 }
             }
-            for item in due.sorted_by(a.deadline < b.deadline or (a.deadline == b.deadline and a.key < b.key)) {
+            for item in due.sorted_by({ a.deadline < b.deadline or (a.deadline == b.deadline and a.key < b.key) }) {
                 batch.append(item.clone())
             }
         }
@@ -193,6 +193,9 @@ WindowState {
 
     wait_dispatch(limit: F64) {
         expect(dispatch.thread == hl_ui_thread)
+        if not pending_view_events.actions.is_empty {
+            return
+        }
         // Arm before checking pending so a post cannot fall between the check and sleep.
         dispatch.waiting.lock.join.store(true)
         remaining = dispatch.wait_seconds(limit, dispatch_time)
@@ -204,6 +207,14 @@ WindowState {
 }
 
 View {
+    load<T>(work: Future<T>, action: T -> Void) {
+        ensure_window()
+        sender = weak_view.main_sender<T>(action)
+        token = sender.token.clone()
+        detach send_load(work, sender)
+        token
+    }
+
     after(delay: F64, action: () -> Void) {
         ensure_window()
         weak_view.after(delay, action)
@@ -232,7 +243,7 @@ WeakView {
         values: Channel<T> = Channel.new
         inbox = values.clone()
         discarded = values.clone()
-        token = host.dispatch.register(lifecycle, -1, close_inbox(discarded)) {
+        token = host.dispatch.register(lifecycle, -1, { close_inbox(discarded) }) {
             inbox.receive.join {
                 Some(value) action(value)
                 None {}
@@ -240,11 +251,10 @@ WeakView {
         }
         MainSender { token: token key: host.dispatch.serial ready: host.dispatch.ready.clone() values: values }
     }
+}
 
-    event_sender<T>(event: UIEvent<T>) -> MainSender<T> {
-        target = event.clone()
-        self.main_sender<T>() { value in target.trigger(value) }
-    }
+async send_load(work: Future<T>, sender: MainSender<T>) {
+    sender.send(work.await);
 }
 
 timer_closed {}

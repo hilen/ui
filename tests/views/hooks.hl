@@ -1,0 +1,88 @@
+HookChild: ui.View {
+    prepared: Bool = false
+}
+
+HookChild {
+    setup { prepared = true }
+}
+
+HookRoot: ui.View {
+    child: HookChild
+    ready: Bool = false
+    styled: Bool = false
+    arranged: Bool = false
+    laid_out: Bool = false
+    resized: Bool = false
+    frames: I64 = 0
+    themed: Bool = false
+    deactivated: Bool = false
+}
+
+HookRoot {
+    setup {
+        expect(child.prepared)
+        ready = true
+    }
+
+    apply_styles(styles: ui.Styles) -> Result {
+        expect(ready)
+        styled = true
+        Ok
+    }
+
+    arrange {
+        expect(styled)
+        child.bounds = gm.rect(4, 8, 24, 16)
+        arranged = true
+    }
+
+    after_layout {
+        expect(arranged)
+        laid_out = true
+    }
+
+    size_changed {
+        expect(laid_out)
+        resized = true
+    }
+
+    wants_frames = frames == 0
+
+    update { frames++ }
+
+    theme_changed { themed = true }
+
+    window_active_changed(active: Bool) { deactivated = not active }
+}
+
+test declared_view_hooks_run_in_the_scene {
+    scene = ui.new_test<HookRoot>("declared hooks", 80, 60)?
+    expect(scene.root.ready and scene.root.styled)
+    expect(ui.continuous(scene.root))
+    scene.next_frame?
+    expect(scene.root.arranged and scene.root.laid_out and scene.root.resized)
+    expect(scene.root.frames > 0 and not ui.continuous(scene.root))
+    expect(scene.root.child.bounds == gm.rect(4, 8, 24, 16))
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Light)
+    scene.root.themed = false
+    ui.set_theme_mode(scene.root, ui.ThemeMode.Dark)
+    expect(scene.root.themed)
+    ui.update_window_state(scene.root, ui.WindowChange.Focused(false))
+    expect(scene.root.deactivated)
+}
+
+HooklessView: ui.View {}
+
+test view_can_omit_every_hook {
+    scene = ui.new_test<HooklessView>("no hooks", 80, 60)?
+    scene.next_frame?
+    expect(scene.root.bounds.width == 80)
+    expect(not ui.continuous(scene.root))
+}
+
+test plain_view_uses_hook_defaults {
+    scene = ui.new_test<ui.View>("plain view", 80, 60)?
+    scene.next_frame?
+    expect(scene.root.bounds.width == 80)
+    expect(not ui.continuous(scene.root))
+}

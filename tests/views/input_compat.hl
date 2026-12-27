@@ -11,9 +11,9 @@ test input_change_and_submit {
     changed = trace.clone()
     ended = trace.clone()
     submitted = trace.clone()
-    scene.root.field.changed.val { changed.send(a.clone()); }
-    scene.root.field.editing_ended.val { ended.send("end {a}"); }
-    scene.root.field.submitted.val { submitted.send("submit {a}"); }
+    scene.root.field.on_change { changed.send(a.clone()) }
+    scene.root.field.on_end { ended.send("end {a}") }
+    scene.root.field.on_submit { submitted.send("submit {a}") }
     scene.root.field.set_text("draft")
     scene.root.field.clear()
     expect(trace.try_receive.value_or("") == "draft")
@@ -35,14 +35,14 @@ InputPanel {
         interaction.add("ArrowLeft", ui.Shortcut.Super, "super")
     }
 
-    key_action(action: Text) {
+    key_action(action: Text) -> Bool? {
         if action == "paste" {
             field.focus()
         } else if action != "decline" {
             other.set_text(action)
-            return true
+            return Some(true)
         }
-        false
+        Some(false)
     }
 }
 
@@ -63,7 +63,7 @@ test input_key_owner {
     scene.root.panel.other.clear()
     messages: Channel<Text> = Channel.new
     keys = messages.clone()
-    scene.root.panel.field.key_taken.val { keys.send(a.clone()); }
+    scene.root.panel.field.on_key_take { keys.send(a.clone()) }
     scene.root.panel.field.take_keys(["Enter" "Tab" "Escape" "ArrowLeft"])
     for key in ["Enter" "Tab" "Escape" "ArrowLeft"] {
         scene.inject_key(key)
@@ -97,11 +97,10 @@ test input_touch_reorder {
     begins = events.clone()
     ends = events.clone()
     taps = events.clone()
-    stream = card.touch
-    stream.began.val { begins.send("begin"); }
-    stream.moved.val { moves.send("move"); }
-    stream.ended.val { ends.send("end"); }
-    stream.up_inside.sub(scene.root.lifecycle) { taps.send("tap"); }
+    card.on_touch_begin { begins.send("begin"); }
+    card.on_touch_move { moves.send("move"); }
+    card.on_touch_end { ends.send("end"); }
+    card.on_up_inside { taps.send("tap"); }
     ui.add_subview(scene.root, card)
     scene.root.overlay.place.frame(20, 10, 100, 50)
     scene.root.overlay.enable_touch_low_priority()
@@ -122,7 +121,10 @@ test input_touch_reorder {
 }
 
 InputPanel {
-    file_dropped(path: Text) { other.set_text(path) }
+    file_dropped(path: Text) -> Bool {
+        other.set_text(path)
+        true
+    }
 }
 
 InputLayer: ui.ModalLayer {
@@ -174,15 +176,13 @@ test input_secondary_and_cancel {
     cancel = log.clone()
     taps = log.clone()
     within = log.clone()
-    owner = scene.root.lifecycle
-    events = scene.root.overlay.touch
-    events.secondary.val(owner) {
+    scene.root.overlay.on_secondary {
         expect(a.position.x == 10)
         second.send("menu");
     }
-    events.cancelled.sub { cancel.send("cancel"); }
-    events.up_inside.sub(owner) { taps.send("tap"); }
-    events.hover_within.val(owner) {
+    scene.root.overlay.on_touch_cancel { cancel.send("cancel"); }
+    scene.root.overlay.on_up_inside { taps.send("tap"); }
+    scene.root.overlay.on_hover_within {
         if a {
             within.send("enter");
         }
@@ -224,7 +224,7 @@ test input_mobile_and_secure {
     scene.root.field.secure = true
     log: Channel<Text> = Channel.new
     changed = log.clone()
-    scene.root.field.changed.val { changed.send(a.clone()); }
+    scene.root.field.on_change { changed.send(a.clone()) }
     scene.root.field.set_text("Ža")
     expect(log.try_receive.value_or("") == ui.masked_text("Ža"))
     scene.root.field.selection_anchor = 0
@@ -242,7 +242,7 @@ test input_pinch_capture {
     card.enable_pinch()
     log: Channel<ui.Pinch> = Channel.new
     steps = log.clone()
-    card.touch.pinch.val(scene.root.lifecycle) { steps.send(a); }
+    card.on_pinch { steps.send(a); }
     ui.add_subview(scene.root, card)
     expect(scene.inject_pinch(70, 60, 2))
     first = log.try_receive!
@@ -259,7 +259,7 @@ test input_removed_card {
         card = ui.create<ui.Container>()?
         card.place.frame(10 + F32(i) * 90, 10, 80, 60)
         count = taps.clone()
-        card.on_tap(count.add(1) >= 0)
+        card.on_tap { count.add(1) >= 0 }
         ui.add_subview(scene.root, card);
     }
     scene.inject_touches("20 20 b")?
@@ -285,8 +285,8 @@ test input_drag_policy {
     log: Channel<Text> = Channel.new
     cancelled = log.clone()
     moved = log.clone()
-    card.touch.cancelled.sub { cancelled.send("cancel"); }
-    card.touch.moved.sub { moved.send("move"); }
+    card.on_touch_cancel { cancelled.send("cancel"); }
+    card.on_touch_move { moved.send("move"); }
     scene.root.list.content.items.append(card)
     scene.host.set_drag_scrolling(false)
     scene.inject_touches("30 90 b\n30 60 m\n30 60 e")?
@@ -305,8 +305,8 @@ test input_passing_shortcut_order {
     trace: Channel<Text> = Channel.new
     binding = trace.clone()
     submit = trace.clone()
-    scene.root.other.changed.val { binding.send(a.clone()); }
-    scene.root.field.submitted.sub { submit.send("submitted"); }
+    scene.root.other.on_change { binding.send(a.clone()) }
+    scene.root.field.on_submit { submit.send("submitted") }
     scene.root.field.focus()
     scene.inject_key("Enter")
     expect(trace.try_receive.value_or("") == "binding")
@@ -325,12 +325,10 @@ test input_dynamic_events {
     button = scene.root.children.add_view<ui.Button>()?
     button.place.tl(10).size(80, 30)
     button.enable_touch()
-    events = button.touch
-    owner = scene.root.lifecycle
     link = button.weak_view
     taps: Atomic<I64> = Atomic.new(0)
     count = taps.clone()
-    events.up_inside.sub(owner) {
+    button.on_up_inside {
         count.add(1)
         link.remove_from_superview()
     }

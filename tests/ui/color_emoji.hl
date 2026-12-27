@@ -31,9 +31,9 @@ test color_emoji {
     scene.root.small.style.font = embed_bytes("NotoColorEmojiCbdt.ttf")
     scene.root.big.style.font = embed_bytes("NotoColorEmojiColr1.ttf")
     scene.check_pixels(embed_text("probes/color_emoji-01.txt"))?
-    first = scene.labeled_checkpoint("three color formats drawn, the Roboto label shows boxes", -1, -1)?
+    _ = scene.labeled_checkpoint("three color formats drawn, the Roboto label shows boxes", -1, -1)?
     ui.register_fallback(embed_bytes("TwemojiColr0.ttf"))?
     scene.check_pixels(embed_text("probes/color_emoji-02.txt"))?
-    second = scene.labeled_checkpoint("Twemoji registered as fallback, the Roboto emoji are in color", -1, -1)?
+    _ = scene.labeled_checkpoint("Twemoji registered as fallback, the Roboto emoji are in color", -1, -1)?
     ui.reset_fallbacks?
 }

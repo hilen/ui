@@ -240,6 +240,30 @@ Test {
         Ok
     }
 
+    tap(view: WeakView) -> Result {
+        if not view.alive {
+            return Err("view is no longer available")
+        }
+        location = TapLocation { target: view.clone() }
+        w = F32(width) / zoom
+        h = F32(height) / zoom
+        alerts = host.alerts!.weak
+        alerts.activate()
+        update_window_alerts(host.weak)
+        if alerts.shown {
+            layout(alerts, w, h)
+            location.find(alerts)
+        } else {
+            layout(root, w, h)
+            location.find(root)
+        }
+        point = location.point else { return Err("view is hidden or outside the active test scene") }
+        if not gm.rect(0, 0, w, h).contains(point.x, point.y) {
+            return Err("view center is outside the test window")
+        }
+        inject([Touch.Begin(point.x point.y) Touch.End(point.x point.y)])
+    }
+
     send_tap(x: F32, y: F32) {
         send_click(x, y, MouseButton.Left)
     }
@@ -310,6 +334,7 @@ Test {
     }
 
     render -> Result<Canvas> {
+        deliver_view_events(host.weak)
         host.alerts!.activate()
         update_window_alerts(host.weak)
         canvas = new_canvas(width * scale, height * scale, F32(width) / zoom, F32(height) / zoom)?
@@ -405,7 +430,7 @@ Test {
     }
 
     capture -> Result {
-        image = checkpoint(-1, -1)?
+        _ = checkpoint(-1, -1)?
         Ok
     }
 
@@ -471,6 +496,41 @@ Test {
             }
         }
         return failure(canvas, x * scale, y * scale, "unchanged region {x},{y} {w}x{h}")
+    }
+}
+
+TapLocation {
+    target: WeakView
+    point: gm.Point? = None
+}
+
+TapLocation {
+    find(view: T) -> Void {
+        if view.layout_hidden {
+            return
+        }
+        if view.weak_view.same_view(target) {
+            point = Some(target.absolute_frame.center)
+            return
+        }
+        visit_children(view, self, "")
+        point {
+            Some(center) {
+                box = view.weak_view.absolute_frame
+                local = gm.Point { x: center.x - box.x y: center.y - box.y }
+                view.screen_point(local) {
+                    Some(screen) { point = Some(gm.Point { x: screen.x + box.x y: screen.y + box.y }) }
+                    None {}
+                }
+            }
+            None {}
+        }
+    }
+
+    visit_child(child: T, name: Text, index: I64, context: Text) {
+        if point == None {
+            find(child)
+        }
     }
 }
 
@@ -557,7 +617,8 @@ Canvas {
 Test {
     inject_wheel(dx: F32, dy: F32) {
         layout(root, F32(width) / zoom, F32(height) / zoom)
-        wheel(root, pointer, dx, dy);
+        wheel(root, pointer, dx, dy)
+        deliver_view_events(host.weak)
     }
 
     inject_trackpad(pixels: F32, ended: Bool) {

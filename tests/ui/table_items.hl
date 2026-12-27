@@ -83,8 +83,8 @@ MeasuredTable {
         measurements = asked.clone()
         builds = built.clone()
         ui.TableItem {
-            measure: measure_item(measurements, name, height)
-            build: build_item(builds, name, b, note)
+            measure: { measure_item(measurements, name, height) }
+            build: { build_item(builds, name, b, note) }
         }
     }
 

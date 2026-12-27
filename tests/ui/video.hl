@@ -80,13 +80,21 @@ test video_speed {
     expect(scene.root.video.is_playing)
     scene.step_frames(30)?
     expect(not scene.root.video.is_playing)
-    end = scene.root.describe
+    _ = scene.root.describe
     scene.capture?
     scene.host.clock.exit_stepped()
 }
 
 PlaybackPage: ui.View {
+    finished_events: Channel<Bool> = Channel.new
     video: ui.VideoView
+}
+
+PlaybackPage {
+    setup {
+        finished_events_out = finished_events.clone()
+        video.on_finish { finished_events_out.send(a); }
+    }
 }
 
 test video_playback {
@@ -100,7 +108,7 @@ test video_playback {
     expect(scene.root.video.is_loaded and abs(scene.root.video.duration - 4) < 0.01)
     expect(not scene.root.video.is_playing)
     scene.check_pixels(embed_text("probes/video_playback-red.txt"))?
-    finished = scene.root.video.finishes.clone()
+    finished = scene.root.finished_events.clone()
     scene.root.video.play()
     expect(scene.root.video.is_playing)
     scene.step_frames(45)?

@@ -66,7 +66,7 @@ test loading_view {
         }
     }
     batch = ui.AssetBatch { paths: paths }
-    worker = Thread.spawn(batch.clone(), ui.load_batch(a))
+    worker = Thread.spawn(batch.clone()) { ui.load_batch(a) }
     scene.capture?
     while not scene.root.ready {
         while true {
@@ -181,6 +181,8 @@ TitleBarPage: ui.View {
 
 TitleBarPage {
     setup {
+        strip.on_touch_begin(strip_pressed)
+        row.on_event(tab_event)
         minimize.on_tap(minimize_tapped)
         maximize.on_tap(maximize_tapped)
         identity.window.own_title_bar = true
@@ -202,38 +204,34 @@ TitleBarPage {
         maximize.place.frame(170, 128, 140, 36)
     }
 
-    strip_pressed { identity.window.dragging_title = true }
+    strip_pressed(touch: ui.TouchPoint) { identity.window.dragging_title = true }
 
     minimize_tapped { identity.window.minimized = true }
 
     maximize_tapped { identity.window.maximized = not identity.window.maximized }
 
-    update {
-        while true {
-            row.events.try_receive {
-                Some(event) {
-                    tabs = row.tabs.clone()
-                    event {
-                        Add {
-                            added++
-                            tabs.append(ui.RowTab { title: "new {added}" })
-                            row.set_tabs(tabs)
-                        }
-                        Close(i) {
-                            tabs[i].closed = true
-                            row.set_tabs(tabs)
-                        }
-                        Restore(i) {
-                            tabs[i].closed = false
-                            row.set_tabs(tabs)
-                        }
-                        Pick(i) row.set_selected(i)
-                        Move(_ _) {}
-                    }
-                }
-                None { break }
+    tab_event(event: ui.TabEvent) {
+        tabs = row.tabs.clone()
+        event {
+            Add {
+                added++
+                tabs.append(ui.RowTab { title: "new {added}" })
+                row.set_tabs(tabs)
             }
-        }
+            Close(i) {
+                tabs[i].closed = true
+                row.set_tabs(tabs)
+            }
+            Restore(i) {
+                tabs[i].closed = false
+                row.set_tabs(tabs)
+            }
+            Pick(i) row.set_selected(i)
+            Move(_ _) {}
+    }
+    }
+
+    update {
         state.set_text("buttons of the system: none\nmaximized: {identity.window.maximized}, full screen: {identity.window.fullscreen}")
         maximize.set_text(if identity.window.maximized {
                 "Restore"

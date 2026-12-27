@@ -18,7 +18,7 @@ SplitExample {
         split.leading.idle = gray
         split.trailing.idle = gray
         count = resizes.clone()
-        split.resized.append(count.add(1) >= 0)
+        split.on_resize { count.add(1) >= 0 }
         split.left.set_color(gm.color(1, 0, 0))
         split.center.set_color(gm.color(0, 1, 0))
         split.right.set_color(gm.color(0, 0, 231.0 / 255))
@@ -27,7 +27,7 @@ SplitExample {
         button.place.frame(0, 100, 60, 40)
         button.place.right = 0
         pressed = taps.clone()
-        button.on_tap(pressed.add(1) >= 0)
+        button.on_tap { pressed.add(1) >= 0 }
         split.left.buttons.append(button)
     }
 
@@ -99,7 +99,7 @@ VerticalExample {
         split.bottom_height = 150
         split.handle.idle = gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255)
         count = resizes.clone()
-        split.resized.append(count.add(1) >= 0)
+        split.on_resize { count.add(1) >= 0 }
         black = gm.rgb(0, 0, 0)
         split.top.labels.append(stack_label("top panel", 20, black, 10, 10, 300, 30))
         split.top.labels.append(stack_label("", 20, black, 10, 50, 500, 30))
@@ -113,7 +113,7 @@ VerticalExample {
         button.place.frame(0, 0, 120, 40)
         button.place.right = 60
         pressed = taps.clone()
-        button.on_tap(pressed.add(1) >= 0)
+        button.on_tap { pressed.add(1) >= 0 }
         split.bottom.buttons.append(button)
         pointer_mark.hidden = true
         pointer_mark.set_color(gm.color(0, 0, 0))
@@ -216,6 +216,9 @@ SplitColumns: ui.View {
 
 SplitColumns {
     setup {
+        handle.on_drag_begin(handle_drag_began)
+        handle.on_change(handle_changed)
+        handle.on_drag_end(handle_drag_ended)
         status.place.frame(0, 0, 600, 40)
         status.style = ui.Typography { alignment: ui.TextAlignment.Left }
         status.size = 16
@@ -283,6 +286,7 @@ GripExample: ui.View {
 
 GripExample {
     setup {
+        window.on_touch_begin(window_pressed)
         window.place.frame(20, 20, 360, 240)
         window.interaction.touch_enabled = true
         name.style = ui.Typography { ink: gm.rgb(28, 28, 30) }
@@ -295,7 +299,7 @@ GripExample {
         status.place.frame(20, 280, 560, 30)
     }
 
-    window_pressed {
+    window_pressed(touch: ui.TouchPoint) {
         presses++
         status.set_text("presses on the window: {presses}")
     }

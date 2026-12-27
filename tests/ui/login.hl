@@ -25,7 +25,7 @@ login_look(name: Text, provider: ui.LoginProvider, idle: Text, waiting: Text, da
     scene.root.button.configure(provider)?
     scene.root.button.place.frame(180, 280, 240, 40)
     errors = scene.root.errors.clone()
-    scene.root.button.failures.append(errors.send(a))
+    scene.root.button.on_failure { errors.send(a) }
     scene.check_pixels(idle)?
     scene.inject_touches("300 300 b\n300 300 e")?
     scene.root.errors.try_receive {
@@ -144,8 +144,8 @@ test google_account_buttons_look {
     scene.root.link.place.frame(180, 320, 240, 40)
     first = scene.root.errors.clone()
     second = scene.root.errors.clone()
-    scene.root.sign_in.failures.append(first.send(a))
-    scene.root.link.failures.append(second.send(a))
+    scene.root.sign_in.on_failure { first.send(a) }
+    scene.root.link.on_failure { second.send(a) }
     scene.check_pixels(embed_text("probes/button-idle.txt"))?
     scene.inject_touches("300 220 b\n300 220 e")?
     for i = 0..120 {

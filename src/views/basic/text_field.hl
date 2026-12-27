@@ -1,4 +1,4 @@
-import std { event math text }
+import std { math text }
 
 text_boundary(text: Text, byte: I64) {
     if byte >= text.size {
@@ -57,21 +57,23 @@ TextField: View {
     idle_color: ThemeColor? = None
     ink: ThemeColor = fixed_color(gm.color(0, 0, 0))
     hint: ThemeColor = fixed_color(gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
-    changed: Event<Text> = Event {}
-    editing_began: Event = Event {}
-    editing_ended: Event<Text> = Event {}
-    submitted: Event<Text> = Event {}
-    key_taken: Event<Text> = Event {}
-    changes: [Text -> Bool] = []
-    submissions: [Text -> Bool] = []
-    endings: [Text -> Bool] = []
+    event_editing_began: UIEvent = UIEvent {}
+    event_change: UIEvent<Text> = UIEvent {}
+    event_submit: UIEvent<Text> = UIEvent {}
+    event_ended: UIEvent<Text> = UIEvent {}
     digits_only: Bool = false
     taken_keys: [Text] = []
-    handlers: [Text -> Bool] = []
-    image_pasted: [ClipboardImage -> Bool] = []
+    event_key_taken: UIEvent<Text> = UIEvent {}
+    event_image_pasted: UIEvent<ClipboardImage> = UIEvent {}
 }
 
 TextField {
+    on_editing_begin(callback: () -> Void) { event_editing_began.add_signal(callback) }
+
+    on_key_take(callback: Text -> Bool) { event_key_taken.add(callback) }
+
+    on_image_paste(callback: ClipboardImage -> Bool) { event_image_pasted.add(callback) }
+
     setup {
         interaction.touch_enabled = true
         set_color(gm.color(1, 1, 1))
@@ -88,7 +90,7 @@ TextField {
         marked = ""
         selection_anchor = -1
         if active {
-            editing_began.trigger()
+            event_editing_began.signal()
             caret = text.size
             selected_color {
                 Some(tint) {
@@ -98,10 +100,7 @@ TextField {
                 None {}
             }
         } else {
-            editing_ended.trigger(event_text)
-            for action in endings {
-                action(event_text)
-            }
+            event_ended.post(weak_view, event_text)
             idle_color {
                 Some(tint) {
                     set_theme_fill(tint)
@@ -164,10 +163,7 @@ TextField {
     take_press(key: Text) {
         for name in taken_keys {
             if key == name {
-                key_taken.trigger(key)
-                for handle in handlers {
-                    handle(key)
-                }
+                event_key_taken.emit(key)
                 return true
             }
         }
@@ -182,11 +178,11 @@ TextField {
         text.clone()
     }
 
-    on_ended(action: Text -> Bool) { endings.append(action) }
+    on_end(action: Text -> Bool) { event_ended.add(action) }
 
-    on_submit(action: Text -> Bool) { submissions.append(action) }
+    on_submit(action: Text -> Bool) { event_submit.add(action) }
 
-    on_change(action: Text -> Bool) { changes.append(action) }
+    on_change(action: Text -> Bool) { event_change.add(action) }
 
     replace_range(first: I64, last: I64, replacement: Text) {
         marked = ""
@@ -218,10 +214,7 @@ TextField {
     }
 
     notify_change {
-        changed.trigger(event_text)
-        for action in changes {
-            action(event_text)
-        }
+        event_change.emit(event_text)
     }
 
     selection_start = if selection_anchor < 0 or caret < selection_anchor {
@@ -308,6 +301,9 @@ TextField {
     }
 
     clipboard_key(key: Text, clipboard: TextClipboard) {
+        if clipboard.system and not system_paste(clipboard, event_image_pasted.has_callbacks and not secure) {
+            return true
+        }
         if key == "v" {
             if not clipboard.value.is_empty {
                 insert_text(clipboard.value.clone())
@@ -318,7 +314,7 @@ TextField {
             }
             clipboard.image {
                 Some(picture) {
-                    for action in image_pasted { action(picture.clone()) }
+                    event_image_pasted.emit(picture)
                     return true
                 }
                 None {}
@@ -380,10 +376,7 @@ TextField {
                 unselect()
             }
             if key == "Enter" {
-                submitted.trigger(value.clone())
-                for action in submissions {
-                    action(value.clone())
-                }
+                event_submit.post(weak_view, value.clone())
             }
         } else if label.style.multiline and (key == "ArrowUp" or key == "ArrowDown") {
             move_line(if key == "ArrowUp" {
@@ -504,9 +497,10 @@ TextField {
 
     can_scroll = label.style.multiline and label.bounds.height + 8 > bounds.height
 
-    wheel_by(dx: F32, dy: F32) {
+    wheel_by(dx: F32, dy: F32) -> Bool {
         follow_caret = false
         scroll_y = scroll_offset(scroll_y + dy, label.bounds.height + 8, bounds.height)
+        true
     }
 
     arrange {

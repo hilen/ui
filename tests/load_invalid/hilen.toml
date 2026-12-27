@@ -1,0 +1,5 @@
+[package]
+name = "load_invalid"
+
+[dependencies]
+ui = { path = "../.." }

@@ -8,6 +8,7 @@ NumberStyle {
 }
 
 NumberView: View {
+    event_change: UIEvent<F64> = UIEvent {}
     value: F64 = 1
     step: F64 = 1
     minimum: F64 = -3.40282347e38
@@ -19,6 +20,8 @@ NumberView: View {
 }
 
 NumberView {
+    on_change(callback: F64 -> Void) { event_change.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
         styles.numbers {
             Some(style) apply_style(style)
@@ -82,13 +85,14 @@ NumberView {
         }
     }
 
-    toggle_on_tap {
+    toggle_on_tap -> TapValue? {
         if interaction.pointer_position.y < bounds.height / 2 {
             set_value(value + step)
         } else {
             set_value(value - step)
         }
-        value
+        event_change.post(weak_view, value)
+        Some(TapValue.Number(value))
     }
 
     arrange {

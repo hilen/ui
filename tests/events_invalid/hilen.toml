@@ -1,0 +1,5 @@
+[package]
+name = "events_invalid"
+
+[dependencies]
+ui = { path = "../.." }

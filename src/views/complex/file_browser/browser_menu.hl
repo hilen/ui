@@ -5,15 +5,22 @@ FileNamePrompt: ModalLayer {
     field: TextField
     cancel: Button
     confirm: Button
-    answers: Channel<Text> = Channel.new
+    event_answer: UIEvent<Text> = UIEvent {}
     original: Text = ""
 }
 
 FileNamePrompt {
+    on_answer(callback: Text -> Void) { event_answer.add_void(callback) }
+
     ask_name(old: Text, palette: [ThemeColor]) {
         if not cancel.has_taps {
             cancel.on_tap(cancel_tapped)
             confirm.on_tap(confirm_tapped)
+            field.on_submit(finish_name)
+            heading.place.lr(16).t(12).h(24)
+            field.place.lr(16).t(44).h(30)
+            cancel.place.b(16).r(112).w(88).h(30)
+            confirm.place.br(16).w(88).h(30)
         }
         present(340, 148, 0.25, true)
         original = old
@@ -42,9 +49,6 @@ FileNamePrompt {
         })
         field.interaction.is_selected = true
         field.selection_changed(true)
-        queue = answers.clone()
-        field.submissions = []
-        field.on_submit(queue.send(a.clone()))
         cancel.size = 13
         cancel.appearance.radius = 6
         cancel.set_theme_fill(palette[9])
@@ -63,14 +67,11 @@ FileNamePrompt {
 
     cancel_tapped { dismiss() }
 
-    confirm_tapped { answers.send(field.text.clone()); }
+    confirm_tapped { finish_name(field.text.clone()) }
 
-    arrange {
-        box = card.bounds
-        heading.bounds = gm.rect(box.x + 16, box.y + 12, 308, 24)
-        field.bounds = gm.rect(box.x + 16, box.y + 44, 308, 30)
-        cancel.bounds = gm.rect(box.right - 200, box.bottom - 46, 88, 30)
-        confirm.bounds = gm.rect(box.right - 104, box.bottom - 46, 88, 30)
+    finish_name(value: Text) {
+        hidden = true
+        event_answer.post(weak_view, value)
     }
 }
 
@@ -117,56 +118,47 @@ FileBrowser {
         }
     }
 
-    process_menu(menu: ContextMenu, prompt: FileNamePrompt) -> Result {
-        menu.picked.try_receive {
-            Some(action) {
-                if action == "open" {
-                    activate(menu_index)
-                }
-                else if action == "new" {
-                    prompt.ask_name("", palette)
-                }
-                else if action == "rename" {
-                    prompt.ask_name(selected[0].clone(), palette)
-                }
-                else if action == "delete" {
-                    what = if selected.count == 1 {
-                        "\"{selected[0]}\""
-                    } else {
-                        "{selected.count} items"
+    handle_menu_action(action: Text, prompt: FileNamePrompt) -> Result {
+        if action == "open" {
+            activate(menu_index)
+        } else if action == "new" {
+            prompt.ask_name("", palette)
+        } else if action == "rename" {
+            prompt.ask_name(selected[0].clone(), palette)
+        } else if action == "delete" {
+            what = if selected.count == 1 {
+                "\"{selected[0]}\""
+            } else {
+                "{selected.count} items"
+            }
+            target = BrowserDelete { folder: folder.clone() names: selection }
+            Alert.ask("Delete {what}?", AlertOptions { cancel: "Cancel" accept: "Delete" destructive: true }) { yes in
+                if yes {
+                    apply_delete(target.clone()) {
+                        Ok {}
+                        Err(message) { status = message }
                     }
-                    output = delete_answers.clone()
-                    target = BrowserDelete { folder: folder.clone() names: selection }
-                    Alert.ask("Delete {what}?", AlertOptions { cancel: "Cancel" accept: "Delete" destructive: true }) { yes in
-                        if yes {
-                            output.send(target.clone());
-                        }
-                    }?
-                } else {
-                    menu_action.send(action);
                 }
-            }
-            None {}
+            }?
+        } else {
+            event_menu_action.post(weak_view, action)
         }
-        prompt.answers.try_receive {
-            Some(value) {
-                prompt.hidden = true
-                if not value.is_empty and value != prompt.original {
-                    source.change_name(folder.clone(), prompt.original.clone(), value)?
-                    reload()
-                }
-            }
-            None {}
+        Ok
+    }
+
+    apply_name(original: Text, value: Text) -> Result {
+        if not value.is_empty and value != original {
+            source.change_name(folder.clone(), original, value)?
+            reload()
         }
-        delete_answers.try_receive {
-            Some(target) {
-                for name in target.names {
-                    source.delete_entry(target.folder + "/" + name)?
-                }
-                reload()
-            }
-            None {}
+        Ok
+    }
+
+    apply_delete(target: BrowserDelete) -> Result {
+        for name in target.names {
+            source.delete_entry(target.folder + "/" + name)?
         }
+        reload()
         Ok
     }
 }

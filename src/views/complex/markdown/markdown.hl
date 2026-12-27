@@ -57,7 +57,7 @@ MarkdownView: View {
     link_error: Text = ""
     copy_buttons: Bool = false
     copy_icon: Image? = None
-    copied: Channel<Text> = Channel.new
+    event_copy: UIEvent<Text> = UIEvent {}
     copy_targets: [CopyTarget] = []
     selectable: Bool = false
     selection_continues: Bool = false
@@ -68,7 +68,7 @@ MarkdownView: View {
     original_text: Text = ""
     lead: Text = ""
     links: [MarkdownLink] = []
-    link_tapped: Channel<Text> = Channel.new
+    event_link_tap: UIEvent<Text> = UIEvent {}
     style: MarkdownStyle = MarkdownStyle {}
     blocks: [MarkdownBlock] = []
     backgrounds: [View] = []
@@ -93,17 +93,21 @@ MarkdownView: View {
 }
 
 MarkdownView {
+    on_copy(callback: Text -> Void) { event_copy.add_void(callback) }
+
+    on_link_tap(callback: Text -> Void) { event_link_tap.add_void(callback) }
+
     apply_styles(styles: Styles) -> Result {
-        ink = theme_pair("#1a1d24", "#eceff4")?
-        link = theme_pair("#2f7df6", "#3d8bff")?
-        inline_code = theme_pair("#b4491f", "#f0a070")?
-        dim = theme_pair("#6b7280", "#9aa3b2")?
-        line_color = theme_pair("#dce0e6", "#2c3440")?
-        table_head = theme_pair("#eaedf1", "#212731")?
+        ink = theme_hex(0x1a1d24, 0xeceff4)
+        link = theme_hex(0x2f7df6, 0x3d8bff)
+        inline_code = theme_hex(0xb4491f, 0xf0a070)
+        dim = theme_hex(0x6b7280, 0x9aa3b2)
+        line_color = theme_hex(0xdce0e6, 0x2c3440)
+        table_head = theme_hex(0xeaedf1, 0x212731)
         copy_notification.hidden = true
         copy_icon = Some(image(embed_bytes("../../../../icons/copy.svg"))?)
         palette = syntax_palette?
-        code_fill = theme_pair("#eef1f5", "#0f1319")?
+        code_fill = theme_hex(0xeef1f5, 0x0f1319)
         Ok
     }
 
@@ -510,7 +514,7 @@ MarkdownView {
                         Ok { link_error = "" }
                     }
                 }
-                link_tapped.send(item.url.clone())
+                event_link_tap.post(weak_view, item.url.clone())
                 return
             }
         }

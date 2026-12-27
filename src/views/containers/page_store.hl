@@ -17,8 +17,8 @@ PageStore {
         pool = owned_views.weak
         order = source.clone()
         PageSource {
-            page_beside: page_neighbor(order.clone(), a, b)
-            make_owned: [build_owned_page(source.clone(), pool.clone(), a)]
+            page_beside: { page_neighbor(order.clone(), a, b) }
+            make_owned: [{ build_owned_page(source.clone(), pool.clone(), a) }]
         }
     }
 }
@@ -56,9 +56,9 @@ build_owned_page<T, U>(source: Weak<T>, pool: Weak<Children<U>>, key: Text) -> R
                     return Ok(OwnedPage {
                             view: view.clone()
                             layer: child_name("children", start)
-                            position: position_page(slot.clone(), a)
-                            made: notify_page(owner.clone(), made.clone(), a, true)
-                            dropped: notify_page(source.clone(), dropped.clone(), a, false)
+                            position: { position_page(slot.clone(), a) }
+                            made: { notify_page(owner.clone(), made.clone(), a, true) }
+                            dropped: { notify_page(source.clone(), dropped.clone(), a, false) }
                     })
                 }
             }

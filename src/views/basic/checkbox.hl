@@ -5,6 +5,7 @@ CheckColors {
 }
 
 CheckBox: View {
+    event_change: UIEvent<Bool> = UIEvent {}
     on: Bool = false
     checked_mark: Bool = false
     colors: CheckColors = CheckColors {
@@ -22,6 +23,8 @@ CheckBox: View {
 }
 
 CheckBox {
+    on_change(callback: Bool -> Void) { event_change.add_void(callback) }
+
     setup {
         interaction.touch_enabled = true
         appearance.border_width = 2
@@ -62,9 +65,10 @@ CheckBox {
         refresh()
     }
 
-    toggle_on_tap {
+    toggle_on_tap -> TapValue? {
         set_on(not on)
-        on
+        event_change.post(weak_view, on)
+        Some(TapValue.State(on))
     }
 
     refresh {

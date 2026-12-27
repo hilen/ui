@@ -17,10 +17,17 @@ ImageCropPrompt: ModalLayer {
 ImageCropPrompt {
     open_crop(bytes: [U8], side: I32) -> Result {
         if not smaller.has_taps {
+            slider.on_change(slider_changed)
             smaller.on_tap(smaller_tapped)
             larger.on_tap(larger_tapped)
             cancel.on_tap(cancel_tapped)
             save.on_tap(save_tapped)
+            heading.place.lr(0).t(0).h(52)
+            crop.place.lr(16).t(52).b(106)
+            slider.place.lr(68).b(58).h(48)
+            separator.place.lr(0).b(50).h(1)
+            divider.place.relative(0.5, 0, 0, 0)
+            divider.place.w(1).h(50).b(0)
         }
         if side <= 0 {
             return Err("invalid image size")
@@ -31,18 +38,22 @@ ImageCropPrompt {
         w = max(F32(160.0), min(F32(420.0), min(bounds.width - 24, bounds.height - 150)))
         present(w, w + 126, 0.4, true)
         card.appearance.radius = 14
-        card.set_theme_fill(theme_pair("#f9f9f9", "#2c2c2e")?)
+        card.set_theme_fill(theme_hex(0xf9f9f9, 0x2c2c2e))
         heading.style = Typography {}
-        heading.set_theme_ink(theme_pair("#1c1c1e", "#ffffff")?)
+        heading.set_theme_ink(theme_hex(0x1c1c1e, 0xffffff))
         heading.set_text("Crop the photo")
         heading.size = 17
         crop.set_color(gm.color(0, 0, 0))
-        action = theme_pair("#007aff", "#0a84ff")?
-        edge = theme_pair("#c6c6c8", "#38383a")?
+        action = theme_hex(0x007aff, 0x0a84ff)
+        edge = theme_hex(0xc6c6c8, 0x38383a)
         dialog_button(cancel, "Cancel", action)
         dialog_button(save, "Save", action)
         dialog_button(smaller, "−", action)
         dialog_button(larger, "+", action)
+        cancel.place.left_half().h(50).b(0)
+        save.place.right_half().h(50).b(0)
+        smaller.place.l(16).b(58).w(44).h(48)
+        larger.place.r(16).b(58).w(44).h(48)
         smaller.size = 26
         larger.size = 26
         slider.horizontal = true
@@ -57,21 +68,7 @@ ImageCropPrompt {
         Ok
     }
 
-    arrange {
-        box = card.bounds
-        size = box.width - 32
-        top = box.y + 52 + size
-        heading.bounds = gm.rect(box.x, box.y, box.width, 52)
-        crop.bounds = gm.rect(box.x + 16, box.y + 52, size, size)
-        smaller.bounds = gm.rect(box.x + 16, top, 44, 48)
-        larger.bounds = gm.rect(box.right - 60, top, 44, 48)
-        slider.bounds = gm.rect(box.x + 68, top, box.width - 136, 48)
-        slider.set_value(crop.zoom)
-        separator.bounds = gm.rect(box.x, box.bottom - 51, box.width, 1)
-        divider.bounds = gm.rect(box.center_x, box.bottom - 50, 1, 50)
-        cancel.bounds = gm.rect(box.x, box.bottom - 50, box.width / 2, 50)
-        save.bounds = gm.rect(box.center_x, box.bottom - 50, box.width / 2, 50)
-    }
+    update { slider.set_value(crop.zoom) }
 
     slider_changed(value: F32) { crop.set_zoom(value) }
 

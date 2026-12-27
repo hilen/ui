@@ -16,6 +16,8 @@ DoubleTap: ui.View {
 
 DoubleTap {
     setup {
+        pad.on_single_tap(pad_single)
+        pad.on_double_tap(pad_double)
         pad.on_tap(pad_tapped)
         plain.on_tap(plain_tapped)
         counts.size = 24
@@ -54,9 +56,9 @@ DoubleTap {
 
     pad_tapped { taps++ show() }
 
-    pad_single { singles++ show() }
+    pad_single(touch: ui.TouchPoint) { singles++ show() }
 
-    pad_double { doubles++ show() }
+    pad_double(touch: ui.TouchPoint) { doubles++ show() }
 
     plain_tapped { plain_taps++ show() }
 }

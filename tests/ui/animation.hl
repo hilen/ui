@@ -5,7 +5,10 @@ MovingBox: ui.View {
 }
 
 MovingBox {
-    setup { square.place.frame(20, 0, 40, 40) }
+    setup {
+        square.on_animation_finish(square_finished)
+        square.place.frame(20, 0, 40, 40)
+    }
 
     square_finished {
         finishes++
@@ -38,6 +41,7 @@ AnimationEndsAtEnd: ui.View {
 
 AnimationEndsAtEnd {
     setup {
+        square.on_animation_finish(square_finished)
         line.place.frame(10, 240, 120, 2)
         square.place.frame(50, 0, 40, 40)
         note.set_text("the blue square rests on the green line")

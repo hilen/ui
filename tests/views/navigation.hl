@@ -1,4 +1,4 @@
-import std { event thread }
+import std.thread
 
 DecisionRoot: ui.View {
     anchor: ui.Button
@@ -13,7 +13,6 @@ test compatibility_decisions {
     picked = count.clone()
     scene.root.menu.show_above([ui.MenuItem { title: "Old" }], scene.root.anchor, Right)
     expect(scene.root.menu.frame.right == 380 and scene.root.menu.frame.bottom == 236)
-    scene.root.menu.on_pick { expect(false) }
     scene.root.menu.show_below([ui.MenuItem { title: "No" enabled: false } ui.MenuItem { title: "Go" action: "go" }], scene.root.anchor, Right)
     scene.root.menu.on_pick { key in
         expect(key == "go")
@@ -54,17 +53,17 @@ test compatibility_page_keys {
     scene.next_frame?
     source = ui.PageSource {
         page_beside: beside_saved
-        make_page: ui.Page {}
+        make_page: { ui.Page {} }
     }
     drops: Atomic<I64> = Atomic.new(0)
     seen = drops.clone()
-    source.page_dropped.append { key, view in
+    source.on_page_drop { key, view in
         expect(view.alive and not key.is_empty)
         seen.add(1);
     }
     turns: Channel<ui.PageTurn> = Channel.new
     queue = turns.clone()
-    scene.root.pager.turned.append(queue.send(a))
+    scene.root.pager.on_turn { queue.send(a) }
     scene.root.pager.set_page_source(source)
     scene.root.pager.set_page("")
     first = scene.root.pager.pages[0].weak_view
@@ -124,13 +123,16 @@ PromptBody {
 
 Prompt: ui.ModalView {
     body: PromptBody
-    modal_event: OnceEvent<PromptResult> = OnceEvent {}
+    modal_reply: ui.ModalReply<PromptResult> = ui.ModalReply {}
 }
 
 Prompt {
     dismiss { ui.modal_cancel(self) }
 
-    outside_tap { dismiss() }
+    outside_tap -> Bool {
+        dismiss()
+        true
+    }
 
     arrange { body.bounds = modal_bounds }
 }
@@ -182,7 +184,10 @@ StackPage: ui.View {
 }
 
 StackPage {
-    key_input(key: Text) { keys++ }
+    key_input(key: Text) -> Bool {
+        keys++
+        true
+    }
 }
 
 StackChoice {
@@ -302,5 +307,5 @@ test compatibility_menu_cursor {
     expect(scene.root.menu.frame.x == 170 and scene.root.menu.frame.y == 100)
     scene.root.menu.on_pick { expect(false) }
     scene.inject_key("Escape")
-    expect(scene.root.menu.hidden and not scene.root.menu.selection.has_subscribers)
+    expect(scene.root.menu.hidden)
 }

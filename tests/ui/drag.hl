@@ -111,7 +111,7 @@ CardColumn {
         for i = 0..cards.count {
             label = drag_card(cards[i], gm.rect(10, 10 + F32(i) * 70, 230, 60))
             counter = count.clone()
-            label.on_tap(counter.add(1) >= 0)
+            label.on_tap { counter.add(1) >= 0 }
             labels.append(label)
         }
     }
@@ -203,7 +203,10 @@ DragCards {
         [ui.DropZone { frame: left.bounds } ui.DropZone { frame: scroll.bounds } ui.DropZone { frame: text_box.bounds accepts_text: true }]
     }
 
-    drag_scroll { drag.scroll_edge(scroll) }
+    drag_scroll -> Bool {
+        drag.scroll_edge(scroll)
+        true
+    }
 
     drop_result(data: ui.DragPayload, zone: I64, point: gm.Point) {
         ended.append(zone >= 0)

@@ -55,7 +55,7 @@ Avatar {
         picture.appearance.picture = None
         loading = not url.is_empty
         if loading {
-            job = detach load_avatar(url.clone(), request, photos.clone())
+            detach load_avatar(url.clone(), request, photos.clone())
         }
     }
 

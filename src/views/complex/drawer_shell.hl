@@ -9,9 +9,9 @@ DrawerBar: View {
 
 DrawerBar {
     apply_styles(styles: Styles) -> Result {
-        set_theme_fill(theme_pair("#f9f9f9", "#161616")?)
-        line.set_theme_fill(theme_pair("#d1d1d6", "#38383a")?)
-        text = theme_pair("#1c1c1e", "#f2f2f7")?
+        set_theme_fill(theme_hex(0xf9f9f9, 0x161616))
+        line.set_theme_fill(theme_hex(0xd1d1d6, 0x38383a))
+        text = theme_hex(0x1c1c1e, 0xf2f2f7)
         menu.tint = text
         menu.symbol = Some(image(embed_bytes("../../../icons/menu.svg"))?)
         menu.place.frame(6, 4, 36, 36)
@@ -45,22 +45,22 @@ DrawerShell: View {
     shown: F32 = 0
     start: F32 = 0
     began: F64 = 0
-    opened: Channel<Bool> = Channel.new
-    requests: Channel<Bool> = Channel.new
+    event_open: UIEvent<Bool> = UIEvent {}
 }
 
 DrawerShell {
+    on_open(callback: Bool -> Void) { event_open.add_void(callback) }
+
     setup {
         scrim.on_tap(scrim_tapped)
         side.interaction.touch_enabled = true
         scrim.interaction.touch_enabled = true
-        show = requests.clone()
-        bar.menu.on_tap(show.send(true))
+        bar.menu.on_tap(menu_tapped)
     }
 
     narrow = bounds.width < narrow_below
 
-    modal_closed = not narrow or (not open and shown == 0)
+    modal_closed -> Bool? = Some(not narrow or (not open and shown == 0))
 
     wants_frames = if open {
         shown < 1
@@ -73,20 +73,18 @@ DrawerShell {
             return
         }
         open = value
-        opened.send(value)
         start = shown
         began = frame_seconds
+        event_open.post(weak_view, value)
     }
+
+    menu_tapped { set_open(true) }
 
     dismiss { set_open(false) }
 
     scrim_tapped { dismiss() }
 
     update {
-        requests.try_receive {
-            Some(value) { set_open(value) }
-            None {}
-        }
         if wants_frames {
             distance = F32(min(1.0, max(0.0, (frame_seconds - began) / 0.2)))
             goal: F32 = if open {
@@ -107,8 +105,8 @@ DrawerShell {
             width = max(F32(0.0), min(side_width, w - 56))
             content.bounds = gm.rect(0, 44, w, max(F32(0.0), h - 44))
             side.bounds = gm.rect((shown - 1) * width, 0, width, h)
-            side.hidden = modal_closed
-            scrim.hidden = modal_closed
+            side.hidden = modal_closed.value_or(true)
+            scrim.hidden = side.hidden
             scrim.bounds = gm.rect(0, 0, w, h)
             alpha: F32 = if dark_theme {
                 128.0 / 255

@@ -11,4 +11,4 @@ off.place().anchor(Top, card, 16).lr(16).h(48);
 off.on_tap(move || title.set_text("Off"));
 let switch = self.add_view::<Switch>();
 switch.place().anchor(Top, off, 16).l(16).size(50, 30);
-switch.selected.val(move |on| card.set_hidden(on));
+switch.on_change(move |on| card.set_hidden(on));

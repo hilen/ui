@@ -10,6 +10,7 @@ HiddenTouch: ui.View {
 
 HiddenTouch {
     setup {
+        a.on_touch_move(a_moved)
         a.on_tap(a_tapped)
         b.on_tap(b_tapped)
         b.place.frame(300, 300, 200, 200)
@@ -20,7 +21,7 @@ HiddenTouch {
 
     a_tapped { a_up++ }
 
-    a_moved { a_moves++ }
+    a_moved(touch: ui.TouchPoint) { a_moves++ }
 
     b_tapped { b_up++ }
 }
@@ -130,6 +131,8 @@ HeldDrag: ui.View {
 
 HeldDrag {
     setup {
+        pad.on_touch_move(pad_moved)
+        pad.on_touch_end(pad_released)
         pad.place.frame(40, 40, 400, 200)
         pad.set_color(gm.color(0, 0, 231.0 / 255))
         pad.interaction.touch_enabled = true
@@ -143,12 +146,12 @@ HeldDrag {
 
     show { counts.set_text("moves {moves}, ends {ends}") }
 
-    pad_moved {
+    pad_moved(touch: ui.TouchPoint) {
         moves++
         show()
     }
 
-    pad_released {
+    pad_released(touch: ui.TouchPoint) {
         ends++
         pad.set_color(gm.color(0, 1, 0))
         show()
@@ -174,6 +177,7 @@ SecondaryClick: ui.View {
 
 SecondaryClick {
     setup {
+        target.on_secondary(target_secondary)
         target.on_tap(target_tapped)
         target.set_color(gm.color(0, 0, 231.0 / 255))
         target.place.frame(100, 100, 200, 200)
@@ -184,7 +188,7 @@ SecondaryClick {
 
     target_tapped { taps++ }
 
-    target_secondary { secondary.append(interaction.pointer_position) }
+    target_secondary(touch: ui.TouchPoint) { secondary.append(touch.position) }
 }
 
 test secondary_click {

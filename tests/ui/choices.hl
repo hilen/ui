@@ -4,6 +4,10 @@ RadioExample: ui.View {
 }
 
 RadioExample {
+    setup {
+        group.on_change(group_changed)
+    }
+
     group_changed(index: I64) { changes += group.value + "\n" }
 }
 
@@ -157,6 +161,12 @@ index_text(values: [I64]) {
 }
 
 ChipsSegmented {
+    setup {
+        many.on_change(many_changed)
+        one.on_change(one_changed)
+        picker.on_change(picker_changed)
+    }
+
     many_changed(index: I64) {
         text = index_text(many.on_indexes)
         events.append("many {text}")

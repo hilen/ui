@@ -9,8 +9,8 @@ ImageDiff: View {
 
 ImageDiff {
     apply_styles(styles: Styles) -> Result {
-        muted = theme_pair("#6e6e6e", "#7a7f8a")?
-        edge = theme_pair("#dcdcdc", "#262a35")?
+        muted = theme_hex(0x6e6e6e, 0x7a7f8a)
+        edge = theme_hex(0xdcdcdc, 0x262a35)
         before_label.set_text("BEFORE")
         after_label.set_text("AFTER")
         before_label.size = 10
