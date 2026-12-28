@@ -1,0 +1,48 @@
+import ui
+
+KeyboardPage: View {
+    row: EntryRow
+}
+
+EntryRow: View {
+    field: TextField
+    add: Button
+}
+
+KeyboardPage {
+    setup { row.place.lr(0).b(49).h(64); }
+
+    window_opened {
+        row.field.focus_with_keyboard()
+    }
+}
+
+EntryRow {
+    setup {
+        field.place.l(12).r(78).center_y().h(40)
+        field.set_text("Milk")
+        add.place.r(12).center_y().size(58, 40)
+        add.set_text("Add")
+    }
+}
+
+main {
+    run<KeyboardPage>("Keyboard avoidance", 402, 874, 60)?
+}
+
+test screen_keyboard_clears_the_field {
+    scene = new_test<KeyboardPage>("screen_keyboard_clears_the_field", 402, 874, 1)?
+    scene.root.row.field.focus_with_keyboard()
+    scene.next_frame?
+    input = TextInput {}
+    text_input(scene.root, input)
+    expected_bottom = scene.root.row.bounds.y + scene.root.row.field.bounds.bottom
+    expect(input.active and input.caret.bottom < expected_bottom)
+    expect(I32(input.caret.y) + input.keyboard_area_height == I32(expected_bottom))
+
+    scene.root.row.field.label.style.multiline = true
+    scene.next_frame?
+    multiline = TextInput {}
+    text_input(scene.root, multiline)
+    expect(multiline.active and multiline.keyboard_area_height == I32(multiline.caret.height))
+}

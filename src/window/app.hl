@@ -533,9 +533,9 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32) -> 
             events = Heap.new(watch_input(screen)?)
             host.clock.exit_stepped()
             Ok(Some(Heap.new(AppWindow {
-                state: state screen: screen surface: surface events: events theme_path: theme_path
-                inspector: LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
-                next_theme: monotonic + 1 last_resize: monotonic - 1
+                            state: state screen: screen surface: surface events: events theme_path: theme_path
+                            inspector: LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
+                            next_theme: monotonic + 1 last_resize: monotonic - 1
             })))
         }
         None Ok(None)
@@ -543,7 +543,11 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32) -> 
 }
 
 run_roots<T>(app: Weak<T>, opened: Weak<AppWindow>, seconds: F64, handles_links: Bool) -> Result {
-    end = if seconds > 0 { monotonic + seconds } else { 0.0 }
+    end = if seconds > 0 {
+        monotonic + seconds
+    } else {
+        0.0
+    }
     revision = -1
     while end <= 0 or monotonic < end {
         if handles_links {

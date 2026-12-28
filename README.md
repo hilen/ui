@@ -90,6 +90,8 @@ read the frame time and use the clipboard.
 On iOS the clear color also covers the safe area around the content.
 A full-width tab bar at the bottom of the safe area extends its background
 to the screen edge while the tabs stay inside the safe area.
+The iOS keyboard moves the view enough to show the full single-line text field.
+Multiline editing keeps the cursor visible.
 Use `open_sign_in_page` for browser sign-in. On iOS it presents Apple's
 authentication session over the app with the system sign-in confirmation.
 The app stays available for the loopback callback.

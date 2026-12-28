@@ -109,7 +109,12 @@ Events {
         if root.identity.window.active {
             text_input(root, input)
         }
-        if not hl_events_edit(handle, input.active, I32(input.caret.x), I32(input.caret.y), I32(input.caret.height)) {
+        height = if platform == "ios" {
+            input.keyboard_area_height
+        } else {
+            I32(input.caret.height)
+        }
+        if not hl_events_edit(handle, input.active, I32(input.caret.x), I32(input.caret.y), height) {
             return Err("cannot update native text input")
         }
         synced = true
