@@ -212,12 +212,12 @@ const PALETTE = Palette {
 
 ## Run the tests
 
-For a source build, keep [window](https://github.com/hilen/window) and
-[gpu](https://github.com/hilen/gpu) beside this repo. Keep geometry at
-`../libs/gm` and clipboard at `../libs/clipboard`. Keep
+For a source build, keep [window](https://github.com/hilen/window),
+[gpu](https://github.com/hilen/gpu), geometry, clipboard,
 [images](https://github.com/hilen/images), [markdown](https://github.com/hilen/markdown),
 [syntax](https://github.com/hilen/syntax), [typeset](https://github.com/hilen/typeset)
-and [video](https://github.com/hilen/video) under `../libs` as well.
+and [video](https://github.com/hilen/video) beside this repo in `dev/libs`.
+Keep the [Hilen compiler](https://github.com/hilen/hilen) at `../../hilen`.
 On Linux, build the window package first, then the GPU package
 and finally this package with `make package` in each folder. The Linux build
 uses Clang for vector math, pkg-config and the development files for Cairo,
@@ -235,7 +235,8 @@ On Linux, the system emoji test needs `fc-match` and a color emoji font
 visible to Fontconfig. It compares automatic font selection with the same
 font loaded by path. On macOS it checks the Apple Color Emoji reference.
 On a builder without a sound device, set `SDL_AUDIO_DRIVER=dummy` for the
-playback tests.
+playback tests. On a headless builder, set `SDL_VIDEO_DRIVER=dummy` for
+the hidden-window tests in `make check`.
 
 Image downloads and video streams need [curl](https://curl.se/) on `PATH`.
 The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).

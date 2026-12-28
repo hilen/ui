@@ -42,7 +42,7 @@ TabsExample {
             Restore(i) { ask("restore {i}") }
             Add { ask("add") }
             Move(first last) { ask("move {first} {last}") }
-    }
+        }
     }
 
     x(index: I64, mark: Bool) {

@@ -114,14 +114,14 @@ arrange_table_cells(table: T) {
                                                     field.get(table)[slot].bounds = box
                                                     if table.custom_cells[i].dirty or table.custom_cells[i].width != box.width {
                                                         index = table.custom_cells[i].index
-                                                    owner = table.weak_view
-                                                    fill = bind.clone()
-                                                    queue = table.identity.window.pending_cell_bindings.clone()
-                                                    queue.actions.append {
-                                                        if owner.alive {
-                                                            fill(slot, index)
+                                                        owner = table.weak_view
+                                                        fill = bind.clone()
+                                                        queue = table.identity.window.pending_cell_bindings.clone()
+                                                        queue.actions.append {
+                                                            if owner.alive {
+                                                                fill(slot, index)
+                                                            }
                                                         }
-                                                    }
                                                         table.custom_cells[i].dirty = false
                                                         table.custom_cells[i].width = box.width
                                                     }

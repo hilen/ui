@@ -103,9 +103,9 @@ NavigationStack {
     depth = stack.count
 
     stack_input_layer -> Text? = Some(if depth > 0 {
-        stack[depth - 1].layer.clone()
-    } else {
-        ""
+            stack[depth - 1].layer.clone()
+        } else {
+            ""
     })
 
     wants_frames = sliding

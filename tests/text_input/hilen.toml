@@ -5,7 +5,7 @@ name = "text_input_test"
 ui = { path = "../.." }
 window = "0.3.0"
 gpu = { path = "../../../gpu" }
-gm = { path = "../../../libs/gm" }
+gm = { path = "../../../gm" }
 
 [profile.debug]
 flags = ["-Inative", "-I../window/native", "-I../gpu/native", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package", "-L../window/target/package", "-L../gpu/target/package"]

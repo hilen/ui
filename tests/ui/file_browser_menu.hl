@@ -67,7 +67,6 @@ BrowserActions {
         for row in menu.rows { names.append(row.label.title.clone()) }
         names.join(", ")
     }
-
 }
 
 browser_right(scene: T, name: Text, below: F32) -> Result {

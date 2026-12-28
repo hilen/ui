@@ -3,14 +3,14 @@ name = "ui"
 version = "0.2.0"
 
 [dependencies]
-clipboard = { path = "../libs/clipboard" }
-gm = { path = "../libs/gm" }
+clipboard = { path = "../clipboard" }
+gm = { path = "../gm" }
 window = "0.3.0"
 gpu = { path = "../gpu" }
-typeset = { path = "../libs/typeset" }
-images = { path = "../libs/images" }
-markdown = { path = "../libs/markdown" }
-syntax = { path = "../libs/syntax" }
-video = { path = "../libs/video" }
-crypto = { path = "../hilen/libraries/crypto" }
-regex = { path = "../hilen/libraries/regex" }
+typeset = { path = "../typeset" }
+images = { path = "../images" }
+markdown = { path = "../markdown" }
+syntax = { path = "../syntax" }
+video = { path = "../video" }
+crypto = { path = "../../hilen/libraries/crypto" }
+regex = { path = "../../hilen/libraries/regex" }

@@ -20,6 +20,7 @@ TapPage {
     }
 
     action_tapped { taps++ }
+
     dialog_tapped { dialog.taps++ }
 }
 

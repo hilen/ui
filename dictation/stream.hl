@@ -194,7 +194,7 @@ test dictation_recording {
     voice = load_voice(folder)?
     request = SpeechJob { folder: folder }
     stream = SpeechStream { recording: request.clone() download: false }
-    audio_file = audio.open_stream("../libs/speech/tests/digits.wav", 16000, 1)?
+    audio_file = audio.open_stream("../speech/tests/digits.wav", 16000, 1)?
     while true {
         data = audio_file.read(1600)?
         if data.is_empty {

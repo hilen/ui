@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../../libs/images/native/images.h"
+#include "../../images/native/images.h"
 
 static inline void *hl_svg_parse(const uint8_t *bytes, size_t count, uint32_t *width, uint32_t *height) {
     ImgVector doc = img_svg_open(bytes, count);

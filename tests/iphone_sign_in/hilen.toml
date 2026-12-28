@@ -4,4 +4,4 @@ platforms = ["ios"]
 
 [dependencies]
 ui = { path = "../.." }
-web = { path = "../../../hilen/libraries/web" }
+web = { path = "../../../../hilen/libraries/web" }

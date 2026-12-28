@@ -376,7 +376,6 @@ MarkdownSingle {
         h = body.height_for_width(600)
         body.place.frame(20, 20, 600, h)
     }
-
 }
 
 test markdown_bare_link {

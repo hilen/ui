@@ -370,7 +370,9 @@ arrange_children(view: T) {
             info.field("custom_cells") {
                 Some(cells) {
                     cells.type {
-                        Array(item) if item == TableCellSlot.type { arrange_table_cells(view) }
+                        Array(item) if item == TableCellSlot.type {
+                            arrange_table_cells(view)
+                        }
                         _ {}
                     }
                 }

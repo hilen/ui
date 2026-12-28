@@ -27,7 +27,6 @@ PiecesPage {
         video.place.frame(20, 120, 320, 180)
         video.appearance.image_mode = ui.ImageMode.Fill
     }
-
 }
 
 ramp_piece(clip: ui.VideoClip, first: I64, end: I64) {

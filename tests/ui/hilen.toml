@@ -2,7 +2,7 @@
 name = "ui_tests"
 
 [dependencies]
-gm = { path = "../../../libs/gm" }
+gm = { path = "../../../gm" }
 ui = { path = "../.." }
 gpu = { path = "../../../gpu" }
 

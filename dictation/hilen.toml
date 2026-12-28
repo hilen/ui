@@ -2,6 +2,6 @@
 name = "dictation"
 
 [dependencies]
-speech = { path = "../../libs/speech" }
-audio = { path = "../../libs/audio" }
-crypto = { path = "../../hilen/libraries/crypto" }
+speech = { path = "../../speech" }
+audio = { path = "../../audio" }
+crypto = { path = "../../../hilen/libraries/crypto" }

@@ -12,68 +12,129 @@ View in Heap {
 
 View {
     setup
+
     apply_styles(styles: Styles) -> Result
+
     arrange
+
     child_layout_box -> gm.Rect?
+
     paint_cell_text
+
     after_layout
+
     size_changed
+
     wants_frames -> Bool
+
     loop_pose(phase: F32)
+
     animation_finished
+
     update
+
     theme_changed
+
     window_opened
+
     window_active_changed(active: Bool)
+
     selection_changed(active: Bool)
+
     capture_changed(active: Bool)
+
     touch_began(button: MouseButton)
+
     cell_added
+
     cell_removed
 
     can_scroll -> Bool
+
     wheel_by(dx: F32, dy: F32) -> Bool
+
     scroll_gesture(action: PointerAction, point: gm.Point) -> Bool
+
     press_at(action: PointerAction, point: gm.Point)
+
     focus_input(key: Text, reverse: Bool) -> Bool
+
     clipboard_key(key: Text, clipboard: TextClipboard) -> Bool
+
     edit_key(key: Text, held: Modifiers) -> Bool
+
     stack_input_layer -> Text?
+
     key_action(action: Text) -> Bool?
+
     key_input(key: Text) -> Bool
+
     file_hovered(path: Text) -> Bool
+
     file_hover_ended -> Bool
+
     file_dropped(path: Text) -> Bool
+
     opened_link(link: OpenedLink) -> Bool
+
     link_clicked(link: Text) -> Bool
+
     modal_blur -> F32
+
     modal_scrim_color -> gm.Color
+
     modal_closed -> Bool?
+
     dismiss
+
     outside_tap -> Bool
+
     inspect_content -> Text
+
     content_point(point: gm.Point) -> gm.Point?
+
     screen_point(point: gm.Point) -> gm.Point?
+
     swipe_area -> gm.Rect?
+
     swiped(event: SwipeEvent)
+
     move_anchor(before: gm.Point, after: gm.Point, factor: F32) -> Bool
+
     zoom_gesture(point: gm.Point, amount: F32, pinch: Bool) -> Bool
+
     navigate(key: Text) -> Bool
+
     can_navigate_back -> Bool
+
     transform_canvas(canvas: Canvas) -> Bool
+
     vertical_bar -> Text
+
     draw_scroll_bars(canvas: Canvas)
+
     draw_back_button(canvas: Canvas)
+
     has_back_button -> Bool
+
     drag_value(point: gm.Point) -> DragValue?
+
     drag_value_ended -> DragValue?
+
     drag_source(point: gm.Point) -> DragItem?
+
     drag_scroll -> Bool
+
     drag_position_changed(point: gm.Point)
+
     captures_table_row -> Bool
+
     capture_row(point: gm.Point, taps: PointerTaps) -> Bool
+
     pick_at(point: gm.Point) -> Bool?
+
     toggle_on_press -> Bool?
+
     toggle_on_tap -> TapValue?
 
     identify(name: Text) { identity.view_label = name }

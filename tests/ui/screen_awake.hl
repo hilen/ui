@@ -1,4 +1,4 @@
-import std { process text }
+import std { process system text }
 
 AwakeDesktop: ui.View {
     title: ui.Label
@@ -33,7 +33,9 @@ check_awake(expected: Bool) -> Result {
     }
     expect(child.wait.join? == 0)
     output = Text.from_bytes(bytes)?
-    expect(output.contains("hilen app keeps the screen on") == expected)
+    owner = "pid {process_id}("
+    held = output.lines.any { a.trim.starts_with(owner) and a.contains("hilen app keeps the screen on") }
+    expect(held == expected)
     Ok
 }
 

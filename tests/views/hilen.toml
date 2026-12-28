@@ -2,9 +2,9 @@
 name = "views"
 
 [dependencies]
-gm = { path = "../../../libs/gm" }
+gm = { path = "../../../gm" }
 ui = { path = "../.." }
-images = { path = "../../../libs/images" }
+images = { path = "../../../images" }
 gpu = { path = "../../../gpu" }
 window = "0.3.0"
 

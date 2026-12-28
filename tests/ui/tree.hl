@@ -48,7 +48,7 @@ TreeExample {
                     status.set_text("{verb} {row.cell.title}")
                 }
             }
-    }
+        }
     }
 
     row_selected(index: I64) {

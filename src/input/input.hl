@@ -186,7 +186,6 @@ wheel_target(view: T) {
     view.input_enabled and view.can_scroll
 }
 
-
 HitTarget {
     modal: Bool = false
     backdrop: Bool = false

@@ -111,8 +111,8 @@ StreamPage {
             Buffering "Buffering"
             Finished "Finished"
             Failed "Failed"
-    }
-    status.set_text("state: {name}")
+        }
+        status.set_text("state: {name}")
     }
 }
 

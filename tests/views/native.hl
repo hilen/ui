@@ -94,9 +94,9 @@ test native_text_pixels {
 [not arch: arm64] VIDEO_BLUE = gm.rgb(50, 151, 217)
 
 test native_video_pixels {
-    av1 = ui.open_video("../libs/video/fixtures/av1.mp4")?
+    av1 = ui.open_video("../video/fixtures/av1.mp4")?
     expect(av1.decoder == "libdav1d")
-    clip = ui.open_video("../libs/video/fixtures/colors.mp4")?
+    clip = ui.open_video("../video/fixtures/colors.mp4")?
     expect(clip.count == 4 and clip.duration == 4)
     canvas = ui.new_canvas(128, 128, 128, 128)?
     ui.draw_image(canvas, clip.frame(0, 0, 0)?, 128, 128, ui.ImageMode.Fill, false, false)

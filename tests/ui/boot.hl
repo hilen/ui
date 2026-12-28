@@ -228,7 +228,7 @@ TitleBarPage {
             }
             Pick(i) row.set_selected(i)
             Move(_ _) {}
-    }
+        }
     }
 
     update {

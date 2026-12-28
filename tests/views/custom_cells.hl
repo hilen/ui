@@ -151,9 +151,9 @@ test tap_table_cell_button {
     scene = ui.new_test<ChatTableTest>("tap_table_cell_button", 260, 200)?
     scene.root.table.place.frame(90, 50, 150, 100)
     scene.root.table.reload([
-        ui.TableRow { cell: "replies" height: 40 }
-        ui.TableRow { cell: "replies" height: 40 }
-        ui.TableRow { cell: "replies" height: 40 }
+            ui.TableRow { cell: "replies" height: 40 }
+            ui.TableRow { cell: "replies" height: 40 }
+            ui.TableRow { cell: "replies" height: 40 }
     ])
     scene.next_frame?
     scene.root.table.set_content_offset(-20)
@@ -217,9 +217,9 @@ test child_callback_bind_cell {
     scene = ui.new_test<ChatTableTest>("child_callback_bind_cell", 200, 80, 1)?
     scene.root.table.place.all_sides(0)
     scene.root.table.reload([
-        ui.TableRow { height: 40 cell: "replies" title: "first" }
-        ui.TableRow { height: 40 cell: "replies" title: "second" }
-        ui.TableRow { height: 40 cell: "replies" title: "third" }
+            ui.TableRow { height: 40 cell: "replies" title: "first" }
+            ui.TableRow { height: 40 cell: "replies" title: "second" }
+            ui.TableRow { height: 40 cell: "replies" title: "third" }
     ])
     scene.next_frame?
     expect(scene.root.table.bound == [0 1])

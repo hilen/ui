@@ -38,7 +38,7 @@ target/linux_paths.o: native/pixels.h
 target/linux.o target/linux_paths.o target/human.o: CFLAGS += $(CAIRO_CFLAGS)
 target/linux.o: native/svg.h native/pixels.h
 target/test-linux: tests/linux.c $(LIB) $(GPU)/libhilen_gpu.a $(WINDOW)/libhilen_window.a
-	$(CC) -std=c23 -Inative -I$(GPU) -I$(WINDOW) -I$(SDL)/include $^ ../libs/images/native/bindings.c -I../libs/images/native -lplutosvg -lplutovg -lqrencode -lturbojpeg -lpng16 -lwebp -lwebpdemux -lwebpmux -lcairo -ldl -pthread -lm -o $@
+	$(CC) -std=c23 -Inative -I$(GPU) -I$(WINDOW) -I$(SDL)/include $^ ../images/native/bindings.c -I../images/native -lplutosvg -lplutovg -lqrencode -lturbojpeg -lpng16 -lwebp -lwebpdemux -lwebpmux -lcairo -ldl -pthread -lm -o $@
 
 $(LIB): target/common.o target/linux.o target/linux_paths.o target/linux_media.o target/surface.o target/human.o target/audio.o target/events.o
 	mkdir -p $(@D)

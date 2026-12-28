@@ -2,7 +2,7 @@
 name = "human"
 
 [dependencies]
-gm = { path = "../../../libs/gm" }
+gm = { path = "../../../gm" }
 ui = { path = "../.." }
 gpu = { path = "../../../gpu" }
 window = "0.3.0"

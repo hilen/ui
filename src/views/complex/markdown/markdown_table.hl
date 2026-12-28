@@ -78,6 +78,9 @@ MarkdownView {
             col = (i - first) % columns
             widths[col] = max(widths[col], ceilf(label.size_for_width(100000).width) + 20)
             labels.append(label)
+            if col > 0 {
+                lead = "\t"
+            }
             note(labels.count - 1)
         }
         pad: F32 = 10
