@@ -27,7 +27,16 @@ RuleEditor
 Tiling
 Canvas
 CanvasHandle
+App { set_root started update opened_link stopped }
+AppState { set_root }
+AppRoot
+AppViewOwner
+AppWindow
 run
+run_app
+open_app_window
+run_roots
+run_frame
 paint
 submit_view_batches
 redraw

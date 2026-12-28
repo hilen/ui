@@ -78,6 +78,10 @@ Use `input_enabled` to disable input while keeping a view visible.
 `on_active_change` to receive changes to `window.active`.
 Implement `window_opened` on the root to run once when the native window
 and input handlers are ready. Headless view tests skip this hook.
+For an app that changes root views, inherit `App` and call `run_app`.
+Override `started` to choose the first root with `set_root<T>()`.
+Call `set_root` again to replace that view in the same window. Override
+`update`, `opened_link`, and `stopped` for app lifecycle work.
 The desktop run loop requests its GPU surface on the calling thread. It
 keeps the window graphics result alive and borrows its surface for each
 frame. On macOS the canvas sends its actual row stride with the pixels.

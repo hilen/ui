@@ -473,140 +473,236 @@ desktop_dark(path: Text, fallback: Bool) {
 }
 
 run<T>(title: Text, width: I32, height: I32, seconds: F64 = 0) -> Result {
-    host = Heap.new(WindowState {})
-    start_window_alerts(host.weak)?
-    root = build_view<T>(Styles {}, host.weak)?
+    app = App { title: title width: width height: height }
+    root = app.set_root<T>()?
+    opening = open_app_window(app.state.weak, app.title, app.width, app.height)?
+    opening {
+        Some(opened) {
+            dark = app.state.host.system_dark
+            set_system_dark(root, dark)
+            root.window_opened()
+            run_roots(app.weak, opened.weak, seconds, false)
+        }
+        None Ok
+    }
+}
+
+run_app<T>(app: Weak<T>, seconds: F64 = 0) -> Result {
+    opening = open_app_window(app.state.weak, app.title, app.width, app.height)?
+    opening {
+        Some(opened) {
+            app.state.host.app_handles_links = true
+            started = app.started()
+            result = started {
+                Ok run_roots(app, opened.weak, seconds, true)
+                Err(reason) Err(reason)
+            }
+            app.stopped()
+            result
+        }
+        None Ok
+    }
+}
+
+AppWindow {
+    state: Weak<AppState>
+    screen: window.Window
+    surface: gpu.WindowSurface
+    events: Heap<Events>
+    theme_path: Text
+    inspector: LiveInspector
+    pointer: Pointer = Pointer {}
+    next_theme: F64
+    last_resize: F64
+    resizing: Bool = false
+    dirty: Bool = true
+}
+
+open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32) -> Result<Heap<AppWindow>?> {
+    host = state.host.weak
+    if host.alerts.is_none {
+        start_window_alerts(state.host.weak)?
+    }
     theme_path = env("MOONFLOE_THEME").value_or("")
     gtk_dark = env("GTK_THEME").value_or("").ends_with(":dark")
-    set_system_dark(root, desktop_dark(theme_path.clone(), gtk_dark))
-    next_theme = monotonic + 1
+    host.system_dark = desktop_dark(theme_path.clone(), gtk_dark)
     screen = window.open(title, width, height, true)?
-    inspector = LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
-    window_gpu = gpu.request_surface(screen, 10.0)?
-    window_gpu {
-        None { return Ok }
-        Some(_) {}
+    requested = gpu.request_surface(screen, 10.0)?
+    requested {
+        Some(surface) {
+            events = Heap.new(watch_input(screen)?)
+            host.clock.exit_stepped()
+            Ok(Some(Heap.new(AppWindow {
+                state: state screen: screen surface: surface events: events theme_path: theme_path
+                inspector: LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
+                next_theme: monotonic + 1 last_resize: monotonic - 1
+            })))
+        }
+        None Ok(None)
     }
-    events = watch_input(screen)?
-    pointer = Pointer {}
-    host.clock.exit_stepped()
-    root.window_opened()
-    dirty = true
-    last_resize = monotonic - 1
-    resizing = false
-    started = now
-    while seconds <= 0 or now - started < seconds {
-        if not host.window_icon.is_empty {
-            events.set_window_icon(host.window_icon) {
-                Err(why) { eprint(why) }
-                Ok {}
-            }
-            host.window_icon = []
-        }
-        frame_start = monotonic
-        host.alerts!.activate()
-        update_window_alerts(host.weak)
-        if invoke_dispatched(host.weak) {
-            dirty = true
-        }
-        if not theme_path.is_empty and monotonic >= next_theme {
-            next_theme = monotonic + 1
-            dark = desktop_dark(theme_path.clone(), host.system_dark)
-            if dark != host.system_dark {
-                set_system_dark(root, dark)
-                dirty = true
+}
+
+run_roots<T>(app: Weak<T>, opened: Weak<AppWindow>, seconds: F64, handles_links: Bool) -> Result {
+    end = if seconds > 0 { monotonic + seconds } else { 0.0 }
+    revision = -1
+    while end <= 0 or monotonic < end {
+        if handles_links {
+            app.update()?
+            host = app.state.host.weak
+            while not host.clock.pending_links.is_empty {
+                link = host.clock.pending_links[0].clone()
+                host.clock.pending_links.remove(0)
+                app.opened_link(link)
             }
         }
-        if not inspector.folder.is_empty {
-            inspector.poll(screen) {
-                Ok {}
-                Err(why) {
-                    print("Inspector disabled: {why}")
-                    inspector.folder = ""
-                    inspector.pending = false
-                }
-            }
+        if app.state.root_revision != revision {
+            revision = app.state.root_revision
+            opened.events.contacts = []
+            opened.events.synced = false
+            opened.pointer = Pointer {}
+            opened.dirty = true
         }
-        event = screen.poll
-        if event == window.Event.Close {
+        current = app.state.root.clone()
+        keep_running = current {
+            Some(root) root.frame(opened, end)?
+            None { return Err("the app has no root view") }
+        }
+        if not keep_running {
             break
-        }
-        if event == window.Event.Resized {
-            resizing = frame_start - last_resize < 0.08
-            last_resize = frame_start
-        } else if resizing and frame_start - last_resize >= 0.08 {
-            resizing = false
-            dirty = true
-        }
-        if event == window.Event.Redraw or event == window.Event.Resized or inspector.pending {
-            dirty = true
-        }
-        if events.pump(root, pointer, F32(screen.width), F32(screen.height))? {
-            dirty = true
-        }
-        if not host.resumed {
-            host.clock.seconds = monotonic
-            sleep(0.016).join
-            continue
-        }
-        for i = 0..events.contacts.count {
-            if process_pending(root, events.contacts[i].pointer, monotonic) {
-                dirty = true
-            }
-        }
-        if process_pending(root, pointer, monotonic) {
-            dirty = true
-        }
-        deliver_taps(host.weak)
-        update_window_alerts(host.weak)
-        drawing = not host.paused and (dirty or continuous(root))
-        if drawing {
-            host.tree_changed = false
-            host.clock.tick()
-            update_content(root, host.weak)
-            if not pointer.hit.path.is_empty {
-                layout(root, F32(screen.width) - host.safe_left - host.safe_right, F32(screen.height) - host.safe_top - host.safe_bottom)
-                refresh_hover(root, pointer, false)
-            }
-            deliver_view_events(host.weak)
-            events.sync_mouse(host.mouse)?
-            events.set_cursor(pointer.hit.cursor)?
-            frame: Result<Bool> = window_gpu {
-                Some(ready) draw_window(root, screen, ready.surface, inspector, resizing)
-                None { return Ok }
-            }
-            dirty = not frame?
-            if inspector.pending and not dirty {
-                inspector.complete(screen, root) {
-                    Ok {}
-                    Err(why) {
-                        print("Inspector disabled: {why}")
-                        inspector.folder = ""
-                    }
-                }
-            }
-            events.sync_text(root)?
-        } else {
-            host.clock.seconds = monotonic
-        }
-        events.sync_title(host.weak)?
-        tracking = not events.contacts.is_empty or not pointer.target.is_empty or not pointer.waiting.is_empty or pointer.holding
-        idle = not drawing and not resizing and inspector.folder.is_empty and not tracking
-        remaining = if idle {
-            0.25
-        } else {
-            0.016 - (monotonic - frame_start)
-        }
-        if seconds > 0 {
-            remaining = min(remaining, seconds - (now - started))
-        }
-        if platform == "linux" or platform == "macos" {
-            if remaining > 0 {
-                host.wait_dispatch(remaining)
-            }
-        } else if event != window.Event.Resized or dirty {
-            sleep(0.016).join
         }
     }
     Ok
+}
+
+run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
+    host = opened.state.host.weak
+    screen = opened.screen.clone()
+    events = opened.events.weak
+    revision = opened.state.root_revision
+    if not host.window_icon.is_empty {
+        events.set_window_icon(host.window_icon) {
+            Err(why) { eprint(why) }
+            Ok {}
+        }
+        host.window_icon = []
+    }
+    frame_start = monotonic
+    host.alerts!.activate()
+    update_window_alerts(host)
+    if invoke_dispatched(host) {
+        opened.dirty = true
+    }
+    if opened.state.root_revision != revision {
+        return Ok(true)
+    }
+    if not opened.theme_path.is_empty and monotonic >= opened.next_theme {
+        opened.next_theme = monotonic + 1
+        dark = desktop_dark(opened.theme_path.clone(), host.system_dark)
+        if dark != host.system_dark {
+            set_system_dark(root, dark)
+            opened.dirty = true
+        }
+    }
+    if not opened.inspector.folder.is_empty {
+        opened.inspector.poll(screen) {
+            Ok {}
+            Err(why) {
+                print("Inspector disabled: {why}")
+                opened.inspector.folder = ""
+                opened.inspector.pending = false
+            }
+        }
+    }
+    event = screen.poll
+    if event == window.Event.Close {
+        return Ok(false)
+    }
+    if event == window.Event.Resized {
+        opened.resizing = frame_start - opened.last_resize < 0.08
+        opened.last_resize = frame_start
+    } else if opened.resizing and frame_start - opened.last_resize >= 0.08 {
+        opened.resizing = false
+        opened.dirty = true
+    }
+    if event == window.Event.Redraw or event == window.Event.Resized or opened.inspector.pending {
+        opened.dirty = true
+    }
+    if events.pump<T>(root, opened.pointer, F32(screen.width), F32(screen.height))? {
+        opened.dirty = true
+    }
+    if opened.state.root_revision != revision {
+        return Ok(true)
+    }
+    if host.app_handles_links and not host.clock.pending_links.is_empty {
+        return Ok(true)
+    }
+    if not host.resumed {
+        host.clock.seconds = monotonic
+        sleep(0.016).join
+        return Ok(true)
+    }
+    for i = 0..events.contacts.count {
+        if process_pending(root, events.contacts[i].pointer, monotonic) {
+            opened.dirty = true
+        }
+    }
+    if process_pending(root, opened.pointer, monotonic) {
+        opened.dirty = true
+    }
+    deliver_taps(host)
+    update_window_alerts(host)
+    if opened.state.root_revision != revision {
+        return Ok(true)
+    }
+    drawing = not host.paused and (opened.dirty or continuous(root))
+    if drawing {
+        host.tree_changed = false
+        host.clock.tick()
+        update_content(root, host)
+        if opened.state.root_revision != revision {
+            return Ok(true)
+        }
+        if not opened.pointer.hit.path.is_empty {
+            layout(root, F32(screen.width) - host.safe_left - host.safe_right, F32(screen.height) - host.safe_top - host.safe_bottom)
+            refresh_hover(root, opened.pointer, false)
+        }
+        deliver_view_events(host)
+        if opened.state.root_revision != revision {
+            return Ok(true)
+        }
+        events.sync_mouse(host.mouse)?
+        events.set_cursor(opened.pointer.hit.cursor)?
+        opened.dirty = not draw_window(root, screen, opened.surface.surface, opened.inspector, opened.resizing)?
+        if opened.inspector.pending and not opened.dirty {
+            opened.inspector.complete(screen, root) {
+                Ok {}
+                Err(why) {
+                    print("Inspector disabled: {why}")
+                    opened.inspector.folder = ""
+                }
+            }
+        }
+        events.sync_text(root)?
+    } else {
+        host.clock.seconds = monotonic
+    }
+    events.sync_title(host)?
+    tracking = not events.contacts.is_empty or not opened.pointer.target.is_empty or not opened.pointer.waiting.is_empty or opened.pointer.holding
+    idle = not drawing and not opened.resizing and opened.inspector.folder.is_empty and not tracking
+    remaining = if idle {
+        0.25
+    } else {
+        0.016 - (monotonic - frame_start)
+    }
+    if end > 0 {
+        remaining = min(remaining, end - monotonic)
+    }
+    if platform == "linux" or platform == "macos" {
+        if remaining > 0 {
+            host.wait_dispatch(remaining)
+        }
+    } else if event != window.Event.Resized or opened.dirty {
+        sleep(0.016).join
+    }
+    Ok(true)
 }

@@ -261,12 +261,14 @@ advance_frame(view: T) {
 update_content(view: T, host: Weak<WindowState>) {
     commit_animations(host.clone())
     host.keyboard.advance(host.clock.seconds)
-    while not host.clock.pending_links.is_empty {
-        link = OpenedLink { url: host.clock.pending_links[0].url.clone() }
-        if not deliver_link(view, link) {
-            break
+    if not host.app_handles_links {
+        while not host.clock.pending_links.is_empty {
+            link = OpenedLink { url: host.clock.pending_links[0].url.clone() }
+            if not deliver_link(view, link) {
+                break
+            }
+            host.clock.pending_links.remove(0)
         }
-        host.clock.pending_links.remove(0)
     }
     update_frame(view, host)
 }

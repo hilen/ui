@@ -13,6 +13,7 @@ PendingCellBindings {
 }
 
 WindowState {
+    app_handles_links: Bool = false
     alerts: WindowAlerts? = None
     pending_taps: [PointerTaps] = []
     pending_view_events: Shared<PendingViewEvents> = Shared.new(PendingViewEvents {})

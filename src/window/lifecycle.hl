@@ -1,0 +1,62 @@
+App in Heap {
+    title: Text
+    width: I32
+    height: I32
+    state: Heap<AppState> = Heap.new(AppState {})
+}
+
+AppState {
+    host: Heap<WindowState> = Heap.new(WindowState {})
+    root: AppRoot? = None
+    root_revision: I64 = 0
+}
+
+AppRoot {
+    view: WeakView
+    frame: (Weak<AppWindow>, F64) -> Result<Bool>
+}
+
+AppViewOwner<T> {
+    view: Heap<T>
+}
+
+App {
+    started -> Result
+
+    update -> Result
+
+    opened_link(link: OpenedLink)
+
+    stopped
+
+    set_root<T> -> Result<Weak<T>> {
+        owner = state.weak
+        owner.set_root<T>()
+    }
+}
+
+AppState {
+    set_root<T> -> Result<Weak<T>> {
+        if host.alerts.is_none {
+            start_window_alerts(host.weak)?
+        }
+        view = build_view<T>(Styles {}, host.weak)?
+        dark = host.system_dark
+        set_system_dark(view, dark)
+        link = view.weak
+        handle = view.weak_view
+        owner = Shared.new(AppViewOwner<T> { view: view })
+        old = root.take
+        root = Some(AppRoot {
+                view: handle
+                frame: fn(screen: Weak<AppWindow>, end: F64) -> Result<Bool> {
+                    run_frame(owner.view, screen, end)
+                }
+        })
+        root_revision++
+        if old is Some(previous) {
+            previous.view.detach()
+        }
+        Ok(link)
+    }
+}
