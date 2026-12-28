@@ -1,0 +1,63 @@
+import std.thread
+
+EditorPopupPage: ui.View {
+    editor: ui.CodeEditor
+    hover: ui.MarkdownView
+    signature: SignatureView
+    moves: Channel<ui.CodePos> = Channel.new
+    changes: Channel<I64> = Channel.new
+}
+
+EditorPopupPage {
+    setup {
+        editor.place.frame(20, 100, 440, 220)
+        editor.set_text("first\nsecond\nthird")
+        hover.set_color(gm.color(0.94, 0.96, 1))
+        hover.hidden = true
+        signature.hidden = true
+        cursor_events = moves.clone()
+        text_events = changes.clone()
+        editor.on_cursor_moved { cursor_events.send(a) }
+        editor.on_change { text_events.send(a) }
+    }
+}
+
+test code_editor_cursor_event_and_view_popups {
+    scene = ui.new_test<EditorPopupPage>("code_editor_cursor_event_and_view_popups", 500, 360, 1)?
+    scene.next_frame?
+    ui.select_view(scene.root, "editor")
+    scene.inject_key("ArrowRight")
+    expect(scene.root.moves.try_receive == Some(ui.code_pos(0, 1)))
+    expect(scene.root.changes.try_receive == None)
+    scene.inject_key("a")
+    expect(scene.root.moves.try_receive == Some(ui.code_pos(0, 2)))
+    expect(scene.root.changes.try_receive.is_some)
+    scene.root.hover.set_text("**Hover**")
+    at = scene.root.editor.cursor
+    scene.root.editor.show_panel_view(at, scene.root.hover.weak, 180, 45)
+    scene.root.editor.show_note_view(at, scene.root.signature.weak, 170, 35)
+    scene.next_frame?
+    expect(not scene.root.hover.hidden and not scene.root.signature.hidden)
+    expect(scene.root.signature.bounds.bottom < scene.root.hover.bounds.y)
+    expect(scene.root.hover.bounds.width == 180)
+    scene.capture?
+    scene.inject_key("Escape")
+    expect(scene.root.signature.hidden and not scene.root.hover.hidden)
+    scene.inject_key("Escape")
+    expect(scene.root.hover.hidden)
+}
+
+SignatureView: ui.View {
+    name: ui.Label
+    type_name: ui.Label
+}
+
+SignatureView {
+    setup {
+        set_color(gm.color(1, 0.96, 0.87))
+        name.set_text("argument")
+        name.place.frame(0, 0, 95, 35)
+        type_name.set_text("Text")
+        type_name.place.frame(95, 0, 60, 35)
+    }
+}

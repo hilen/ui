@@ -119,11 +119,44 @@ CompletionList {
     }
 }
 
+EditorPopup {
+    place_view: gm.Rect? -> Void
+    hovered: () -> Bool
+}
+
+editor_popup<T>(view: Weak<T>) -> EditorPopup {
+    link = view.clone()
+    view.interaction.hover.enabled = true
+    view.set_z_position(0.9)
+    EditorPopup {
+        place_view: {
+            if link.alive {
+                target = link.clone()
+                a {
+                    Some(rect) {
+                        origin = target.superview.absolute_frame
+                        box = gm.rect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
+                        target.place.frame(box.x, box.y, box.width, box.height)
+                        target.set_bounds(box)
+                        target.hidden = false
+                    }
+                    None {
+                        target.hidden = true
+                    }
+                }
+            }
+        }
+        hovered: { view.alive and not view.hidden and (view.interaction.hover.inside or view.interaction.hover.within) }
+    }
+}
+
 EditorFloat: View {
     note: Label
     panel: Label
     list: CompletionList
     scroll: ScrollView
+    panel_view: EditorPopup? = None
+    note_view: EditorPopup? = None
     at: CodePos = CodePos {}
     note_at: CodePos = CodePos {}
     has_note: Bool = false
@@ -143,7 +176,20 @@ EditorFloat {
         scroll.interaction.hover.enabled = true
     }
 
+    over_panel {
+        if not scroll.hidden and scroll.interaction.hover.inside {
+            return true
+        }
+        popup = panel_view else {
+            return false
+        }
+        popup.hovered()
+    }
+
     frame {
+        if panel_view.is_some {
+            return gm.rect(0, 0, width, height)
+        }
         if not list.hidden {
             return list.bounds
         }
@@ -218,6 +264,28 @@ CodeEditor {
         hide_completions()
         floating.panel.hidden = true
         floating.scroll.hidden = true
+        floating.panel_view {
+            Some(popup) popup.place_view(None)
+            None {}
+        }
+        floating.panel_view = None
+    }
+
+    show_panel_view<T>(at: CodePos, content: Weak<T>, width: F32, height: F32) {
+        hide_panel()
+        floating.at = at
+        floating.panel_view = Some(editor_popup(content))
+        floating.width = width
+        floating.height = height
+    }
+
+    show_note_view<T>(at: CodePos, content: Weak<T>, width: F32, height: F32) {
+        hide_note()
+        floating.note_at = at
+        floating.note_view = Some(editor_popup(content))
+        floating.has_note = true
+        floating.note_width = width
+        floating.note_height = height
     }
 
     show_panel(at: CodePos, content: Heap<Label>, width: F32, height: F32) {
@@ -230,6 +298,7 @@ CodeEditor {
     }
 
     show_note(at: CodePos, content: Heap<Label>, width: F32, height: F32) {
+        hide_note()
         floating.note_at = at
         floating.note = content
         floating.has_note = true
@@ -240,6 +309,16 @@ CodeEditor {
     hide_note {
         floating.has_note = false
         floating.note.hidden = true
+        floating.note_view {
+            Some(popup) popup.place_view(None)
+            None {}
+        }
+        floating.note_view = None
+    }
+
+    popup_screen_frame(frame: gm.Rect) {
+        origin = superview.absolute_frame
+        gm.rect(origin.x + bounds.x + frame.x, origin.y + bounds.y + frame.y, frame.width, frame.height)
     }
 
     floating_frame(at: CodePos, width: F32, height: F32, note: Bool) {
@@ -262,7 +341,7 @@ CodeEditor {
     }
 
     layout_floats {
-        panel = not floating.panel.hidden or not floating.list.hidden or not floating.scroll.hidden
+        panel = floating.panel_view.is_some or not floating.panel.hidden or not floating.list.hidden or not floating.scroll.hidden
         floating.hidden = not panel and not floating.has_note
         appearance.clips = floating.hidden
         if floating.hidden {
@@ -274,16 +353,31 @@ CodeEditor {
             floating.list.place.frame(frame.x, frame.y, frame.width, frame.height)
             floating.panel.place.frame(frame.x, frame.y, frame.width, frame.height)
             floating.scroll.place.frame(frame.x, frame.y, frame.width, frame.height)
+            floating.panel_view {
+                Some(popup) popup.place_view(Some(popup_screen_frame(frame)))
+                None {}
+            }
         }
         if floating.has_note {
             frame = floating_frame(floating.note_at, floating.note_width, floating.note_height, true)
-            floating.note.hidden = false
+            blocked = false
             if panel and floating.at.line == floating.note_at.line {
                 other = floating_frame(floating.at, floating.width, floating.height, false)
                 center = point_of(floating.at).y
-                floating.note.hidden = (other.y < center) == (frame.y < center)
+                blocked = (other.y < center) == (frame.y < center)
             }
+            floating.note.hidden = blocked or floating.note_view.is_some
             floating.note.place.frame(frame.x, frame.y, frame.width, frame.height)
+            floating.note_view {
+                Some(popup) {
+                    if blocked {
+                        popup.place_view(None)
+                    } else {
+                        popup.place_view(Some(popup_screen_frame(frame)))
+                    }
+                }
+                None {}
+            }
         }
     }
 }

@@ -40,6 +40,10 @@ CodeEditor {
             hide_note()
             return true
         }
+        if key == "Escape" and floating.panel_view.is_some {
+            hide_panel()
+            return true
+        }
         shift = held.shift
         cmd = held.meta
         alt = held.alt

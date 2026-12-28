@@ -21,7 +21,7 @@ CodeEditor {
         if not event_rest.has_callbacks or pitch <= 0 {
             return
         }
-        if not floating.scroll.hidden and floating.scroll.interaction.hover.inside {
+        if floating.over_panel {
             resting.leave_at = -1
             resting.pending = CodePos { line: -1 }
             return

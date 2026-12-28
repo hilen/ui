@@ -149,6 +149,7 @@ setup {
 | CodeEditor | `endings` callback list | `on_end` | `Text` |
 | CodeEditor | `presses` callback list | `on_press` | `CodePress` |
 | CodeEditor | `rest_events` callback list | `on_rest` | `CodePos` |
+| CodeEditor | Cursor or selection moves | `on_cursor_moved` | `CodePos` |
 | LoginButton | `failures` callback list | `on_failure` | `Text` |
 | LoginButton | `cancellations` callback list | `on_cancel` | `LoginProvider` |
 | PointView | `actions` callback list | `on_change` | `gm.Point` |
@@ -168,6 +169,11 @@ setup {
 
 A menu can be opened and dismissed many times. Its `on_pick` callbacks
 stay registered and receive each chosen item's action identifier.
+
+`CodeEditor.show_panel_view` and `show_note_view` anchor a caller-owned view
+at a code position. Put the view in the editor's containing view tree and
+pass its weak reference. The panel follows the line while scrolling.
+`hide_panel` and `hide_note` dismiss the views.
 
 The dropdown panel sends picks to its owning dropdown. Register the
 callback on the dropdown. Use the child text field's `on_end` to read

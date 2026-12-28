@@ -1,0 +1,6 @@
+[package]
+name = "editor_popup_tests"
+
+[dependencies]
+gm = { path = "../../../gm" }
+ui = { path = "../.." }
