@@ -54,6 +54,8 @@ ScrollView: View {
     requested_height: F32 = 0
     offset: F32 = 0
     offset_x: F32 = 0
+    horizontal_focus: gm.Rect? = None
+    horizontal_focus_width: F32 = -1
     keeps_end: Bool = false
     at_end: Bool = true
     held: Bool = false
@@ -92,6 +94,13 @@ ScrollView {
     set_content_height(height: F32) { requested_height = height }
 
     set_content_width(width: F32) { requested_width = width }
+
+    set_horizontal_focus(region: gm.Rect?) {
+        horizontal_focus = region
+        reveal_horizontal_focus()
+    }
+
+    reveal_horizontal_focus { horizontal_focus_width = -1 }
 
     set_content_offset_x(value: F32) {
         offset_x = scroll_offset(value, content.bounds.width, bounds.width)
@@ -146,6 +155,17 @@ ScrollView {
         }
         offset = scroll_offset(offset, height, bounds.height)
         at_end = height + offset <= bounds.height + 0.5
+        if bounds.width > 0 and horizontal_focus_width != bounds.width {
+            if horizontal_focus is Some(region) {
+                offset_x = if region.x < -offset_x or region.width > bounds.width {
+                    -region.x
+                } else {
+                    min(offset_x, bounds.width - region.right)
+                }
+                velocity = 0
+            }
+            horizontal_focus_width = bounds.width
+        }
         offset_x = scroll_offset(offset_x, width, bounds.width)
         content.bounds = gm.rect(offset_x, offset, width, height)
         both = width > bounds.width and height > bounds.height

@@ -7,6 +7,9 @@ navigation stack. A field can take Escape with `take_keys`.
 When a page closes, the previous page receives `on_return`.
 Use `enable_touch_for_backdrop` for a modal background. It receives
 presses left over after all the controls, including low priority rows.
+When views overlap, a hovered view with high input priority keeps its cursor.
+On macOS, view bindings get Command+W before the default window close action.
+Build the native `window` package from source for this shortcut support.
 
 Use the [Hilen compiler](https://github.com/hilen/hilen) with method references
 and closures that capture a view weakly. The [view tests](tests/views)
@@ -51,6 +54,8 @@ The [base view](src/view/view.hl) lives in [src/view](src/view) with setup,
 layout and child management. [src/views](src/views) groups widgets by purpose.
 For example, [buttons](src/views/basic/button.hl) and [labels](src/views/basic/label.hl)
 are basic views. The [code editor](src/views/complex/code_editor) has its own folder.
+Use `set_semantic_color_runs` to replace the editor's semantic colors for the
+current document. Syntax colors remain available for text outside those runs.
 
 Use [Avatar](src/views/basic/avatar.hl) to show a profile picture or fall
 back to an initial. Use [NotificationHost](src/views/basic/notification.hl)
@@ -121,6 +126,10 @@ delta starts a continuous gesture. Whole deltas within 150 ms of the
 previous gesture event keep the same scale. Zoom also reaches views
 inside arrays. Surface plots combine camera changes into one render per
 frame. They restore full detail on release or after 100 ms without movement.
+
+Use `ScrollView.set_horizontal_focus` to reveal a region in content coordinates.
+The scroll view reveals it again when the viewport width changes. Manual scrolling
+can move away from the region between those updates.
 
 For long tables with variable heights, call `ui.reflow_visible(table)`
 after setting the width. Implement `measure_visible(index)` on the table.

@@ -1,0 +1,22 @@
+test hilen_parameter_and_type_have_distinct_colors {
+    highlighter = ui.code_highlighter("hilen", false)?
+    colors = highlighter.runs("read(value: I64)")
+    expect(colors.count == 3)
+    expect(colors[1].dark != colors[2].dark)
+}
+
+test semantic_colors_replace_previous_reply_and_keep_syntax {
+    editor = ui.create<ui.CodeEditor>()?
+    editor.set_text("read(value: I64)")
+    editor.highlight_file("sample.hl")?
+    syntax = editor.color_runs(0)
+    expect(syntax.count == 3)
+    field = ui.TextColor { start: 5 end: 10 dark: gm.Rgb { red: 229 green: 192 blue: 123 } }
+    for i = 0..2 {
+        editor.set_semantic_color_runs([0: [field]])
+        colors = editor.color_runs(0)
+        expect(colors.count == 4 and colors[3].dark == field.dark)
+    }
+    editor.set_semantic_color_runs([:])
+    expect(editor.color_runs(0).count == 3)
+}

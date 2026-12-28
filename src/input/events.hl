@@ -25,6 +25,8 @@ import C "hilen_ui" <hilen_ui.h> {
 Events {
     handle: EventsHandle
     synced: Bool = false
+    routes_close_shortcut: Bool = false
+    close_requested: Bool = false
     contacts: [Contact] = []
 }
 
@@ -139,7 +141,7 @@ Events {
             if kind < 0 {
                 return Err("cannot queue window input")
             }
-            if kind == 0 {
+            if kind == 0 or close_requested {
                 break
             }
             process_input<T>(link, pointer, width, height, kind)?
@@ -227,7 +229,11 @@ Events {
                 if platform == "web" {
                     dispatch_key(root, key(false), key(true), held)
                 } else {
-                    native_key(root, key(false), key(true), held)
+                    logical: Text = key(false)
+                    handled = native_key(root, logical.clone(), key(true), held)
+                    if routes_close_shortcut and not handled and logical == "w" and held.meta and not held.control and not held.alt and not held.shift {
+                        close_requested = true
+                    }
                 }
             }
         } else if kind == 22 or kind == 23 {

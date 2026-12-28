@@ -1,0 +1,34 @@
+HorizontalFocusExample: ui.View {
+    strip: ui.ScrollView
+}
+
+HorizontalFocusExample {
+    setup {
+        strip.place.all_sides(0)
+        strip.set_content_height(40)
+    }
+}
+
+test horizontal_focus_uses_the_current_content_width {
+    scene = ui.new_test<HorizontalFocusExample>("horizontal_focus", 100, 40, 1)?
+    scene.root.strip.set_content_width(300)
+    scene.root.strip.set_horizontal_focus(Some(gm.rect(240, 0, 60, 40)))
+    scene.next_frame?
+    expect(scene.root.strip.content_offset_x == -200)
+    scene.root.strip.set_horizontal_focus(Some(gm.rect(30, 0, 40, 40)))
+    scene.next_frame?
+    expect(scene.root.strip.content_offset_x == -30)
+    scene.root.strip.set_horizontal_focus(Some(gm.rect(50, 0, 50, 40)))
+    scene.next_frame?
+    expect(scene.root.strip.content_offset_x == -30)
+    _ = scene.root.strip.wheel_by(-100, 0)
+    scene.next_frame?
+    expect(scene.root.strip.content_offset_x == -130)
+    scene.root.strip.reveal_horizontal_focus()
+    scene.next_frame?
+    expect(scene.root.strip.content_offset_x == -50)
+    _ = scene.root.strip.wheel_by(30, 0)
+    scene.resize(35, 40)?
+    scene.next_frame?
+    expect(scene.root.strip.content_offset_x == -50)
+}

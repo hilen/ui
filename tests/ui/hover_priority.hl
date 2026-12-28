@@ -1,0 +1,25 @@
+HoverPriorityExample: ui.View {
+    priority: ui.Container
+    ordinary: ui.Container
+}
+
+HoverPriorityExample {
+    setup {
+        priority.place.frame(10, 10, 40, 40)
+        priority.enable_touch_high_priority()
+        priority.interaction.hover.set_cursor(Column)
+        ordinary.place.frame(30, 10, 40, 40)
+        ordinary.enable_touch()
+        ordinary.interaction.hover.set_cursor(Hand)
+    }
+}
+
+test high_priority_view_keeps_cursor_on_overlap {
+    scene = ui.new_test<HoverPriorityExample>("hover_priority", 80, 60, 1)?
+    scene.inject_touches("20 20 m")?
+    expect(scene.cursor == ui.Cursor.Column)
+    scene.inject_touches("60 20 m")?
+    expect(scene.cursor == ui.Cursor.Hand)
+    scene.inject_touches("40 20 m")?
+    expect(scene.cursor == ui.Cursor.Column)
+}

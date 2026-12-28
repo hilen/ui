@@ -26,6 +26,7 @@ CodeEditor: View {
     resume_after: Text = ""
     colors: [Text -> [TextColor]] = []
     decor: [CodeLineStyle] = []
+    semantic_colors: [I64: [TextColor]] = [:]
     event_scroll: UIEvent<F32> = UIEvent {}
     told_top: F32 = 0
     grounds_in_gutter: Bool = false
@@ -165,6 +166,7 @@ CodeEditor {
     set_text(value: Text) {
         buffer.apply("set", value, CodePos {}, CodePos {}, 0)
         decor = []
+        semantic_colors = [:]
         icons = []
         inlays = []
         marks = []
@@ -197,7 +199,7 @@ CodeEditor {
         decor[index].colors = runs
     }
 
-    runs(index: I64) {
+    syntax_runs(index: I64) {
         if index < decor.count and not decor[index].colors.is_empty {
             return decor[index].colors.clone()
         }
@@ -206,6 +208,14 @@ CodeEditor {
             return highlight(line(index))
         }
         []
+    }
+
+    runs(index: I64) {
+        base = syntax_runs(index)
+        if semantic_colors.contains(index) {
+            base += semantic_colors[index].clone()
+        }
+        base
     }
 
     apply_edit(action: Text, value: Text, a: CodePos, b: CodePos, argument: I64) {
@@ -257,6 +267,7 @@ CodeEditor {
             if not inlays.is_empty {
                 follow_inlays(edit_line, before, delta)
             }
+            semantic_colors = [:]
             if not language.is_empty {
                 refresh_colors()
             }
@@ -424,6 +435,8 @@ CodeEditor {
     set_tab_width(spaces: I64) { buffer.tabs = max(1, spaces) }
 
     set_color_runs(index: I64, colors: [TextColor]) { set_colors(index, colors) }
+
+    set_semantic_color_runs(colors: [I64: [TextColor]]) { semantic_colors = colors }
 
     color_runs(index: I64) = runs(index)
 

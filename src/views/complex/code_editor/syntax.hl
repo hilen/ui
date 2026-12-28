@@ -22,6 +22,7 @@ syntax_palette -> Result<[ThemeColor]> {
             theme_hex(0x0e7490, 0x56b6c2)
             theme_hex(0x16a34a, 0x22c55e)
             theme_hex(0xdc2626, 0xef4444)
+            theme_hex(0x8c4a2f, 0xc9917a)
     ])
 }
 
@@ -40,7 +41,7 @@ EditorHighlighter {
                 Constant 3
                 Keyword 4
                 Function 5
-                Parameter 6
+                Parameter 9
                 Type 6
                 Inserted 7
                 Deleted 8

@@ -610,6 +610,10 @@ AppWindow {
     dirty: Bool = true
 }
 
+import C "hilen_window" <hilen_window_shortcuts.h> {
+    hl_window_route_close_shortcut()
+}
+
 open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idle_poll_seconds: F64 = 0.25) -> Result<Heap<AppWindow>?> {
     host = state.host.weak
     if host.alerts.is_none {
@@ -628,6 +632,8 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idl
             events = Heap.new(watch_input(screen)?)
             commands: Heap<DrawList>? = None
             if platform == "macos" {
+                hl_window_route_close_shortcut()
+                events.routes_close_shortcut = true
                 commands = Some(new_draw_list(surface.device)?)
             }
             host.clock.exit_stepped()
@@ -743,6 +749,9 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
     }
     if events.pump<T>(root, opened.pointer, F32(screen.width), F32(screen.height))? {
         opened.dirty = true
+    }
+    if events.close_requested {
+        return Ok(false)
     }
     if not opened.inspector.folder.is_empty {
         if opened.inspector.scroll(root, opened.pointer)? {

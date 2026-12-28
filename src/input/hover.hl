@@ -25,6 +25,13 @@ HoverHit {
     frame: gm.Rect = gm.Rect {}
     path: Text = ""
     cursor: Cursor = Arrow
+    high_priority: Bool = false
+}
+
+HoverHit {
+    overrides(previous: HoverHit) {
+        not path.is_empty and (high_priority or not previous.high_priority)
+    }
 }
 
 hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
@@ -36,6 +43,7 @@ hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
     if view.interaction.hover.enabled and inside {
         found.path = path.clone()
         found.cursor = view.interaction.hover.cursor
+        found.high_priority = view.interaction.high_priority
         found.tip = view.identity.tooltip.clone()
         found.frame = gm.rect(0, 0, view.bounds.width, view.bounds.height)
     }
@@ -58,7 +66,7 @@ hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
                             Some(_) {
                                 if layer.is_empty or layer == field.name {
                                     next = hover_at(field.get(view), "", local, "{path}.{field.name}")
-                                    if not next.path.is_empty {
+                                    if next.overrides(found) {
                                         found = next
                                     }
                                 }
@@ -74,7 +82,7 @@ hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
                                         if layer.is_empty or layer == field.name {
                                             for i = 0..field.get(view).count {
                                                 next = hover_at(field.get(view)[i], "", local, "{path}.{field.name}.{i}")
-                                                if not next.path.is_empty {
+                                                if next.overrides(found) {
                                                     found = next
                                                 }
                                             }
@@ -95,7 +103,7 @@ hover_at(view: T, layer: Text, point: gm.Point, path: Text) {
     if layer.is_empty {
         dynamic = DynamicHover { point: local }
         visit_dynamic(view, dynamic, path)
-        if not dynamic.hit.path.is_empty {
+        if dynamic.hit.overrides(found) {
             found = dynamic.hit
         }
     }
@@ -228,7 +236,7 @@ DynamicHover {
 DynamicHover {
     visit_child(child: T, name: Text, index: I64, path: Text) {
         next = hover_at(child, "", point, "{path}.{name}")
-        if not next.path.is_empty {
+        if next.overrides(hit) {
             hit = next
         }
     }
