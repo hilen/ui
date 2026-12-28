@@ -4,10 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-char *hl_macos_take_link(void);
+char* hl_macos_take_link(void);
 
-static void dispatch_link(NSString *url) {
-    NSAppleEventDescriptor *event = [NSAppleEventDescriptor appleEventWithEventClass:kInternetEventClass
+static void dispatch_link(NSString* url) {
+    NSAppleEventDescriptor* event = [NSAppleEventDescriptor appleEventWithEventClass:kInternetEventClass
                                                                              eventID:kAEGetURL
                                                                     targetDescriptor:NSAppleEventDescriptor.currentProcessDescriptor
                                                                             returnID:kAutoGenerateReturnID
@@ -26,8 +26,8 @@ int main(void) {
         dispatch_link(@"shopping://invite/one");
         dispatch_link(@"");
         dispatch_link(@"shopping://invite/two");
-        char *first = hl_macos_take_link();
-        char *second = hl_macos_take_link();
+        char* first = hl_macos_take_link();
+        char* second = hl_macos_take_link();
         assert(first && !strcmp(first, "shopping://invite/one"));
         assert(second && !strcmp(second, "shopping://invite/two"));
         assert(!hl_macos_take_link());

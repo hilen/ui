@@ -1,3 +1,5 @@
+import std.math
+
 import C "hilen_ui" <hilen_ui.h> {
     ImageHandle = HlImage
     hl_image_new(bytes: [U8]) -> ImageHandle?
@@ -65,7 +67,7 @@ draw_image(canvas: Canvas, picture: Image, w: F32, h: F32, mode: ImageMode, flip
         height = F32(picture.height) * factor
     }
     canvas.translate((w - width) / 2, (h - height) / 2)
-    hl_canvas_image(canvas.handle, picture.handle, width, height, flip_x, flip_y, picture.nearest, picture.tint)
+    canvas.draw_texture(picture, width, height, flip_x, flip_y, picture.tint)
     canvas.restore()
 }
 
@@ -91,7 +93,75 @@ ImageCut {
 }
 
 draw_cut(canvas: Canvas, picture: Image, w: F32, h: F32, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
+    if canvas.commands.alive {
+        draw_gpu_cut(canvas, picture, w, h, cut, flip_x, flip_y)
+        return
+    }
     hl_canvas_cut(canvas.handle, picture.handle, w, h, cut.axis == CutAxis.Vertical, cut.start, cut.end, flip_x, flip_y, picture.nearest)
+}
+
+draw_gpu_cut(canvas: Canvas, picture: Image, w: F32, h: F32, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
+    vertical = cut.axis == CutAxis.Vertical
+    length = if vertical {
+        h
+    } else {
+        w
+    }
+    pixels = F32(if vertical {
+            picture.height
+        } else {
+            picture.width
+    })
+    across = F32(if vertical {
+            picture.width
+        } else {
+            picture.height
+    })
+    if length <= 0 or pixels <= 0 or across <= 0 {
+        return
+    }
+    unit = (if vertical {
+            w
+        } else {
+            h
+    }) / across
+    if unit <= 0 {
+        return
+    }
+    start = max(F32(0), min(cut.start, pixels))
+    end = max(F32(0), min(cut.end, pixels - start))
+    ends = (start + end) * unit
+    fit = if ends > length {
+        length / (start + end)
+    } else {
+        unit
+    }
+    scale = canvas.density
+    origin = canvas.origin(vertical)
+    first = max(F32(0), min((roundf(origin + start * fit * scale) - origin) / scale, length))
+    last = max(first, min((roundf(origin + (length - end * fit) * scale) - origin) / scale, length))
+    cuts = [0 first last length]
+    source = [0 start pixels - end]
+    samples = [start min((last - first) / unit, pixels - start - end) end]
+    for i = 0..3 {
+        span = cuts[i + 1] - cuts[i]
+        if span <= 0 or samples[i] <= 0 {
+            continue
+        }
+        scale = span / samples[i]
+        offset = -source[i] * scale
+        if vertical {
+            canvas.clip(0, cuts[i], w, span)
+            canvas.translate(0, offset)
+            canvas.draw_texture(picture.clone(), w, pixels * scale, flip_x, flip_y, -1)
+        } else {
+            canvas.clip(cuts[i], 0, span, h)
+            canvas.translate(offset, 0)
+            canvas.draw_texture(picture.clone(), pixels * scale, h, flip_x, flip_y, -1)
+        }
+        canvas.restore()
+        canvas.restore()
+    }
 }
 
 NineSegment {

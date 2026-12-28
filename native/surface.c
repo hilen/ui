@@ -14,14 +14,14 @@ typedef struct { float inv; uint32_t color; } Sample;
 typedef struct {
     int w,h;
     V eye,right,up,forward;
-    Sample *samples;
+    Sample* samples;
     size_t count;
-    Vertex *vertices;
+    Vertex* vertices;
 } Scene;
 
 static V unit(V v) { return simd_normalize(v); }
 
-static Vertex project(Scene *s,V p) {
+static Vertex project(Scene* s,V p) {
     V delta=p-s->eye;
     float depth=simd_dot(delta,s->forward);
     float inv=depth>0.1f ? 1/depth : 0;
@@ -31,7 +31,7 @@ static Vertex project(Scene *s,V p) {
 
 HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,float x,float y,float z,int64_t count,bool dark) {
     if(w<1 || h<1 || w>8192 || h>8192 || count<0 || count>INT32_MAX) return NULL;
-    Scene *s=calloc(1,sizeof *s);
+    Scene* s=calloc(1,sizeof *s);
     if(!s) return NULL;
     s->w=w; s->h=h; s->count=count;
     s->samples=calloc((size_t)w*h*4,sizeof(Sample));
@@ -48,7 +48,7 @@ HlSurfaceScene hl_surface_scene(int32_t w,int32_t h,float x,float y,float z,int6
 }
 
 void hl_surface_vertex(HlSurfaceScene handle,int64_t i,float x,float y,float z,float nx,float ny,float nz,float r,float g,float b) {
-    Scene *s=handle;
+    Scene* s=handle;
     if((size_t)i>=s->count) return;
     Vertex v=project(s,(V){x,y,z});
     v.normal=(V){nx,ny,nz};
@@ -84,7 +84,7 @@ static const P offsets[]={{.375,.125},{.875,.375},{.125,.625},{.625,.875}};
 static float cross2(P a,P b) { return a.x*b.y-a.y*b.x; }
 
 void hl_surface_triangle(HlSurfaceScene handle,int64_t i,int64_t j,int64_t k) {
-    Scene *s=handle;
+    Scene* s=handle;
     if((size_t)i>=s->count || (size_t)j>=s->count || (size_t)k>=s->count) return;
     Vertex a=s->vertices[i],b=s->vertices[j],c=s->vertices[k];
     if(!a.inv || !b.inv || !c.inv) return;
@@ -101,7 +101,7 @@ void hl_surface_triangle(HlSurfaceScene handle,int64_t i,int64_t j,int64_t k) {
             if(wa<0 || wb<0 || wc<0) continue;
             wa*=a.inv; wb*=b.inv; wc*=c.inv;
             float depth=wa+wb+wc;
-            Sample *sample=&s->samples[4*(y*s->w+x)+m];
+            Sample* sample=&s->samples[4*(y*s->w+x)+m];
             if(depth<=sample->inv) continue;
             V world=(wa*a.world+wb*b.world+wc*c.world)/depth;
             V n=unit(wa*a.normal+wb*b.normal+wc*c.normal);
@@ -111,7 +111,7 @@ void hl_surface_triangle(HlSurfaceScene handle,int64_t i,int64_t j,int64_t k) {
     }
 }
 
-static void line(Scene *s,V start,V end,float width,uint32_t color) {
+static void line(Scene* s,V start,V end,float width,uint32_t color) {
     Vertex a=project(s,start),b=project(s,end);
     P v=b.point-a.point;
     float length=simd_length(v);
@@ -126,13 +126,13 @@ static void line(Scene *s,V start,V end,float width,uint32_t color) {
         if(t < -cap || t>1+cap || fabsf(cross2(d,v))>length*width*.5f) continue;
         float along=(t+cap)/(1+2*cap);
         float inv=(a.inv+(b.inv-a.inv)*along)/(1-pull);
-        Sample *sample=&s->samples[4*(y*s->w+x)+m];
+        Sample* sample=&s->samples[4*(y*s->w+x)+m];
         if(inv>=sample->inv) *sample=(Sample){inv,color};
     }
 }
 
 HlImage hl_surface_finish(HlSurfaceScene handle,bool dark) {
-    Scene *s=handle;
+    Scene* s=handle;
     uint32_t grid=dark?0x3a4250:0xb8bec8;
     for(int i=-5;i<=5;i++) {
         line(s,(V){i,0,-5},(V){i,0,5},1,grid);
@@ -141,7 +141,7 @@ HlImage hl_surface_finish(HlSurfaceScene handle,bool dark) {
     line(s,(V){0,0,0},(V){6.5,0,0},3,0xe5484d);
     line(s,(V){0,0,0},(V){0,6.5,0},3,0x46a758);
     line(s,(V){0,0,0},(V){0,0,6.5},3,0x3e8ed0);
-    uint8_t *rgba=(uint8_t *)s->samples;
+    uint8_t* rgba=(uint8_t*)s->samples;
     for(int i=0;i<s->w*s->h;i++) {
         int r=0,g=0,b=0;
         for(int m=0;m<4;m++) {

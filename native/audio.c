@@ -5,14 +5,14 @@
 
 
 typedef struct {
-    SDL_AudioStream *stream;
+    SDL_AudioStream* stream;
     int64_t queued;
 } Playback;
 
 HlPlayback hl_playback_new(double volume) {
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return NULL;
     SDL_AudioSpec spec = { .format = SDL_AUDIO_S16LE, .channels = 2, .freq = 48000 };
-    Playback *sound = calloc(1, sizeof(*sound));
+    Playback* sound = calloc(1, sizeof(*sound));
     if (sound) {
         sound->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
         if (sound->stream && SDL_SetAudioStreamGain(sound->stream, volume)) return sound;
@@ -24,14 +24,14 @@ HlPlayback hl_playback_new(double volume) {
 }
 
 void hl_playback_drop(HlPlayback handle) {
-    Playback *sound = handle;
+    Playback* sound = handle;
     SDL_DestroyAudioStream(sound->stream);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     free(sound);
 }
 
-bool hl_playback_append(HlPlayback handle, const uint8_t *pcm, size_t size, double start, double end) {
-    Playback *sound = handle;
+bool hl_playback_append(HlPlayback handle, const uint8_t* pcm, size_t size, double start, double end) {
+    Playback* sound = handle;
     if (start < 0 || end <= start || end > 86400) return false;
     int64_t first = llround(start * 48000) * 4;
     int64_t left = llround(end * 48000) * 4 - first;
@@ -48,12 +48,12 @@ bool hl_playback_append(HlPlayback handle, const uint8_t *pcm, size_t size, doub
 }
 
 bool hl_playback_start(HlPlayback handle) {
-    Playback *sound = handle;
+    Playback* sound = handle;
     return SDL_FlushAudioStream(sound->stream) && SDL_ResumeAudioStreamDevice(sound->stream);
 }
 
 double hl_playback_time(HlPlayback handle) {
-    Playback *sound = handle;
+    Playback* sound = handle;
     int queued = SDL_GetAudioStreamQueued(sound->stream);
     return queued < 0 ? -1 : (sound->queued - queued) / 192000.0;
 }

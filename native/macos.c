@@ -14,6 +14,7 @@
 #include <time.h>
 #include "sampling.h"
 #include "vector.h"
+#include "atlas.h"
 
 __asm__(".linker_option \"-framework\", \"CoreText\"");
 __asm__(".linker_option \"-framework\", \"ImageIO\"");
@@ -62,10 +63,10 @@ void hl_canvas_fill(HlCanvas canvas, float w, float h, float r, float g, float b
         int left = fmax(0, round(CGRectGetMinX(rect))), right = fmin(width, round(CGRectGetMaxX(rect)));
         int top = fmax(0, round(CGRectGetMinY(rect))), bottom = fmin(height, round(CGRectGetMaxY(rect)));
         float fg[] = {b, g, r};
-        uint8_t *pixels = CGBitmapContextGetData(canvas);
+        uint8_t* pixels = CGBitmapContextGetData(canvas);
         size_t stride = CGBitmapContextGetBytesPerRow(canvas);
         for (int y = top; y < bottom; y++) {
-            uint8_t *p = pixels + y * stride + (size_t)left * 4;
+            uint8_t* p = pixels + y * stride + (size_t)left * 4;
             for (int x = left; x < right; x++, p += 4) {
                 for (int i = 0; i < 3; i++)
                     p[i] = lround(fmin(255, fmax(0, fg[i] * 255 * alpha + p[i] * (1 - alpha))));
@@ -77,7 +78,7 @@ void hl_canvas_fill(HlCanvas canvas, float w, float h, float r, float g, float b
     CGContextFillRect(canvas, CGRectMake(0, 0, w, h));
 }
 
-void hl_canvas_text(HlCanvas canvas, const char *text, float size, float w, float h, bool button) {
+void hl_canvas_text(HlCanvas canvas, const char* text, float size, float w, float h, bool button) {
     CGContextRef ctx = canvas;
     if (button) {
         CGPathRef path = CGPathCreateWithRoundedRect(CGRectMake(0, 0, w, h), 12, 12, NULL);
@@ -92,8 +93,8 @@ void hl_canvas_text(HlCanvas canvas, const char *text, float size, float w, floa
     CFStringRef string = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
     if (!string) return;
     CTFontRef font = CTFontCreateUIFontForLanguage(button ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem, size, NULL);
-    const void *keys[] = {kCTFontAttributeName, kCTForegroundColorFromContextAttributeName};
-    const void *values[] = {font, kCFBooleanTrue};
+    const void* keys[] = {kCTFontAttributeName, kCTForegroundColorFromContextAttributeName};
+    const void* values[] = {font, kCFBooleanTrue};
     CFDictionaryRef attributes = CFDictionaryCreate(NULL, keys, values, 2, NULL, NULL);
     CFAttributedStringRef styled = CFAttributedStringCreate(NULL, string, attributes);
     CTLineRef line = CTLineCreateWithAttributedString(styled);
@@ -113,17 +114,21 @@ int32_t hl_canvas_present(HlCanvas canvas, HlSurface surface) {
     int w = CGBitmapContextGetWidth(canvas);
     int h = CGBitmapContextGetHeight(canvas);
     size_t stride = CGBitmapContextGetBytesPerRow(canvas);
+#if TARGET_OS_IOS
     return hl_gpu_present_bgra_rows(surface, CGBitmapContextGetData(canvas), stride * h, w, h, stride);
+#else
+    return hl_gpu_write_offscreen_bgra_rows(surface, CGBitmapContextGetData(canvas), stride * h, w, h, stride);
+#endif
 }
 
 int32_t hl_canvas_rgb(HlCanvas canvas, int32_t x, int32_t y) {
     if ((size_t)x >= CGBitmapContextGetWidth(canvas) || (size_t)y >= CGBitmapContextGetHeight(canvas)) return -1;
-    const uint8_t *pixels = CGBitmapContextGetData(canvas);
-    const uint8_t *p = pixels + y * CGBitmapContextGetBytesPerRow(canvas) + (size_t)x * 4;
+    const uint8_t* pixels = CGBitmapContextGetData(canvas);
+    const uint8_t* p = pixels + y * CGBitmapContextGetBytesPerRow(canvas) + (size_t)x * 4;
     return (p[2] << 16) | (p[1] << 8) | p[0];
 }
 
-bool hl_canvas_png(HlCanvas canvas, const char *path, int32_t x, int32_t y) {
+bool hl_canvas_png(HlCanvas canvas, const char* path, int32_t x, int32_t y) {
     CGImageRef image = CGBitmapContextCreateImage(canvas);
     if (!image) return false;
     if (x >= 0 && y >= 0) {
@@ -140,7 +145,7 @@ bool hl_canvas_png(HlCanvas canvas, const char *path, int32_t x, int32_t y) {
         CGContextRelease(copy);
         if (!image) return false;
     }
-    CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, strlen(path), false);
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8*)path, strlen(path), false);
     CGImageDestinationRef dest = url ? CGImageDestinationCreateWithURL(url, CFSTR("public.png"), 1, NULL) : NULL;
     if (url) CFRelease(url);
     if (!dest) { CGImageRelease(image); return false; }
@@ -151,7 +156,7 @@ bool hl_canvas_png(HlCanvas canvas, const char *path, int32_t x, int32_t y) {
     return saved;
 }
 
-HlImage hl_image_new(const uint8_t *bytes, size_t count) {
+HlImage hl_image_new(const uint8_t* bytes, size_t count) {
     if (count >= 5 && (!memcmp(bytes, "<svg", 4) || !memcmp(bytes, "<?xml", 5)))
         return vector_new(bytes, count);
     CFDataRef data = CFDataCreate(NULL, bytes, count);
@@ -173,7 +178,7 @@ HlImage hl_image_new(const uint8_t *bytes, size_t count) {
     return texture_new(image);
 }
 
-static HlImage texture_rgba(const uint8_t *bytes, size_t count, int32_t w, int32_t h, bool mipmaps) {
+static HlImage texture_rgba(const uint8_t* bytes, size_t count, int32_t w, int32_t h, bool mipmaps) {
     if (w <= 0 || h <= 0 || count != (size_t)w * h * 4) return NULL;
     CFDataRef data = CFDataCreate(NULL, bytes, count);
     if (!data) return NULL;
@@ -188,22 +193,22 @@ static HlImage texture_rgba(const uint8_t *bytes, size_t count, int32_t w, int32
     return texture_from_image(image, mipmaps);
 }
 
-HlImage hl_image_raw(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+HlImage hl_image_raw(const uint8_t* bytes, size_t count, int32_t w, int32_t h) {
     return texture_rgba(bytes, count, w, h, true);
 }
 
-HlImage hl_image_frame(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+HlImage hl_image_frame(const uint8_t* bytes, size_t count, int32_t w, int32_t h) {
     return texture_rgba(bytes, count, w, h, false);
 }
 
 
 void hl_image_retain(HlImage image) {
-    Texture *texture = image;
+    Texture* texture = image;
     atomic_fetch_add(&texture->refs, 1);
 }
 
 void hl_image_drop(HlImage image) {
-    Texture *texture = image;
+    Texture* texture = image;
     if (atomic_fetch_sub(&texture->refs, 1) != 1) return;
     for (unsigned i = 0; i < texture->count; i++) CGImageRelease(texture->levels[i]);
     drop_vector(texture);
@@ -211,7 +216,7 @@ void hl_image_drop(HlImage image) {
 }
 
 int32_t hl_image_dimension(HlImage image, bool vertical) {
-    Texture *texture = image;
+    Texture* texture = image;
     if (texture->tree) return vertical ? texture->height : texture->width;
     image = texture->levels[0];
     return vertical ? CGImageGetHeight(image) : CGImageGetWidth(image);
@@ -220,7 +225,7 @@ int32_t hl_image_dimension(HlImage image, bool vertical) {
 void hl_canvas_image(HlCanvas canvas, HlImage image, float w, float h, bool flip_x, bool flip_y, bool nearest, int32_t tint) {
     if (w <= 0 || h <= 0) return;
     CGRect box = CGContextConvertRectToDeviceSpace(canvas, CGRectMake(0, 0, w, h));
-    Texture *texture = image;
+    Texture* texture = image;
     texture->drawn_at = frame_number;
     bool enlarged = box.size.width > hl_image_dimension(image, false) || box.size.height > hl_image_dimension(image, true);
     bool reduced = box.size.width < hl_image_dimension(image, false) || box.size.height < hl_image_dimension(image, true);
@@ -254,12 +259,12 @@ double hl_monotonic(void) {
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) * 1e-9;
 }
 
-static void blur_pass(CGContextRef source, CGContextRef dest, float sigma, bool vertical, const uint8_t *outside) {
+static void blur_pass(CGContextRef source, CGContextRef dest, float sigma, bool vertical, const uint8_t* outside) {
     int w = CGBitmapContextGetWidth(source), h = CGBitmapContextGetHeight(source);
     size_t stride = CGBitmapContextGetBytesPerRow(source);
     size_t output_stride = CGBitmapContextGetBytesPerRow(dest);
-    const uint8_t *input = CGBitmapContextGetData(source);
-    uint8_t *output = CGBitmapContextGetData(dest);
+    const uint8_t* input = CGBitmapContextGetData(source);
+    uint8_t* output = CGBitmapContextGetData(dest);
     int taps = fmin(32, ceil(3 * sigma));
     float weights[33], total = 0;
     for (int i = 0; i <= taps; i++) {
@@ -272,7 +277,7 @@ static void blur_pass(CGContextRef source, CGContextRef dest, float sigma, bool 
             for (int i = -taps; i <= taps; i++) {
                 int px = vertical ? x : fmin(w - 1, fmax(0, x + i));
                 int py = vertical ? fmin(h - 1, fmax(0, y + i)) : y;
-                const uint8_t *p = input + py * stride + 4 * px;
+                const uint8_t* p = input + py * stride + 4 * px;
                 if (outside && (vertical ? y + i >= h : x + i >= w)) p = outside;
                 for (int j = 0; j < 4; j++) channels[j] += weights[abs(i)] * p[j];
             }
@@ -282,7 +287,7 @@ static void blur_pass(CGContextRef source, CGContextRef dest, float sigma, bool 
     }
 }
 
-static void canvas_blur(HlCanvas canvas, float radius, const uint8_t *outside) {
+static void canvas_blur(HlCanvas canvas, float radius, const uint8_t* outside) {
     size_t w = CGBitmapContextGetWidth(canvas), h = CGBitmapContextGetHeight(canvas);
     CGContextRef half = half_size(canvas);
     if (!half) return;
@@ -352,10 +357,10 @@ void hl_canvas_cut(HlCanvas canvas, HlImage image, float w, float h, bool vertic
     }
 }
 
-bool hl_image_set_svg(HlImage image, const uint8_t *bytes, size_t count) {
-    Texture *texture = image;
+bool hl_image_set_svg(HlImage image, const uint8_t* bytes, size_t count) {
+    Texture* texture = image;
     uint32_t width, height;
-    void *tree = hl_svg_parse(bytes, count, &width, &height);
+    void* tree = hl_svg_parse(bytes, count, &width, &height);
     if (!tree) return false;
     for (unsigned i = 0; i < texture->count; i++) CGImageRelease(texture->levels[i]);
     texture->count = 0;
@@ -363,6 +368,43 @@ bool hl_image_set_svg(HlImage image, const uint8_t *bytes, size_t count) {
     texture->tree = tree;
     texture->width = width;
     texture->height = height;
+    texture->revision++;
+    return true;
+}
+
+bool hl_image_vector(HlImage image) { return ((Texture*)image)->tree != NULL; }
+uint64_t hl_image_revision(HlImage image) { return ((Texture*)image)->revision; }
+
+bool hl_image_pixels(HlImage image, int width, int height, bool mask, uint8_t* pixels) {
+    Texture* texture = image;
+    CGImageRef source = texture->tree
+        ? vector_image(texture, width, height)
+        : CGImageRetain(texture->levels[0]);
+    if (!source) return false;
+    CGContextRef layer = rgba_bitmap(width, height);
+    if (!layer) {
+        CGImageRelease(source);
+        return false;
+    }
+    CGContextDrawImage(layer, CGRectMake(0, 0, width, height), source);
+    CGImageRelease(source);
+    size_t stride = CGBitmapContextGetBytesPerRow(layer);
+    const uint8_t* data = CGBitmapContextGetData(layer);
+    for (int y = 0; y < height; y++) {
+        const uint8_t* row = data + y * stride;
+        for (int x = 0; x < width; x++) {
+            const uint8_t* pixel = row + x * 4;
+            unsigned alpha = pixel[3];
+            if (mask) {
+                *pixels++ = alpha;
+            } else {
+                for (int channel = 0; channel < 3; channel++)
+                    *pixels++ = alpha ? (pixel[channel] * 255 + alpha / 2) / alpha : 0;
+                *pixels++ = alpha;
+            }
+        }
+    }
+    CGContextRelease(layer);
     return true;
 }
 
@@ -390,7 +432,7 @@ void hl_png_drop(HlPng data) { CFRelease(data); }
 
 int32_t hl_canvas_alpha(HlCanvas canvas, int32_t x, int32_t y) {
     if ((size_t)x >= CGBitmapContextGetWidth(canvas) || (size_t)y >= CGBitmapContextGetHeight(canvas)) return -1;
-    const uint8_t *pixels = CGBitmapContextGetData(canvas);
+    const uint8_t* pixels = CGBitmapContextGetData(canvas);
     return pixels[y * CGBitmapContextGetBytesPerRow(canvas) + (size_t)x * 4 + 3];
 }
 
@@ -451,7 +493,7 @@ void hl_screen_active(bool active) {
 #endif
 
 int64_t hl_image_drawn_at(HlImage image) {
-    return ((Texture *)image)->drawn_at;
+    return ((Texture*)image)->drawn_at;
 }
 
 bool hl_canvas_matches(HlCanvas first, HlCanvas second) {
@@ -477,7 +519,7 @@ void hl_canvas_clear(HlCanvas canvas, float w, float h) {
 bool hl_image_same(HlImage first, HlImage second) { return first == second; }
 
 void hl_canvas_repeat(HlCanvas canvas, HlImage image, float w, float h, float period) {
-    Texture *texture = image;
+    Texture* texture = image;
     if (texture->tree || period <= 0) return;
     CGRect box = CGRectMake(w / 2, h / 2 - period, period, period);
     texture->drawn_at = frame_number;
@@ -487,9 +529,9 @@ void hl_canvas_repeat(HlCanvas canvas, HlImage image, float w, float h, float pe
 size_t hl_pixels_width(HlCanvas canvas) { return CGBitmapContextGetWidth(canvas); }
 size_t hl_pixels_height(HlCanvas canvas) { return CGBitmapContextGetHeight(canvas); }
 size_t hl_pixels_stride(HlCanvas canvas) { return CGBitmapContextGetBytesPerRow(canvas); }
-const uint8_t *hl_pixels_data(HlCanvas canvas) { return CGBitmapContextGetData(canvas); }
-HlPng hl_png_copy(const uint8_t *bytes, size_t count) { return CFDataCreate(NULL, bytes, count); }
-const uint8_t *hl_png_bytes(HlPng data) { return CFDataGetBytePtr(data); }
+const uint8_t* hl_pixels_data(HlCanvas canvas) { return CGBitmapContextGetData(canvas); }
+HlPng hl_png_copy(const uint8_t* bytes, size_t count) { return CFDataCreate(NULL, bytes, count); }
+const uint8_t* hl_png_bytes(HlPng data) { return CFDataGetBytePtr(data); }
 
 void hl_canvas_smooth(HlCanvas canvas, bool enabled) {
     CGContextSetShouldAntialias(canvas, enabled);

@@ -1,4 +1,5 @@
 import std.math
+import typeset
 
 GlyphBounds {
     left: I64 = 0
@@ -8,6 +9,15 @@ GlyphBounds {
 }
 
 GlyphBounds {
+    overlaps(x: I64, y: I64, w: I64, h: I64) = x < right and x + w > left and y < bottom and y + h > top
+
+    set_bounds(x: I64, y: I64, w: I64, h: I64) {
+        left = x
+        top = y
+        right = x + w
+        bottom = y + h
+    }
+
     // At equal depth the first glyph owns the shared edge, including transparent pixels.
     clip(pixels: [U8], x: I64, y: I64, w: I64, h: I64) {
         if x < right and x + w > left {
@@ -17,10 +27,96 @@ GlyphBounds {
                 }
             }
         }
-        left = x
-        top = y
-        right = x + w
-        bottom = y + h
+        set_bounds(x, y, w, h)
+    }
+}
+
+GlyphMask {
+    bitmap: typeset.Bitmap
+    picture: Image? = None
+}
+
+GlyphMask {
+    image_at(x: I64, y: I64, advances: Bool, previous: GlyphBounds) -> Image? {
+        if not advances or picture.is_none {
+            return picture.clone()
+        }
+        if previous.overlaps(x, y, bitmap.width, bitmap.height) {
+            pixels = bitmap.rgba.clone()
+            previous.clip(pixels, x, y, bitmap.width, bitmap.height)
+            return frame_image(pixels, I32(bitmap.width), I32(bitmap.height)) {
+                Err(_) None
+                Ok(clipped) Some(clipped)
+            }
+        }
+        previous.set_bounds(x, y, bitmap.width, bitmap.height)
+        picture.clone()
+    }
+}
+
+FontCache {
+    face: typeset.Font
+    weight: F32
+    space: typeset.Measurement
+    glyphs: [I64: Shared<GlyphMask>] = [:]
+}
+
+FontData {
+    cache_for(size: F32, weight: F32) -> Result<Shared<FontCache>> {
+        for saved in caches {
+            if saved.face.size == size and saved.weight == weight {
+                return Ok(saved.clone())
+            }
+        }
+        faces = typeset.Fonts { size: size }
+        faces.add(bytes)?
+        faces.entries[0].set_weight(weight)
+        space = faces.shape(" ")?
+        base = Shared.new(FontCache { face: faces.entries[0].clone() weight: weight space: space.measurement })
+        if caches.count == 8 {
+            caches.remove(0)
+        }
+        caches.append(base.clone())
+        Ok(base)
+    }
+}
+
+FontCache {
+    glyph_mask(id: U32, x: F32, y: F32) -> Shared<GlyphMask>? {
+        steps = 10
+        positions = steps + 1
+        column = I64(roundf(x * F32(steps)))
+        row = I64(roundf(y * F32(steps)))
+        key = (I64(id) * positions + column) * positions + row
+        if glyphs.contains(key) {
+            return Some(glyphs[key].clone())
+        }
+        mask = make_glyph_mask(face.clone(), id, x, y) else {
+            return None
+        }
+        if glyphs.count >= 1024 {
+            glyphs.clear()
+        }
+        glyphs[key] = mask.clone()
+        Some(mask)
+    }
+}
+
+make_glyph_mask(face: typeset.Font, id: U32, x: F32, y: F32) -> Shared<GlyphMask>? {
+    face.raster(id, x, y) {
+        Err(_) None
+        Ok(bitmap) {
+            if bitmap.color or bitmap.width * bitmap.height > 4096 {
+                return None
+            }
+            if bitmap.rgba.is_empty {
+                return Some(Shared.new(GlyphMask { bitmap: bitmap }))
+            }
+            frame_image(bitmap.rgba, I32(bitmap.width), I32(bitmap.height)) {
+                Err(_) None
+                Ok(picture) Some(Shared.new(GlyphMask { bitmap: bitmap picture: Some(picture) }))
+            }
+        }
     }
 }
 

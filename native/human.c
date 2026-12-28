@@ -13,10 +13,10 @@
 
 static unsigned current, total;
 static bool automatic;
-static const char *test_name;
-static SDL_Window *screen;
-static SDL_Renderer *renderer;
-static SDL_Texture *frame;
+static const char* test_name;
+static SDL_Window* screen;
+static SDL_Renderer* renderer;
+static SDL_Texture* frame;
 static char name[256];
 static unsigned checks;
 static bool closed;
@@ -27,14 +27,14 @@ typedef struct PreviewProbe {
     int32_t x, y, color;
 } PreviewProbe;
 
-static PreviewProbe *probes;
+static PreviewProbe* probes;
 static size_t count, capacity;
 static SDL_FRect canvas_rect;
 
 bool hl_preview_probe(int32_t x, int32_t y, int32_t color) {
     if (count == capacity) {
         size_t next = capacity ? capacity * 2 : 64;
-        PreviewProbe *grown = SDL_realloc(probes, next * sizeof(*probes));
+        PreviewProbe* grown = SDL_realloc(probes, next * sizeof(*probes));
         if (!grown) {
             count = 0;
             return SDL_OutOfMemory();
@@ -52,7 +52,7 @@ static bool probe_outline(float x, float y, float side, Uint8 value) {
 }
 
 static bool draw_probes(void) {
-    const char *clean = getenv("UI_TEST_HUMAN_CLEAN");
+    const char* clean = getenv("UI_TEST_HUMAN_CLEAN");
     if (clean && strcmp(clean, "1") == 0) return true;
     for (size_t i = 0; i < count; ++i) {
         float x = probes[i].x, y = probes[i].y;
@@ -86,7 +86,7 @@ static bool size_window(int w, int h) {
     return SDL_SetWindowSize(screen, width, height) && SDL_SyncWindow(screen);
 }
 
-static bool wait_for_step(const char *label, float x, float y, bool pause) {
+static bool wait_for_step(const char* label, float x, float y, bool pause) {
     char title[384];
     if (total) {
         snprintf(title, sizeof(title), "%u / %u   %s   %s%s", current, total, test_name, label,
@@ -98,7 +98,7 @@ static bool wait_for_step(const char *label, float x, float y, bool pause) {
     if (!SDL_SetWindowTitle(screen, title) || !draw(x, y, pause)) return false;
     unsigned held = 0;
     Uint64 start = SDL_GetTicks();
-    const char *delay = getenv("UI_TEST_HUMAN_DELAY");
+    const char* delay = getenv("UI_TEST_HUMAN_DELAY");
     unsigned duration = automatic ? (pause ? 650 : 55) : (delay ? strtoul(delay, NULL, 10) : 50);
     while ((pause && !automatic) || SDL_GetTicks() - start < duration) {
         SDL_Event event;
@@ -125,11 +125,11 @@ static void finish(void) {
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
-void hl_suite_begin(unsigned index, unsigned count, const char *test) {
+void hl_suite_begin(unsigned index, unsigned count, const char* test) {
     current = index;
     total = count;
     test_name = test;
-    const char *manual = getenv("UI_TEST_HUMAN");
+    const char* manual = getenv("UI_TEST_HUMAN");
     automatic = !manual || strcmp(manual, "1") != 0;
     checks = 0;
     SDL_DestroyTexture(frame);
@@ -143,11 +143,11 @@ bool hl_suite_end(bool passed) {
     return true;
 }
 
-const char *hl_preview_error(void) {
+const char* hl_preview_error(void) {
     return SDL_GetError();
 }
 
-static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, float x, float y, bool pause) {
+static bool present(HlCanvas canvas, const char* test, int32_t w, int32_t h, float x, float y, bool pause) {
     int pw = hl_canvas_extent(canvas, false), ph = hl_canvas_extent(canvas, true);
     if (!screen) {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
@@ -162,7 +162,7 @@ static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, flo
     last_frame = now;
     SDL_strlcpy(name, test, sizeof(name));
     name[0] = (char)toupper((unsigned char)name[0]);
-    for (char *p = name; *p; ++p) {
+    for (char* p = name; *p; ++p) {
         if (*p == '_') *p = ' ';
     }
     if (!size_window(SDL_max(w, pw), SDL_max(h, ph))) return false;
@@ -170,7 +170,7 @@ static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, flo
     SDL_DestroyTexture(frame);
     frame = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STATIC, pw, ph);
 #ifdef __linux__
-    cairo_surface_t *image = cairo_get_target(canvas);
+    cairo_surface_t* image = cairo_get_target(canvas);
     cairo_surface_flush(image);
     if (!frame || !SDL_UpdateTexture(frame, NULL, cairo_image_surface_get_data(image), cairo_image_surface_get_stride(image))) return false;
 #else
@@ -197,7 +197,7 @@ static bool present(HlCanvas canvas, const char *test, int32_t w, int32_t h, flo
     return draw(-1, -1, false);
 }
 
-bool hl_preview(HlCanvas canvas, const char *test, int32_t w, int32_t h, float x, float y, bool pause) {
+bool hl_preview(HlCanvas canvas, const char* test, int32_t w, int32_t h, float x, float y, bool pause) {
     bool ok = present(canvas, test, w, h, x, y, pause);
     count = 0;
     return ok;

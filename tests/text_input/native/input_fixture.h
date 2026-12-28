@@ -3,9 +3,9 @@
 #include <assert.h>
 
 static bool send_composition(void) {
-    SDL_Window **windows = SDL_GetWindows(NULL);
+    SDL_Window** windows = SDL_GetWindows(NULL);
     assert(windows && windows[0]);
-    SDL_Window *window = windows[0];
+    SDL_Window* window = windows[0];
     SDL_free(windows);
     SDL_WindowID id = SDL_GetWindowID(window);
     if (!SDL_TextInputActive(window)) return false;

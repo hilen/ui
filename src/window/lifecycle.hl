@@ -2,6 +2,7 @@ App in Heap {
     title: Text
     width: I32
     height: I32
+    idle_poll_seconds: F64 = 0.25
     state: Heap<AppState> = Heap.new(AppState {})
 }
 

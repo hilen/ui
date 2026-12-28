@@ -10,13 +10,13 @@
 // SDL dispatches the wheel synchronously. XInput motion can have whole deltas too.
 static _Thread_local bool wheel_button;
 
-static bool SDLCALL observe_x11(void *data, XEvent *event) {
+static bool SDLCALL observe_x11(void* data, XEvent* event) {
     // XGenericEvent prefix. The SDL package does not require Xlib headers.
     struct {
         int type;
         unsigned long serial;
         int sent;
-        void *display;
+        void* display;
         int extension, subtype;
     } raw;
     SDL_memcpy(&raw, event, sizeof(raw));
@@ -29,12 +29,12 @@ static bool SDLCALL observe_x11(void *data, XEvent *event) {
 #include <objc/message.h>
 #include <objc/runtime.h>
 
-char *hl_macos_take_link(void);
+char* hl_macos_take_link(void);
 
 static bool cocoa_wheel_button(void) {
-    id (*get)(id, SEL) = (void *)objc_msgSend;
-    unsigned long (*type)(id, SEL) = (void *)objc_msgSend;
-    BOOL (*precise)(id, SEL) = (void *)objc_msgSend;
+    id (*get)(id, SEL) = (void*)objc_msgSend;
+    unsigned long (*type)(id, SEL) = (void*)objc_msgSend;
+    BOOL (*precise)(id, SEL) = (void*)objc_msgSend;
     id app = get((id)objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
     id event = get(app, sel_registerName("currentEvent"));
     enum { scroll_wheel = 22 };
@@ -50,8 +50,8 @@ typedef struct Input {
     SDL_Keymod held;
     SDL_Keycode key;
     SDL_Scancode code;
-    char *file;
-    struct Input *next;
+    char* file;
+    struct Input* next;
 } Input;
 
 typedef struct Events {
@@ -59,10 +59,10 @@ typedef struct Events {
     HlWindow owner;
     bool editing;
     SDL_Rect caret;
-    SDL_Cursor *cursor;
+    SDL_Cursor* cursor;
     int32_t current_icon;
     bool captured, hidden;
-    SDL_Mutex *lock;
+    SDL_Mutex* lock;
     Input *first, *last;
     Input current;
     bool failed;
@@ -77,7 +77,7 @@ typedef struct Events {
 #endif
 } Events;
 
-static float wheel_scale(Events *events, const SDL_MouseWheelEvent *wheel) {
+static float wheel_scale(Events* events, const SDL_MouseWheelEvent* wheel) {
 #if defined(SDL_PLATFORM_LINUX)
     if (!events->wayland) return wheel_button ? 60 : 1;
     // SDL divides Wayland finger motion by ten and drops the axis source.
@@ -97,8 +97,8 @@ static float wheel_scale(Events *events, const SDL_MouseWheelEvent *wheel) {
 #endif
 }
 
-static bool SDLCALL observe(void *data, SDL_Event *event) {
-    Events *events = data;
+static bool SDLCALL observe(void* data, SDL_Event* event) {
+    Events* events = data;
     Input input = {0};
     switch (event->type) {
 #ifdef SDL_PLATFORM_IOS
@@ -200,7 +200,7 @@ static bool SDLCALL observe(void *data, SDL_Event *event) {
         input.dx = event->wheel.x * scale;
         input.dy = event->wheel.y * scale;
     }
-    Input *node = malloc(sizeof(*node));
+    Input* node = malloc(sizeof(*node));
     bool needs_text = input.kind == 14 || (input.kind >= 22 && input.kind <= 27);
     if (node && (!needs_text || input.file)) {
         *node = input;
@@ -224,7 +224,7 @@ HlEvents hl_events_new(HlWindow window) {
         return result;
     }
 #endif
-    SDL_Window **windows = SDL_GetWindows(NULL);
+    SDL_Window** windows = SDL_GetWindows(NULL);
     if (!windows) return NULL;
     SDL_WindowID id = 0;
     for (int i = 0; windows[i]; i++) {
@@ -233,7 +233,7 @@ HlEvents hl_events_new(HlWindow window) {
     }
     SDL_free(windows);
     if (!id) return NULL;
-    Events *events = calloc(1, sizeof(*events));
+    Events* events = calloc(1, sizeof(*events));
     if (!events) return NULL;
     events->window = id;
     events->owner = window;
@@ -259,9 +259,9 @@ HlEvents hl_events_new(HlWindow window) {
 }
 
 bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t height) {
-    Events *events = handle;
+    Events* events = handle;
 #ifndef SDL_PLATFORM_IOS
-    SDL_Window *window = SDL_GetWindowFromID(events->window);
+    SDL_Window* window = SDL_GetWindowFromID(events->window);
     if (!window) return !enabled;
 #endif
     if (events->editing != enabled) {
@@ -285,7 +285,7 @@ bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t
 }
 
 void hl_events_drop(HlEvents handle) {
-    Events *events = handle;
+    Events* events = handle;
     SDL_RemoveEventWatch(observe, events);
     if (events->editing) hl_events_edit(handle, false, 0, 0, 0);
     hl_window_drop(events->owner);
@@ -293,7 +293,7 @@ void hl_events_drop(HlEvents handle) {
     if (events->hidden) SDL_ShowCursor();
     if (events->cursor) SDL_DestroyCursor(events->cursor);
     while (events->first) {
-        Input *node = events->first;
+        Input* node = events->first;
         events->first = node->next;
         SDL_free(node->file);
         free(node);
@@ -303,7 +303,7 @@ void hl_events_drop(HlEvents handle) {
 }
 
 int32_t hl_events_next(HlEvents handle) {
-    Events *events = handle;
+    Events* events = handle;
 #ifdef SDL_PLATFORM_IOS
     bool suspended = hl_window_suspended(events->owner);
     if (suspended != events->suspended) {
@@ -325,7 +325,7 @@ int32_t hl_events_next(HlEvents handle) {
     }
 #endif
     SDL_LockMutex(events->lock);
-    Input *node = events->first;
+    Input* node = events->first;
     if (node) {
         SDL_free(events->current.file);
         events->current = *node;
@@ -337,9 +337,9 @@ int32_t hl_events_next(HlEvents handle) {
     SDL_UnlockMutex(events->lock);
 #ifdef SDL_PLATFORM_MACOS
     if (!failed && !node) {
-        char *url = hl_macos_take_link();
+        char* url = hl_macos_take_link();
         if (url) {
-            char *text = SDL_strdup(url);
+            char* text = SDL_strdup(url);
             free(url);
             if (!text) return -1;
             SDL_free(events->current.file);
@@ -352,12 +352,12 @@ int32_t hl_events_next(HlEvents handle) {
 }
 
 float hl_events_coord(HlEvents events, bool y) {
-    Input *input = &((Events *)events)->current;
+    Input* input = &((Events*)events)->current;
     return y ? input->y : input->x;
 }
 
 bool hl_events_modifier(HlEvents handle, int32_t key) {
-    SDL_Keymod held = ((Events *)handle)->current.held;
+    SDL_Keymod held = ((Events*)handle)->current.held;
     switch (key) {
         case 0: return held & SDL_KMOD_CTRL;
         case 1: return held & SDL_KMOD_GUI;
@@ -366,8 +366,8 @@ bool hl_events_modifier(HlEvents handle, int32_t key) {
     }
 }
 
-const char *hl_events_key(HlEvents handle, bool physical) {
-    Input *input = &((Events *)handle)->current;
+const char* hl_events_key(HlEvents handle, bool physical) {
+    Input* input = &((Events*)handle)->current;
     SDL_Keycode code = physical ? SDL_GetKeyFromScancode(input->code, SDL_KMOD_NONE, false) : input->key;
     if (physical) {
         if (input->code >= SDL_SCANCODE_1 && input->code <= SDL_SCANCODE_9) {
@@ -399,15 +399,15 @@ const char *hl_events_key(HlEvents handle, bool physical) {
     return SDL_GetKeyName(code);
 }
 
-bool hl_events_set_title(HlEvents handle, const char *title) {
-    Events *events = handle;
-    SDL_Window *window = SDL_GetWindowFromID(events->window);
+bool hl_events_set_title(HlEvents handle, const char* title) {
+    Events* events = handle;
+    SDL_Window* window = SDL_GetWindowFromID(events->window);
     return window && SDL_SetWindowTitle(window, title);
 }
 
-const char *hl_events_title(HlEvents handle) {
-    Events *events = handle;
-    SDL_Window *window = SDL_GetWindowFromID(events->window);
+const char* hl_events_title(HlEvents handle) {
+    Events* events = handle;
+    SDL_Window* window = SDL_GetWindowFromID(events->window);
     return window ? SDL_GetWindowTitle(window) : "";
 }
 
@@ -415,7 +415,7 @@ bool hl_events_cursor(HlEvents handle, int32_t icon) {
 #ifdef SDL_PLATFORM_IOS
     return true;
 #endif
-    Events *events = handle;
+    Events* events = handle;
     if (events->current_icon == icon) return true;
     SDL_SystemCursor which;
     switch (icon) {
@@ -425,7 +425,7 @@ bool hl_events_cursor(HlEvents handle, int32_t icon) {
         case 4: which = SDL_SYSTEM_CURSOR_NS_RESIZE; break;
         default: which = SDL_SYSTEM_CURSOR_DEFAULT; break;
     }
-    SDL_Cursor *cursor = icon ? SDL_CreateSystemCursor(which) : SDL_GetDefaultCursor();
+    SDL_Cursor* cursor = icon ? SDL_CreateSystemCursor(which) : SDL_GetDefaultCursor();
     if (!cursor || !SDL_SetCursor(cursor)) {
         if (icon && cursor) SDL_DestroyCursor(cursor);
         return false;
@@ -437,14 +437,14 @@ bool hl_events_cursor(HlEvents handle, int32_t icon) {
 }
 
 float hl_events_motion(HlEvents events, bool y) {
-    Input *input = &((Events *)events)->current;
+    Input* input = &((Events*)events)->current;
     return y ? input->dy : input->dx;
 }
 
 bool hl_events_mouse(HlEvents handle, bool captured, bool hidden) {
-    Events *events = handle;
+    Events* events = handle;
     if (captured != events->captured) {
-        SDL_Window *window = SDL_GetWindowFromID(events->window);
+        SDL_Window* window = SDL_GetWindowFromID(events->window);
         if (!window || !SDL_SetWindowRelativeMouseMode(window, captured)) return false;
         events->captured = captured;
     }
@@ -455,28 +455,28 @@ bool hl_events_mouse(HlEvents handle, bool captured, bool hidden) {
     return true;
 }
 
-const char *hl_events_file(HlEvents handle) {
-    return ((Events *)handle)->current.file;
+const char* hl_events_file(HlEvents handle) {
+    return ((Events*)handle)->current.file;
 }
 
-const char *hl_events_pick(HlEvents handle) { return ""; }
-bool hl_events_icon(HlEvents handle, const uint8_t *png, size_t count) {
-    SDL_Window *window = SDL_GetWindowFromID(((Events *)handle)->window);
+const char* hl_events_pick(HlEvents handle) { return ""; }
+bool hl_events_icon(HlEvents handle, const uint8_t* png, size_t count) {
+    SDL_Window* window = SDL_GetWindowFromID(((Events*)handle)->window);
     if (!window || !png || !count) return false;
-    SDL_IOStream *input = SDL_IOFromConstMem(png, count);
+    SDL_IOStream* input = SDL_IOFromConstMem(png, count);
     if (!input) return false;
-    SDL_Surface *surface = SDL_LoadPNG_IO(input, true);
+    SDL_Surface* surface = SDL_LoadPNG_IO(input, true);
     if (!surface) return false;
     bool ok = SDL_SetWindowIcon(window, surface);
     SDL_DestroySurface(surface);
     return ok;
 }
 
-bool hl_events_copy(HlEvents handle, const uint8_t *data, size_t count, bool image) {
+bool hl_events_copy(HlEvents handle, const uint8_t* data, size_t count, bool image) {
     return false;
 }
 
-const char *hl_events_problem(void) {
+const char* hl_events_problem(void) {
     return "browser file and clipboard services are unavailable on this platform";
 }
 
@@ -489,6 +489,10 @@ void hl_ui_wake(void) {
     SDL_PushEvent(&event);
 }
 
+bool hl_ui_system_dark(void) {
+    return SDL_GetSystemTheme() == SDL_SYSTEM_THEME_DARK;
+}
+
 bool hl_ui_wait_input(int32_t milliseconds) {
     return SDL_WaitEventTimeout(NULL, milliseconds);
 }
@@ -498,18 +502,18 @@ bool hl_ui_wait_input(int32_t milliseconds) {
 struct HlFolderDialog {
     atomic_int refs;
     atomic_bool ready;
-    char *path;
+    char* path;
 };
 
-void hl_ui_folder_release(HlFolderDialog *dialog) {
+void hl_ui_folder_release(HlFolderDialog* dialog) {
     if (atomic_fetch_sub(&dialog->refs, 1) == 1) {
         SDL_free(dialog->path);
         free(dialog);
     }
 }
 
-static void SDLCALL folder_result(void *data, const char *const *files, int filter) {
-    HlFolderDialog *dialog = data;
+static void SDLCALL folder_result(void* data, const char* const* files, int filter) {
+    HlFolderDialog* dialog = data;
     if (files && files[0]) {
         dialog->path = SDL_strdup(files[0]);
     }
@@ -517,8 +521,8 @@ static void SDLCALL folder_result(void *data, const char *const *files, int filt
     hl_ui_folder_release(dialog);
 }
 
-HlFolderDialog *hl_ui_folder_open(const char *title, const char *location) {
-    HlFolderDialog *dialog = calloc(1, sizeof(*dialog));
+HlFolderDialog* hl_ui_folder_open(const char* title, const char* location) {
+    HlFolderDialog* dialog = calloc(1, sizeof(*dialog));
     if (!dialog) return NULL;
     atomic_store(&dialog->refs, 2);
     atomic_store(&dialog->ready, false);
@@ -534,27 +538,27 @@ HlFolderDialog *hl_ui_folder_open(const char *title, const char *location) {
     return dialog;
 }
 
-bool hl_ui_folder_ready(HlFolderDialog *dialog) {
+bool hl_ui_folder_ready(HlFolderDialog* dialog) {
     return atomic_load(&dialog->ready);
 }
 
-const char *hl_ui_folder_path(HlFolderDialog *dialog) {
+const char* hl_ui_folder_path(HlFolderDialog* dialog) {
     return dialog->path ? dialog->path : "";
 }
 
-const char *hl_ui_open_url(const char *url) {
+const char* hl_ui_open_url(const char* url) {
     return SDL_OpenURL(url) ? "" : SDL_GetError();
 }
 
 #ifndef SDL_PLATFORM_IOS
-const char *hl_ui_open_sign_in_page(const char *url) { return hl_ui_open_url(url); }
+const char* hl_ui_open_sign_in_page(const char* url) { return hl_ui_open_url(url); }
 bool hl_ui_sign_in_page_dismissed(void) { return false; }
 void hl_ui_close_sign_in_page(void) {}
 #endif
 
 bool hl_events_cover(HlEvents handle, int32_t x, int32_t y, int32_t width, int32_t height) {
-    Events *events = handle;
-    SDL_Window *window = SDL_GetWindowFromID(events->window);
+    Events* events = handle;
+    SDL_Window* window = SDL_GetWindowFromID(events->window);
     if (!window || width <= 0 || height <= 0) return false;
     if (!SDL_SetWindowBordered(window, false) || !SDL_SetWindowResizable(window, false) ||
         !SDL_SetWindowSize(window, width, height) || !SDL_SetWindowPosition(window, x, y) ||
@@ -562,7 +566,7 @@ bool hl_events_cover(HlEvents handle, int32_t x, int32_t y, int32_t width, int32
 #ifdef SDL_PLATFORM_MACOS
     id native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
     if (native) {
-        void (*set_level)(id, SEL, long) = (void *)objc_msgSend;
+        void (*set_level)(id, SEL, long) = (void*)objc_msgSend;
         set_level(native, sel_registerName("setLevel:"), 1000);
     }
 #endif

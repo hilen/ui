@@ -1,4 +1,4 @@
-import std { math file }
+import std { math file system }
 
 import C <font_store.h> {
     ui_columns U32 -> I32
@@ -54,6 +54,7 @@ emoji_fallback(enabled: Bool) -> Result {
 
 Shaping {
     faces: typeset.Fonts
+    base_cache: Shared<FontCache>? = None
     layout: typeset.Layout
     pitch: F32
     cell: F32
@@ -95,20 +96,34 @@ tab_advance(face: typeset.Font, x: F32, tracking: F32) {
 }
 
 Typography {
-    load_faces(data: [U8], value: Text, size: F32) -> Result<typeset.Fonts> {
-        faces = typeset.Fonts { size: size }
-        if system_emoji {
-            faces.add(read_bytes(ui_match_font(128512, false, true))?)?
-        } else if data.is_empty {
-            faces.add(if weight > 0 and weight != 400 {
-                    weighted_face
-                } else {
-                    default_face
-            })?
-        } else {
-            faces.add(data)?
+    shared_font_cache(size: F32) -> Result<Shared<FontCache>?> {
+        if platform != "macos" or system_emoji or not font.is_empty {
+            return Ok(None)
         }
-        faces.entries[0].set_weight(weight)
+        source = shared_font.get else {
+            return Ok(None)
+        }
+        Ok(Some(source.cache_for(size, weight)?))
+    }
+
+    load_faces(data: [U8], value: Text, size: F32, base_cache: Shared<FontCache>? = None) -> Result<typeset.Fonts> {
+        faces = typeset.Fonts { size: size }
+        if base_cache is Some(base) {
+            faces.entries.append(base.face.clone())
+        } else {
+            if system_emoji {
+                faces.add(read_bytes(ui_match_font(128512, false, true))?)?
+            } else if data.is_empty {
+                faces.add(if weight > 0 and weight != 400 {
+                        weighted_face
+                    } else {
+                        default_face
+                })?
+            } else {
+                faces.add(data)?
+            }
+            faces.entries[0].set_weight(weight)
+        }
         loaded = false
         paths: [Text] = []
         for i = 0..value.size {
@@ -383,12 +398,16 @@ Typography {
     }
 
     shape(value: Text, data: [U8], w: F32, size: F32) -> Result<Shaping> {
-        set = load_faces(data, value, size)?
-        space = set.shape(" ")?
-        cell = roundf(space.measurement.width)
+        base_cache = shared_font_cache(size)?
+        set = load_faces(data, value, size, base_cache.clone())?
+        space = base_cache {
+            Some(base) base.space
+            None set.shape(" ")?.measurement
+        }
+        cell = roundf(space.width)
         pitch = line_height
         if pitch <= 0 {
-            pitch = space.measurement.height
+            pitch = space.height
         }
         if grid and line_height <= 0 {
             pitch = roundf(pitch)
@@ -476,7 +495,10 @@ Typography {
                 break
             }
         }
-        Ok(Shaping { faces: set layout: layout pitch: pitch cell: cell tops: tops heights: heights decorations: decorations })
+        Ok(Shaping {
+                faces: set base_cache: base_cache layout: layout pitch: pitch cell: cell
+                tops: tops heights: heights decorations: decorations
+        })
     }
 
     shape_text(value: Text, width: F32, size: F32) -> Result<Shaping> {

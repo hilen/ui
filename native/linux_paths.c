@@ -14,7 +14,7 @@ void hl_path_circle(HlCanvas c, float x, float y, float radius) {
 
 void hl_path_close(HlCanvas c) { cairo_close_path(c); }
 
-static bool stroke_samples(cairo_t *c) {
+static bool stroke_samples(cairo_t* c) {
     if (cairo_get_antialias(c) == CAIRO_ANTIALIAS_NONE) return false;
     cairo_matrix_t m;
     cairo_get_matrix(c, &m);
@@ -27,8 +27,8 @@ static bool stroke_samples(cairo_t *c) {
     int w = ceil(m.xx * fmin(x1, right) + m.x0) - x;
     int h = ceil(m.yy * fmin(y1, bottom) + m.y0) - y;
     if (w <= 0 || h <= 0 || (size_t)w * h > 4194304) return false;
-    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_A8, 4*w, 4*h);
-    cairo_t *sample = cairo_create(surface);
+    cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_A8, 4*w, 4*h);
+    cairo_t* sample = cairo_create(surface);
     cairo_set_antialias(sample, CAIRO_ANTIALIAS_NONE);
     cairo_scale(sample, 4, 4);
     cairo_translate(sample, -x, -y);
@@ -36,7 +36,7 @@ static bool stroke_samples(cairo_t *c) {
     cairo_set_line_width(sample, cairo_get_line_width(c));
     cairo_set_line_cap(sample, cairo_get_line_cap(c));
     cairo_set_line_join(sample, cairo_get_line_join(c));
-    cairo_path_t *path = cairo_copy_path(c);
+    cairo_path_t* path = cairo_copy_path(c);
     cairo_append_path(sample, path);
     cairo_path_destroy(path);
     cairo_stroke(sample);
@@ -44,15 +44,15 @@ static bool stroke_samples(cairo_t *c) {
     cairo_destroy(sample);
     if (ok) {
         cairo_surface_flush(surface);
-        uint8_t *pixels = cairo_image_surface_get_data(surface);
+        uint8_t* pixels = cairo_image_surface_get_data(surface);
         int stride = cairo_format_stride_for_width(CAIRO_FORMAT_A8, w);
         for (int j = 0; j < h; j++) {
             for (int i = 0; i < w; i++) {
-                uint8_t *p = pixels + 16*w*j + 4*i;
+                uint8_t* p = pixels + 16*w*j + 4*i;
                 pixels[stride*j + i] = (p[1] + p[4*w+3] + p[8*w] + p[12*w+2] + 2) / 4;
             }
         }
-        cairo_surface_t *mask = cairo_image_surface_create_for_data(pixels, CAIRO_FORMAT_A8, w, h, stride);
+        cairo_surface_t* mask = cairo_image_surface_create_for_data(pixels, CAIRO_FORMAT_A8, w, h, stride);
         ok = !cairo_surface_status(mask);
         if (ok) {
             cairo_new_path(c);
@@ -67,7 +67,7 @@ static bool stroke_samples(cairo_t *c) {
     return ok;
 }
 
-static void finish(cairo_t *c, float width, int cap, int join, bool even_odd) {
+static void finish(cairo_t* c, float width, int cap, int join, bool even_odd) {
     if (width > 0) {
         cairo_set_line_width(c, width);
         cairo_set_line_cap(c, cap);
@@ -89,15 +89,15 @@ void hl_path_finish(HlCanvas c, float width, int32_t cap, int32_t join, bool eve
 
 void hl_ramp_draw(HlCanvas c, HlPathRamp handle, int32_t kind, float x, float y, float u, float v,
                   float grain, float width, int32_t cap, int32_t join, bool even_odd) {
-    PathRamp *ramp = handle;
+    PathRamp* ramp = handle;
     int w = hl_pixels_width(c), h = hl_pixels_height(c);
     if (!ramp || ramp->count < 2 || (size_t)w * h > 67108864) {
         cairo_new_path(c);
         free(ramp);
         return;
     }
-    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
-    uint8_t *pixels = cairo_image_surface_get_data(s);
+    cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    uint8_t* pixels = cairo_image_surface_get_data(s);
     if (pixels) {
         cairo_matrix_t inverse;
         cairo_get_matrix(c, &inverse);
@@ -121,7 +121,7 @@ void hl_ramp_draw(HlCanvas c, HlPathRamp handle, int32_t kind, float x, float y,
             } else if (kind == 1) t = hypot(dx, dy) / fmax(u, 1e-9);
             else t = (dx * ax + dy * ay) / fmax(ax * ax + ay * ay, 1e-9);
             float noise = (grain_hash(sx ^ grain_hash(sy)) & 65535) / 65535.0 - .5;
-            uint8_t *p = pixels + 4 * (j * w + i);
+            uint8_t* p = pixels + 4 * (j * w + i);
             sample_ramp(ramp, t, 1 + noise * grain, p);
             uint8_t red = p[0];
             p[0] = p[2];
@@ -156,13 +156,13 @@ bool hl_batch_supports(int32_t samples) { return samples == 1 || samples == 4; }
 
 HlBatch hl_batch_new(int64_t count) {
     if (count < 0 || count > INT32_MAX) return NULL;
-    Batch *batch = calloc(1, sizeof(Batch) + count * sizeof(Rectangle));
+    Batch* batch = calloc(1, sizeof(Batch) + count * sizeof(Rectangle));
     if (batch) batch->count = count;
     return batch;
 }
 
 void hl_batch_rect(HlBatch handle, int64_t i, float x, float y, float w, float h, float r, float g, float b) {
-    Batch *batch = handle;
+    Batch* batch = handle;
     if ((size_t)i < batch->count) batch->rects[i] = (Rectangle){
         .x=x, .y=y, .w=w, .h=h, .r=r, .g=g, .b=b, .alpha=1, .scale=1
     };
@@ -170,7 +170,7 @@ void hl_batch_rect(HlBatch handle, int64_t i, float x, float y, float w, float h
 
 bool hl_batch_finish(HlBatch handle, HlCanvas c, int32_t samples, bool triangle, float ax, float ay,
                      float bx, float by, float cx, float cy, float r, float g, float b) {
-    Batch *batch = handle;
+    Batch* batch = handle;
     if (!hl_batch_supports(samples)) { free(batch); return false; }
     cairo_save(c);
     cairo_set_antialias(c, CAIRO_ANTIALIAS_NONE);
@@ -185,7 +185,7 @@ bool hl_batch_finish(HlBatch handle, HlCanvas c, int32_t samples, bool triangle,
             cairo_translate(c, dx, dy);
         }
         for (size_t start = 0; start < batch->count; start += capacity) {
-            const Rectangle *chunk = batch->rects + start;
+            const Rectangle* chunk = batch->rects + start;
             for (size_t i = 0; i < capacity && start + i < batch->count; i++) {
                 Rectangle box = chunk[i];
                 cairo_set_source_rgb(c, box.r, box.g, box.b);

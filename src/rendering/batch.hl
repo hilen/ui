@@ -37,6 +37,12 @@ RenderBatch {
 
     submit(canvas: Canvas) {
         drawn = 0
+        if canvas.commands.alive {
+            if not rectangles.is_empty or not triangle.is_empty {
+                canvas.require_software()
+            }
+            return
+        }
         hl_batch_new(rectangles.count) {
             None { return }
             Some(handle) {

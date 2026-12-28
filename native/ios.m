@@ -5,38 +5,38 @@
 
 __asm__(".linker_option \"-framework\", \"AuthenticationServices\"");
 
-static ASWebAuthenticationSession *sign_in_page;
+static ASWebAuthenticationSession* sign_in_page;
 static atomic_bool sign_in_dismissed;
 static NSUInteger sign_in_attempt;
 
 @interface HilenSignInPresenter : NSObject <ASWebAuthenticationPresentationContextProviding>
-@property(nonatomic, strong) UIWindow *window;
+@property(nonatomic, strong) UIWindow* window;
 @end
 
 @implementation HilenSignInPresenter
-- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session {
+- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession*)session {
     return self.window;
 }
 @end
 
-static HilenSignInPresenter *sign_in_presenter;
+static HilenSignInPresenter* sign_in_presenter;
 
-const char *hl_ui_open_sign_in_page(const char *url) {
+const char* hl_ui_open_sign_in_page(const char* url) {
     if (!NSThread.isMainThread) {
-        __block const char *result;
+        __block const char* result;
         dispatch_sync(dispatch_get_main_queue(), ^{ result = hl_ui_open_sign_in_page(url); });
         return result;
     }
     if (sign_in_page) return "a sign-in page is already open";
-    NSString *address = [NSString stringWithUTF8String:url];
-    NSURL *page = address ? [NSURL URLWithString:address] : nil;
+    NSString* address = [NSString stringWithUTF8String:url];
+    NSURL* page = address ? [NSURL URLWithString:address] : nil;
     if (!page.host || !([page.scheme isEqualToString:@"https"] || [page.scheme isEqualToString:@"http"]))
         return "invalid sign-in address";
-    UIWindow *window = nil;
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+    UIWindow* window = nil;
+    for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
         if (scene.activationState != UISceneActivationStateForegroundActive ||
             ![scene isKindOfClass:UIWindowScene.class]) continue;
-        window = ((UIWindowScene *)scene).keyWindow;
+        window = ((UIWindowScene*)scene).keyWindow;
         if (window) break;
     }
     if (!window) return "no active window for sign-in";
@@ -46,7 +46,7 @@ const char *hl_ui_open_sign_in_page(const char *url) {
     NSUInteger attempt = ++sign_in_attempt;
     // The local HTTP listener receives the callback and closes the session.
     sign_in_page = [[ASWebAuthenticationSession alloc] initWithURL:page callbackURLScheme:nil
-        completionHandler:^(NSURL *callback, NSError *error) {
+        completionHandler:^(NSURL* callback, NSError* error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (attempt != sign_in_attempt || !sign_in_page) return;
                 sign_in_page = nil;
@@ -70,7 +70,7 @@ void hl_ui_close_sign_in_page(void) {
         dispatch_sync(dispatch_get_main_queue(), ^{ hl_ui_close_sign_in_page(); });
         return;
     }
-    ASWebAuthenticationSession *page = sign_in_page;
+    ASWebAuthenticationSession* page = sign_in_page;
     sign_in_page = nil;
     [page cancel];
     sign_in_presenter = nil;

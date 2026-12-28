@@ -31,18 +31,18 @@ bool hl_batch_supports(int32_t count) {
 
 HlBatch hl_batch_new(int64_t count) {
     if(count<0 || count>INT32_MAX) return NULL;
-    Batch *batch=calloc(1,sizeof(Batch)+count*sizeof(RectInstance));
+    Batch* batch=calloc(1,sizeof(Batch)+count*sizeof(RectInstance));
     if(batch) batch->count=count;
     return batch;
 }
 
 void hl_batch_rect(HlBatch handle,int64_t index,float x,float y,float w,float h,float r,float g,float b) {
-    Batch *batch=handle;
+    Batch* batch=handle;
     if((size_t)index>=batch->count) return;
     batch->rects[index]=(RectInstance){.position={x,y},.size={w,h},.color={r,g,b,1},.border={0,0,0,1},.depth=.1f,.scale=1};
 }
 
-static NSString *const shader =
+static NSString* const shader =
 @"#include <metal_stdlib>\n"
 "using namespace metal;\n"
 "struct Rect { float4 color,border,radii; float2 position,size; float width,depth,scale,padding; };"
@@ -59,8 +59,8 @@ static NSString *const shader =
 "fragment float4 copy_frame(Out in [[stage_in]], texture2d<float,access::read> src [[texture(0)]]) { return src.read(uint2(in.position.xy)); }"
 "fragment float4 fill(Out in [[stage_in]]) { return in.tint; }";
 
-static id<MTLRenderPipelineState> pipeline(id<MTLDevice> device,id<MTLLibrary> lib,NSString *vertex,NSString *fragment,int count) {
-    MTLRenderPipelineDescriptor *desc=[MTLRenderPipelineDescriptor new];
+static id<MTLRenderPipelineState> pipeline(id<MTLDevice> device,id<MTLLibrary> lib,NSString* vertex,NSString* fragment,int count) {
+    MTLRenderPipelineDescriptor* desc=[MTLRenderPipelineDescriptor new];
     desc.vertexFunction=[lib newFunctionWithName:vertex];
     desc.fragmentFunction=[lib newFunctionWithName:fragment];
     desc.rasterSampleCount=count;
@@ -68,7 +68,7 @@ static id<MTLRenderPipelineState> pipeline(id<MTLDevice> device,id<MTLLibrary> l
     return [device newRenderPipelineStateWithDescriptor:desc error:nil];
 }
 
-static bool draw(Batch *batch, CGContextRef ctx,int count,simd_float2 *points,simd_float4 tint,bool triangle) {
+static bool draw(Batch* batch, CGContextRef ctx,int count,simd_float2* points,simd_float4 tint,bool triangle) {
     id<MTLDevice> device=MTLCreateSystemDefaultDevice();
     if(![device supportsTextureSampleCount:count]) return false;
     id<MTLLibrary> lib=[device newLibraryWithSource:shader options:nil error:nil];
@@ -80,7 +80,7 @@ static bool draw(Batch *batch, CGContextRef ctx,int count,simd_float2 *points,si
     size_t w=CGBitmapContextGetWidth(ctx), h=CGBitmapContextGetHeight(ctx), stride=CGBitmapContextGetBytesPerRow(ctx);
     simd_float2 size={w,h};
     MTLRegion region=MTLRegionMake2D(0,0,w,h);
-    MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
+    MTLTextureDescriptor* d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     d.storageMode=MTLStorageModeShared;
     d.usage=MTLTextureUsageShaderRead;
     id<MTLTexture> src=[device newTextureWithDescriptor:d];
@@ -88,8 +88,8 @@ static bool draw(Batch *batch, CGContextRef ctx,int count,simd_float2 *points,si
     id<MTLTexture> out=[device newTextureWithDescriptor:d];
     if(!src || !out) return false;
     [src replaceRegion:region mipmapLevel:0 withBytes:CGBitmapContextGetData(ctx) bytesPerRow:stride];
-    MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
-    MTLRenderPassColorAttachmentDescriptor *color=pass.colorAttachments[0];
+    MTLRenderPassDescriptor* pass=[MTLRenderPassDescriptor renderPassDescriptor];
+    MTLRenderPassColorAttachmentDescriptor* color=pass.colorAttachments[0];
     color.loadAction=MTLLoadActionDontCare;
     color.texture=out;
     color.storeAction=MTLStoreActionStore;

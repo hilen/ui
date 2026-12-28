@@ -5,7 +5,7 @@
 
 static Uint64 time_ns;
 
-static void check_wheel(Events *events, float x, float y, float scale) {
+static void check_wheel(Events* events, float x, float y, float scale) {
     SDL_Event event = {0};
     event.wheel.type = SDL_EVENT_MOUSE_WHEEL;
     event.wheel.timestamp = time_ns;

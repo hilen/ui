@@ -1,0 +1,48 @@
+import std { thread time }
+import gpu
+import ui
+
+test gpu_atlas_preserves_mask_coverage {
+    device = gpu.request_device?
+    deadline = clock + 10
+    while clock < deadline and not device.ready? {
+        sleep(0.001).join
+    }
+    expect(device.ready?)
+    surface = device.offscreen(64, 64)?
+    commands = ui.new_surface_draw_list(surface)?
+    rgba: [U8] = [255 255 255 255 128 128 128 128 0 0 0 0 255 255 255 255]
+    glyph = ui.raw_image(rgba, 2, 2)?
+    canvas = commands.begin(64, 64, 32, 32)?
+    canvas.fill(32, 32, gm.color(0, 0, 0))
+    canvas.clip(4, 4, 1, 1)
+    canvas.draw_texture(glyph, 1, 1, false, false, 0xffffff)
+    canvas.restore()
+    canvas.translate(8, 4)
+    canvas.fade(0.5, false)
+    canvas.draw_texture(glyph, 1, 1, false, false, 0xffffff)
+    canvas.restore()
+    canvas.translate(12, 4)
+    canvas.draw_texture(glyph, 1, 1, false, false, 0xffffff)
+    canvas.restore()
+    bands: [U8] = [255 0 0 255 0 255 0 255 0 0 255 255]
+    strip = ui.raw_image(bands, 3, 1)?
+    canvas.translate(4, 12)
+    canvas.scale(0.5)
+    ui.draw_cut(canvas, strip, 7, 1, ui.ImageCut { axis: ui.CutAxis.Horizontal start: 1 end: 1 }, false, false)
+    canvas.restore()
+    expect(canvas.present(surface)?)
+    pixels: [U8] = []
+    pixels.reserve(64 * 64 * 4)
+    for i = 0..64 * 64 * 4 { pixels.append(0) }
+    surface.read_bgra(pixels)?
+    expect(pixels[(8 * 64 + 8) * 4] == 255)
+    expect(pixels[(8 * 64 + 9) * 4] == 128)
+    expect(pixels[(9 * 64 + 8) * 4] == 0)
+    expect(pixels[(9 * 64 + 9) * 4] == 255)
+    expect(pixels[(8 * 64 + 16) * 4] == 128)
+    expect(pixels[(8 * 64 + 24) * 4] == 255)
+    expect(pixels[(24 * 64 + 8) * 4 + 2] == 255)
+    expect(pixels[(24 * 64 + 11) * 4 + 1] == 255)
+    expect(pixels[(24 * 64 + 14) * 4] == 255)
+}

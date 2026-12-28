@@ -1,4 +1,4 @@
-import std { file json system }
+import std { file json system time }
 
 ResizeRequest {
     width: I32
@@ -15,8 +15,24 @@ ResizeReport {
     present_ms: F64
 }
 
-LiveInspector {
+FrameTiming {
+    at_ms: I64
+    work_ms: F64
+}
+
+ScrollRequest {
+    x: F32
+    y: F32
+    dx: F32 = 0
+    dy: F32
+}
+
+LiveInspector = WindowInspector
+
+WindowInspector {
     folder: Text
+    timings_path: Text = ""
+    timings: [FrameTiming] = []
     pending: Bool = false
     requested: F64 = 0
     started: F64 = 0
@@ -25,7 +41,22 @@ LiveInspector {
     rows: I32 = 0
 }
 
-LiveInspector {
+WindowInspector {
+    record_frame(start: F64) {
+        if not timings_path.is_empty {
+            timings.append(FrameTiming { at_ms: now.stamp work_ms: (monotonic - start) * 1000 })
+        }
+    }
+
+    finish {
+        if not timings_path.is_empty {
+            write_file(timings_path.clone(), json(timings)) {
+                Err(why) { eprint(why) }
+                Ok {}
+            }
+        }
+    }
+
     reply(value: Text) -> Result {
         write_file(folder + "/reply.tmp", value)?
         rename(folder + "/reply.tmp", folder + "/reply")
@@ -62,6 +93,18 @@ LiveInspector {
             }
         }
         Ok
+    }
+
+    scroll(view: T, pointer: Pointer) -> Result<Bool> {
+        path = folder + "/scroll"
+        if not file_exists(path) {
+            return Ok(false)
+        }
+        raw = read_file(path)?
+        remove_file(path)?
+        request = from_json<ScrollRequest>(raw)?
+        pointer.position = gm.Point { x: request.x y: request.y }
+        Ok(wheel(view, pointer, request.dx, request.dy))
     }
 
     complete(screen: window.Window, view: T) -> Result {

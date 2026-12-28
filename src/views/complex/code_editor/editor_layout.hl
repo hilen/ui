@@ -42,6 +42,7 @@ CodeEditor {
     }
 
     arrange {
+        share_inline_font()
         measure.size = size
         metrics = measure.cell_size
         cell = metrics.width

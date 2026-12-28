@@ -30,6 +30,7 @@ TextAlignment {
 
 FontData {
     bytes: [U8]
+    caches: [Shared<FontCache>] = []
 }
 
 Typography {
@@ -174,15 +175,27 @@ Typography {
     }
 
     draw(canvas: Canvas, original: Text, w: F32, h: F32, size: F32, dark: Bool) {
+        if canvas.commands.alive and can_share_default_font {
+            style = self.clone()
+            style.shared_font = canvas.commands.text_font(weight)
+            style.draw_label(canvas, original, w, h, size, dark)
+            return
+        }
+        draw_label(canvas, original, w, h, size, dark)
+    }
+
+    can_share_default_font = font.is_empty and inherited.is_empty and not shared_font.alive and not system_emoji
+
+    draw_label(canvas: Canvas, original: Text, w: F32, h: F32, size: F32, dark: Bool) {
         value = display(original, w, size)
         if value.is_empty {
             return
         }
-        if system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and not shared_font.alive and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
+        if not canvas.commands.alive and system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and not shared_font.alive and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
             canvas.text(value, size, w, h, false)
             return
         }
-        density = hl_canvas_density(canvas.handle)
+        density = canvas.density
         if density > 0 and density != 1 {
             scaled = self.clone()
             scaled.spacing *= density
@@ -198,7 +211,7 @@ Typography {
                 scaled.rooms[i].below *= density
             }
             canvas.translate(0, 0)
-            hl_canvas_scale(canvas.handle, 1 / density)
+            canvas.scale(1 / density)
             scaled.draw_text(canvas, value, w * density, h * density, size * density, dark)
             canvas.restore()
             return
@@ -235,6 +248,7 @@ Typography {
                 if outline > 0 or (shadow.tint.alpha > 0 and shadow.radius > 0) {
                     paint_effects(canvas, shaped, value, w, h, dy)
                 }
+                masks = mask_cache(canvas, shaped)
                 box_edges: [I64: BoxEdges] = [:]
                 for row in shaped.layout.lines {
                     dx = margin
@@ -248,6 +262,12 @@ Typography {
                     }
                     previous = GlyphBounds {}
                     for run in row.runs {
+                        face = shaped.faces.entries[run.font].clone()
+                        cache = if run.font == 0 and not face.color {
+                            masks.clone()
+                        } else {
+                            None
+                        }
                         for item in run.glyphs {
                             code = ts_code(value, I32(item.cluster), I32(value.size))
                             edges = BoxEdges {}
@@ -258,7 +278,7 @@ Typography {
                                 }
                                 edges = box_edges[run.font]
                             }
-                            draw_glyph(canvas, shaped, run.font, item, h, dx, dy, dark, code, edges, previous)
+                            draw_glyph(canvas, shaped, face.clone(), cache.clone(), item, h, dx, dy, dark, code, edges, previous)
                         }
                     }
                 }
@@ -267,7 +287,17 @@ Typography {
         }
     }
 
-    draw_glyph(canvas: Canvas, shaped: Shaping, index: I64, item: typeset.Glyph, height: F32, dx: F32, dy: F32, dark: Bool, code: U32, edges: BoxEdges, previous: GlyphBounds) {
+    mask_cache(canvas: Canvas, shaped: Shaping) -> Shared<FontCache>? {
+        if boxes or gradient.is_some or darkening != 0 {
+            return None
+        }
+        if canvas.density < 1 {
+            return None
+        }
+        shaped.base_cache.clone()
+    }
+
+    draw_glyph(canvas: Canvas, shaped: Shaping, face_data: typeset.Font, cache: Shared<FontCache>?, item: typeset.Glyph, height: F32, dx: F32, dy: F32, dark: Bool, code: U32, edges: BoxEdges, previous: GlyphBounds) {
         for room in rooms {
             if item.cluster >= room.start and item.cluster < room.end {
                 return
@@ -308,9 +338,9 @@ Typography {
                     if strike {
                         metric = 2
                     }
-                    origin = hl_canvas_origin(canvas.handle, true)
+                    origin = canvas.origin(true)
                     baseline = roundf(y + origin - shaped.decorations[metric]) - origin
-                    origin_x = hl_canvas_origin(canvas.handle, false)
+                    origin_x = canvas.origin(false)
                     start = roundf(x + origin_x)
                     canvas.translate(start - origin_x, baseline)
                     canvas.fill(roundf(x + origin_x + item.advance) - start, max(F32(1), roundf(shaped.decorations[metric + 1])), gm.color(F32(tint.red) / 255, F32(tint.green) / 255, F32(tint.blue) / 255))
@@ -325,13 +355,20 @@ Typography {
         if glyph >= 0 {
             id = U32(glyph)
         }
-        ox = hl_canvas_origin(canvas.handle, false)
-        oy = hl_canvas_origin(canvas.handle, true)
+        ox = canvas.origin(false)
+        oy = canvas.origin(true)
         px = floorf(x + ox) - ox
         py = floorf(y + oy) - oy
         sub_x = roundf((x - px) * 10) / 10
         sub_y = roundf((y - py) * 10) / 10
-        face_data = shaped.faces.entries[index].clone()
+        if cache is Some(owner) {
+            if owner.glyph_mask(id, sub_x, sub_y) is Some(mask) {
+                origin = gm.Point { x: ox y: oy }
+                baseline = gm.Point { x: px y: py }
+                paint_mask(canvas, mask, origin, baseline, item.advance > 0, tint.packed, previous)
+                return
+            }
+        }
         sx: F32 = 1
         sy: F32 = 1
         fitted = false
@@ -397,22 +434,37 @@ Typography {
                             left = roundf(x + ox + F32(bitmap.left) * sx) - ox
                             upper = roundf(y + oy - F32(bitmap.top) * sy) - oy
                         }
-                        if shadow.tint.alpha > 0 and shadow.radius <= 0 {
-                            canvas.translate(left + shadow.x, upper + shadow.y)
-                            canvas.fade(canvas.opacity * shadow.tint.alpha, false)
-                            hl_canvas_image(canvas.handle, picture.handle, bw, bh, false, false, false, shadow.tint.bytes.packed)
-                            canvas.restore()
-                        }
                         if not bitmap.color and gradient.is_none {
                             picture.tint = tint.packed
                         }
-                        canvas.translate(left, upper)
-                        hl_canvas_image(canvas.handle, picture.handle, bw, bh, false, false, false, picture.tint)
-                        canvas.restore()
+                        paint_glyph(canvas, picture.clone(), left, upper, bw, bh, picture.tint)
                     }
                 }
             }
         }
+    }
+
+    paint_mask(canvas: Canvas, mask: Shared<GlyphMask>, origin: gm.Point, baseline: gm.Point, advances: Bool, tint: I32, previous: GlyphBounds) {
+        left = baseline.x + F32(mask.bitmap.left)
+        upper = baseline.y - F32(mask.bitmap.top)
+        pixel_x = I64(baseline.x + origin.x) + mask.bitmap.left
+        pixel_y = I64(baseline.y + origin.y) - mask.bitmap.top
+        picture = mask.image_at(pixel_x, pixel_y, advances, previous) else {
+            return
+        }
+        paint_glyph(canvas, picture, left, upper, F32(mask.bitmap.width), F32(mask.bitmap.height), tint)
+    }
+
+    paint_glyph(canvas: Canvas, picture: Image, x: F32, y: F32, w: F32, h: F32, tint: I32) {
+        if shadow.tint.alpha > 0 and shadow.radius <= 0 {
+            canvas.translate(x + shadow.x, y + shadow.y)
+            canvas.fade(canvas.opacity * shadow.tint.alpha, false)
+            canvas.draw_texture(picture.clone(), w, h, false, false, shadow.tint.bytes.packed)
+            canvas.restore()
+        }
+        canvas.translate(x, y)
+        canvas.draw_texture(picture, w, h, false, false, tint)
+        canvas.restore()
     }
 }
 

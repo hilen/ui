@@ -22,10 +22,12 @@ TableRow {
     title: Text = ""
     size: F32 = 20
     background: gm.Color = gm.Color {}
+    theme_background: ThemeColor? = None
     border: gm.Color = gm.Color {}
     border_width: F32 = 0
     radius: F32 = 0
     ink: gm.Rgb = gm.Rgb { red: 0 green: 0 blue: 0 }
+    theme_ink: ThemeColor? = None
     image: Image? = None
     segments: NineSegment? = None
 }
@@ -763,8 +765,14 @@ show_table_row(label: Label, row: TableRow) {
     label.bounds.size.height = label.bounds.height - 2 * row.inset_y
     label.set_text(row.title.clone())
     label.size = row.size
-    label.set_color(row.background)
-    label.set_text_color(row.ink)
+    row.theme_background {
+        Some(pair) { label.set_theme_fill(pair) }
+        None { label.set_color(row.background) }
+    }
+    row.theme_ink {
+        Some(pair) { label.set_theme_ink(pair) }
+        None { label.set_text_color(row.ink) }
+    }
     label.appearance.picture = row.image.clone()
     row.segments {
         Some(parts) { label.appearance.segments = Some(Heap.new(parts.clone())) }

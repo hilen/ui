@@ -96,8 +96,8 @@ static void drawing(void) {
     assert((hl_canvas_rgb(canvas, 66, 32) & 255) > 200);
     const uint8_t clear[4] = {0};
     HlImage icon = hl_image_raw(clear, 4, 1, 1);
-    const char *svg = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='lime'/></svg>";
-    assert(icon && hl_image_set_svg(icon, (const uint8_t *)svg, strlen(svg)));
+    const char* svg = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='lime'/></svg>";
+    assert(icon && hl_image_set_svg(icon, (const uint8_t*)svg, strlen(svg)));
     int64_t frame = hl_render_frame(true);
     hl_canvas_image(canvas, icon, 16, 16, false, false, false, -1);
     assert(hl_image_cached(icon, 16, 16) && hl_image_drawn_at(icon) == frame);

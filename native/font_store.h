@@ -8,11 +8,11 @@
 #include <unicode/uchar.h>
 #include <hb-ot.h>
 
-static float ui_start_bearing(const uint8_t *bytes, size_t count, uint32_t glyph, float size) {
+static float ui_start_bearing(const uint8_t* bytes, size_t count, uint32_t glyph, float size) {
     if (!count || count > UINT32_MAX) return 0;
-    hb_blob_t *blob = hb_blob_create((const char *)bytes, count, HB_MEMORY_MODE_READONLY, NULL, NULL);
-    hb_face_t *face = hb_face_create(blob, 0);
-    hb_font_t *font = hb_font_create(face);
+    hb_blob_t* blob = hb_blob_create((const char*)bytes, count, HB_MEMORY_MODE_READONLY, NULL, NULL);
+    hb_face_t* face = hb_face_create(blob, 0);
+    hb_font_t* font = hb_font_create(face);
     hb_glyph_extents_t extents;
     float bearing = 0;
     if (hb_font_get_glyph_extents(font, glyph, &extents))
@@ -23,11 +23,11 @@ static float ui_start_bearing(const uint8_t *bytes, size_t count, uint32_t glyph
     return bearing;
 }
 
-static void ui_decoration_metrics(const uint8_t *bytes, size_t count, float size, float *values, size_t length) {
+static void ui_decoration_metrics(const uint8_t* bytes, size_t count, float size, float* values, size_t length) {
     if (length != 4 || !count || count > UINT32_MAX) return;
-    hb_blob_t *blob = hb_blob_create((const char *)bytes, count, HB_MEMORY_MODE_READONLY, NULL, NULL);
-    hb_face_t *face = hb_face_create(blob, 0);
-    hb_font_t *font = hb_font_create(face);
+    hb_blob_t* blob = hb_blob_create((const char*)bytes, count, HB_MEMORY_MODE_READONLY, NULL, NULL);
+    hb_face_t* face = hb_face_create(blob, 0);
+    hb_font_t* font = hb_font_create(face);
     const hb_ot_metrics_tag_t tags[] = {
         HB_OT_METRICS_TAG_UNDERLINE_OFFSET, HB_OT_METRICS_TAG_UNDERLINE_SIZE,
         HB_OT_METRICS_TAG_STRIKEOUT_OFFSET, HB_OT_METRICS_TAG_STRIKEOUT_SIZE
@@ -65,22 +65,22 @@ typedef struct FontBytes {
     uint8_t bytes[];
 } FontBytes;
 
-static _Thread_local FontBytes **ui_faces;
+static _Thread_local FontBytes** ui_faces;
 static _Thread_local size_t ui_count;
 static _Thread_local bool ui_system = true, ui_emoji, ui_explicit_fonts;
 static _Thread_local size_t ui_font_scopes;
 
-static bool ui_store_face(const uint8_t *bytes, size_t count) {
+static bool ui_store_face(const uint8_t* bytes, size_t count) {
     if (!count) {
         while (ui_count) free(ui_faces[--ui_count]);
         free(ui_faces);
         ui_faces = NULL;
         return true;
     }
-    FontBytes **next = realloc(ui_faces, (ui_count + 1) * sizeof(*next));
+    FontBytes** next = realloc(ui_faces, (ui_count + 1) * sizeof(*next));
     if (!next) return false;
     ui_faces = next;
-    FontBytes *face = malloc(sizeof(*face) + count);
+    FontBytes* face = malloc(sizeof(*face) + count);
     if (!face) return false;
     face->size = count;
     memcpy(face->bytes, bytes, count);
@@ -90,7 +90,7 @@ static bool ui_store_face(const uint8_t *bytes, size_t count) {
 static int64_t ui_face_size(int64_t index) {
     return (size_t)index < ui_count ? ui_faces[index]->size : 0;
 }
-static bool ui_read_face(int64_t index, uint8_t *out, size_t count) {
+static bool ui_read_face(int64_t index, uint8_t* out, size_t count) {
     if ((size_t)index >= ui_count || count != ui_faces[index]->size) return false;
     memcpy(out, ui_faces[index]->bytes, count);
     return true;
@@ -103,23 +103,23 @@ static void ui_enter_font_scope(void) { ui_font_scopes++; }
 static void ui_leave_font_scope(void) { if (ui_font_scopes) ui_font_scopes--; }
 static void ui_color_fonts(bool enabled) { ui_emoji = enabled; }
 static bool ui_use_color(void) { return ui_emoji; }
-static const char *ui_match_font(uint32_t code, bool family, bool emoji) {
+static const char* ui_match_font(uint32_t code, bool family, bool emoji) {
     static _Thread_local char result[4096];
     result[0] = 0;
     if (!emoji && (!ui_system || (ui_font_scopes && !ui_explicit_fonts))) return result;
-    FcCharSet *set = FcCharSetCreate();
+    FcCharSet* set = FcCharSetCreate();
     FcCharSetAddChar(set, code);
-    FcPattern *query = FcPatternCreate();
+    FcPattern* query = FcPatternCreate();
     FcPatternAddCharSet(query, FC_CHARSET, set);
     FcCharSetDestroy(set);
     if (emoji) FcPatternAddBool(query, FC_COLOR, FcTrue);
     FcConfigSubstitute(NULL, query, FcMatchPattern);
     FcDefaultSubstitute(query);
     FcResult status;
-    FcPattern *font = FcFontMatch(NULL, query, &status);
+    FcPattern* font = FcFontMatch(NULL, query, &status);
     FcPatternDestroy(query);
     if (font) {
-        FcChar8 *name;
+        FcChar8* name;
         if (FcPatternGetString(font, family ? FC_FAMILY : FC_FILE, 0, &name) == FcResultMatch)
             snprintf(result, sizeof result, "%s", name);
         FcPatternDestroy(font);

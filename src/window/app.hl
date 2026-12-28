@@ -4,6 +4,7 @@ import C "hilen_ui" <hilen_ui.h> {
     CanvasHandle = HlCanvas
     hl_ui_resize_preview(handle: window.WindowHandle, enabled: Bool) -> Bool
     hl_ui_wait_input(milliseconds: I32) -> Bool
+    hl_ui_system_dark -> Bool
     hl_canvas_new(width: I32, height: I32, w: F32, h: F32) -> CanvasHandle?
     hl_canvas_smooth(handle: CanvasHandle, enabled: Bool)
     hl_canvas_drop CanvasHandle
@@ -26,7 +27,8 @@ import C "hilen_ui" <hilen_ui.h> {
 }
 
 Canvas {
-    handle: CanvasHandle
+    bitmap: CanvasHandle? = None
+    commands: Weak<DrawList> = Weak.empty
     frame: I64 = 0
     opacity: F32 = 1
     masked: Bool = false
@@ -40,29 +42,70 @@ Canvas {
 }
 
 Canvas {
-    smooth(enabled: Bool) { hl_canvas_smooth(handle, enabled) }
+    handle = bitmap!
 
-    fill(w: F32, h: F32, tint: gm.Color) {
-        hl_canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, not masked)
+    smooth(enabled: Bool) {
+        if not commands.alive {
+            hl_canvas_smooth(handle, enabled)
+        }
     }
 
-    text(value: Text, size: F32, w: F32, h: F32, button: Bool) { hl_canvas_text(handle, value, size, w, h, button) }
+    fill(w: F32, h: F32, tint: gm.Color, precise: Bool = true) {
+        if commands.alive {
+            hl_ui_list_fill(commands.handle, w, h, tint.r, tint.g, tint.b, tint.alpha)
+        } else {
+            hl_canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, precise and not masked)
+        }
+    }
 
-    clip(x: F32, y: F32, w: F32, h: F32) { hl_canvas_clip(handle, x, y, w, h) }
+    text(value: Text, size: F32, w: F32, h: F32, button: Bool) {
+        if commands.alive {
+            style = Typography { alignment: TextAlignment.Center ink: gm.rgb(23, 20, 46) }
+            style.draw(self, value, w, h, size, false)
+        } else {
+            hl_canvas_text(handle, value, size, w, h, button)
+        }
+    }
 
-    translate(x: F32, y: F32) { hl_canvas_translate(handle, x, y) }
+    clip(x: F32, y: F32, w: F32, h: F32) {
+        if commands.alive {
+            hl_ui_list_clip(commands.handle, x, y, w, h)
+        } else {
+            hl_canvas_clip(handle, x, y, w, h)
+        }
+    }
+
+    translate(x: F32, y: F32) {
+        if commands.alive {
+            hl_ui_list_translate(commands.handle, x, y)
+        } else {
+            hl_canvas_translate(handle, x, y)
+        }
+    }
 
     shape(w: F32, h: F32, corners: Corners, width: F32, border: gm.Color) {
-        hl_canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
+        if commands.alive {
+            hl_ui_list_shape(commands.handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
+        } else {
+            hl_canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
+        }
     }
 
     ramp(w: F32, h: F32, gradient: Gradient) {
         start = gradient.start
         end = gradient.end
-        hl_canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
+        if commands.alive {
+            hl_ui_list_gradient(commands.handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
+        } else {
+            hl_canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
+        }
     }
 
     polygon(path: Polygon) {
+        if commands.alive {
+            draw_gpu_polygon(path)
+            return
+        }
         tint = path.tint
         if not path.path.steps.is_empty {
             path.paint {
@@ -88,10 +131,18 @@ Canvas {
 
     shadow(w: F32, h: F32, radius: F32, shade: Shadow, alpha: F32) {
         tint = shade.tint
-        hl_canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
+        if commands.alive {
+            hl_ui_list_shadow(commands.handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
+        } else {
+            hl_canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
+        }
     }
 
     blur(radius: F32) {
+        if commands.alive {
+            require_software()
+            return
+        }
         if outside.alpha > 0 {
             hl_canvas_blur_in_frame(handle, radius, outside.r, outside.g, outside.b)
         } else {
@@ -99,17 +150,44 @@ Canvas {
         }
     }
 
-    fade(alpha: F32, group: Bool) { hl_canvas_opacity(handle, alpha, group) }
+    fade(alpha: F32, group: Bool) {
+        if commands.alive {
+            if group {
+                require_software()
+            } else {
+                hl_ui_list_opacity(commands.handle, alpha)
+            }
+        } else {
+            hl_canvas_opacity(handle, alpha, group)
+        }
+    }
 
-    end_group { hl_canvas_end_group(handle) }
+    end_group {
+        if not commands.alive {
+            hl_canvas_end_group(handle)
+        }
+    }
 
-    restore { hl_canvas_restore(handle) }
+    restore {
+        if commands.alive {
+            hl_ui_list_restore(commands.handle)
+        } else {
+            hl_canvas_restore(handle)
+        }
+    }
 
     present(surface: gpu.Surface) -> Result<Bool> {
+        if commands.alive {
+            return commands.present(surface)
+        }
         Ok(gpu.frame_outcome(hl_canvas_present(handle, surface.handle))? == gpu.FrameOutcome.Presented)
     }
 
-    drop { hl_canvas_drop(handle) }
+    drop {
+        if bitmap is Some(canvas) {
+            hl_canvas_drop(canvas)
+        }
+    }
 }
 
 paint<T>(view: &Heap<T>, canvas: Canvas, w: F32, h: F32) {
@@ -309,7 +387,7 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
                 cover = canvas.text_cover
                 if cover.width > 0 {
                     shadow = canvas.cover_shadow
-                    hl_exclude_shadow(canvas.handle, cover.x + shadow.x, cover.y + shadow.y, cover.width, cover.height, canvas.cover_radius, shadow.radius, shadow.tint.alpha)
+                    canvas.exclude_shadow(cover.x + shadow.x, cover.y + shadow.y, cover.width, cover.height, canvas.cover_radius, shadow.radius, shadow.tint.alpha)
                 }
                 view.style.draw(canvas, view.title, w, h, view.size, view.dark_theme)
                 if cover.width > 0 {
@@ -373,12 +451,12 @@ draw_child(view: T, canvas: Canvas) {
         canvas.translate(box.x, box.y)
         fill = view.appearance.background.alpha * view.appearance.opacity * canvas.opacity
         clipped = fill > 0 and fill < 1 and view.appearance.blur_radius == 0
-        if clipped {
+        if clipped and not canvas.commands.alive {
             // At twice the shadow cutoff the exclusion follows the exact rounded frame.
             hl_exclude_shadow(canvas.handle, 0, 0, box.width, box.height, view.appearance.radius, view.shadow.radius, 0.008)
         }
         canvas.shadow(box.width, box.height, view.appearance.radius, view.shadow, view.appearance.opacity)
-        if clipped {
+        if clipped and not canvas.commands.alive {
             canvas.restore()
         }
         canvas.restore()
@@ -409,10 +487,10 @@ draw_child(view: T, canvas: Canvas) {
 }
 
 redraw<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface) -> Result<Bool> {
-    draw_window(view, screen, surface, LiveInspector { folder: "" }, false)
+    draw_window(view, screen, surface, WindowInspector { folder: "" }, false)
 }
 
-draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, inspector: LiveInspector, resizing: Bool) -> Result<Bool> {
+draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, inspector: WindowInspector, resizing: Bool, commands: Weak<DrawList> = Weak.empty) -> Result<Bool> {
     w = F32(screen.width)
     h = F32(screen.height)
     if w <= 0 or h <= 0 {
@@ -436,7 +514,18 @@ draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, insp
         inspector.rows = rows
         inspector.started = monotonic
     }
-    canvas = new_canvas(pixels, rows, w, h)?
+    owned: Heap<DrawList>? = if platform == "macos" and not commands.alive {
+        Some(new_surface_draw_list(surface)?)
+    } else {
+        None
+    }
+    canvas = if owned.is_some {
+        owned!.begin(pixels, rows, w, h)?
+    } else if commands.alive {
+        commands.begin(pixels, rows, w, h)?
+    } else {
+        new_canvas(pixels, rows, w, h)?
+    }
     paint(view, canvas, w, h)
     if inspector.pending {
         inspector.painted = monotonic
@@ -446,7 +535,7 @@ draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, insp
 
 new_canvas(width: I32, height: I32, w: F32, h: F32) -> Result<Canvas> {
     hl_canvas_new(width, height, w, h) {
-        Some(handle) Ok(Canvas { handle: handle })
+        Some(handle) Ok(Canvas { bitmap: Some(handle) })
         None Err("cannot allocate drawing canvas")
     }
 }
@@ -488,7 +577,7 @@ run<T>(title: Text, width: I32, height: I32, seconds: F64 = 0) -> Result {
 }
 
 run_app<T>(app: Weak<T>, seconds: F64 = 0) -> Result {
-    opening = open_app_window(app.state.weak, app.title, app.width, app.height)?
+    opening = open_app_window(app.state.weak, app.title, app.width, app.height, app.idle_poll_seconds)?
     opening {
         Some(opened) {
             app.state.host.app_handles_links = true
@@ -498,6 +587,7 @@ run_app<T>(app: Weak<T>, seconds: F64 = 0) -> Result {
                 Err(reason) Err(reason)
             }
             app.stopped()
+            opened.inspector.finish()
             result
         }
         None Ok
@@ -508,17 +598,19 @@ AppWindow {
     state: Weak<AppState>
     screen: window.Window
     surface: gpu.WindowSurface
+    commands: Heap<DrawList>? = None
     events: Heap<Events>
     theme_path: Text
-    inspector: LiveInspector
+    inspector: WindowInspector
     pointer: Pointer = Pointer {}
     next_theme: F64
+    idle_poll_seconds: F64
     last_resize: F64
     resizing: Bool = false
     dirty: Bool = true
 }
 
-open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32) -> Result<Heap<AppWindow>?> {
+open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idle_poll_seconds: F64 = 0.25) -> Result<Heap<AppWindow>?> {
     host = state.host.weak
     if host.alerts.is_none {
         start_window_alerts(state.host.weak)?
@@ -527,15 +619,26 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32) -> 
     gtk_dark = env("GTK_THEME").value_or("").ends_with(":dark")
     host.system_dark = desktop_dark(theme_path.clone(), gtk_dark)
     screen = window.open(title, width, height, true)?
+    if platform == "macos" {
+        host.system_dark = hl_ui_system_dark
+    }
     requested = gpu.request_surface(screen, 10.0)?
     requested {
         Some(surface) {
             events = Heap.new(watch_input(screen)?)
+            commands: Heap<DrawList>? = None
+            if platform == "macos" {
+                commands = Some(new_draw_list(surface.device)?)
+            }
             host.clock.exit_stepped()
             Ok(Some(Heap.new(AppWindow {
                             state: state screen: screen surface: surface events: events theme_path: theme_path
-                            inspector: LiveInspector { folder: env("HILEN_INSPECT_DIR").value_or("") }
-                            next_theme: monotonic + 1 last_resize: monotonic - 1
+                            commands: commands
+                            inspector: WindowInspector {
+                                folder: env("HILEN_INSPECT_DIR").value_or("")
+                                timings_path: env("HILEN_FRAME_TIMINGS").value_or("")
+                            }
+                            next_theme: monotonic + 1 last_resize: monotonic - 1 idle_poll_seconds: idle_poll_seconds
             })))
         }
         None Ok(None)
@@ -621,6 +724,13 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
     if event == window.Event.Close {
         return Ok(false)
     }
+    if platform == "macos" {
+        dark = hl_ui_system_dark
+        if dark != host.system_dark {
+            set_system_dark(root, dark)
+            opened.dirty = true
+        }
+    }
     if event == window.Event.Resized {
         opened.resizing = frame_start - opened.last_resize < 0.08
         opened.last_resize = frame_start
@@ -633,6 +743,11 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
     }
     if events.pump<T>(root, opened.pointer, F32(screen.width), F32(screen.height))? {
         opened.dirty = true
+    }
+    if not opened.inspector.folder.is_empty {
+        if opened.inspector.scroll(root, opened.pointer)? {
+            opened.dirty = true
+        }
     }
     if opened.state.root_revision != revision {
         return Ok(true)
@@ -676,7 +791,11 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
         }
         events.sync_mouse(host.mouse)?
         events.set_cursor(opened.pointer.hit.cursor)?
-        opened.dirty = not draw_window(root, screen, opened.surface.surface, opened.inspector, opened.resizing)?
+        commands = opened.commands {
+            Some(list) list.weak
+            None Weak.empty
+        }
+        opened.dirty = not draw_window(root, screen, opened.surface.surface, opened.inspector, opened.resizing, commands)?
         if opened.inspector.pending and not opened.dirty {
             opened.inspector.complete(screen, root) {
                 Ok {}
@@ -687,6 +806,7 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
             }
         }
         events.sync_text(root)?
+        opened.inspector.record_frame(frame_start)
     } else {
         host.clock.seconds = monotonic
     }
@@ -694,7 +814,7 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
     tracking = not events.contacts.is_empty or not opened.pointer.target.is_empty or not opened.pointer.waiting.is_empty or opened.pointer.holding
     idle = not drawing and not opened.resizing and opened.inspector.folder.is_empty and not tracking
     remaining = if idle {
-        0.25
+        opened.idle_poll_seconds
     } else {
         0.016 - (monotonic - frame_start)
     }

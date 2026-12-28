@@ -14,9 +14,9 @@ bool hl_ui_resize_preview(HlWindow window, bool enabled) {
     return hl_window_resize_preview(window, enabled);
 }
 
-static cairo_surface_t *bitmap(int w, int h) {
+static cairo_surface_t* bitmap(int w, int h) {
     if (w <= 0 || h <= 0) return NULL;
-    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
     if (!cairo_surface_status(s)) return s;
     cairo_surface_destroy(s);
     return NULL;
@@ -25,17 +25,17 @@ static cairo_surface_t *bitmap(int w, int h) {
 size_t hl_pixels_width(HlCanvas c) { return cairo_image_surface_get_width(cairo_get_target(c)); }
 size_t hl_pixels_height(HlCanvas c) { return cairo_image_surface_get_height(cairo_get_target(c)); }
 size_t hl_pixels_stride(HlCanvas c) { return cairo_image_surface_get_stride(cairo_get_target(c)); }
-const uint8_t *hl_pixels_data(HlCanvas c) {
-    cairo_surface_t *s = cairo_get_target(c);
+const uint8_t* hl_pixels_data(HlCanvas c) {
+    cairo_surface_t* s = cairo_get_target(c);
     cairo_surface_flush(s);
     return cairo_image_surface_get_data(s);
 }
 
 HlCanvas hl_canvas_new(int32_t width, int32_t height, float w, float h) {
     if (!(w > 0 && h > 0)) return NULL;
-    cairo_surface_t *s = bitmap(width, height);
+    cairo_surface_t* s = bitmap(width, height);
     if (!s) return NULL;
-    cairo_t *c = cairo_create(s);
+    cairo_t* c = cairo_create(s);
     cairo_surface_destroy(s);
     cairo_scale(c, width / w, height / h);
     cairo_set_source_rgb(c, .96, .96, .99);
@@ -52,18 +52,18 @@ int32_t hl_canvas_present(HlCanvas c, HlSurface surface) {
                                hl_pixels_width(c), hl_pixels_height(c));
 }
 
-static const uint8_t *pixel(HlCanvas c, int x, int y) {
+static const uint8_t* pixel(HlCanvas c, int x, int y) {
     if ((size_t)x >= hl_pixels_width(c) || (size_t)y >= hl_pixels_height(c)) return NULL;
     return hl_pixels_data(c) + y * hl_pixels_stride(c) + 4 * x;
 }
 
 int32_t hl_canvas_rgb(HlCanvas c, int32_t x, int32_t y) {
-    const uint8_t *p = pixel(c, x, y);
+    const uint8_t* p = pixel(c, x, y);
     return p ? (p[2] << 16) | (p[1] << 8) | p[0] : -1;
 }
 
 int32_t hl_canvas_alpha(HlCanvas c, int32_t x, int32_t y) {
-    const uint8_t *p = pixel(c, x, y);
+    const uint8_t* p = pixel(c, x, y);
     return p ? p[3] : -1;
 }
 
@@ -74,15 +74,15 @@ double hl_monotonic(void) {
 }
 
 typedef struct Bytes {
-    uint8_t *data;
+    uint8_t* data;
     size_t size;
     size_t offset;
 } Bytes;
 
-static cairo_status_t append(void *ctx, const uint8_t *src, unsigned len) {
-    Bytes *b = ctx;
+static cairo_status_t append(void* ctx, const uint8_t* src, unsigned len) {
+    Bytes* b = ctx;
     if (len > SIZE_MAX - b->size) return CAIRO_STATUS_NO_MEMORY;
-    uint8_t *p = realloc(b->data, b->size + len);
+    uint8_t* p = realloc(b->data, b->size + len);
     if (!p) return CAIRO_STATUS_NO_MEMORY;
     memcpy(p + b->size, src, len);
     b->data = p;
@@ -90,8 +90,8 @@ static cairo_status_t append(void *ctx, const uint8_t *src, unsigned len) {
     return CAIRO_STATUS_SUCCESS;
 }
 
-HlPng hl_png_copy(const uint8_t *src, size_t count) {
-    Bytes *b = calloc(1, sizeof(*b));
+HlPng hl_png_copy(const uint8_t* src, size_t count) {
+    Bytes* b = calloc(1, sizeof(*b));
     if (!b || count > UINT32_MAX || append(b, src, count)) {
         free(b);
         return NULL;
@@ -99,18 +99,18 @@ HlPng hl_png_copy(const uint8_t *src, size_t count) {
     return b;
 }
 
-int64_t hl_png_size(HlPng handle) { return ((const Bytes *)handle)->size; }
-const uint8_t *hl_png_bytes(HlPng handle) { return ((const Bytes *)handle)->data; }
+int64_t hl_png_size(HlPng handle) { return ((const Bytes*)handle)->size; }
+const uint8_t* hl_png_bytes(HlPng handle) { return ((const Bytes*)handle)->data; }
 uint8_t hl_png_byte(HlPng handle, int64_t i) {
     return i >= 0 && i < hl_png_size(handle) ? hl_png_bytes(handle)[i] : 0;
 }
 void hl_png_drop(HlPng handle) {
-    free(((const Bytes *)handle)->data);
-    free((void *)handle);
+    free(((const Bytes*)handle)->data);
+    free((void*)handle);
 }
 
 HlPng hl_canvas_encode(HlCanvas c) {
-    Bytes *b = calloc(1, sizeof(*b));
+    Bytes* b = calloc(1, sizeof(*b));
     if (b && cairo_surface_write_to_png_stream(cairo_get_target(c), append, b)) {
         hl_png_drop(b);
         return NULL;
@@ -118,11 +118,11 @@ HlPng hl_canvas_encode(HlCanvas c) {
     return b;
 }
 
-bool hl_canvas_png(HlCanvas c, const char *path, int32_t x, int32_t y) {
+bool hl_canvas_png(HlCanvas c, const char* path, int32_t x, int32_t y) {
     if (x < 0 || y < 0) return !cairo_surface_write_to_png(cairo_get_target(c), path);
-    cairo_surface_t *s = bitmap(hl_pixels_width(c), hl_pixels_height(c));
+    cairo_surface_t* s = bitmap(hl_pixels_width(c), hl_pixels_height(c));
     if (!s) return false;
-    cairo_t *copy = cairo_create(s);
+    cairo_t* copy = cairo_create(s);
     cairo_set_source_surface(copy, cairo_get_target(c), 0, 0);
     cairo_paint(copy);
     cairo_set_source_rgb(copy, 1, 0, 0);
@@ -134,16 +134,16 @@ bool hl_canvas_png(HlCanvas c, const char *path, int32_t x, int32_t y) {
     return ok;
 }
 
-static cairo_status_t read_png(void *ctx, uint8_t *dst, unsigned len) {
-    Bytes *b = ctx;
+static cairo_status_t read_png(void* ctx, uint8_t* dst, unsigned len) {
+    Bytes* b = ctx;
     if (len > b->size - b->offset) return CAIRO_STATUS_READ_ERROR;
     memcpy(dst, b->data + b->offset, len);
     b->offset += len;
     return CAIRO_STATUS_SUCCESS;
 }
 
-static void rgba(cairo_surface_t *s, const uint8_t *src) {
-    uint8_t *p = cairo_image_surface_get_data(s);
+static void rgba(cairo_surface_t* s, const uint8_t* src) {
+    uint8_t* p = cairo_image_surface_get_data(s);
     size_t n = (size_t)cairo_image_surface_get_width(s) * cairo_image_surface_get_height(s);
     for (size_t i = 0; i < n; i++, p += 4, src += 4) {
         unsigned a = src[3];
@@ -156,35 +156,35 @@ static void rgba(cairo_surface_t *s, const uint8_t *src) {
     cairo_surface_mark_dirty(s);
 }
 
-HlImage hl_image_raw(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+HlImage hl_image_raw(const uint8_t* bytes, size_t count, int32_t w, int32_t h) {
     if (w <= 0 || h <= 0 || count != (size_t)w * h * 4) return NULL;
-    cairo_surface_t *s = bitmap(w, h);
+    cairo_surface_t* s = bitmap(w, h);
     if (s) rgba(s, bytes);
     return s;
 }
 
 typedef struct Raster {
-    cairo_surface_t *surface;
+    cairo_surface_t* surface;
     int64_t last;
-    struct Raster *next;
+    struct Raster* next;
 } Raster;
 
 typedef struct ImageData {
-    void *tree;
+    void* tree;
     uint32_t width, height;
     int64_t drawn;
-    Raster *rasters;
+    Raster* rasters;
     bool stream;
-    cairo_surface_t *smaller;
+    cairo_surface_t* smaller;
 } ImageData;
 
 static cairo_user_data_key_t metadata;
 static int64_t frame;
 
-static void clear_image(ImageData *data) {
+static void clear_image(ImageData* data) {
     if (data->tree) hl_svg_drop(data->tree);
     while (data->rasters) {
-        Raster *entry = data->rasters;
+        Raster* entry = data->rasters;
         data->rasters = entry->next;
         cairo_surface_destroy(entry->surface);
         free(entry);
@@ -192,13 +192,13 @@ static void clear_image(ImageData *data) {
     if (data->smaller) cairo_surface_destroy(data->smaller);
 }
 
-static void release_image(void *ptr) {
+static void release_image(void* ptr) {
     clear_image(ptr);
     free(ptr);
 }
 
-static ImageData *image_data(cairo_surface_t *image) {
-    ImageData *data = cairo_surface_get_user_data(image, &metadata);
+static ImageData* image_data(cairo_surface_t* image) {
+    ImageData* data = cairo_surface_get_user_data(image, &metadata);
     if (data) return data;
     data = calloc(1, sizeof(*data));
     if (!data) return NULL;
@@ -211,10 +211,10 @@ static ImageData *image_data(cairo_surface_t *image) {
     return data;
 }
 
-HlImage hl_image_frame(const uint8_t *bytes, size_t count, int32_t w, int32_t h) {
+HlImage hl_image_frame(const uint8_t* bytes, size_t count, int32_t w, int32_t h) {
     HlImage image = hl_image_raw(bytes, count, w, h);
     if (!image) return NULL;
-    ImageData *data = image_data(image);
+    ImageData* data = image_data(image);
     if (!data) {
         cairo_surface_destroy(image);
         return NULL;
@@ -223,11 +223,11 @@ HlImage hl_image_frame(const uint8_t *bytes, size_t count, int32_t w, int32_t h)
     return image;
 }
 
-bool hl_image_set_svg(HlImage image, const uint8_t *bytes, size_t count) {
-    ImageData *data = image_data(image);
+bool hl_image_set_svg(HlImage image, const uint8_t* bytes, size_t count) {
+    ImageData* data = image_data(image);
     if (!data || !count) return false;
     uint32_t w, h;
-    void *tree = hl_svg_parse(bytes, count, &w, &h);
+    void* tree = hl_svg_parse(bytes, count, &w, &h);
     if (!tree) return false;
     clear_image(data);
     *data = (ImageData){.tree = tree, .width = w, .height = h};
@@ -235,15 +235,15 @@ bool hl_image_set_svg(HlImage image, const uint8_t *bytes, size_t count) {
 }
 
 int64_t hl_image_drawn_at(HlImage image) {
-    ImageData *data = image_data(image);
+    ImageData* data = image_data(image);
     return data ? data->drawn : 0;
 }
 
-static Raster *find_raster(ImageData *data, int w, int h) {
-    Raster *match = NULL;
-    Raster **link = &data->rasters;
+static Raster* find_raster(ImageData* data, int w, int h) {
+    Raster* match = NULL;
+    Raster** link = &data->rasters;
     while (*link) {
-        Raster *entry = *link;
+        Raster* entry = *link;
         if (frame - entry->last > 60) {
             *link = entry->next;
             cairo_surface_destroy(entry->surface);
@@ -258,35 +258,35 @@ static Raster *find_raster(ImageData *data, int w, int h) {
 }
 
 bool hl_image_cached(HlImage image, int32_t w, int32_t h) {
-    ImageData *data = image_data(image);
+    ImageData* data = image_data(image);
     return data && find_raster(data, w, h);
 }
 
-HlImage hl_image_new(const uint8_t *bytes, size_t count) {
+HlImage hl_image_new(const uint8_t* bytes, size_t count) {
     if (count >= 8 && !memcmp(bytes, "\x89PNG\r\n\x1a\n", 8)) {
-        Bytes source = {(uint8_t *)bytes, count, 0};
-        cairo_surface_t *s = cairo_image_surface_create_from_png_stream(read_png, &source);
+        Bytes source = {(uint8_t*)bytes, count, 0};
+        cairo_surface_t* s = cairo_image_surface_create_from_png_stream(read_png, &source);
         if (!cairo_surface_status(s)) return s;
         cairo_surface_destroy(s);
         return NULL;
     }
     if (!count) return NULL;
-    cairo_surface_t *image = bitmap(1, 1);
+    cairo_surface_t* image = bitmap(1, 1);
     if (!image || hl_image_set_svg(image, bytes, count)) return image;
     cairo_surface_destroy(image);
     return NULL;
 }
 
-static cairo_surface_t *rasterize(ImageData *data, int w, int h) {
+static cairo_surface_t* rasterize(ImageData* data, int w, int h) {
     if (w < 1 || h < 1 || (size_t)w * h > 67108864) return NULL;
-    Raster *entry = find_raster(data, w, h);
+    Raster* entry = find_raster(data, w, h);
     if (entry) {
         entry->last = frame;
         return entry->surface;
     }
-    cairo_surface_t *s = bitmap(w, h);
+    cairo_surface_t* s = bitmap(w, h);
     if (s) {
-        uint8_t *p = cairo_image_surface_get_data(s);
+        uint8_t* p = cairo_image_surface_get_data(s);
         if (hl_svg_render(data->tree, p, (size_t)w * h * 4, w, h)) rgba(s, p);
         else { cairo_surface_destroy(s); s = NULL; }
     }
@@ -305,34 +305,34 @@ void hl_image_retain(HlImage image) { cairo_surface_reference(image); }
 void hl_image_drop(HlImage image) { cairo_surface_destroy(image); }
 bool hl_image_same(HlImage a, HlImage b) { return a == b; }
 int32_t hl_image_dimension(HlImage image, bool vertical) {
-    ImageData *data = image_data(image);
+    ImageData* data = image_data(image);
     if (!data) return 0;
     return vertical ? data->height : data->width;
 }
 
 int64_t hl_render_frame(bool advance) { return advance ? ++frame : frame; }
 
-static void ink(cairo_t *c, int color) {
+static void ink(cairo_t* c, int color) {
     cairo_set_source_rgba(c, ((color >> 16) & 255) / 255., ((color >> 8) & 255) / 255., (color & 255) / 255., hl_paint_alpha(c));
 }
 
-static cairo_surface_t *half_image(cairo_surface_t *image) {
-    ImageData *data = image_data(image);
+static cairo_surface_t* half_image(cairo_surface_t* image) {
+    ImageData* data = image_data(image);
     if (!data || data->smaller) return data ? data->smaller : NULL;
     int w = cairo_image_surface_get_width(image), h = cairo_image_surface_get_height(image);
     if (w == 1 && h == 1) return NULL;
     int cols = w > 1 ? w / 2 : 1, rows = h > 1 ? h / 2 : 1;
-    cairo_surface_t *small = bitmap(cols, rows);
+    cairo_surface_t* small = bitmap(cols, rows);
     if (!small) return NULL;
     cairo_surface_flush(image);
-    const uint8_t *input = cairo_image_surface_get_data(image);
+    const uint8_t* input = cairo_image_surface_get_data(image);
     int stride = cairo_image_surface_get_stride(image);
     bool opaque = cairo_image_surface_get_format(image) == CAIRO_FORMAT_RGB24;
     int right = w > 1 ? 4 : 0, below = h > 1 ? stride : 0;
-    uint8_t *out = cairo_image_surface_get_data(small);
+    uint8_t* out = cairo_image_surface_get_data(small);
     for (int y = 0; y < rows; y++) {
         for (int x = 0; x < cols; x++) {
-            const uint8_t *p = input + 2 * y * stride + 8 * x;
+            const uint8_t* p = input + 2 * y * stride + 8 * x;
             for (int i = 0; i < 4; i++)
                 *out++ = opaque && i == 3 ? 255 : (p[i] + p[right+i] + p[below+i] + p[below+right+i] + 2) / 4;
         }
@@ -342,10 +342,10 @@ static cairo_surface_t *half_image(cairo_surface_t *image) {
     return small;
 }
 
-static void paint_level(cairo_t *c, cairo_surface_t *image, double alpha, bool nearest, int32_t tint) {
+static void paint_level(cairo_t* c, cairo_surface_t* image, double alpha, bool nearest, int32_t tint) {
     cairo_save(c);
     cairo_scale(c, 1.0 / cairo_image_surface_get_width(image), 1.0 / cairo_image_surface_get_height(image));
-    cairo_pattern_t *p = cairo_pattern_create_for_surface(image);
+    cairo_pattern_t* p = cairo_pattern_create_for_surface(image);
     cairo_pattern_set_filter(p, nearest ? CAIRO_FILTER_NEAREST : CAIRO_FILTER_BILINEAR);
     cairo_pattern_set_extend(p, CAIRO_EXTEND_PAD);
     if (tint < 0) {
@@ -359,17 +359,17 @@ static void paint_level(cairo_t *c, cairo_surface_t *image, double alpha, bool n
     cairo_restore(c);
 }
 
-static void sample_level(cairo_surface_t *image, double u, double v, double weight, double color[4]) {
+static void sample_level(cairo_surface_t* image, double u, double v, double weight, double color[4]) {
     int w = cairo_image_surface_get_width(image), h = cairo_image_surface_get_height(image);
     double x = fmax(0, fmin(w - 1, u * w - .5));
     double y = fmax(0, fmin(h - 1, v * h - .5));
     int stride = cairo_image_surface_get_stride(image);
-    const uint8_t *pixels = cairo_image_surface_get_data(image);
+    const uint8_t* pixels = cairo_image_surface_get_data(image);
     bool opaque = cairo_image_surface_get_format(image) == CAIRO_FORMAT_RGB24;
     for (int j = (int)y; j <= (int)y + 1 && j < h; j++) {
         for (int i = (int)x; i <= (int)x + 1 && i < w; i++) {
             double part = weight * (1 - fabs(y - j)) * (1 - fabs(x - i));
-            const uint8_t *p = pixels + j * stride + i * 4;
+            const uint8_t* p = pixels + j * stride + i * 4;
             int alpha = opaque ? 255 : p[3];
             if (!alpha) continue;
             for (int k = 0; k < 3; k++) color[k] += part * fmin(255, p[k] * 255.0 / alpha);
@@ -378,7 +378,7 @@ static void sample_level(cairo_surface_t *image, double u, double v, double weig
     }
 }
 
-static bool blend_levels(cairo_t *c, cairo_surface_t *low, cairo_surface_t *high, double mix) {
+static bool blend_levels(cairo_t* c, cairo_surface_t* low, cairo_surface_t* high, double mix) {
     cairo_matrix_t inverse;
     cairo_get_matrix(c, &inverse);
     if (cairo_matrix_invert(&inverse)) return false;
@@ -388,14 +388,14 @@ static bool blend_levels(cairo_t *c, cairo_surface_t *low, cairo_surface_t *high
     cairo_clip_extents(c, &x0, &y0, &x1, &y1);
     int left = floor(x0), top = floor(y0);
     int width = ceil(x1) - left, height = ceil(y1) - top;
-    cairo_surface_t *dest = bitmap(width, height);
+    cairo_surface_t* dest = bitmap(width, height);
     if (!dest) {
         cairo_restore(c);
         return false;
     }
     cairo_surface_flush(low);
     cairo_surface_flush(high);
-    uint8_t *out = cairo_image_surface_get_data(dest);
+    uint8_t* out = cairo_image_surface_get_data(dest);
     // The texture sampler interpolates straight colors. Cairo stores them premultiplied.
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
@@ -417,7 +417,7 @@ static bool blend_levels(cairo_t *c, cairo_surface_t *low, cairo_surface_t *high
 
 void hl_canvas_image(HlCanvas c, HlImage image, float w, float h, bool fx, bool fy, bool nearest, int32_t tint) {
     if (w <= 0 || h <= 0) return;
-    ImageData *data = image_data(image);
+    ImageData* data = image_data(image);
     if (!data) return;
     if (data->tree) {
         double dx = w, dy = h;
@@ -439,12 +439,12 @@ void hl_canvas_image(HlCanvas c, HlImage image, float w, float h, bool fx, bool 
     double level = data->tree || data->stream ? 0 : log2(fmax(1, ratio));
     if (nearest) level = round(level);
     while (level >= 1) {
-        cairo_surface_t *next = half_image(image);
+        cairo_surface_t* next = half_image(image);
         if (!next) break;
         image = next;
         level--;
     }
-    cairo_surface_t *next = level > 0 && level < 1 ? half_image(image) : NULL;
+    cairo_surface_t* next = level > 0 && level < 1 ? half_image(image) : NULL;
     if (next && tint < 0 && blend_levels(c, image, next, level)) {
         cairo_restore(c);
         return;
@@ -463,40 +463,40 @@ void hl_canvas_image(HlCanvas c, HlImage image, float w, float h, bool fx, bool 
 }
 
 typedef struct Layer {
-    struct Layer *parent;
+    struct Layer* parent;
     double alpha;
     bool group;
-    cairo_surface_t *mask;
+    cairo_surface_t* mask;
 } Layer;
 
 static cairo_user_data_key_t layers;
 
-static void free_layers(void *data) {
-    Layer *top = data;
+static void free_layers(void* data) {
+    Layer* top = data;
     while (top) {
-        Layer *parent = top->parent;
+        Layer* parent = top->parent;
         if (top->mask) cairo_surface_destroy(top->mask);
         free(top);
         top = parent;
     }
 }
 
-static Layer **stack(cairo_t *c) {
+static Layer** stack(cairo_t* c) {
     return cairo_get_user_data(c, &layers);
 }
 
 double hl_paint_alpha(HlCanvas c) {
-    Layer **slot = stack(c);
+    Layer** slot = stack(c);
     return slot && *slot && !(*slot)->group ? (*slot)->alpha : 1;
 }
 
-static void drop_stack(void *data) {
-    free_layers(*(Layer **)data);
+static void drop_stack(void* data) {
+    free_layers(*(Layer**)data);
     free(data);
 }
 
-static Layer *save(cairo_t *c) {
-    Layer **slot = stack(c);
+static Layer* save(cairo_t* c) {
+    Layer** slot = stack(c);
     if (!slot) {
         slot = calloc(1, sizeof(*slot));
         if (!slot || cairo_set_user_data(c, &layers, slot, drop_stack)) {
@@ -504,7 +504,7 @@ static Layer *save(cairo_t *c) {
             return NULL;
         }
     }
-    Layer *top = calloc(1, sizeof(*top));
+    Layer* top = calloc(1, sizeof(*top));
     if (!top) return NULL;
     top->parent = *slot;
     top->alpha = hl_paint_alpha(c);
@@ -538,18 +538,18 @@ float hl_canvas_density(HlCanvas c) {
 void hl_canvas_scale(HlCanvas c, float scale) { if (scale > 0) cairo_scale(c, scale, scale); }
 
 void hl_canvas_opacity(HlCanvas c, float opacity, bool group) {
-    Layer **slot = stack(c);
+    Layer** slot = stack(c);
     if (!slot || !*slot) return;
-    Layer *top = *slot;
+    Layer* top = *slot;
     top->alpha = opacity;
     top->group = group;
     if (group) cairo_push_group(c);
 }
 
 void hl_canvas_end_group(HlCanvas c) {
-    Layer **slot = stack(c);
+    Layer** slot = stack(c);
     if (!slot || !*slot || !(*slot)->group) return;
-    Layer *top = *slot;
+    Layer* top = *slot;
     cairo_pop_group_to_source(c);
     if (top->mask) cairo_mask_surface(c, top->mask, 0, 0);
     else cairo_paint_with_alpha(c, top->alpha);
@@ -557,9 +557,9 @@ void hl_canvas_end_group(HlCanvas c) {
 }
 
 void hl_canvas_restore(HlCanvas c) {
-    Layer **slot = stack(c);
+    Layer** slot = stack(c);
     if (!slot || !*slot) return;
-    Layer *top = *slot;
+    Layer* top = *slot;
     hl_canvas_end_group(c);
     cairo_restore(c);
     *slot = top->parent;
@@ -572,7 +572,7 @@ void hl_canvas_fill(HlCanvas c, float w, float h, float r, float g, float b, flo
     if (precise && a > 0 && a < 1 && cairo_get_group_target(c) == cairo_get_target(c)) {
         cairo_matrix_t m;
         cairo_get_matrix(c, &m);
-        cairo_rectangle_list_t *clip = cairo_copy_clip_rectangle_list(c);
+        cairo_rectangle_list_t* clip = cairo_copy_clip_rectangle_list(c);
         if (!clip->status && clip->num_rectangles == 1 && m.xy == 0 && m.yx == 0 && m.xx > 0 && m.yy > 0) {
             cairo_rectangle_t box = clip->rectangles[0];
             cairo_rectangle_list_destroy(clip);
@@ -581,12 +581,12 @@ void hl_canvas_fill(HlCanvas c, float w, float h, float r, float g, float b, flo
             int x1 = lround(m.x0 + m.xx * fmin(w, box.x + box.width));
             int y1 = lround(m.y0 + m.yy * fmin(h, box.y + box.height));
             if (x1 <= x0 || y1 <= y0) return;
-            cairo_surface_t *surface = cairo_get_target(c);
+            cairo_surface_t* surface = cairo_get_target(c);
             cairo_surface_flush(surface);
-            uint8_t *pixels = cairo_image_surface_get_data(surface);
+            uint8_t* pixels = cairo_image_surface_get_data(surface);
             const float color[] = {b, g, r, 1};
             for (int y = y0; y < y1; y++) {
-                uint8_t *p = pixels + y * hl_pixels_stride(c) + 4 * x0;
+                uint8_t* p = pixels + y * hl_pixels_stride(c) + 4 * x0;
                 for (int x = x0; x < x1; x++, p += 4)
                     for (int i = 0; i < 4; i++)
                         p[i] = lroundf(fminf(255, fmaxf(0, color[i] * 255 * a + p[i] * (1 - a))));
@@ -608,7 +608,7 @@ void hl_canvas_clear(HlCanvas c, float w, float h) {
     cairo_restore(c);
 }
 
-static void rounded(cairo_t *c, double w, double h, double tl, double tr, double bl, double br) {
+static void rounded(cairo_t* c, double w, double h, double tl, double tr, double bl, double br) {
     double limit = fmin(w, h) / 2, q = acos(-1) / 2;
     tl = fmax(0, fmin(tl, limit)); tr = fmax(0, fmin(tr, limit));
     bl = fmax(0, fmin(bl, limit)); br = fmax(0, fmin(br, limit));
@@ -649,7 +649,7 @@ void hl_canvas_gradient(HlCanvas c, float w, float h, float r, float g, float b,
     cairo_save(c);
     cairo_rectangle(c, 0, 0, w, h);
     cairo_clip(c);
-    cairo_pattern_t *p;
+    cairo_pattern_t* p;
     stop = fmax(.001, stop);
     if (radial) {
         cairo_translate(c, w * x, h * y);
@@ -709,9 +709,9 @@ void hl_canvas_shadow(HlCanvas c, float w, float h, float radius, float dx, floa
     top = fmax(top, dy - blur);
     int width = ceil((fmin(right, dx + w + blur) - left) * scale);
     int height = ceil((fmin(bottom, dy + h + blur) - top) * scale);
-    cairo_surface_t *mask = bitmap(width, height);
+    cairo_surface_t* mask = bitmap(width, height);
     if (!mask) return;
-    uint8_t *pixels = cairo_image_surface_get_data(mask);
+    uint8_t* pixels = cairo_image_surface_get_data(mask);
     for (int y = 0; y < height; y++) {
         double qy = fabs(top + (y + .5) / scale - dy - h / 2) - h / 2 + radius;
         for (int x = 0; x < width; x++) {
@@ -732,19 +732,19 @@ void hl_canvas_shadow(HlCanvas c, float w, float h, float radius, float dx, floa
     cairo_surface_destroy(mask);
 }
 
-static void blur_canvas(cairo_t *c, float radius, const uint8_t *outside) {
+static void blur_canvas(cairo_t* c, float radius, const uint8_t* outside) {
     if (radius <= 0) return;
     int w = hl_pixels_width(c), h = hl_pixels_height(c);
     size_t stride = hl_pixels_stride(c);
-    cairo_surface_t *s = bitmap(w, h);
-    uint8_t *temp = calloc(h, stride);
+    cairo_surface_t* s = bitmap(w, h);
+    uint8_t* temp = calloc(h, stride);
     if (!s || !temp) {
         free(temp);
         if (s) cairo_surface_destroy(s);
         return;
     }
-    const uint8_t *input = hl_pixels_data(c);
-    uint8_t *result = cairo_image_surface_get_data(s);
+    const uint8_t* input = hl_pixels_data(c);
+    uint8_t* result = cairo_image_surface_get_data(s);
     int taps = fmin(32, ceil(radius * 3));
     double weights[33], total = 0;
     for (int i = 0; i <= taps; i++) {
@@ -752,12 +752,12 @@ static void blur_canvas(cairo_t *c, float radius, const uint8_t *outside) {
         total += weights[i] * (i ? 2 : 1);
     }
     for (int pass = 0; pass < 2; pass++) {
-        uint8_t *out = pass ? result : temp;
+        uint8_t* out = pass ? result : temp;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             double channels[4] = {0};
             for (int i = -taps; i <= taps; i++) {
                 int px = pass ? x : x + i, py = pass ? y + i : y;
-                const uint8_t *p = outside;
+                const uint8_t* p = outside;
                 if (!p || (px < w && py < h)) {
                     px = fmax(0, fmin(w - 1, px));
                     py = fmax(0, fmin(h - 1, py));
@@ -828,14 +828,14 @@ void hl_canvas_repeat(HlCanvas c, HlImage image, float w, float h, float period)
     cairo_restore(c);
 }
 
-void hl_canvas_text(HlCanvas c, const char *text, float size, float w, float h, bool button) {
+void hl_canvas_text(HlCanvas c, const char* text, float size, float w, float h, bool button) {
     cairo_save(c);
     if (button) {
         rounded(c, w, h, 12, 12, 12, 12);
         cairo_set_source_rgb(c, .31, .25, .82);
         cairo_fill(c);
     }
-    cairo_font_options_t *options = cairo_font_options_create();
+    cairo_font_options_t* options = cairo_font_options_create();
     cairo_font_options_set_hint_style(options, CAIRO_HINT_STYLE_NONE);
     cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
     cairo_set_font_options(c, options);

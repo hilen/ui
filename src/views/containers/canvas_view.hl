@@ -26,7 +26,7 @@ CanvasView {
 
     transform_canvas(canvas: Canvas) -> Bool {
         canvas.translate(offset.x, offset.y)
-        hl_canvas_scale(canvas.handle, zoom)
+        canvas.scale(zoom)
         true
     }
 

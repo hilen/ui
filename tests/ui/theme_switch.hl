@@ -78,3 +78,33 @@ test theme_switch {
     ui.set_system_dark(scene.root, false)
     expect(not scene.root.dark_theme)
 }
+
+ThemeTable: ui.View {
+    table: ui.TableView
+}
+
+ThemeTable {
+    setup { table.place.frame(0, 0, 200, 80) }
+}
+
+test table_row_follows_theme {
+    scene = ui.new_test<ThemeTable>("table_row_follows_theme", 200, 80, 1)?
+    fill = ui.theme_hex(0xdce6fb, 0x2a3956)
+    ink = ui.theme_hex(0x1c1c1e, 0xe6e6ea)
+    scene.root.table.reload([ui.TableRow {
+                title: "Selected" height: 26 theme_background: Some(fill) theme_ink: Some(ink)
+    }])
+    ui.set_system_dark(scene.root, false)
+    scene.next_frame?
+    scene.check_color(180, 13, fill.light.bytes, 0)?
+    expect(scene.root.table.visible[0].style.resolved_ink(false).packed == ink.light.bytes.packed)
+    ui.set_system_dark(scene.root, true)
+    scene.next_frame?
+    scene.check_color(180, 13, fill.dark.bytes, 0)?
+    expect(scene.root.table.visible[0].style.resolved_ink(true).packed == ink.dark.bytes.packed)
+    plain = gm.hex_rgb(0x303030)
+    scene.root.table.reload_cell(0, ui.TableRow { title: "Plain" height: 26 background: plain })
+    scene.next_frame?
+    scene.check_color(180, 13, plain.bytes, 0)?
+    expect(scene.root.table.visible[0].style.theme_ink.is_none)
+}

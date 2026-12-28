@@ -1,0 +1,70 @@
+import std.system
+import ui
+
+EditorFonts: ui.View {
+    editor: ui.CodeEditor
+}
+
+EditorFonts {
+    setup { editor.place.frame(0, 0, 360, 160) }
+}
+
+test code_editor_shares_row_fonts {
+    scene = ui.new_test<EditorFonts>("code_editor_shares_row_fonts", 360, 160, 1)?
+    scene.root.editor.set_text("First line\nSecond line")
+    scene.next_frame?
+    expect(scene.root.editor.rows[0].style.shared_font.alive)
+    expect(scene.root.editor.digits[0].style.shared_font.alive)
+    expect(scene.root.editor.rows[0].style.font.is_empty)
+    expect(scene.root.editor.digits[0].style.font.is_empty)
+
+    scene.root.editor.measure.style.font = embed_bytes("../../native/text/RobotoMono.ttf")
+    scene.next_frame?
+    expect(scene.root.editor.inline_font.is_some)
+    expect(scene.root.editor.digits[0].style.shared_font.alive)
+    expect(scene.root.editor.rows[0].style.font.is_empty)
+    expect(scene.root.editor.digits[0].style.font.is_empty)
+}
+
+test code_editor_keeps_both_retina_font_sizes {
+    if platform != "macos" {
+        return
+    }
+    scene = ui.new_test<EditorFonts>("code_editor_keeps_both_retina_font_sizes", 360, 160, 2)?
+    scene.root.editor.set_text("First line\nSecond line")
+    scene.next_frame?
+    font = scene.root.editor.default_font.weak
+    logical = font.cache_for(14, 0)?
+    retina = font.cache_for(28, 0)?
+    masks = retina.glyphs.count
+    expect(font.caches.count == 2 and masks > 0)
+    scene.next_frame?
+    expect(logical.face.size == 14 and retina.face.size == 28)
+    expect(font.cache_for(28, 0)?.glyphs.count == masks)
+}
+
+GridLabel: ui.View {
+    label: ui.Label
+}
+
+GridLabel {
+    setup {
+        label.place.frame(0, 0, 500, 60)
+        label.size = 14
+        label.style = ui.Typography { grid: true alignment: ui.TextAlignment.Left }
+        label.set_text("line 0123 data.measure(width, height)")
+    }
+}
+
+test shared_grid_font_keeps_its_spacing_on_retina {
+    scene = ui.new_test<GridLabel>("shared_grid_font_keeps_its_spacing_on_retina", 500, 80, 2)?
+    data = embed_bytes("../../native/text/RobotoMono.ttf")
+    font = Heap.new(ui.FontData { bytes: data.clone() })
+    scene.root.label.style.font = data
+    owned = scene.render?
+    scene.root.label.style.font = []
+    scene.root.label.style.shared_font = font.weak
+    _ = scene.render?
+    cached = scene.render?
+    expect(owned.matches_within(cached, 0))
+}

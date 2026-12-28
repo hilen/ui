@@ -46,7 +46,7 @@ void hl_screen_active(bool value) { active = value; display_hold(); }
 typedef struct Command {
     int32_t kind;
     double position;
-    struct Command *next;
+    struct Command* next;
 } Command;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -58,7 +58,7 @@ static bool playing;
 void hl_media_command(int32_t kind, double at) {
     pthread_mutex_lock(&lock);
     if (title) {
-        Command *item = malloc(sizeof(*item));
+        Command* item = malloc(sizeof(*item));
         if (item) {
             *item = (Command){kind, at, NULL};
             if (last) last->next = item;
@@ -69,7 +69,7 @@ void hl_media_command(int32_t kind, double at) {
     pthread_mutex_unlock(&lock);
 }
 
-static bool SDLCALL media_key(void *context, SDL_Event *event) {
+static bool SDLCALL media_key(void* context, SDL_Event* event) {
     if (event->type != SDL_EVENT_KEY_DOWN || event->key.repeat) return true;
     switch (event->key.scancode) {
         case SDL_SCANCODE_MEDIA_PLAY: hl_media_command(1, 0); break;
@@ -82,7 +82,7 @@ static bool SDLCALL media_key(void *context, SDL_Event *event) {
     return true;
 }
 
-void hl_media_set(const char *name, const char *who, const char *record, double seconds) {
+void hl_media_set(const char* name, const char* who, const char* record, double seconds) {
     bool watch = !title;
     pthread_mutex_lock(&lock);
     free(title); free(artist); free(album);
@@ -112,7 +112,7 @@ double hl_media_take(void) {
     pthread_mutex_lock(&lock);
     double at = 0;
     if (first) {
-        Command *item = first;
+        Command* item = first;
         at = item->position;
         first = item->next;
         if (!first) last = NULL;
@@ -122,7 +122,7 @@ double hl_media_take(void) {
     return at;
 }
 
-bool hl_media_matches(const char *name, double seconds, double at, bool running) {
+bool hl_media_matches(const char* name, double seconds, double at, bool running) {
     return title && !strcmp(name, title) && duration == seconds && position == at && playing == running;
 }
 
@@ -132,7 +132,7 @@ void hl_media_clear(void) {
     free(title); free(artist); free(album);
     title = artist = album = NULL;
     while (first) {
-        Command *item = first;
+        Command* item = first;
         first = item->next;
         free(item);
     }

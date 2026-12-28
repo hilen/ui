@@ -82,9 +82,9 @@ For an app that changes root views, inherit `App` and call `run_app`.
 Override `started` to choose the first root with `set_root<T>()`.
 Call `set_root` again to replace that view in the same window. Override
 `update`, `opened_link`, and `stopped` for app lifecycle work.
-The desktop run loop requests its GPU surface on the calling thread. It
-keeps the window graphics result alive and borrows its surface for each
-frame. On macOS the canvas sends its actual row stride with the pixels.
+The desktop run loop requests its GPU surface on the calling thread and
+keeps it alive for the life of the window. On macOS it also keeps the
+shared GPU draw list for reuse across frames.
 The [base view](src/view/view.hl) has methods to set the window clear color,
 read the frame time and use the clipboard.
 On iOS the clear color also covers the safe area around the content.
@@ -132,9 +132,13 @@ on the owner and set each style's `shared_font` to its weak reference.
 The owner must outlive the views. A style's own font takes priority.
 See the [layout and font tests](tests/views/reflow.hl).
 
-The Mac renderer draws into a bitmap. The [text package](src/text) positions and draws glyphs. Core Text handles simple system labels.
-The graphics package presents the finished bitmap. Surface plots use a software
-renderer. Rectangle batches and the sample count tests use Metal offscreen.
+macOS windows submit the view draw list to the GPU. The
+[text package](src/text) positions glyphs and caches their masks. The
+GPU atlas holds masks and images for reuse. Offscreen bitmap canvases
+are available for image output and pixel tests.
+
+Backdrop blur, grouped opacity, path gradients, and custom rectangle
+batches require a bitmap canvas.
 
 The Linux renderer uses Cairo for the canvas and the shared text and image packages. It rasterizes text at the canvas pixel
 scale and aligns the mask with the pixel grid. The [Linux drawing test](tests/linux.c)

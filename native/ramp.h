@@ -14,13 +14,13 @@ typedef struct {
 
 HlPathRamp hl_ramp_new(int64_t count) {
     if (count < 2 || count > 65536) return NULL;
-    PathRamp *ramp = calloc(1, sizeof(PathRamp) + sizeof(PaintStop) * count);
+    PathRamp* ramp = calloc(1, sizeof(PathRamp) + sizeof(PaintStop) * count);
     if (ramp) ramp->capacity = (int)count;
     return ramp;
 }
 
 void hl_ramp_stop(HlPathRamp handle, float at, float r, float g, float b, float a) {
-    PathRamp *ramp = handle;
+    PathRamp* ramp = handle;
     if (!ramp || ramp->count == ramp->capacity) return;
     ramp->stops[ramp->count++] = (PaintStop){at, {r * a, g * a, b * a, a}};
 }
@@ -31,7 +31,7 @@ static uint32_t grain_hash(uint32_t input) {
     return (word >> 22u) ^ word;
 }
 
-static void sample_ramp(PathRamp *ramp, float t, float light, uint8_t *pixel) {
+static void sample_ramp(PathRamp* ramp, float t, float light, uint8_t* pixel) {
     int i = 1;
     while (i + 1 < ramp->count && t > ramp->stops[i].at) i++;
     PaintStop *a = &ramp->stops[i - 1], *b = &ramp->stops[i];

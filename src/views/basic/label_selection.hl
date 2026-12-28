@@ -174,7 +174,7 @@ Label {
             }
             if right > left {
                 canvas.translate(left, top + shaped.tops[line])
-                hl_canvas_fill(canvas.handle, right - left, shaped.heights[line], 0.2, 0.5, 1, 0.35, false)
+                canvas.fill(right - left, shaped.heights[line], gm.color(0.2, 0.5, 1, 0.35), false)
                 canvas.restore()
             }
         }

@@ -51,6 +51,8 @@ CodeEditor: View {
     digits: [Label] = []
     caret_line: Container
     measure: Label
+    default_font: Heap<FontData> = Heap.new(FontData { bytes: embed_bytes("../../../../native/text/RobotoMono.ttf") })
+    inline_font: Heap<FontData>? = None
     icons: [EditorIcon] = []
     tools: [ToolButton] = []
     pressed_icon: I64 = -1
@@ -128,7 +130,7 @@ CodeEditor {
         gutter_fill.set_theme_fill(palette[1])
         caret_line.set_theme_fill(palette[3])
         measure.hidden = true
-        measure.style = Typography { font: embed_bytes("../../../../native/text/RobotoMono.ttf") grid: true alignment: TextAlignment.Left }
+        measure.style = Typography { shared_font: default_font.weak grid: true alignment: TextAlignment.Left }
         style_scroll_bar(scroll_bar)
         style_scroll_bar(horizontal)
         Ok

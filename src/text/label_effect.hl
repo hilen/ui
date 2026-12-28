@@ -109,7 +109,7 @@ LabelMask {
             Err(_) {}
             Ok(picture) {
                 canvas.translate(x, y)
-                hl_canvas_image(canvas.handle, picture.handle, F32(width), F32(height), false, false, false, -1)
+                canvas.draw_texture(picture, F32(width), F32(height), false, false, -1)
                 canvas.restore()
             }
         }

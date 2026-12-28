@@ -10,8 +10,8 @@ int64_t hl_render_frame(bool advance) {
     return frame_number;
 }
 
-static Texture *vector_new(const uint8_t *bytes, size_t count) {
-    Texture *texture = calloc(1, sizeof(Texture));
+static Texture* vector_new(const uint8_t* bytes, size_t count) {
+    Texture* texture = calloc(1, sizeof(Texture));
     if (!texture) return NULL;
     texture->refs = 1;
     texture->tree = hl_svg_parse(bytes, count, &texture->width, &texture->height);
@@ -22,11 +22,11 @@ static Texture *vector_new(const uint8_t *bytes, size_t count) {
     return texture;
 }
 
-static Raster *find_raster(Texture *texture, int width, int height) {
-    Raster *found = NULL;
-    Raster **link = &texture->rasters;
+static Raster* find_raster(Texture* texture, int width, int height) {
+    Raster* found = NULL;
+    Raster** link = &texture->rasters;
     while (*link) {
-        Raster *entry = *link;
+        Raster* entry = *link;
         if (frame_number - entry->last > 60) {
             *link = entry->next;
             CGImageRelease(entry->image);
@@ -44,15 +44,15 @@ bool hl_image_cached(HlImage image, int32_t width, int32_t height) {
     return find_raster(image, width, height) != NULL;
 }
 
-static CGImageRef vector_image(Texture *texture, int w, int h) {
-    Raster *entry = find_raster(texture, w, h);
+static CGImageRef vector_image(Texture* texture, int w, int h) {
+    Raster* entry = find_raster(texture, w, h);
     if (!entry) {
         if (w < 1 || h < 1 || (size_t)w * h > 67108864) return NULL;
         CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, (size_t)w * 4, space, kCGImageAlphaPremultipliedLast);
         CGColorSpaceRelease(space);
         if (!ctx) return NULL;
-        uint8_t *pixels = CGBitmapContextGetData(ctx);
+        uint8_t* pixels = CGBitmapContextGetData(ctx);
         size_t bytes = (size_t)w * h * 4;
         bool ok = hl_svg_render(texture->tree, pixels, bytes, w, h);
         if (ok) {
@@ -79,9 +79,9 @@ static CGImageRef vector_image(Texture *texture, int w, int h) {
     return CGImageRetain(entry->image);
 }
 
-static void drop_vector(Texture *texture) {
+static void drop_vector(Texture* texture) {
     while (texture->rasters) {
-        Raster *entry = texture->rasters;
+        Raster* entry = texture->rasters;
         texture->rasters = entry->next;
         CGImageRelease(entry->image);
         free(entry);

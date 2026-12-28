@@ -27,6 +27,10 @@ RuleEditor
 Tiling
 Canvas
 CanvasHandle
+DrawList
+DrawListHandle
+new_draw_list
+new_surface_draw_list
 App { set_root started update opened_link stopped }
 AppState { set_root }
 AppRoot
@@ -43,9 +47,12 @@ redraw
 draw_window
 hl_ui_resize_preview
 hl_ui_wait_input
+hl_ui_system_dark
 LiveInspector
+WindowInspector
 ResizeRequest
 ResizeReport
+ScrollRequest
 new_canvas
 Test
 SceneFonts

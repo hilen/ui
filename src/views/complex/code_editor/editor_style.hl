@@ -92,13 +92,7 @@ CodeEditor {
         spacing = value.line_spacing
         padding = value.padding
         selection_tint = value.selection
-        measured_version = -1
-        measure.style.shared_font = value.font.clone()
-        if value.font.alive {
-            measure.style.font = []
-        } else {
-            measure.style.font = embed_bytes("../../../../native/text/RobotoMono.ttf")
-        }
+        set_font(value.font.clone())
         set_theme_fill(value.background)
         palette[17] = value.list
         palette[18] = value.list_border
@@ -128,5 +122,23 @@ CodeEditor {
         search.replacement.ink = value.find_text
         search.count.set_theme_ink(value.line_number)
         for i = 0..search.toggles.count { search.toggles[i].set_theme_ink(value.find_text) }
+    }
+
+    set_font(font: Weak<FontData>) {
+        measured_version = -1
+        measure.style.font = []
+        measure.style.shared_font = if font.alive {
+            font
+        } else {
+            default_font.weak
+        }
+    }
+
+    share_inline_font {
+        if not measure.style.font.is_empty {
+            face = Heap.new(FontData { bytes: measure.style.font.clone() })
+            set_font(face.weak)
+            inline_font = Some(face)
+        }
     }
 }

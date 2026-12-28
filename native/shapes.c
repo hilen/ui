@@ -116,7 +116,7 @@ void hl_canvas_shadow(HlCanvas canvas, float w, float h, float radius, float dx,
     CGContextRef layer = CGBitmapContextCreate(NULL, width, height, 8, 0, space, kCGImageAlphaPremultipliedLast);
     CGColorSpaceRelease(space);
     if (!layer) return;
-    uint8_t *pixels = CGBitmapContextGetData(layer);
+    uint8_t* pixels = CGBitmapContextGetData(layer);
     size_t stride = CGBitmapContextGetBytesPerRow(layer);
     for (int y = 0; y < height; y++) {
         float qy = fabs(area.origin.y + (y + 0.5) / scale - dy - h / 2) - h / 2 + radius;
@@ -125,7 +125,7 @@ void hl_canvas_shadow(HlCanvas canvas, float w, float h, float radius, float dx,
             float distance = hypot(fmax(qx, 0), fmax(qy, 0)) + fmin(fmax(qx, qy), 0) - radius;
             float t = fmax(0, fmin(1, (blur - distance) / (2 * blur)));
             float a = 255 * alpha * t * t * (3 - 2 * t);
-            uint8_t *p = pixels + y * stride + 4 * x;
+            uint8_t* p = pixels + y * stride + 4 * x;
             p[0] = lround(r * a);
             p[1] = lround(g * a);
             p[2] = lround(b * a);
@@ -180,11 +180,11 @@ static bool stroke_samples(CGContextRef canvas, float r, float g, float b, float
     CGContextAddPath(samples, outline);
     CGPathRelease(outline);
     CGContextFillPath(samples);
-    uint8_t *pixels = CGBitmapContextGetData(samples);
+    uint8_t* pixels = CGBitmapContextGetData(samples);
     for (size_t j = 0; j < h; j++) {
         for (size_t i = 0; i < w; i++) {
             // Resolve the four rotated sample positions in each device pixel.
-            uint8_t *p = pixels + 16 * w * j + 4 * i;
+            uint8_t* p = pixels + 16 * w * j + 4 * i;
             pixels[j * w + i] = (p[2] + p[4 * w] + p[8 * w + 3] + p[12 * w + 1] + 2) / 4;
         }
     }
@@ -224,7 +224,7 @@ void hl_path_finish(HlCanvas canvas, float width, int32_t cap, int32_t join, boo
 
 void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, float x, float y, float u, float v,
                   float grain, float width, int32_t cap, int32_t join, bool even_odd) {
-    PathRamp *ramp = handle;
+    PathRamp* ramp = handle;
     CGContextSaveGState(canvas);
     if (width > 0) {
         CGContextSetLineWidth(canvas, width);
@@ -242,7 +242,7 @@ void hl_ramp_draw(HlCanvas canvas, HlPathRamp handle, int32_t kind, float x, flo
         CGContextRef bitmap = CGBitmapContextCreate(NULL, w, h, 8, 4 * w, space, kCGImageAlphaPremultipliedLast);
         CGColorSpaceRelease(space);
         if (bitmap) {
-            uint8_t *pixels = CGBitmapContextGetData(bitmap);
+            uint8_t* pixels = CGBitmapContextGetData(bitmap);
             float ax = u - x, ay = v - y;
             for (int j = 0; j < h; j++) {
                 for (int i = 0; i < w; i++) {
