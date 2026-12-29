@@ -9,6 +9,7 @@ ViewIdentity {
     lifecycle: Heap<ViewEvents>? = None
     wrap_corner: Bool = false
     frame: gm.Rect = gm.Rect {}
+    scroll_stretch: gm.Point = gm.Point {}
     absolute_y: F32 = 0
     view_label: Text = ""
     accessibility_label: Text? = None

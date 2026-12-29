@@ -163,6 +163,11 @@ bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t
 void hl_events_drop(HlEvents handle);
 int32_t hl_events_next(HlEvents handle);
 float hl_events_coord(HlEvents events, bool y);
+#if defined(__APPLE__)
+double hl_events_scroll_time(HlEvents handle);
+#else
+static inline double hl_events_scroll_time(HlEvents handle) { return 0; }
+#endif
 bool hl_events_modifier(HlEvents handle, int32_t key);
 const char* hl_events_key(HlEvents handle, bool physical);
 const char* hl_events_file(HlEvents handle);

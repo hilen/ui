@@ -39,7 +39,7 @@ TableView {
             regions[slot].bounds = gm.rect(box.x + region.left, box.y + region.top, region.width, h)
             sliding = region.content_width > 0
             x = if sliding {
-                offset_x
+                offset_x + trackpad_stretch.x
             } else {
                 0.0
             }

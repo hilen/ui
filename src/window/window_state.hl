@@ -56,6 +56,7 @@ WindowState {
     clear_dark: gm.Color = gm.Color {}
     mouse_input: Bool = false
     mouse: MouseState = MouseState {}
+    trackpad: TrackpadScroll = TrackpadScroll {}
     modifiers: Modifiers = Modifiers {}
     clipboard: TextClipboard = TextClipboard {}
     clock: FrameClock = FrameClock {}

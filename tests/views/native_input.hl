@@ -1,3 +1,5 @@
+import std.thread
+
 InputPage: ui.View {
     field: ui.TextField
     other: ui.TextField
@@ -8,6 +10,36 @@ InputPage {
         field.place.frame(8, 8, 200, 36)
         other.place.frame(8, 52, 200, 36)
     }
+}
+
+test text_field_reports_only_user_edits_to_edit_listeners {
+    scene = ui.new_test<InputPage>("text_field_edit_events", 240, 100, 1)?
+    edits: Channel<Text> = Channel.new
+    edits_received = edits.clone()
+    changes: Channel<Text> = Channel.new
+    changes_received = changes.clone()
+    scene.root.field.on_edit { _ = edits_received.send(a) }
+    scene.root.field.on_change { changes_received.send(a) }
+    scene.root.field.set_text("stored")
+    scene.root.field.replace_range(0, 6, "configured")
+    scene.next_frame?
+    expect(edits.try_receive.is_none)
+    expect(changes.try_receive == Some("stored"))
+    expect(changes.try_receive == Some("configured"))
+
+    ui.select_view(scene.root, "field")
+    ui.text_input(scene.root, ui.TextInput { preview: true value: "字" })
+    scene.next_frame?
+    expect(edits.try_receive.is_none)
+    ui.text_input(scene.root, ui.TextInput { commit: true value: "字" })
+    scene.next_frame?
+    expect(edits.try_receive == Some("configured字"))
+    expect(changes.try_receive == Some("configured字"))
+    scene.inject_key("Backspace")
+    expect(edits.try_receive == Some("configured"))
+    expect(changes.try_receive == Some("configured"))
+    scene.inject_key("Delete")
+    expect(edits.try_receive.is_none)
 }
 
 test native_composition {

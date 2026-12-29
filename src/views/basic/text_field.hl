@@ -59,6 +59,7 @@ TextField: View {
     hint: ThemeColor = fixed_color(gm.color(188.0 / 255, 188.0 / 255, 188.0 / 255))
     event_editing_began: UIEvent = UIEvent {}
     event_change: UIEvent<Text> = UIEvent {}
+    event_edit: UIEvent<Text> = UIEvent {}
     event_submit: UIEvent<Text> = UIEvent {}
     event_ended: UIEvent<Text> = UIEvent {}
     digits_only: Bool = false
@@ -184,7 +185,9 @@ TextField {
 
     on_change(action: Text -> Bool) { event_change.add(action) }
 
-    replace_range(first: I64, last: I64, replacement: Text) {
+    on_edit(action: Text -> Void) { event_edit.add_void(action) }
+
+    replace_range(first: I64, last: I64, replacement: Text, user_edit: Bool = false) {
         marked = ""
         start = text_boundary(text, first)
         end = text_boundary(text, last)
@@ -203,12 +206,17 @@ TextField {
         }
         selection_anchor = -1
         caret = start + replacement.size
-        text = left + replacement + right
+        updated = left + replacement + right
+        edited = user_edit and updated != text
+        text = updated
         follow_caret = true
         if label.style.multiline and interaction.is_selected and bounds.width > 0 and caret < text.size {
             pitch = label.style.pitch("M", bounds.width, label.size)
             scroll_y = min(F32(0.0), bounds.height - 8 - F32(line_count) * pitch)
             arrange()
+        }
+        if edited {
+            event_edit.post(weak_view, event_text)
         }
         notify_change()
     }
@@ -268,7 +276,7 @@ TextField {
         if not interaction.is_selected {
             caret = text.size
         }
-        replace_range(selection_start, selection_end, value)
+        replace_range(selection_start, selection_end, value, true)
     }
 
     line_count = I64(label.style.metric(text, bounds.width, label.size, 2, 0))
@@ -327,7 +335,7 @@ TextField {
                     clipboard.value = selected_text
                 }
                 if key == "x" {
-                    replace_range(selection_start, selection_end, "")
+                    replace_range(selection_start, selection_end, "", true)
                 }
             }
             return true
@@ -347,7 +355,7 @@ TextField {
         }
         if selection_start != selection_end {
             if key == "Backspace" or key == "Delete" {
-                replace_range(selection_start, selection_end, "")
+                replace_range(selection_start, selection_end, "", true)
                 return true
             }
             if not held.shift and (key == "ArrowLeft" or key == "ArrowRight") {
@@ -402,10 +410,10 @@ TextField {
             }
         } else if key == "Backspace" {
             if caret > 0 {
-                replace_range(caret - 1, caret, "")
+                replace_range(caret - 1, caret, "", true)
             }
         } else if key == "Delete" {
-            replace_range(caret, next_boundary(text, caret), "")
+            replace_range(caret, next_boundary(text, caret), "", true)
         } else if not held.command and not key.is_empty and next_boundary(key, 0) == key.size {
             if digits_only and (key.size != 1 or key.byte(0) < '0' or key.byte(0) > '9') {
                 return true

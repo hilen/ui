@@ -14,6 +14,7 @@ import C "hilen_ui" <hilen_ui.h> {
     hl_events_motion(events: EventsHandle, y: Bool) -> F32
     hl_events_next EventsHandle -> I32
     hl_events_coord(events: EventsHandle, y: Bool) -> F32
+    hl_events_scroll_time EventsHandle -> F64
     hl_events_modifier(events: EventsHandle, key: I32) -> Bool
     hl_events_file(handle: EventsHandle) -> CText
     hl_events_pick(handle: EventsHandle) -> CText
@@ -160,7 +161,7 @@ Events {
         h = height - state.safe_top - state.safe_bottom
         x = hl_events_coord(handle, false)
         y = hl_events_coord(handle, true)
-        if kind <= 7 or kind == 12 {
+        if kind <= 7 or kind == 12 or (kind >= 32 and kind <= 35) {
             x -= state.safe_left
             y -= state.safe_top
         }
@@ -194,7 +195,22 @@ Events {
                 }
                 contact_input(root, contacts, pointer, id, touch, w, h, time)
             }
+        } else if kind >= 32 and kind <= 35 {
+            phase = if kind == 32 {
+                TrackpadPhase.Began
+            } else if kind == 33 {
+                TrackpadPhase.Changed
+            } else if kind == 34 {
+                TrackpadPhase.Ended
+            } else {
+                TrackpadPhase.Cancelled
+            }
+            pointer.position = gm.Point { x: x y: y }
+            state.mouse.position = pointer.position.clone()
+            delta = gm.Point { x: hl_events_motion(handle, false) y: hl_events_motion(handle, true) }
+            trackpad_scroll(root, pointer, pointer.position.clone(), delta, phase, hl_events_scroll_time(handle))
         } else if kind == 1 {
+            state.reset_trackpad_scroll()
             pointer.mouse_input = true
             dispatch_touch(root, pointer, Begin(x y), w, h, time)
         } else if kind == 2 {
@@ -271,6 +287,7 @@ Events {
         } else if kind == 16 or kind == 17 {
             update_window_state(root, Visible(kind == 17))
         } else if kind == 10 {
+            state.reset_trackpad_scroll()
             cancel_contacts(root, w, h, time)
             text_input(root, TextInput { preview: true })
             update_window_state(root, Focused(false))
@@ -282,6 +299,7 @@ Events {
             at = pointer.position.clone()
             pinch_at(root, pointer, at, hl_events_motion(handle, false));
         } else if kind == 12 {
+            state.reset_trackpad_scroll()
             pointer.position = gm.Point { x: x y: y }
             root.identity.window.mouse.position = pointer.position.clone()
             wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))

@@ -23,6 +23,11 @@ handling releases the view. Some events, such as a text field's
 [view loading](loading.md) or a main-thread sender to deliver an async
 task's result to the UI.
 
+Use `TextField.on_edit` for persistence and other effects of a user edit.
+It delivers committed changes after input handling releases the field.
+Use `on_change` to observe all updates, including calls to `set_text`
+and `replace_range`.
+
 ## Callbacks on child fields
 
 Connect each child in the parent's `setup`. The callback can have any name.
@@ -111,6 +116,7 @@ setup {
 | Stack page | `popped` Event, `returned` Event | `on_pop`, `on_return` | None |
 | WindowState | `active_changed` UIEvent | `on_active_change` | `Bool` |
 | TextField | `changed` Event, `on_change` | `on_change` | `Text` |
+| TextField | User edit | `on_edit` | `Text` |
 | TextField | `submitted` Event, `on_submit` | `on_submit` | `Text` |
 | TextField | `editing_ended` Event | `on_end` | `Text` |
 | TextField | `editing_began` Event | `on_editing_begin` | None |

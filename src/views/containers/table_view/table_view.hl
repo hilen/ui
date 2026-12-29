@@ -490,8 +490,22 @@ TableView {
 
     wheel_by(dx: F32, dy: F32) -> Bool {
         velocity = 0
+        before_x = offset_x
+        before_y = offset
         set_content_offset_x(offset_x + dx)
         scroll(dy)
+        report_trackpad_scroll(gm.Point {
+                x: if content_width > bounds.width {
+                    (before_x + dx) - offset_x
+                } else {
+                    F32(0)
+                }
+                y: if extent > bounds.height {
+                    (before_y + dy) - offset
+                } else {
+                    F32(0)
+                }
+        })
         true
     }
 
@@ -551,7 +565,7 @@ TableView {
     }
 
     index_at(point: gm.Point) {
-        y = point.y - offset
+        y = point.y - offset - trackpad_stretch.y
         if row_count == 0 or y < header_height or y > extent - footer_height + spacing / 2 or cell_width <= 0 {
             return -1
         }
@@ -589,6 +603,7 @@ TableView {
         keep_position()
         measure_viewport()
         set_content_offset_x(offset_x)
+        shown_offset = offset + trackpad_stretch.y
         position_scroll_bar(bar, bounds, extent, offset, false, content_width > bounds.width)
         position_scroll_bar(horizontal, bounds, content_width, offset_x, true, extent > bounds.height)
         plain = if sticky_height > 0 {
@@ -596,14 +611,14 @@ TableView {
         } else {
             header_height
         }
-        header.bounds = gm.rect(0, offset, bounds.width, plain)
+        header.bounds = gm.rect(0, shown_offset, bounds.width, plain)
         sticky.hidden = sticky_height <= 0
-        sticky.bounds = gm.rect(0, sticky_top + offset, bounds.width, sticky_height)
+        sticky.bounds = gm.rect(0, sticky_top + shown_offset, bounds.width, sticky_height)
         if sticky.bounds.y < 0 {
             sticky.bounds.origin.y = 0
         }
         footer.hidden = footer_height <= 0
-        footer.bounds = gm.rect(0, offset + extent - footer_height, bounds.width, footer_height)
+        footer.bounds = gm.rect(0, shown_offset + extent - footer_height, bounds.width, footer_height)
         for i = 0..buttons.count {
             index = button_rows[i]
             buttons[i].hidden = index < 0 or index >= row_count
@@ -611,7 +626,7 @@ TableView {
                 height = height_at(index)
                 box = buttons[i].view_frame(cell_width, height)
                 box.origin.x += left_margin + F32(index % columns) * (cell_width + spacing)
-                box.origin.y += line_top(index / columns) + offset
+                box.origin.y += line_top(index / columns) + shown_offset
                 buttons[i].bounds = box
             }
         }
@@ -619,7 +634,7 @@ TableView {
         if not items.is_empty {
             for index in indices {
                 if index >= 0 and index < rows.count {
-                    y = line_top(index / columns) + offset
+                    y = line_top(index / columns) + shown_offset
                     if y + rows[index].height <= 0 or y >= bounds.height {
                         rows[index] = TableRow { height: rows[index].height }
                         loaded[index] = false
@@ -631,11 +646,11 @@ TableView {
         if event_cell_added.has_callbacks or event_cell_removed.has_callbacks {
             previous = indices.clone()
         }
-        line = line_at(-offset)
+        line = line_at(-shown_offset)
         end = line_count
         if prefetch_lines > 0 and end > 0 {
-            last = line_at(bounds.height - offset)
-            end = min(end, last + prefetch_lines + if line_top(last) + offset < bounds.height {
+            last = line_at(bounds.height - shown_offset)
+            end = min(end, last + prefetch_lines + if line_top(last) + shown_offset < bounds.height {
                     1
                 } else {
                     0
@@ -644,8 +659,8 @@ TableView {
         requested_cells: [TableCellSlot] = []
         count = 0
         used = 0
-        while line < end and (prefetch_lines > 0 or line_top(line) + offset < bounds.height) {
-            top = line_top(line) + offset
+        while line < end and (prefetch_lines > 0 or line_top(line) + shown_offset < bounds.height) {
+            top = line_top(line) + shown_offset
             for column = 0..columns {
                 index = line * columns + column
                 if index >= row_count {

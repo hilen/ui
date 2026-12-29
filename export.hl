@@ -55,6 +55,13 @@ ResizeReport
 ScrollRequest
 new_canvas
 Test
+TrackpadPhase
+TrackpadSample
+TrackpadScroll
+ScrollSpring
+trackpad_scroll
+advance_trackpad_scroll
+deliver_trackpad_scroll
 SceneFonts
 scene_font_scope
 new_test

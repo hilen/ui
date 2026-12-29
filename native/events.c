@@ -26,6 +26,7 @@ static bool SDLCALL observe_x11(void* data, XEvent* event) {
     return true;
 }
 #elif defined(SDL_PLATFORM_MACOS)
+#include "macos_scroll.h"
 #include <objc/message.h>
 #include <objc/runtime.h>
 
@@ -47,6 +48,7 @@ static bool cocoa_wheel_button(void) {
 typedef struct Input {
     int kind;
     float x, y, dx, dy;
+    double timestamp;
     SDL_Keymod held;
     SDL_Keycode key;
     SDL_Scancode code;
@@ -66,6 +68,9 @@ typedef struct Events {
     Input *first, *last;
     Input current;
     bool failed;
+#ifdef SDL_PLATFORM_MACOS
+    void* scroll_monitor;
+#endif
 #ifdef SDL_PLATFORM_LINUX
     bool wayland;
     Uint64 continuous_until;
@@ -96,6 +101,31 @@ static float wheel_scale(Events* events, const SDL_MouseWheelEvent* wheel) {
     return 1;
 #endif
 }
+
+static void enqueue_input(Events* events, Input input) {
+    Input* node = malloc(sizeof(*node));
+    bool needs_text = input.kind == 14 || (input.kind >= 22 && input.kind <= 27);
+    if (node && (!needs_text || input.file)) {
+        *node = input;
+        if (events->last) events->last->next = node;
+        else events->first = node;
+        events->last = node;
+    } else {
+        SDL_free(input.file);
+        free(node);
+        events->failed = true;
+    }
+}
+
+#ifdef SDL_PLATFORM_MACOS
+static void observe_trackpad(void* data, HlTrackpadPhase phase, float x, float y, float dx, float dy, double time) {
+    Events* events = data;
+    SDL_LockMutex(events->lock);
+    enqueue_input(events, (Input){.kind = phase, .x = x, .y = y, .dx = dx, .dy = dy, .timestamp = time});
+    SDL_UnlockMutex(events->lock);
+    hl_ui_wake();
+}
+#endif
 
 static bool SDLCALL observe(void* data, SDL_Event* event) {
     Events* events = data;
@@ -197,21 +227,11 @@ static bool SDLCALL observe(void* data, SDL_Event* event) {
     SDL_LockMutex(events->lock);
     if (input.kind == 12) {
         float scale = wheel_scale(events, &event->wheel);
-        input.dx = event->wheel.x * scale;
+        // A rightward SDL wheel event moves the content left.
+        input.dx = -event->wheel.x * scale;
         input.dy = event->wheel.y * scale;
     }
-    Input* node = malloc(sizeof(*node));
-    bool needs_text = input.kind == 14 || (input.kind >= 22 && input.kind <= 27);
-    if (node && (!needs_text || input.file)) {
-        *node = input;
-        if (events->last) events->last->next = node;
-        else events->first = node;
-        events->last = node;
-    } else {
-        SDL_free(input.file);
-        free(node);
-        events->failed = true;
-    }
+    enqueue_input(events, input);
     SDL_UnlockMutex(events->lock);
     return true;
 }
@@ -254,6 +274,10 @@ HlEvents hl_events_new(HlWindow window) {
 #if defined(SDL_PLATFORM_LINUX)
     if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "x11") == 0)
         SDL_SetX11EventHook(observe_x11, NULL);
+#elif defined(SDL_PLATFORM_MACOS)
+    SDL_Window* native = SDL_GetWindowFromID(id);
+    void* cocoa = SDL_GetPointerProperty(SDL_GetWindowProperties(native), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+    events->scroll_monitor = hl_macos_scroll_watch(cocoa, observe_trackpad, events);
 #endif
     return events;
 }
@@ -286,6 +310,9 @@ bool hl_events_edit(HlEvents handle, bool enabled, int32_t x, int32_t y, int32_t
 
 void hl_events_drop(HlEvents handle) {
     Events* events = handle;
+#ifdef SDL_PLATFORM_MACOS
+    hl_macos_scroll_unwatch(events->scroll_monitor);
+#endif
     SDL_RemoveEventWatch(observe, events);
     if (events->editing) hl_events_edit(handle, false, 0, 0, 0);
     hl_window_drop(events->owner);
@@ -355,6 +382,13 @@ float hl_events_coord(HlEvents events, bool y) {
     Input* input = &((Events*)events)->current;
     return y ? input->y : input->x;
 }
+
+#if defined(__APPLE__)
+double hl_events_scroll_time(HlEvents handle) {
+    Events* events = handle;
+    return events->current.timestamp;
+}
+#endif
 
 bool hl_events_modifier(HlEvents handle, int32_t key) {
     SDL_Keymod held = ((Events*)handle)->current.held;

@@ -344,13 +344,13 @@ CodeEditor {
     }
 
     point_of(pos: CodePos) {
-        gm.Point { x: start_x + offset_x + x_for(pos.line, pos.byte) y: line_y(pos.line) + pitch / 2 }
+        gm.Point { x: start_x + shown_offset_x + x_for(pos.line, pos.byte) y: line_y(pos.line) + pitch / 2 }
     }
 
     position(point: gm.Point) {
-        index = max(0, min(line_count - 1, line_at(point.y - offset - search.height)))
+        index = max(0, min(line_count - 1, line_at(point.y - shown_offset - search.height)))
         value = shown_line(index)
-        byte = nearest_byte(value, measure.style, widest + 16, size, 0, point.x - start_x - offset_x)
+        byte = nearest_byte(value, measure.style, widest + 16, size, 0, point.x - start_x - shown_offset_x)
         code_pos(index, original_byte(index, byte, false))
     }
 

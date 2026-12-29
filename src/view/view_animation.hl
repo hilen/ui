@@ -100,7 +100,7 @@ continuous(view: T) {
         if host.dispatch.wait_seconds(1, host.dispatch_time) <= 0 {
             return true
         }
-        if host.tree_changed or not host.pending_view_events.actions.is_empty or not host.pending_cell_bindings.actions.is_empty or host.keyboard.moving or not host.animations.is_empty or requested_frames(host) {
+        if host.tree_changed or not host.pending_view_events.actions.is_empty or not host.pending_cell_bindings.actions.is_empty or host.keyboard.moving or not host.animations.is_empty or host.trackpad.coasting or requested_frames(host) {
             return true
         }
     }
@@ -259,6 +259,7 @@ advance_frame(view: T) {
 }
 
 update_content(view: T, host: Weak<WindowState>) {
+    advance_trackpad_scroll(view, host.clone())
     commit_animations(host.clone())
     host.keyboard.advance(host.clock.seconds)
     if not host.app_handles_links {

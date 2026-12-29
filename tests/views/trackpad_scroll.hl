@@ -1,0 +1,78 @@
+import std.math
+
+TrackpadPage: ui.View {
+    left: ui.ScrollView
+    right: ui.ScrollView
+}
+
+TrackpadPage {
+    setup {
+        left.place.frame(0, 0, 200, 200)
+        right.place.frame(200, 0, 200, 200)
+        left.set_content_size(200, 3000)
+        right.set_content_size(200, 3000)
+    }
+}
+
+test trackpad_coasts_on_the_original_view {
+    scene = ui.new_test<TrackpadPage>("trackpad_coast", 400, 200, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    expect(scene.root.left.can_scroll)
+    expect(scene.root.left.bounds.width == 200)
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Began, 100, 100, 0, 0)
+    expect(scene.host.trackpad.path == "left")
+    expect(scene.host.trackpad.owner.alive)
+    for i = 0..3 {
+        scene.next_frame?
+        scene.inject_trackpad_phase(ui.TrackpadPhase.Changed, 300, 100, 0, -20)
+    }
+    expect(scene.root.left.offset == -60)
+    expect(scene.root.right.offset == 0)
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Ended, 300, 100, 0, 0)
+    scene.step_frames(6)?
+    expect(abs(scene.root.left.offset - F32(-155.68)) < 1)
+    scene.step_frames(45)?
+    expect(abs(scene.root.left.offset - F32(-260.83)) < 0.1)
+    expect(scene.root.right.offset == 0)
+}
+
+test trackpad_interrupts_coasting_and_drops_stale_velocity {
+    scene = ui.new_test<TrackpadPage>("trackpad_interrupt", 400, 200, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Began, 100, 100, 0, 0)
+    scene.next_frame?
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Changed, 100, 100, 0, -20)
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Ended, 100, 100, 0, 0)
+    scene.step_frames(2)?
+    expect(scene.root.left.offset < -20)
+    stopped = scene.root.left.offset
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Began, 300, 100, 0, 0)
+    scene.next_frame?
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Changed, 300, 100, 0, -20)
+    scene.step_frames(6)?
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Ended, 300, 100, 0, 0)
+    scene.step_frames(10)?
+    expect(scene.root.left.offset == stopped)
+    expect(scene.root.right.offset == -20)
+}
+
+test trackpad_springs_back_at_the_edge {
+    scene = ui.new_test<TrackpadPage>("trackpad_edge", 400, 200, 1)?
+    scene.host.clock.enter_stepped()
+    scene.next_frame?
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Began, 100, 100, 0, 0)
+    for i = 0..3 {
+        scene.next_frame?
+        scene.inject_trackpad_phase(ui.TrackpadPhase.Changed, 100, 100, 0, F32(50) / 3)
+    }
+    scene.next_frame?
+    expect(scene.root.left.offset == 0)
+    expect(abs(scene.root.left.content.bounds.y - 6) < 0.1)
+    scene.inject_trackpad_phase(ui.TrackpadPhase.Ended, 100, 100, 0, 0)
+    scene.step_frames(4)?
+    expect(scene.root.left.content.bounds.y > 10)
+    scene.step_frames(32)?
+    expect(scene.root.left.content.bounds.y == 0)
+}

@@ -1,0 +1,282 @@
+import std.math
+import C <math.h> {
+    cbrt F64 -> F64
+}
+
+TrackpadPhase {
+    Began
+    Changed
+    Ended
+    Cancelled
+}
+
+TrackpadSample {
+    time: F64
+    position: gm.Point
+}
+
+ScrollSpring {
+    offset: F32 = 0
+    initial: F32 = 0
+    velocity: F32 = 0
+    start: F64 = -1
+}
+
+ScrollSpring {
+    pull(delta: F32) {
+        offset += delta * 0.12
+    }
+
+    relax(delta: F32) {
+        if delta * offset >= 0 {
+            return delta
+        }
+        used = if abs(delta * 0.12) > abs(offset) {
+            -offset / 0.12
+        } else {
+            delta
+        }
+        offset += used * 0.12
+        delta - used
+    }
+
+    release(now: F64, speed: F32) {
+        if abs(offset) > 0.01 {
+            start = now
+            initial = offset
+            velocity = speed * 0.266
+        }
+    }
+
+    advance(now: F64) {
+        if start < 0 {
+            return
+        }
+        t = F32(now - start)
+        offset = (initial + (velocity + 12.7 * initial) * t) * expf(-12.7 * t)
+        if t >= 0.15 and abs(offset) < 0.5 {
+            offset = 0
+            start = -1
+        }
+    }
+}
+
+TrackpadScroll {
+    path: Text = ""
+    owner: WeakView = WeakView { link: Weak.empty }
+    position: gm.Point = gm.Point {}
+    samples: [TrackpadSample] = []
+    start: F64 = 0
+    duration: F64 = 0
+    distance: gm.Point = gm.Point {}
+    sent: F64 = 0
+    applying: Bool = false
+    unused: gm.Point = gm.Point {}
+    horizontal: ScrollSpring = ScrollSpring {}
+    vertical: ScrollSpring = ScrollSpring {}
+}
+
+TrackpadScroll {
+    coasting = duration > 0 or horizontal.start >= 0 or vertical.start >= 0
+
+    publish_stretch {
+        target = owner.clone()
+        if target.alive {
+            target.link.scroll_stretch = gm.Point { x: horizontal.offset y: vertical.offset }
+        }
+    }
+
+    record(delta: gm.Point, time: F64) {
+        position.x += delta.x
+        position.y += delta.y
+        samples.append(TrackpadSample { time: time position: position.clone() })
+        while samples.count > 1 and time - samples[0].time > 0.08 {
+            samples.remove(0)
+        }
+    }
+
+    release(time: F64, now: F64) {
+        velocity = gm.Point {}
+        if samples.count > 1 {
+            first = samples[0].clone()
+            last = samples[samples.count - 1].clone()
+            interval = last.time - first.time
+            if interval > 0 and time - last.time <= 0.05 {
+                x = F64(last.position.x - first.position.x) / interval
+                y = F64(last.position.y - first.position.y) / interval
+                speed = sqrt(x * x + y * y)
+                // The Catalyst trace follows a quartic position curve.
+                duration = cbrt(speed / 4000)
+                distance = gm.Point { x: F32(x * duration / 4) y: F32(y * duration / 4) }
+                velocity = gm.Point { x: F32(x) y: F32(y) }
+                start = now
+            }
+        }
+        horizontal.release(now, velocity.x)
+        vertical.release(now, velocity.y)
+        if horizontal.start >= 0 {
+            distance.x = 0
+        }
+        if vertical.start >= 0 {
+            distance.y = 0
+        }
+        if distance.x == 0 and distance.y == 0 {
+            duration = 0
+        }
+        samples = []
+    }
+}
+
+WindowState {
+    reset_trackpad_scroll {
+        target = trackpad.owner.clone()
+        if target.alive and (trackpad.horizontal.offset != 0 or trackpad.vertical.offset != 0) {
+            target.link.scroll_stretch = gm.Point {}
+        }
+        trackpad = TrackpadScroll {}
+    }
+}
+
+View {
+    trackpad_stretch = identity.scroll_stretch.clone()
+
+    report_trackpad_scroll(unused: gm.Point) {
+        if unused.x == 0 and unused.y == 0 {
+            return
+        }
+        host = identity.window.clone()
+        if host.alive and host.trackpad.applying and weak_view.same_view(host.trackpad.owner.clone()) {
+            host.trackpad.unused = unused
+        }
+    }
+}
+
+deliver_trackpad_scroll(view: T, host: Weak<WindowState>, path: Text, delta: gm.Point) {
+    host.trackpad.unused = gm.Point {}
+    host.trackpad.applying = true
+    handled = deliver_pointer(view, path, Wheel, delta.x, delta.y)
+    host.trackpad.applying = false
+    handled
+}
+
+trackpad_scroll(view: T, pointer: Pointer, point: gm.Point, delta: gm.Point, phase: TrackpadPhase, time: F64) {
+    host = view.identity.window.clone()
+    if phase == TrackpadPhase.Cancelled {
+        now = host.dispatch_time
+        host.trackpad.samples = []
+        host.trackpad.duration = 0
+        host.trackpad.distance = gm.Point {}
+        host.trackpad.release(time, now)
+        if not host.trackpad.coasting {
+            host.reset_trackpad_scroll()
+        }
+        return
+    }
+    if phase == TrackpadPhase.Began or (phase == TrackpadPhase.Changed and host.trackpad.path.is_empty) {
+        layer = active_layer(view, pointer)
+        target = find_target(view, layer, point, true)
+        stretch = if target.owner.same_view(host.trackpad.owner.clone()) {
+            gm.Point { x: host.trackpad.horizontal.offset y: host.trackpad.vertical.offset }
+        } else {
+            gm.Point {}
+        }
+        host.reset_trackpad_scroll()
+        host.trackpad.path = target.path
+        host.trackpad.owner = target.owner
+        host.trackpad.horizontal.offset = stretch.x
+        host.trackpad.vertical.offset = stretch.y
+        host.trackpad.publish_stretch()
+        host.trackpad.record(gm.Point {}, time)
+    }
+    if host.alert_open {
+        wheel(view, pointer, delta.x, delta.y)
+        return
+    }
+    path = host.trackpad.path.clone()
+    if path.is_empty or not host.trackpad.owner.alive {
+        return
+    }
+    if phase == TrackpadPhase.Ended {
+        now = host.dispatch_time
+        host.trackpad.release(time, now)
+        if not host.trackpad.coasting {
+            host.reset_trackpad_scroll()
+        }
+        return
+    }
+    if delta.x == 0 and delta.y == 0 {
+        return
+    }
+    if host.modifiers.shift and delta.x == 0 {
+        delta = gm.Point { x: delta.y }
+    }
+    if zoom_input(view, path, point, delta.y, false) {
+        host.trackpad.samples = []
+        return
+    }
+    dx = host.trackpad.horizontal.relax(delta.x)
+    dy = host.trackpad.vertical.relax(delta.y)
+    available = gm.Point { x: dx y: dy }
+    if deliver_trackpad_scroll(view, host.clone(), path, available) {
+        host.trackpad.record(delta, time)
+        unused = host.trackpad.unused.clone()
+        host.trackpad.horizontal.pull(unused.x)
+        host.trackpad.vertical.pull(unused.y)
+        host.trackpad.publish_stretch()
+    }
+}
+
+advance_trackpad_scroll(view: T, host: Weak<WindowState>) {
+    if not host.trackpad.coasting {
+        return
+    }
+    if not host.trackpad.owner.alive or host.alert_open {
+        host.reset_trackpad_scroll()
+        return
+    }
+    now = host.clock.seconds
+    host.trackpad.horizontal.advance(now)
+    host.trackpad.vertical.advance(now)
+    duration = host.trackpad.duration
+    if duration > 0 {
+        remaining = max(0.0, 1 - (now - host.trackpad.start) / duration)
+        squared = remaining * remaining
+        position = 1 - squared * squared
+        step = F32(position - host.trackpad.sent)
+        path = host.trackpad.path.clone()
+        distance = host.trackpad.distance.clone()
+        host.trackpad.sent = position
+        if not deliver_trackpad_scroll(view, host.clone(), path, gm.Point { x: distance.x * step y: distance.y * step }) {
+            host.reset_trackpad_scroll()
+            return
+        }
+        unused = host.trackpad.unused.clone()
+        speed = F32(4 * squared * remaining / duration)
+        if unused.x != 0 {
+            host.trackpad.horizontal.pull(unused.x)
+            host.trackpad.horizontal.release(now, distance.x * speed)
+            host.trackpad.distance.x = 0
+        }
+        if unused.y != 0 {
+            host.trackpad.vertical.pull(unused.y)
+            host.trackpad.vertical.release(now, distance.y * speed)
+            host.trackpad.distance.y = 0
+        }
+        if remaining == 0 or (host.trackpad.distance.x == 0 and host.trackpad.distance.y == 0) {
+            host.trackpad.duration = 0
+        }
+    }
+    host.trackpad.publish_stretch()
+    if not host.trackpad.coasting {
+        host.reset_trackpad_scroll()
+    }
+}
+
+Test {
+    inject_trackpad_phase(phase: TrackpadPhase, x: F32, y: F32, dx: F32, dy: F32) {
+        point = gm.Point { x: x y: y }
+        pointer.position = point.clone()
+        time = host.clock.seconds
+        trackpad_scroll(root, pointer, point, gm.Point { x: dx y: dy }, phase, time)
+    }
+}

@@ -233,7 +233,6 @@ HitTarget {
                 if T.type == TabRow.type and not child.accepts(local) {
                     return
                 }
-                nested.owner = child.weak_view
                 nested.transient = not child.identity.initialized and child.has_taps and not child.has_touch_events
                 child.interaction.events {
                     Some(events) { nested.stream = events.weak }
@@ -250,6 +249,7 @@ HitTarget {
                 nested.keep = child.interaction.keeps_selection
                 nested.registered = child.interaction.touch_time
             }
+            nested.owner = child.weak_view
             nested.path = name
         } else {
             nested.path = name + "." + nested.path

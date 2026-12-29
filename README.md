@@ -209,6 +209,8 @@ these types need a direct dependency on `gm`. A view's `bounds` is a
 and `bounds.size`. Use `gm.rect` to set all four values at once.
 
 Layout and drawing use `F32`. Times and durations use `F64`.
+Layout uses logical points from the top left. The renderer maps them to
+the surface size in pixels.
 Use `gm.hex_rgb(0xf2f2f6)` for a fixed RGB color and
 `gm.hex("#f2f2f6")?` to parse a color from text.
 `ui.theme_hex(0xf2f2f6, 0x111113)` takes the light color first and
@@ -230,6 +232,12 @@ const PALETTE = Palette {
 ```
 
 ## Run the tests
+
+The macOS trackpad input retains the gesture phases and keeps the glide
+on the view where the gesture began. Scroll views, tables, and code
+editors store edge stretch on the view, separate from its content offset. The
+`tests/catalyst-scroll` fixture builds a Mac Catalyst app with a native
+`UIScrollView`. Pass `--replay` to its bundle to log a scroll trace.
 
 For a source build, keep [window](https://github.com/hilen/window),
 [gpu](https://github.com/hilen/gpu), geometry, clipboard,

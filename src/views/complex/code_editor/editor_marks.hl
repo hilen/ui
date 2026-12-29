@@ -112,10 +112,10 @@ CodeEditor {
         if point.x < start_x or point.y < line_y(pos.line) or point.y >= line_y(pos.line) + pitch {
             return None
         }
-        if point.x >= start_x + offset_x + x_for(pos.line, line(pos.line).size) {
+        if point.x >= start_x + shown_offset_x + x_for(pos.line, line(pos.line).size) {
             return None
         }
-        shown = nearest_byte(shown_line(pos.line), measure.style, widest + 16, size, 0, point.x - start_x - offset_x)
+        shown = nearest_byte(shown_line(pos.line), measure.style, widest + 16, size, 0, point.x - start_x - shown_offset_x)
         if original_byte(pos.line, shown, true) < 0 {
             return None
         }
