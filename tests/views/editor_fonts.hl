@@ -27,6 +27,7 @@ test code_editor_shares_row_fonts {
 }
 
 [os: macos]
+
 test code_editor_keeps_both_retina_font_sizes {
     scene = ui.new_test<EditorFonts>("code_editor_keeps_both_retina_font_sizes", 360, 160, 2)?
     scene.root.editor.set_text("First line\nSecond line")

@@ -251,6 +251,8 @@ For a source build, keep [window](https://github.com/hilen/window),
 [syntax](https://github.com/hilen/syntax), [typeset](https://github.com/hilen/typeset)
 and [video](https://github.com/hilen/video) beside this repo in `dev/libs`.
 Keep the [Hilen compiler](https://github.com/hilen/hilen) at `../../hilen`.
+Keep [crypto](https://github.com/hilen/crypto) and [regex](https://github.com/hilen/regex) alongside the other libraries. Run `make crypto` and `make regex` in their respective folders before a clean source build.
+
 On Linux, build the window package first, then the GPU package
 and finally this package with `make package` in each folder. The Linux build
 uses Clang for vector math, pkg-config and the development files for Cairo,

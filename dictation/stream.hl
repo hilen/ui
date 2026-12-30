@@ -34,6 +34,7 @@ speech_ready(folder: Text) = speech.has_model(model_path(folder))
 speech_library = env("VOSK_LIBRARY").or_else({ speech_default_library }).value_or("libvosk.so")
 
 [os: macos]
+
 speech_default_library -> Text? {
     if program_path() is Ok(executable) {
         library = join_path(parent_folder(parent_folder(executable)), "Frameworks/libvosk.dylib")
@@ -45,9 +46,11 @@ speech_default_library -> Text? {
 }
 
 [os: windows]
+
 speech_default_library -> Text? = Some("libvosk.dll")
 
 [not os: macos windows]
+
 speech_default_library -> Text? = None
 
 fetch_model(folder: Text) -> Result {

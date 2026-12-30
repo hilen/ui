@@ -12,5 +12,5 @@ images = { path = "../images" }
 markdown = { path = "../markdown" }
 syntax = { path = "../syntax" }
 video = { path = "../video" }
-crypto = { path = "../../hilen/libraries/crypto" }
-regex = { path = "../../hilen/libraries/regex" }
+crypto = { path = "../crypto" }
+regex = { path = "../regex" }

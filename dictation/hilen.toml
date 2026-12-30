@@ -4,4 +4,4 @@ name = "dictation"
 [dependencies]
 speech = { path = "../../speech" }
 audio = { path = "../../audio" }
-crypto = { path = "../../../hilen/libraries/crypto" }
+crypto = { path = "../../crypto" }

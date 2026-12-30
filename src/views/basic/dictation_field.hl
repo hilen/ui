@@ -41,7 +41,11 @@ DictationField {
     apply(kind: I32, sentence: I64, words: Text) {
         if field.alive and transcript.apply(kind, sentence, words) {
             words = transcript.text
-            text = if space and not words.is_empty { " {words}" } else { words }
+            text = if space and not words.is_empty {
+                " {words}"
+            } else {
+                words
+            }
             field.replace_range(start, start + length, text.clone(), true)
             length = text.size
         }

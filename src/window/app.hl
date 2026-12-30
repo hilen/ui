@@ -550,7 +550,11 @@ draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, insp
     canvas.present(surface)
 }
 
-window_samples(smooth: Bool?) -> U32 = if smooth.value_or(false) { U32(4) } else { U32(1) }
+window_samples(smooth: Bool?) -> U32 = if smooth.value_or(false) {
+    U32(4)
+} else {
+    U32(1)
+}
 
 new_canvas(width: I32, height: I32, w: F32, h: F32) -> Result<Canvas> {
     hl_canvas_new(width, height, w, h) {

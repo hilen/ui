@@ -1,1 +1,17 @@
-also = ["../gpu", "../window", "../gm", "../clipboard", "../typeset", "../images", "../markdown", "../syntax", "../video", "../speech", "../audio", "../../hilen"]
+also = [
+  "../gpu",
+  "../window",
+  "../gm",
+  "../clipboard",
+  "../typeset",
+  "../images",
+  "../markdown",
+  "../syntax",
+  "../video",
+  "../speech",
+  "../audio",
+  "../crypto",
+  "../regex",
+  "../web",
+  "../tls",
+]
