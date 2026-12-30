@@ -54,6 +54,8 @@ The [base view](src/view/view.hl) lives in [src/view](src/view) with setup,
 layout and child management. [src/views](src/views) groups widgets by purpose.
 For example, [buttons](src/views/basic/button.hl) and [labels](src/views/basic/label.hl)
 are basic views. The [code editor](src/views/complex/code_editor) has its own folder.
+Set `Button.icon_size` to give the icon a fixed size and `Button.icon_gap`
+to set the space between the icon and the caption.
 Use `set_semantic_color_runs` to replace the editor's semantic colors for the
 current document. Syntax colors remain available for text outside those runs.
 
@@ -97,6 +99,7 @@ A full-width tab bar at the bottom of the safe area extends its background
 to the screen edge while the tabs stay inside the safe area.
 The iOS keyboard moves the view enough to show the full single-line text field.
 Multiline editing keeps the cursor visible.
+A multiline placeholder stays at the top of an empty field and does not scroll.
 Use `open_sign_in_page` for browser sign-in. On iOS it presents Apple's
 authentication session over the app with the system sign-in confirmation.
 The app stays available for the loopback callback.
@@ -140,11 +143,14 @@ To share one font across labels and Markdown, keep a `Heap<ui.FontData>`
 on the owner and set each style's `shared_font` to its weak reference.
 The owner must outlive the views. A style's own font takes priority.
 See the [layout and font tests](tests/views/reflow.hl).
+`MarkdownStyle.code_inset` sets the text inset inside fenced code blocks.
 
 macOS windows submit the view draw list to the GPU. The
 [text package](src/text) positions glyphs and caches their masks. The
 GPU atlas holds masks and images for reuse. Offscreen bitmap canvases
 are available for image output and pixel tests.
+The macOS painter uses the window's smooth edges setting to choose its
+sample count.
 
 Backdrop blur, grouped opacity, path gradients, and custom rectangle
 batches require a bitmap canvas.

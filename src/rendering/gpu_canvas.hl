@@ -7,7 +7,7 @@ import C "hilen_gpu" <hilen_gpu.h> {
 import C "hilen_ui" <hilen_ui.h> {
     DrawListHandle = HlDrawList
     DrawPathHandle = HlDrawPath
-    hl_ui_list_new(device: gpu.DeviceHandle) -> DrawListHandle?
+    hl_ui_list_new_samples(device: gpu.DeviceHandle, samples: U32) -> DrawListHandle?
     hl_ui_list_drop DrawListHandle
     hl_ui_list_begin(list: DrawListHandle, pixels: I32, rows: I32, w: F32, h: F32) -> Bool
     hl_ui_list_translate(list: DrawListHandle, x: F32, y: F32)
@@ -38,16 +38,17 @@ import C "hilen_ui" <hilen_ui.h> {
 
 DrawList in Heap {
     handle: DrawListHandle
+    samples: U32
     regular: Heap<FontData> = Heap.new(FontData { bytes: embed_bytes("../../native/text/Roboto-Regular.ttf") })
     variable: Heap<FontData> = Heap.new(FontData { bytes: embed_bytes("../../native/text/Roboto.ttf") })
 }
 
-new_draw_list(device: gpu.Device) -> Result<Heap<DrawList>> = draw_list_for_device(device.handle)
+new_draw_list(device: gpu.Device, samples: U32 = 1) -> Result<Heap<DrawList>> = draw_list_for_device(device.handle, samples)
 
-new_surface_draw_list(surface: gpu.Surface) -> Result<Heap<DrawList>> = draw_list_for_device(hl_gpu_surface_device(surface.handle))
+new_surface_draw_list(surface: gpu.Surface, samples: U32 = 1) -> Result<Heap<DrawList>> = draw_list_for_device(hl_gpu_surface_device(surface.handle), samples)
 
-draw_list_for_device(device: gpu.DeviceHandle) -> Result<Heap<DrawList>> = hl_ui_list_new(device) {
-    Some(handle) Ok(Heap.new(DrawList { handle: handle }))
+draw_list_for_device(device: gpu.DeviceHandle, samples: U32) -> Result<Heap<DrawList>> = hl_ui_list_new_samples(device, samples) {
+    Some(handle) Ok(Heap.new(DrawList { handle: handle samples: samples }))
     None Err("cannot allocate GPU drawing commands")
 }
 

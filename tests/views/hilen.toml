@@ -6,7 +6,7 @@ gm = { path = "../../../gm" }
 ui = { path = "../.." }
 images = { path = "../../../images" }
 gpu = { path = "../../../gpu" }
-window = "0.3.0"
+window = { path = "../../../window" }
 
 [profile.debug]
 flags = ["-Inative", "-Ltarget/package"]

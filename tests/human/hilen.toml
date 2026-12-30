@@ -5,7 +5,7 @@ name = "human"
 gm = { path = "../../../gm" }
 ui = { path = "../.." }
 gpu = { path = "../../../gpu" }
-window = "0.3.0"
+window = { path = "../../../window" }
 
 [profile.debug]
 flags = ["-Inative", "-Itests/human", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]

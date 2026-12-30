@@ -31,15 +31,24 @@ model_path(folder: Text) {
 
 speech_ready(folder: Text) = speech.has_model(model_path(folder))
 
-speech_library {
-    fallback = "libvosk.so"
-    if platform == "macos" {
-        fallback = "libvosk.dylib"
-    } else if platform == "windows" {
-        fallback = "libvosk.dll"
+speech_library = env("VOSK_LIBRARY").or_else({ speech_default_library }).value_or("libvosk.so")
+
+[os: macos]
+speech_default_library -> Text? {
+    if program_path() is Ok(executable) {
+        library = join_path(parent_folder(parent_folder(executable)), "Frameworks/libvosk.dylib")
+        if file_exists(library.clone()) {
+            return Some(library)
+        }
     }
-    env("VOSK_LIBRARY").value_or(fallback)
+    Some("libvosk.dylib")
 }
+
+[os: windows]
+speech_default_library -> Text? = Some("libvosk.dll")
+
+[not os: macos windows]
+speech_default_library -> Text? = None
 
 fetch_model(folder: Text) -> Result {
     if speech_ready(folder) {

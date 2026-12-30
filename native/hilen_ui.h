@@ -92,6 +92,7 @@ typedef void* HlImage;
 typedef void* HlDrawList;
 typedef void* HlDrawPath;
 HlDrawList hl_ui_list_new(HlDevice device);
+HlDrawList hl_ui_list_new_samples(HlDevice device, uint32_t samples);
 void hl_ui_list_drop(HlDrawList list);
 bool hl_ui_list_begin(HlDrawList list, int32_t width, int32_t height, float w, float h);
 void hl_ui_list_translate(HlDrawList list, float x, float y);

@@ -10,6 +10,10 @@ test markdown_follows_shared_faces_and_falls_back {
     expect(heading.style.shared_font.alive and heading.style.font.is_empty)
     code = text.make_label(ui.MarkdownBlock { text: "x" kind: 2 })
     expect(code.style.shared_font.alive and code.style.font.is_empty)
+    expect(code.style.inset == 16)
+    text.style.code_inset = 8
+    code = text.make_label(ui.MarkdownBlock { text: "x" kind: 2 })
+    expect(code.style.inset == 8)
     for flags in [1 4 5 8 12] {
         block = ui.MarkdownBlock { text: "x" spans: [ui.MarkdownSpan { start: 0 end: 1 flags: flags }] }
         cell = text.make_label(block.clone())

@@ -3,7 +3,7 @@ name = "text_input_test"
 
 [dependencies]
 ui = { path = "../.." }
-window = "0.3.0"
+window = { path = "../../../window" }
 gpu = { path = "../../../gpu" }
 gm = { path = "../../../gm" }
 

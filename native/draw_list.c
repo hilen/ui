@@ -40,16 +40,20 @@ typedef struct Tint {
     float r, g, b, a;
 } Tint;
 
-HlDrawList hl_ui_list_new(HlDevice device) {
+HlDrawList hl_ui_list_new_samples(HlDevice device, uint32_t samples) {
     DrawList* list = calloc(1, sizeof(*list));
     if (!list) return NULL;
-    list->paint = hl_gpu_paint_new(device);
+    list->paint = hl_gpu_paint_new_samples(device, samples);
     if (list->paint) list->atlas = hl_atlas_new(list->paint);
     if (!list->atlas) {
         hl_ui_list_drop(list);
         return NULL;
     }
     return list;
+}
+
+HlDrawList hl_ui_list_new(HlDevice device) {
+    return hl_ui_list_new_samples(device, 1);
 }
 
 void hl_ui_list_drop(HlDrawList handle) {

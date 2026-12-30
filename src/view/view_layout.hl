@@ -8,6 +8,7 @@ ViewGeometry {
     hook_size: gm.Size = gm.Size {}
     z_position: F32 = 0.5
     custom_z: Bool = false
+    front_child: Text = ""
 }
 
 View {

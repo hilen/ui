@@ -252,10 +252,14 @@ update_frame(view: T, host: Weak<WindowState>) {
 advance_frame(view: T) {
     view.ensure_window()
     host = view.identity.window.clone()
+    begin_view_frame(host.clone())
+    update_content(view, host)
+}
+
+begin_view_frame(host: Weak<WindowState>) {
     host.tree_changed = false
     host.clock.tick()
-    invoke_dispatched(host.clone())
-    update_content(view, host)
+    invoke_dispatched(host);
 }
 
 update_content(view: T, host: Weak<WindowState>) {

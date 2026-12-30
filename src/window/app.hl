@@ -402,7 +402,23 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
             }
             if T.type != View.type {
                 transformed = view.transform_canvas(canvas)
-                if view.has_back_button {
+                front = view.geometry.front_child.clone()
+                if not front.is_empty {
+                    visit_children(view, canvas, front.clone())
+                    for field in info.fields {
+                        if field.name == front {
+                            field.type {
+                                Struct(child) {
+                                    child.method("identify") {
+                                        Some(_) draw_child(field.get(view), canvas)
+                                        None {}
+                                    }
+                                }
+                                _ {}
+                            }
+                        }
+                    }
+                } else if view.has_back_button {
                     visit_children(view, canvas, "back_button")
                     view.draw_back_button(canvas)
                 } else {
@@ -515,7 +531,8 @@ draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, insp
         inspector.started = monotonic
     }
     owned: Heap<DrawList>? = if platform == "macos" and not commands.alive {
-        Some(new_surface_draw_list(surface)?)
+        samples = window_samples(state.smooth_edges)
+        Some(new_surface_draw_list(surface, samples)?)
     } else {
         None
     }
@@ -532,6 +549,8 @@ draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, insp
     }
     canvas.present(surface)
 }
+
+window_samples(smooth: Bool?) -> U32 = if smooth.value_or(false) { U32(4) } else { U32(1) }
 
 new_canvas(width: I32, height: I32, w: F32, h: F32) -> Result<Canvas> {
     hl_canvas_new(width, height, w, h) {
@@ -614,7 +633,7 @@ import C "hilen_window" <hilen_window_shortcuts.h> {
     hl_window_route_close_shortcut()
 }
 
-open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idle_poll_seconds: F64 = 0.25) -> Result<Heap<AppWindow>?> {
+open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idle_poll_seconds: F64 = 0.25, cover: gm.Point<I32>? = None) -> Result<Heap<AppWindow>?> {
     host = state.host.weak
     if host.alerts.is_none {
         start_window_alerts(state.host.weak)?
@@ -622,7 +641,10 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idl
     theme_path = env("MOONFLOE_THEME").value_or("")
     gtk_dark = env("GTK_THEME").value_or("").ends_with(":dark")
     host.system_dark = desktop_dark(theme_path.clone(), gtk_dark)
-    screen = window.open(title, width, height, true)?
+    screen = cover {
+        Some(origin) window.cover(title, origin.x, origin.y, width, height)
+        None window.open(title, width, height, true)
+    }?
     if platform == "macos" {
         host.system_dark = hl_ui_system_dark
     }
@@ -632,7 +654,9 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idl
             events = Heap.new(watch_input(screen)?)
             commands: Heap<DrawList>? = None
             if platform == "macos" {
-                hl_window_route_close_shortcut()
+                if cover.is_none {
+                    hl_window_route_close_shortcut()
+                }
                 events.routes_close_shortcut = true
                 commands = Some(new_draw_list(surface.device)?)
             }
@@ -648,6 +672,34 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idl
             })))
         }
         None Ok(None)
+    }
+}
+
+CoverWindow<T> {
+    app: Heap<App>
+    opened: Heap<AppWindow>
+    root: Weak<T>
+}
+
+CoverWindow {
+    step -> Result<Bool> {
+        content = app.state.root.clone() else { return Ok(false) }
+        content.frame(opened.weak, monotonic)
+    }
+}
+
+open_cover<T>(title: Text, x: I32, y: I32, width: I32, height: I32) -> Result<CoverWindow<T>> {
+    app = App { title: title width: width height: height }
+    root = app.set_root<T>()?
+    origin: gm.Point<I32> = gm.Point { x: x y: y }
+    opening = open_app_window(app.state.weak, app.title, width, height, 0, Some(origin))?
+    opening {
+        Some(opened) {
+            set_system_dark(root, app.state.host.system_dark)
+            root.window_opened()
+            Ok(CoverWindow { app: app opened: opened root: root })
+        }
+        None Err("cannot open a cover window")
     }
 }
 
@@ -800,6 +852,10 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
         }
         events.sync_mouse(host.mouse)?
         events.set_cursor(opened.pointer.hit.cursor)?
+        samples = window_samples(host.smooth_edges)
+        if opened.commands.is_some and opened.commands!.samples != samples {
+            opened.commands = Some(new_draw_list(opened.surface.device, samples)?)
+        }
         commands = opened.commands {
             Some(list) list.weak
             None Weak.empty

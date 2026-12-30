@@ -11,6 +11,7 @@ MarkdownStyle {
     shared_font: Weak<FontData> = Weak.empty
     size: F32 = 14
     code_size: F32 = 13
+    code_inset: F32 = 16
     mono: [U8] = []
     darkening: F32 = 0
     scales: [F32] = [1.57 1.36 1.14 1.07 1.0 1.0]
@@ -178,7 +179,7 @@ MarkdownView {
         }
         if block.kind == 2 {
             label.size = style.code_size
-            label.style.inset = 16
+            label.style.inset = style.code_inset
             label.style.line_height = 0
             if not style.mono.is_empty {
                 label.style.font = style.mono.clone()

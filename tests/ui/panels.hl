@@ -62,3 +62,21 @@ test movable_view_themed {
     scene.check_pixels(embed_text("probes/movable_view_themed-02.txt"))?
     ui.set_theme_mode(scene.root, ui.ThemeMode.System)
 }
+
+MovableButtonPanel: ui.MovableView {
+    button: ui.Button
+}
+
+MovableButtonExample: ui.View {
+    panel: MovableButtonPanel
+}
+
+test a_movable_view_resizes_above_interactive_content {
+    scene = ui.new_test<MovableButtonExample>("movable_button_resize", 600, 600, 1)?
+    scene.root.panel.place.frame(10, 10, 400, 400)
+    scene.root.panel.button.place.all_sides(0)
+    scene.host.set_drag_scrolling(false)
+    scene.next_frame?
+    scene.inject_touches("405 405 b\n453 427 m\n453 427 e")?
+    expect(scene.root.panel.bounds.width == 448 and scene.root.panel.bounds.height == 422)
+}

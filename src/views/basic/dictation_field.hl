@@ -1,0 +1,69 @@
+import std.text
+
+SpeechTranscript { sentences: [Text] }
+
+SpeechTranscript {
+    apply(kind: I32, sentence: I64, words: Text) {
+        if kind < 1 or kind > 3 or sentence < 0 or (kind == 3 and words.is_empty) {
+            return false
+        }
+        if sentence >= sentences.count {
+            sentences.resize(sentence + 1, "")
+        }
+        if sentences[sentence] == words {
+            return false
+        }
+        sentences[sentence] = words
+        true
+    }
+
+    text = sentences.filter({ not a.is_empty }).join(" ")
+}
+
+DictationField {
+    field: Weak<TextField>
+    start: I64
+    length: I64
+    space: Bool
+    transcript: SpeechTranscript
+}
+
+dictation_field(field: Weak<TextField>) {
+    if not field.alive {
+        return DictationField {}
+    }
+    start = field.caret
+    before = field.text.part(0, start - 1).characters.last.value_or("")
+    DictationField { field: field start: start space: not before.is_empty and not before.is_whitespace }
+}
+
+DictationField {
+    apply(kind: I32, sentence: I64, words: Text) {
+        if field.alive and transcript.apply(kind, sentence, words) {
+            words = transcript.text
+            text = if space and not words.is_empty { " {words}" } else { words }
+            field.replace_range(start, start + length, text.clone(), true)
+            length = text.size
+        }
+    }
+}
+
+test a_later_event_replaces_its_sentence {
+    transcript = SpeechTranscript {}
+    expect(transcript.apply(1, 0, "hello"))
+    expect(transcript.apply(1, 0, "hello word"))
+    expect(transcript.apply(2, 0, "hello world"))
+    expect(transcript.apply(1, 1, "how are"))
+    expect(transcript.text == "hello world how are")
+    expect(transcript.apply(3, 0, "Hello, world."))
+    expect(transcript.text == "Hello, world. how are")
+}
+
+test an_empty_refined_text_keeps_the_streaming_one {
+    transcript = SpeechTranscript {}
+    expect(transcript.apply(1, 0, "yes"))
+    expect(not transcript.apply(3, 0, ""))
+    expect(not transcript.apply(1, 0, "yes"))
+    expect(not transcript.apply(5, 0, ""))
+    expect(transcript.text == "yes")
+}

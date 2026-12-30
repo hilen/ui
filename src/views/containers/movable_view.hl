@@ -11,6 +11,7 @@ MovableView: View {
 
 MovableView {
     setup {
+        geometry.front_child = "corner"
         title.on_touch_begin(start_drag)
         corner.on_touch_begin(start_drag)
         title.on_touch_move(title_moved)
@@ -20,6 +21,7 @@ MovableView {
         title.set_theme_ink(ThemeColor { light: gm.color(0, 0, 0) dark: gm.color(242.0 / 255, 242.0 / 255, 244.0 / 255) })
         title.interaction.touch_enabled = true
         corner.interaction.touch_enabled = true
+        corner.interaction.high_priority = true
         corner.add_path([gm.Point { x: 28 } gm.Point { x: 28 y: 28 } gm.Point { y: 28 }], corner_color.light)
     }
 

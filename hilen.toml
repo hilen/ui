@@ -5,7 +5,7 @@ version = "0.2.0"
 [dependencies]
 clipboard = { path = "../clipboard" }
 gm = { path = "../gm" }
-window = "0.3.0"
+window = { path = "../window" }
 gpu = { path = "../gpu" }
 typeset = { path = "../typeset" }
 images = { path = "../images" }

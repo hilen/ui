@@ -36,6 +36,8 @@ AppState { set_root }
 AppRoot
 AppViewOwner
 AppWindow
+CoverWindow
+open_cover
 run
 run_app
 open_app_window
@@ -45,6 +47,7 @@ paint
 submit_view_batches
 redraw
 draw_window
+window_samples
 hl_ui_resize_preview
 hl_ui_wait_input
 hl_ui_system_dark
@@ -129,6 +132,7 @@ Motion
 continuous
 update_frame
 advance_frame
+begin_view_frame
 update_content
 PointerAction
 PendingTap
@@ -573,6 +577,8 @@ screen_awake
 hl_screen_active
 hl_events_file
 ClipboardImage
+DictationField
+dictation_field
 clipboard_image
 ReportKey
 ReportStyle

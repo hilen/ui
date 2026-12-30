@@ -577,15 +577,20 @@ TextField {
         } else if secure and caret > 0 {
             byte = masked_text(text.part(0, caret - 1)).size
         }
+        content = if is_placeholding and marked.is_empty {
+            ""
+        } else {
+            label.title.clone()
+        }
         pitch = label.style.pitch("M", bounds.width, label.size)
         height = label.style.measure("M", bounds.width, label.size).height
         line = 0
         start = 0
         y = (bounds.height - height) / 2
         if label.style.multiline {
-            lines = I64(label.style.metric(label.title, bounds.width, label.size, 2, 0))
+            lines = I64(label.style.metric(content, bounds.width, label.size, 2, 0))
             while line + 1 < lines {
-                next = I64(label.style.metric(label.title, bounds.width, label.size, 7, line + 1))
+                next = I64(label.style.metric(content, bounds.width, label.size, 7, line + 1))
                 if next > byte {
                     break
                 }
@@ -593,7 +598,11 @@ TextField {
                 start = next
             }
             y = 8 + F32(line) * pitch
-            extent = 8 + F32(lines) * pitch
+            extent = if content.is_empty {
+                bounds.height
+            } else {
+                8 + F32(lines) * pitch
+            }
             if interaction.is_selected and follow_caret and y + pitch + scroll_y > bounds.height {
                 scroll_y = bounds.height - y - pitch
             }
@@ -606,13 +615,13 @@ TextField {
             }
             scroll_y = scroll_offset(scroll_y, extent, bounds.height)
             position_scroll_bar(bar, bounds, extent, scroll_y, false, false)
-            label.bounds = gm.rect(0, 8 + scroll_y, bounds.width, extent - 8)
+            label.bounds = gm.rect(0, 8 + scroll_y, bounds.width, max(F32(0), max(bounds.height, extent) - 8))
             y += scroll_y
         }
-        width = label.style.metric(label.title, bounds.width, label.size, 6, line)
+        width = label.style.metric(content, bounds.width, label.size, 6, line)
         x = line_left(width)
         if byte > start {
-            part = label.title.part(start, byte - 1)
+            part = content.part(start, byte - 1)
             x += label.style.metric(part, bounds.width, label.size, 5, byte - start)
         }
         cursor_line.set_theme_fill(ink)

@@ -46,3 +46,46 @@ test gpu_atlas_preserves_mask_coverage {
     expect(pixels[(24 * 64 + 11) * 4 + 1] == 255)
     expect(pixels[(24 * 64 + 14) * 4] == 255)
 }
+
+GpuEdgeExample: ui.View {
+    sample: ui.DrawingView
+}
+
+GpuEdgeExample {
+    setup {
+        set_color(gm.color(0, 0, 0))
+        sample.place.all_sides(0)
+        line = ui.VectorPath {}
+        line.move_to(6, 51)
+        line.line_to(58, 12)
+        sample.add_stroke(line, gm.color(1, 1, 1), ui.StrokeStyle { width: 2.5 })
+    }
+}
+
+test gpu_smooth_edges_change_slanted_line_pixels {
+    device = gpu.request_device?
+    deadline = clock + 10
+    while clock < deadline and not device.ready? {
+        sleep(0.001).join
+    }
+    expect(device.ready?)
+    surface = device.offscreen(64, 64)?
+    scene = ui.new_test<GpuEdgeExample>("gpu_smooth_edges", 64, 64, 1)?
+    off = gpu_edge_pixels(scene.root, surface, false)?
+    on = gpu_edge_pixels(scene.root, surface, true)?
+    expect(off != on)
+    expect(off[0] == 0 and on[0] == 0)
+}
+
+gpu_edge_pixels(root: &Heap<GpuEdgeExample>, surface: gpu.Surface, smooth: Bool) -> Result<[U8]> {
+    root.identity.window.smooth_edges = Some(smooth)
+    samples = ui.window_samples(root.identity.window.smooth_edges)
+    commands = ui.new_surface_draw_list(surface, samples)?
+    canvas = commands.begin(64, 64, 64, 64)?
+    ui.paint(root, canvas, 64, 64)
+    expect(commands.present(surface)?)
+    pixels: [U8] = []
+    pixels.resize(64 * 64 * 4, U8(0))
+    surface.read_bgra(pixels)?
+    Ok(pixels)
+}

@@ -1,6 +1,8 @@
 Button: View {
     plain: Bool = false
     icon: Image? = None
+    icon_size: F32? = None
+    icon_gap: F32 = 6
     normal_fill: ThemeColor? = None
     normal_ink: ThemeColor? = None
     disabled_fill: ThemeColor = ThemeColor {
@@ -64,10 +66,10 @@ Button {
         }
         icon {
             Some(image) {
-                side = F32(I64(size * 8 / 7 + 0.5))
+                side = icon_size.value_or(F32(I64(size * 8 / 7 + 0.5)))
                 text_width = content_size.width
                 gap: F32 = if text_width > 0 {
-                    6.0
+                    icon_gap
                 } else {
                     0.0
                 }

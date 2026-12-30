@@ -4,6 +4,10 @@ Panel: ui.View {
     child: ui.TextField
 }
 
+Panel {
+    show_text(value: Text) { child.set_text(value) }
+}
+
 post_text(sender: ui.MainSender<Text>) {
     sleep(0.04).join
     expect(sender.send("owned"))
@@ -65,6 +69,17 @@ test next_turn {
     expect(count.load == 2)
     scene.next_frame?
     expect(count.load == 3)
+}
+
+test a_frame_delivers_updates_to_its_root {
+    scene = ui.new_test<Panel>("root_update", 120, 80, 1)?
+    root = scene.root.weak
+    scene.root.after(0) {
+        target = root.clone()
+        target.show_text("updated")
+    }
+    scene.next_frame?
+    expect(scene.root.child.text == "updated")
 }
 
 test timed_and_cancelled {

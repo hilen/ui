@@ -89,7 +89,8 @@ FrameInspector {
         if delay > 0 {
             sleep(delay).join
         }
-        advance_frame(scene.root)
+        begin_view_frame(scene.host.weak)
+        update_content(scene.root, scene.host.weak)
         canvas = scene.render?
         tree = inspect_tree(scene.root)
         keep(tree, canvas)

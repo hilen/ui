@@ -27,6 +27,28 @@ test input_change_and_submit {
     expect(not scene.root.field.editing)
 }
 
+test input_placeholder_does_not_scroll {
+    scene = ui.new_test<ui.TextField>("placeholder_scroll", 140, 38, 1)?
+    field = scene.root.weak
+    field.label.style.multiline = true
+    hint = "This hint is long enough to wrap across several lines in the field."
+    field.placeholder = hint.clone()
+    field.focus()
+    scene.next_frame?
+    expect(field.label.title == hint)
+    expect(not field.can_scroll and field.bar.hidden and field.scroll_y == 0)
+
+    field.set_text(hint)
+    scene.next_frame?
+    expect(field.can_scroll and not field.bar.hidden)
+    field.clear()
+    scene.next_frame?
+    expect(not field.can_scroll and field.bar.hidden and field.scroll_y == 0)
+    scene.resize(140, 16)?
+    scene.next_frame?
+    expect(not field.can_scroll and field.bar.hidden and field.scroll_y == 0)
+}
+
 InputPanel {
     setup {
         interaction.add("v", ui.Shortcut.Command, "paste")

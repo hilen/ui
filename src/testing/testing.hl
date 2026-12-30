@@ -108,7 +108,8 @@ Test {
         if host.paused {
             return Ok
         }
-        advance_frame(root)
+        begin_view_frame(host.weak)
+        update_content(root, host.weak)
         update_window_alerts(host.weak)
         process_pending(root, pointer, host.clock.seconds)
         deliver_taps(host.weak)
