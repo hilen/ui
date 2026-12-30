@@ -39,8 +39,8 @@ import C "hilen_ui" <hilen_ui.h> {
 DrawList in Heap {
     handle: DrawListHandle
     samples: U32
-    regular: Heap<FontData> = Heap.new(FontData { bytes: embed_bytes("../../native/text/Roboto-Regular.ttf") })
-    variable: Heap<FontData> = Heap.new(FontData { bytes: embed_bytes("../../native/text/Roboto.ttf") })
+    regular: Heap<FontData> = Heap.new(FontData { bytes: regular_font })
+    variable: Heap<FontData> = Heap.new(FontData { bytes: variable_font })
 }
 
 new_draw_list(device: gpu.Device, samples: U32 = 1) -> Result<Heap<DrawList>> = draw_list_for_device(device.handle, samples)
@@ -152,3 +152,7 @@ Canvas {
         hl_ui_path_drop(path)
     }
 }
+
+regular_font = embed_bytes("../../native/text/Roboto-Regular.ttf")
+
+variable_font = embed_bytes("../../native/text/Roboto.ttf")

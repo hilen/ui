@@ -52,7 +52,7 @@ CodeEditor: View {
     digits: [Label] = []
     caret_line: Container
     measure: Label
-    default_font: Heap<FontData> = Heap.new(FontData { bytes: embed_bytes("../../../../native/text/RobotoMono.ttf") })
+    default_font: Heap<FontData> = Heap.new(FontData { bytes: editor_font })
     inline_font: Heap<FontData>? = None
     icons: [EditorIcon] = []
     tools: [ToolButton] = []
@@ -466,3 +466,5 @@ CodeEditor {
 
     redo { act("redo", false) }
 }
+
+editor_font = embed_bytes("../../../../native/text/RobotoMono.ttf")

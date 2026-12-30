@@ -1,5 +1,9 @@
 # Hilen views
 
+The binary package includes the default fonts. Clients use the font
+functions from the package and do not need a copy of the source tree.
+The exported helpers support page stores, events and generic views.
+
 ## Desktop compatibility
 
 Escape goes to the active editor or popup before the surrounding

@@ -202,7 +202,7 @@ has_file_name(names: [Text], value: Text) {
     false
 }
 
-parent_folder(path: Text) {
+browser_parent(path: Text) {
     parts = path.split("/")
     if parts.count > 1 {
         parts.remove(parts.count - 1)

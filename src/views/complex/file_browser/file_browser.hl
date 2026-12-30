@@ -348,7 +348,7 @@ FileBrowser {
         if can_up {
             parts = folder.split("/")
             child = parts[parts.count - 1].clone()
-            open(parent_folder(folder))
+            open(browser_parent(folder))
             index = lookup(child)
             if index >= 0 {
                 pick(index, false, false)
