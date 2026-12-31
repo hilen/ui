@@ -1,7 +1,4 @@
 import std.math
-import C <math.h> {
-    cbrt F64 -> F64
-}
 
 TrackpadPhase {
     Began
@@ -106,7 +103,7 @@ TrackpadScroll {
                 y = F64(last.position.y - first.position.y) / interval
                 speed = sqrt(x * x + y * y)
                 // The Catalyst trace follows a quartic position curve.
-                duration = cbrt(speed / 4000)
+                duration = (speed / 4000)^(1.0 / 3)
                 distance = gm.Point { x: F32(x * duration / 4) y: F32(y * duration / 4) }
                 velocity = gm.Point { x: F32(x) y: F32(y) }
                 start = now

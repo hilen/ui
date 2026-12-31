@@ -1,10 +1,6 @@
 import std { math text }
 
-CodeMatch {
-    line: I64
-    start: I64
-    end: I64
-}
+CodeMatch = editor.CodeMatch
 
 FindBar: View {
     query: TextField

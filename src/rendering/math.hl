@@ -1,10 +1,17 @@
-import C <math.h> {
-    ceilf F32 -> F32
-    floorf F32 -> F32
-    roundf F32 -> F32
-    sinf F32 -> F32
-    cosf F32 -> F32
-    sqrtf F32 -> F32
-    atan2f(y: F32, x: F32) -> F32
-    expf F32 -> F32
-}
+import std.math
+
+ceilf(value: F32) = F32(ceil(F64(value)))
+
+floorf(value: F32) = F32(floor(F64(value)))
+
+roundf(value: F32) = F32(round(F64(value)))
+
+sinf(value: F32) = F32(sin(F64(value)))
+
+cosf(value: F32) = F32(cos(F64(value)))
+
+sqrtf(value: F32) = F32(sqrt(F64(value)))
+
+atan2f(y: F32, x: F32) = F32(atan2(F64(y), F64(x)))
+
+expf(value: F32) = F32(exp(F64(value)))

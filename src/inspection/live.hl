@@ -57,7 +57,7 @@ WindowInspector {
         }
     }
 
-    reply(value: Text) -> Result {
+    resize_reply(value: Text) -> Result {
         write_file(folder + "/reply.tmp", value)?
         rename(folder + "/reply.tmp", folder + "/reply")
     }
@@ -77,7 +77,7 @@ WindowInspector {
         if pending {
             if monotonic - requested > 3 {
                 pending = false
-                reply("No frame presented within three seconds")?
+                resize_reply("No frame presented within three seconds")?
             }
             return Ok
         }
@@ -88,7 +88,7 @@ WindowInspector {
             resize(screen, raw) {
                 Ok {}
                 Err(why) {
-                    reply(why)?
+                    resize_reply(why)?
                 }
             }
         }
@@ -111,7 +111,7 @@ WindowInspector {
         elapsed = monotonic - painted
         pending = false
         content = view.inspect_content
-        reply(json(ResizeReport {
+        resize_reply(json(ResizeReport {
                     content: content
                     width: screen.width height: screen.height
                     pixels: pixels rows: rows

@@ -1,86 +1,11 @@
-import C "hilen_ui" <hilen_ui.h> {
-    CameraHandle = HlCamera
-    hl_camera_open -> CameraHandle?
-    hl_camera_next(handle: CameraHandle) -> ImageHandle?
-    hl_camera_drop CameraHandle
-    hl_camera_error -> CText
-}
+Photo = camera.Photo
+PhotoFormat = camera.PhotoFormat
+Camera = camera.Camera
+CameraHandle = camera.CameraHandle
+CameraStream = camera.CameraStream
+CameraFrame = camera.CameraFrame
 
-CameraStream {
-    handle: CameraHandle
-    feed: Heap<CameraFrame> = Heap.new(CameraFrame {})
-}
-
-open_camera -> Result<CameraStream> = hl_camera_open {
-    Some(handle) Ok(CameraStream { handle: handle })
-    None Err(hl_camera_error)
-}
-
-CameraStream {
-    drop { hl_camera_drop(handle) }
-
-    camera = Camera { latest: feed.weak }
-
-    next_frame -> Result {
-        hl_camera_next(handle) {
-            Some(frame) {
-                feed.image = Some(Image { handle: frame })
-                feed.number++
-                Ok
-            }
-            None Err(hl_camera_error)
-        }
-    }
-}
-
-PhotoFormat {
-    Jpeg
-}
-
-Photo {
-    format: PhotoFormat
-    width: I32
-    height: I32
-    bytes: [U8]
-}
-
-CameraFrame {
-    number: I64 = 0
-    image: Image? = None
-}
-
-Camera {
-    latest: Weak<CameraFrame>
-}
-
-Camera {
-    publish(bytes: [U8], width: I32, height: I32) -> Result {
-        if not latest.alive {
-            return Err("camera disconnected")
-        }
-        latest.image = Some(raw_image(bytes, width, height)?)
-        latest.number++
-        Ok
-    }
-
-    take_photo(format: PhotoFormat) -> Result<Photo> {
-        if not latest.alive {
-            return Err("camera disconnected")
-        }
-        latest.image {
-            Some(frame) {
-                w = frame.width
-                h = frame.height
-                canvas = new_canvas(w, h, F32(w), F32(h))?
-                draw_image(canvas, frame, F32(w), F32(h), ImageMode.Fill, false, false)
-                bytes = canvas.raster.jpeg(90)?
-                return Ok(Photo { format: format width: w height: h bytes: bytes })
-            }
-            None { return Err("no camera frame") }
-        }
-        Err("no camera frame")
-    }
-}
+open_camera = camera.open_device()
 
 CameraView: View {
     camera: Camera? = None
@@ -104,7 +29,12 @@ CameraView {
         camera {
             Some(device) {
                 if device.latest.alive and shown_frame != device.latest.number {
-                    appearance.picture = device.latest.image.clone()
+                    if device.latest.image is Some(frame) {
+                        raw_image(frame.rgba, frame.width, frame.height) {
+                            Ok(picture) { appearance.picture = Some(picture) }
+                            Err(reason) { eprint(reason) }
+                        }
+                    }
                     shown_frame = device.latest.number
                 }
             }

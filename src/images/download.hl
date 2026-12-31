@@ -1,37 +1,8 @@
-import std { file process thread text }
-
-import C "hilen_ui" <hilen_ui.h> {
-    hl_image_drawn_at(handle: ImageHandle) -> I64
-}
+import std { file thread text }
 
 async fetch_bytes(url: Text, headers: [Text]) -> Result<[U8]> {
-    fields = ""
-    for field in headers {
-        if field.contains("\n") or field.contains(letter(13)) or not field.contains(":") {
-            return Err("invalid header")
-        }
-        fields += field + "\n"
-    }
-    child = start_process("curl", ["-q" "--silent" "--fail" "--max-time" "10" "--proto" "=http,https" "--globoff" "--header" "@-" "--" url.clone()])?
-    if not fields.is_empty {
-        child.write(fields.bytes).await?
-    }
-    child.close_input()
-    bytes: [U8] = []
-    while true {
-        chunk = child.stdout.await?
-        if chunk.is_empty {
-            break
-        }
-        for byte in chunk { bytes.append(byte) }
-    }
-    code = child.wait.await?
-    if code != 0 {
-        return Err("download failed with exit code {code}")
-    }
-    Ok(bytes)
+    web.download_bytes(url, headers)
 }
-
 DownloadedImage {
     name: Text
     image: Image
@@ -79,7 +50,7 @@ ImageCache {
             index = -1
             oldest = frame + 1
             for i = 0..entries.count {
-                last = hl_image_drawn_at(entries[i].image.handle)
+                last = draw.image_drawn_at(entries[i].image.handle)
                 if entries[i].name == keep or (last > 0 and frame - last <= 2) {
                     continue
                 }

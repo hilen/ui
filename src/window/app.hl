@@ -1,31 +1,5 @@
 import std { file json math system time thread }
 
-import C "hilen_ui" <hilen_ui.h> {
-    CanvasHandle = HlCanvas
-    hl_ui_resize_preview(handle: window.WindowHandle, enabled: Bool) -> Bool
-    hl_ui_wait_input(milliseconds: I32) -> Bool
-    hl_ui_system_dark -> Bool
-    hl_canvas_new(width: I32, height: I32, w: F32, h: F32) -> CanvasHandle?
-    hl_canvas_smooth(handle: CanvasHandle, enabled: Bool)
-    hl_canvas_drop CanvasHandle
-    hl_canvas_clip(handle: CanvasHandle, x: F32, y: F32, w: F32, h: F32)
-    hl_canvas_translate(handle: CanvasHandle, x: F32, y: F32)
-    hl_canvas_shape(handle: CanvasHandle, w: F32, h: F32, tl: F32, tr: F32, bl: F32, br: F32, border: F32, r: F32, g: F32, b: F32, alpha: F32)
-    hl_canvas_gradient(handle: CanvasHandle, w: F32, h: F32, r: F32, g: F32, b: F32, a: F32, r2: F32, g2: F32, b2: F32, a2: F32, angle: F32, radial: Bool, x: F32, y: F32, stop: F32)
-    hl_canvas_opacity(handle: CanvasHandle, opacity: F32, group: Bool)
-    hl_canvas_end_group CanvasHandle
-    hl_canvas_vertex(handle: CanvasHandle, x: F32, y: F32, first: Bool)
-    hl_canvas_polygon(handle: CanvasHandle, r: F32, g: F32, b: F32, alpha: F32)
-    hl_exclude_shadow(handle: CanvasHandle, x: F32, y: F32, w: F32, h: F32, radius: F32, blur: F32, alpha: F32)
-    hl_canvas_shadow(handle: CanvasHandle, w: F32, h: F32, radius: F32, x: F32, y: F32, blur: F32, r: F32, g: F32, b: F32, alpha: F32)
-    hl_canvas_blur(handle: CanvasHandle, radius: F32)
-    hl_canvas_blur_in_frame(handle: CanvasHandle, radius: F32, r: F32, g: F32, b: F32)
-    hl_canvas_restore CanvasHandle
-    hl_canvas_fill(handle: CanvasHandle, w: F32, h: F32, red: F32, green: F32, blue: F32, alpha: F32, precise: Bool)
-    hl_canvas_text(handle: CanvasHandle, value: Text, size: F32, w: F32, h: F32, button: Bool)
-    hl_canvas_present(handle: CanvasHandle, surface: gpu.SurfaceHandle) -> I32
-}
-
 Canvas {
     bitmap: CanvasHandle? = None
     commands: Weak<DrawList> = Weak.empty
@@ -46,48 +20,52 @@ Canvas {
 
     smooth(enabled: Bool) {
         if not commands.alive {
-            hl_canvas_smooth(handle, enabled)
+            draw.canvas_smooth(handle, enabled)
         }
     }
 
     fill(w: F32, h: F32, tint: gm.Color, precise: Bool = true) {
         if commands.alive {
-            hl_ui_list_fill(commands.handle, w, h, tint.r, tint.g, tint.b, tint.alpha)
+            painter.paint_fill(commands.handle, w, h, tint.r, tint.g, tint.b, tint.alpha)
         } else {
-            hl_canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, precise and not masked)
+            draw.canvas_fill(handle, w, h, tint.r, tint.g, tint.b, tint.alpha, precise and not masked)
         }
     }
 
     text(value: Text, size: F32, w: F32, h: F32, button: Bool) {
-        if commands.alive {
-            style = Typography { alignment: TextAlignment.Center ink: gm.rgb(23, 20, 46) }
-            style.draw(self, value, w, h, size, false)
-        } else {
-            hl_canvas_text(handle, value, size, w, h, button)
+        style = Typography { system_font: true ink: gm.rgb(23, 20, 46) }
+        if button {
+            translate(0, 0)
+            shape(w, h, Corners { tl: 12 tr: 12 bl: 12 br: 12 }, 0, gm.Color {})
+            fill(w, h, gm.color(0.31, 0.25, 0.82))
+            restore()
+            style.ink = gm.rgb(255, 255, 255)
+            style.weight = 600
         }
+        style.draw(self, value, w, h, size, false)
     }
 
     clip(x: F32, y: F32, w: F32, h: F32) {
         if commands.alive {
-            hl_ui_list_clip(commands.handle, x, y, w, h)
+            painter.paint_clip(commands.handle, x, y, w, h)
         } else {
-            hl_canvas_clip(handle, x, y, w, h)
+            draw.canvas_clip(handle, x, y, w, h)
         }
     }
 
     translate(x: F32, y: F32) {
         if commands.alive {
-            hl_ui_list_translate(commands.handle, x, y)
+            painter.paint_translate(commands.handle, x, y)
         } else {
-            hl_canvas_translate(handle, x, y)
+            draw.canvas_translate(handle, x, y)
         }
     }
 
     shape(w: F32, h: F32, corners: Corners, width: F32, border: gm.Color) {
         if commands.alive {
-            hl_ui_list_shape(commands.handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
+            painter.paint_shape(commands.handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
         } else {
-            hl_canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
+            draw.canvas_shape(handle, w, h, corners.tl, corners.tr, corners.bl, corners.br, width, border.r, border.g, border.b, border.alpha)
         }
     }
 
@@ -95,46 +73,26 @@ Canvas {
         start = gradient.start
         end = gradient.end
         if commands.alive {
-            hl_ui_list_gradient(commands.handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
+            painter.paint_gradient(commands.handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
         } else {
-            hl_canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
+            draw.canvas_gradient(handle, w, h, start.r, start.g, start.b, start.alpha, end.r, end.g, end.b, end.alpha, gradient.angle, gradient.radial, gradient.x, gradient.y, gradient.stop)
         }
     }
 
     polygon(path: Polygon) {
         if commands.alive {
             draw_gpu_polygon(path)
-            return
+        } else {
+            draw.paint_polygon(handle, path)
         }
-        tint = path.tint
-        if not path.path.steps.is_empty {
-            path.paint {
-                Some(fill) {
-                    fill.draw(self, path.path, path.stroke, path.even_odd)
-                    return
-                }
-                None {}
-            }
-            path.path.trace(self)
-            style = path.stroke
-            hl_path_finish(handle, style.width, style.cap, style.join, path.even_odd, tint.r, tint.g, tint.b, tint.alpha)
-            return
-        }
-        if path.points.count < 3 {
-            return
-        }
-        for i = 0..path.points.count {
-            hl_canvas_vertex(handle, path.points[i].x, path.points[i].y, i == 0)
-        }
-        hl_canvas_polygon(handle, tint.r, tint.g, tint.b, tint.alpha)
     }
 
     shadow(w: F32, h: F32, radius: F32, shade: Shadow, alpha: F32) {
         tint = shade.tint
         if commands.alive {
-            hl_ui_list_shadow(commands.handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
+            painter.paint_shadow(commands.handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
         } else {
-            hl_canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
+            draw.canvas_shadow(handle, w, h, radius, shade.x, shade.y, shade.radius, tint.r, tint.g, tint.b, tint.alpha * alpha)
         }
     }
 
@@ -144,9 +102,9 @@ Canvas {
             return
         }
         if outside.alpha > 0 {
-            hl_canvas_blur_in_frame(handle, radius, outside.r, outside.g, outside.b)
+            draw.canvas_blur_in_frame(handle, radius, outside.r, outside.g, outside.b)
         } else {
-            hl_canvas_blur(handle, radius)
+            draw.canvas_blur(handle, radius)
         }
     }
 
@@ -155,24 +113,24 @@ Canvas {
             if group {
                 require_software()
             } else {
-                hl_ui_list_opacity(commands.handle, alpha)
+                painter.paint_opacity(commands.handle, alpha)
             }
         } else {
-            hl_canvas_opacity(handle, alpha, group)
+            draw.canvas_opacity(handle, alpha, group)
         }
     }
 
     end_group {
         if not commands.alive {
-            hl_canvas_end_group(handle)
+            draw.canvas_end_group(handle)
         }
     }
 
     restore {
         if commands.alive {
-            hl_ui_list_restore(commands.handle)
+            painter.paint_restore(commands.handle)
         } else {
-            hl_canvas_restore(handle)
+            draw.canvas_restore(handle)
         }
     }
 
@@ -180,12 +138,12 @@ Canvas {
         if commands.alive {
             return commands.present(surface)
         }
-        Ok(gpu.frame_outcome(hl_canvas_present(handle, surface.handle))? == gpu.FrameOutcome.Presented)
+        surface.present_bgra(draw.bgra(handle)?, pixel_width, pixel_height)
     }
 
     drop {
         if bitmap is Some(canvas) {
-            hl_canvas_drop(canvas)
+            draw.canvas_drop(canvas)
         }
     }
 }
@@ -329,7 +287,7 @@ draw_view(view: T, canvas: Canvas, w: F32, h: F32) {
                 canvas.blur(view.appearance.blur_radius)
             }
             view.appearance.gradient {
-                Some(ramp) { ramp.draw_ramp(canvas, w, h) }
+                Some(ramp) { canvas.ramp(w, h, ramp) }
                 None {
                     if view.appearance.background.alpha > 0 {
                         canvas.fill(w, h, view.appearance.background)
@@ -469,7 +427,7 @@ draw_child(view: T, canvas: Canvas) {
         clipped = fill > 0 and fill < 1 and view.appearance.blur_radius == 0
         if clipped and not canvas.commands.alive {
             // At twice the shadow cutoff the exclusion follows the exact rounded frame.
-            hl_exclude_shadow(canvas.handle, 0, 0, box.width, box.height, view.appearance.radius, view.shadow.radius, 0.008)
+            canvas.exclude_shadow(0, 0, box.width, box.height, view.appearance.radius, view.shadow.radius, 0.008)
         }
         canvas.shadow(box.width, box.height, view.appearance.radius, view.shadow, view.appearance.opacity)
         if clipped and not canvas.commands.alive {
@@ -521,7 +479,7 @@ draw_window<T>(view: &Heap<T>, screen: window.Window, surface: gpu.Surface, insp
     if pixels <= 0 or rows <= 0 or width <= 0 or height <= 0 {
         return Ok(false)
     }
-    if hl_ui_resize_preview(screen.handle, resizing and pixels > screen.width and rows > screen.height) {
+    if window.window_resize_preview(screen.handle, resizing and pixels > screen.width and rows > screen.height) {
         pixels = screen.width
         rows = screen.height
     }
@@ -557,7 +515,7 @@ window_samples(smooth: Bool?) -> U32 = if smooth.value_or(false) {
 }
 
 new_canvas(width: I32, height: I32, w: F32, h: F32) -> Result<Canvas> {
-    hl_canvas_new(width, height, w, h) {
+    draw.canvas_new(width, height, w, h) {
         Some(handle) Ok(Canvas { bitmap: Some(handle) })
         None Err("cannot allocate drawing canvas")
     }
@@ -633,10 +591,6 @@ AppWindow {
     dirty: Bool = true
 }
 
-import C "hilen_window" <hilen_window_shortcuts.h> {
-    hl_window_route_close_shortcut()
-}
-
 open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idle_poll_seconds: F64 = 0.25, cover: gm.Point<I32>? = None) -> Result<Heap<AppWindow>?> {
     host = state.host.weak
     if host.alerts.is_none {
@@ -650,7 +604,7 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idl
         None window.open(title, width, height, true)
     }?
     if platform == "macos" {
-        host.system_dark = hl_ui_system_dark
+        host.system_dark = window.window_system_dark
     }
     requested = gpu.request_surface(screen, 10.0)?
     requested {
@@ -659,7 +613,7 @@ open_app_window(state: Weak<AppState>, title: Text, width: I32, height: I32, idl
             commands: Heap<DrawList>? = None
             if platform == "macos" {
                 if cover.is_none {
-                    hl_window_route_close_shortcut()
+                    window.window_route_close_shortcut()
                 }
                 events.routes_close_shortcut = true
                 commands = Some(new_draw_list(surface.device)?)
@@ -787,7 +741,7 @@ run_frame(root: &Heap<T>, opened: Weak<AppWindow>, end: F64) -> Result<Bool> {
         return Ok(false)
     }
     if platform == "macos" {
-        dark = hl_ui_system_dark
+        dark = window.window_system_dark
         if dark != host.system_dark {
             set_system_dark(root, dark)
             opened.dirty = true

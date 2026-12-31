@@ -40,12 +40,6 @@ ViewAppearance {
     }
 }
 
-Gradient {
-    draw_ramp(canvas: Canvas, w: F32, h: F32) {
-        canvas.ramp(w, h, self)
-    }
-}
-
 View {
     dark_theme = appearance.dark_theme
 

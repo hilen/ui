@@ -17,41 +17,17 @@ DiffHunk {
 }
 
 DiffHunk {
-    header(target: I64) {
-        if target < 0 and old_count >= 0 and new_count >= 0 {
-            return "@@ -{old},{old_count} +{new},{new_count} @@"
+    changes {
+        items: [diff.PatchLine] = []
+        for line in lines {
+            items.append(diff.PatchLine { kind: line.kind.clone() text: line.text.clone() old: line.old new: line.new })
         }
-        before = 0
-        after = 0
-        for i = 0..lines.count {
-            if target < 0 or i == target {
-                if lines[i].kind != "+" {
-                    before++
-                }
-            } else if lines[i].kind != "-" {
-                before++
-            }
-            if lines[i].kind != "-" {
-                after++
-            }
-        }
-        "@@ -{old},{before} +{new},{after} @@"
+        diff.PatchHunk { old: old new: new old_count: old_count new_count: new_count lines: items }
     }
 
-    patch(file: Text, target: I64) {
-        out = "diff --git a/{file} b/{file}\n--- a/{file}\n+++ b/{file}\n{header(target)}\n"
-        for i = 0..lines.count {
-            mark = lines[i].kind.clone()
-            if target >= 0 and target != i {
-                if mark == "-" {
-                    continue
-                }
-                mark = " "
-            }
-            out += "{mark}{lines[i].text}\n"
-        }
-        out
-    }
+    header(target: I64) = changes.header(target)
+
+    patch(file: Text, target: I64) = changes.patch(file, target)
 }
 
 DiffRow {

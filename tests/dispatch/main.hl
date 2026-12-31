@@ -28,11 +28,10 @@ test worker_event {
     }
     expect(screen.poll != window.Event.Close)
     child = scene.root.child.weak
-    sender = child.weak_view.main_sender<Text>() { value in
-        target = child.clone()
-        target.set_text(value)
-    }
-    worker = Thread.spawn(sender, post_text)
+    worker = Thread.spawn(child.weak_view.main_sender<Text>() { value in
+            target = child.clone()
+            target.set_text(value)
+        }, post_text)
     start = ui.monotonic
     while not scene.host.dispatch.pending.load and ui.monotonic - start < 1 {
         scene.host.wait_dispatch(1)

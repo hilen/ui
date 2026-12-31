@@ -1,158 +1,24 @@
 import std.math
 
-SurfaceValue {
-    height: F32
-    tint: gm.Color? = None
-}
-
-SurfaceVector {
-    x: F32
-    y: F32
-    z: F32
-}
-
-SurfaceVector {
-    minus(other: SurfaceVector) {
-        SurfaceVector { x: x - other.x y: y - other.y z: z - other.z }
-    }
-
-    normal(other: SurfaceVector) {
-        nx = y * other.z - z * other.y
-        ny = z * other.x - x * other.z
-        nz = x * other.y - y * other.x
-        length = sqrtf(nx * nx + ny * ny + nz * nz)
-        if length == 0 {
-            return SurfaceVector { x: 0 y: 1 z: 0 }
-        }
-        SurfaceVector { x: nx / length y: ny / length z: nz / length }
-    }
-}
-
-SurfaceVertex {
-    position: SurfaceVector
-    normal: SurfaceVector
-    tint: gm.Color
-}
+SurfaceValue = scene.SurfaceValue
+SurfaceVector = scene.SurfaceVector
+SurfaceVertex = scene.SurfaceVertex
+SurfaceCamera = scene.SurfaceCamera
 
 SurfaceMesh {
     vertices: [SurfaceVertex] = []
     indices: [I64] = []
 }
 
-surface_tint(height: F32, low: F32, high: F32) {
-    share = if high > low {
-        (height - low) / (high - low)
-    } else {
-        0.5
-    }
-    if share < 0.5 {
-        t = share * 2
-        return gm.color((44 + 203 * t) / 255, (123 + 121 * t) / 255, (182 + 18 * t) / 255)
-    }
-    t = share * 2 - 1
-    gm.color((247 - 32 * t) / 255, (244 - 219 * t) / 255, (200 - 172 * t) / 255)
-}
-
 surface_mesh(sample: gm.Point -> SurfaceValue, half: F32, steps: I64) {
-    mesh = SurfaceMesh {}
-    if half <= 0 or steps <= 0 {
-        return mesh
-    }
-    side = steps + 1
-    scale = 5 / half
-    positions: [SurfaceVector] = []
-    valid: [Bool] = []
-    tints: [gm.Color?] = []
-    low: F32 = 10.0
-    high: F32 = -10.0
-    for row = 0..side {
-        y = -half + 2 * half * F32(row) / F32(steps)
-        for column = 0..side {
-            x = -half + 2 * half * F32(column) / F32(steps)
-            value = sample(gm.Point { x: x y: y })
-            finite = value.height - value.height == 0
-            valid.append(finite)
-            tints.append(value.tint)
-            height: F32 = 0.0
-            if finite {
-                height = min(F32(10.0), max(F32(-10.0), value.height * scale))
-                low = min(low, height)
-                high = max(high, height)
-            }
-            positions.append(SurfaceVector { x: x * scale y: height z: -y * scale })
-        }
-    }
-    count = positions.count
-    for row = 0..side {
-        for column = 0..side {
-            index = row * side + column
-            dx = positions[row * side + min(steps, column + 1)].minus(positions[row * side + max(0, column - 1)])
-            dy = positions[min(steps, row + 1) * side + column].minus(positions[max(0, row - 1) * side + column])
-            tint = tints[index].value_or(surface_tint(positions[index].y, low, high))
-            mesh.vertices.append(SurfaceVertex { position: positions[index] normal: dx.normal(dy) tint: tint })
-            if row == steps or column == steps {
-                continue
-            }
-            right = index + 1
-            up = index + side
-            last = up + 1
-            if valid[index] and valid[right] and valid[up] and valid[last] {
-                for corner in [index right up right last up] { mesh.indices.append(corner) }
-                for corner in [index up right right up last] { mesh.indices.append(count + corner) }
-            }
-        }
-    }
-    for i = 0..count {
-        vertex = mesh.vertices[i]
-        n = vertex.normal
-        back = SurfaceVector { x: -n.x y: -n.y z: -n.z }
-        mesh.vertices.append(SurfaceVertex { position: vertex.position normal: back tint: vertex.tint })
-    }
-    mesh
-}
-
-import C "hilen_ui" <hilen_ui.h> {
-    SurfaceHandle = HlSurfaceScene
-    hl_surface_scene(w: I32, h: I32, x: F32, y: F32, z: F32, count: I64, dark: Bool) -> SurfaceHandle?
-    hl_surface_vertex(handle: SurfaceHandle, index: I64, x: F32, y: F32, z: F32, nx: F32, ny: F32, nz: F32, r: F32, g: F32, b: F32)
-    hl_surface_triangle(handle: SurfaceHandle, i: I64, j: I64, k: I64)
-    hl_surface_finish(handle: SurfaceHandle, dark: Bool) -> ImageHandle?
-}
-
-SurfaceCamera {
-    yaw: F32 = 0.6435011087932844
-    pitch: F32 = 0.4899573262537283
-    distance: F32 = 17
-}
-
-SurfaceCamera {
-    position {
-        radius = distance * cosf(pitch)
-        SurfaceVector { x: radius * sinf(yaw) y: distance * sinf(pitch) z: radius * cosf(yaw) }
-    }
+    data = scene.sample_surface(sample, half, steps)
+    SurfaceMesh { vertices: data.vertices indices: data.indices }
 }
 
 SurfaceMesh {
     picture(camera: SurfaceCamera, w: I32, h: I32, dark: Bool) -> Result<Image> {
-        eye = camera.position
-        hl_surface_scene(w, h, eye.x, eye.y, eye.z, vertices.count, dark) {
-            None Err("cannot allocate surface")
-            Some(handle) {
-                for i = 0..vertices.count {
-                    v = vertices[i]
-                    p = v.position
-                    n = v.normal
-                    hl_surface_vertex(handle, i, p.x, p.y, p.z, n.x, n.y, n.z, v.tint.r, v.tint.g, v.tint.b)
-                }
-                for i = 0..indices.count / 3 {
-                    hl_surface_triangle(handle, indices[i * 3], indices[i * 3 + 1], indices[i * 3 + 2])
-                }
-                hl_surface_finish(handle, dark) {
-                    None Err("cannot create surface picture")
-                    Some(image) Ok(Image { handle: image })
-                }
-            }
-        }
+        data = scene.SurfaceGeometry { vertices: vertices.clone() indices: indices.clone() }
+        raw_image(data.rgba(camera, w, h, dark)?, w, h)
     }
 }
 
@@ -201,8 +67,8 @@ SurfacePlotView {
         dx = point.x - previous.x
         dy = point.y - previous.y
         if dragging {
-            camera.yaw = camera.yaw - dx * 0.008
-            camera.pitch = min(F32(1.56), max(F32(-1.56), camera.pitch + dy * 0.008))
+            self.camera.yaw = self.camera.yaw - dx * 0.008
+            self.camera.pitch = min(F32(1.56), max(F32(-1.56), self.camera.pitch + dy * 0.008))
             moved = true
         } else {
             if dx * dx + dy * dy < 36 {
@@ -219,7 +85,7 @@ SurfacePlotView {
         } else {
             expf(-amount * 0.002)
         }
-        camera.distance = max(F32(0.1), camera.distance * factor)
+        self.camera.distance = max(F32(0.1), self.camera.distance * factor)
         moved = true
         true
     }

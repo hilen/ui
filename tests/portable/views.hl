@@ -1,0 +1,81 @@
+import ui
+
+Card: ui.View {
+    block: ui.View
+}
+
+test portable_views {
+    card = ui.create<Card>()?
+    card.set_color(gm.color(0, 0, 1))
+    card.block.place.frame(4, 4, 10, 10)
+    card.block.set_color(gm.color(1, 0, 0))
+    ui.layout(card, 32, 24)
+    canvas = ui.new_canvas(32, 24, 32, 24)?
+    ui.paint(card, canvas, 32, 24)
+    center = canvas.pixel(8, 8)?
+    expect(center.red == 255 and center.blue == 0)
+    edge = canvas.pixel(22, 16)?
+    expect(edge.blue == 255)
+}
+
+test default_button_paint {
+    canvas = ui.new_canvas(100, 44, 100, 44)?
+    canvas.text("", 17, 100, 44, true)
+    expect(canvas.pixel(50, 22)?.packed == 0x4f40d1)
+}
+
+TouchPair: ui.View {
+    back: ui.Container
+    front: ui.Container
+}
+
+test touch_registration_order {
+    scene = ui.new_test<TouchPair>("touch_registration_order", 32, 32)?
+    scene.root.back.place.all_sides(0)
+    scene.root.front.place.all_sides(0)
+    scene.next_frame?
+    scene.root.front.enable_touch_low_priority()
+    scene.root.back.enable_touch_low_priority()
+    scene.root.back.interaction.touch_time = scene.root.front.interaction.touch_time
+    expect(ui.target_at(scene.root, "", 8, 8, 32, 32) == "front")
+    scene.root.front.enable_touch()
+    scene.root.back.enable_touch()
+    scene.root.back.interaction.touch_time = scene.root.front.interaction.touch_time
+    expect(ui.target_at(scene.root, "", 8, 8, 32, 32) == "back")
+}
+
+test slider_accessibility_value {
+    slider = ui.create<ui.Slider>()?
+    slider.identity.accessibility_label = Some("Volume")
+    slider.set_range(0, 100)
+    slider.set_value(40.6)
+    ui.layout(slider, 100, 30)
+    tree = ui.Accessibility {}
+    tree.collect(slider)
+    expect(tree.nodes[0].value.value_or("") == "41")
+}
+
+test system_label_paint {
+    canvas = ui.new_canvas(200, 80, 100, 40)?
+    canvas.text("0", 20, 100, 40, false)
+    expect(ui.hl_color_difference(canvas.pixel(98, 54)?.packed, 0x17142e) <= 45)
+}
+
+test embedded_emoji_edge {
+    canvas = ui.new_canvas(588, 60, 588, 60)?
+    canvas.fill(588, 60, gm.hex("#597c95")?)
+    style = ui.Typography {
+        font: embed_bytes("../ui/NotoColorEmojiCbdt.ttf")
+        alignment: ui.TextAlignment.Left
+    }
+    style.draw(canvas, "😀🐶🍕🚀🎉👍🌈🔥", 588, 60, 40, false)
+    expect(ui.hl_color_difference(canvas.pixel(390, 52)?.packed, 0x6d6850) <= 45)
+}
+
+test system_emoji_edge {
+    canvas = ui.new_canvas(588, 140, 588, 140)?
+    canvas.fill(588, 140, gm.hex("#597c95")?)
+    style = ui.Typography { system_emoji: true }
+    style.draw(canvas, "😀🐶🍕🚀", 588, 140, 96, false)
+    expect(ui.hl_color_difference(canvas.pixel(134, 74)?.packed, 0x7a3d00) <= 45)
+}

@@ -1,11 +1,7 @@
-import C "hilen_ui" <hilen_ui.h> {
-    hl_canvas_extent(handle: CanvasHandle, vertical: Bool) -> I32
-}
-
 Canvas {
-    pixel_width = hl_canvas_extent(handle, false)
+    pixel_width = draw.canvas_extent(handle, false)
 
-    pixel_height = hl_canvas_extent(handle, true)
+    pixel_height = draw.canvas_extent(handle, true)
 }
 
 WindowInfo {

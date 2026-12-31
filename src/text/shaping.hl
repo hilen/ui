@@ -1,56 +1,12 @@
 import std { math file system }
 
-import C <font_store.h> {
-    ui_columns U32 -> I32
-    ui_complex_break U32 -> Bool
-    ui_separator_break(before: U32, after: U32) -> Bool
-    ui_decoration_metrics(data: [U8], size: F32, mut values: [F32])
-    ui_start_bearing(data: [U8], glyph: U32, size: F32) -> F32
-    ui_store_face [U8] -> Bool
-    ui_face_size I64 -> I64
-    ui_read_face(index: I64, mut data: [U8]) -> Bool
-    ui_system_fonts Bool
-    ui_enter_font_scope()
-    ui_leave_font_scope()
-    ui_color_fonts Bool
-    ui_use_color -> Bool
-    ui_match_font(code: U32, family: Bool, emoji: Bool) -> CText
-}
+register_fallback(data: [U8]) = typeset.add_fallback(data)
 
-import C <typeset_bindings.h> {
-    ts_code(text: Text, start: I32, end: I32) -> U32
-    ts_common U32 -> Bool
-}
+reset_fallbacks = typeset.clear_fallbacks
 
-register_fallback(data: [U8]) -> Result {
-    check = typeset.Fonts { size: 16 }
-    check.add(data)?
-    if not ui_store_face(data) {
-        return Err("cannot save fallback font")
-    }
-    Ok
-}
+system_fallback(enabled: Bool) { typeset.use_system_fonts(enabled) }
 
-reset_fallbacks -> Result {
-    if not ui_store_face([]) {
-        return Err("cannot reset fonts")
-    }
-    Ok
-}
-
-system_fallback(enabled: Bool) { ui_system_fonts(enabled) }
-
-emoji_fallback(enabled: Bool) -> Result {
-    if enabled {
-        check = typeset.Fonts { size: 16 }
-        check.add(read_bytes(ui_match_font(128512, false, true))?)?
-        if not check.entries[0].color {
-            return Err("system emoji font unavailable")
-        }
-    }
-    ui_color_fonts(enabled)
-    Ok
-}
+emoji_fallback(enabled: Bool) = typeset.use_emoji_fonts(enabled)
 
 Shaping {
     faces: typeset.Fonts
@@ -71,7 +27,7 @@ cluster_columns(value: Text, start: I64, end: I64) {
     columns = 0
     for at = start..end {
         if value.byte(at) < 128 or value.byte(at) >= 192 {
-            columns += I64(ui_columns(ts_code(value, I32(at), I32(end))))
+            columns += I64(typeset.character_columns(typeset.scalar_at(value, I32(at), I32(end))))
         }
     }
     columns
@@ -112,7 +68,7 @@ Typography {
             faces.entries.append(base.face.clone())
         } else {
             if system_emoji {
-                faces.add(read_bytes(ui_match_font(128512, false, true))?)?
+                faces.add(read_bytes(typeset.fallback_font(128512, false, true))?)?
             } else if data.is_empty {
                 faces.add(if weight > 0 and weight != 400 {
                         weighted_face
@@ -130,20 +86,14 @@ Typography {
             if value.byte(i) < 32 or 128 <= value.byte(i) < 192 {
                 continue
             }
-            code = ts_code(value, I32(i), I32(value.size))
+            code = typeset.scalar_at(value, I32(i), I32(value.size))
             if faces.entries[0].covers(code) {
                 continue
             }
             if not loaded {
                 loaded = true
-                index = 0
-                while ui_face_size(index) > 0 {
-                    bytes: [U8] = []
-                    for j = 0..ui_face_size(index) { bytes.append(0) }
-                    if ui_read_face(index, bytes) {
-                        faces.add(bytes)?
-                    }
-                    index++
+                for bytes in typeset.fallback_faces {
+                    faces.add(bytes)?
                 }
                 faces.add(embed_bytes("../../native/text/NotoSansSymbols2-Subset.ttf"))?
                 faces.add(embed_bytes("../../native/text/NotoSansMath-Arrows.ttf"))?
@@ -156,7 +106,7 @@ Typography {
                 }
             }
             if not covered {
-                path: Text = ui_match_font(code, false, ui_use_color and code >= 127744)
+                path: Text = typeset.fallback_font(code, false, typeset.color_fallback and code >= 127744)
                 if not path.is_empty and not paths.contains(path) {
                     paths.append(path.clone())
                     faces.add(read_bytes(path)?)?
@@ -170,7 +120,7 @@ Typography {
         if byte < 0 or byte >= text.size {
             return ""
         }
-        code = ts_code(text, I32(byte), I32(text.size))
+        code = typeset.scalar_at(text, I32(byte), I32(text.size))
         load_faces(face, text, 16) {
             Err(_) { return "" }
             Ok(set) {
@@ -187,7 +137,7 @@ Typography {
                     if field == 3 {
                         return "covered"
                     }
-                    family: Text = ui_match_font(code, true, false)
+                    family: Text = typeset.fallback_font(code, true, false)
                     if field == 2 {
                         return family
                     }
@@ -297,11 +247,11 @@ Typography {
             if covered {
                 continue
             }
-            code = ts_code(value, I32(byte), I32(value.size))
-            complex = ui_complex_break(code)
+            code = typeset.scalar_at(value, I32(byte), I32(value.size))
+            complex = typeset.complex_break(code)
             if i > start {
-                previous = ts_code(value, I32(items[i - 1].start), I32(value.size))
-                if ui_separator_break(previous, code) or (items[i - 1].split and not (complex and ui_complex_break(previous))) {
+                previous = typeset.scalar_at(value, I32(items[i - 1].start), I32(value.size))
+                if typeset.separator_break(previous, code) or (items[i - 1].split and not (complex and typeset.complex_break(previous))) {
                     last = i
                 }
             }
@@ -324,7 +274,7 @@ Typography {
         cursor = items.count
         while cursor > 1 {
             cursor--
-            if not items[cursor - 1].hard and ts_common(items[cursor - 1].script) {
+            if not items[cursor - 1].hard and typeset.is_common_script(items[cursor - 1].script) {
                 items[cursor - 1].script = items[cursor].script
             }
         }
@@ -346,7 +296,7 @@ Typography {
                 if at < span.start or at >= span.end {
                     continue
                 }
-                code = ts_code(value, I32(at), I32(value.size))
+                code = typeset.scalar_at(value, I32(at), I32(value.size))
                 items[i].font = index
                 if not items[i].space and not set.entries[index].covers(code) {
                     for candidate = 1..fallback_end {
@@ -488,9 +438,9 @@ Typography {
                 thickness = base.ascent * 0.05
                 decorations = [-base.descent / 2 thickness base.ascent / 3 thickness]
                 if data.is_empty {
-                    ui_decoration_metrics(default_face, size, decorations)
+                    typeset.decoration_metrics(default_face, size, decorations)
                 } else {
-                    ui_decoration_metrics(data, size, decorations)
+                    typeset.decoration_metrics(data, size, decorations)
                 }
                 break
             }
@@ -513,12 +463,12 @@ Typography {
 
     start_bearing(id: U32, size: F32) {
         if not font.is_empty {
-            return ui_start_bearing(font, id, size)
+            return typeset.start_bearing(font, id, size)
         }
         if shared_font.alive {
-            return ui_start_bearing(shared_font.bytes, id, size)
+            return typeset.start_bearing(shared_font.bytes, id, size)
         }
-        ui_start_bearing(inherited, id, size)
+        typeset.start_bearing(inherited, id, size)
     }
 
     metric(value: Text, width: F32, size: F32, index: I32, byte: I64) -> F32 {
@@ -547,7 +497,7 @@ Typography {
                     if shaped.layout.lines.count == 1 and not run.glyphs.is_empty and run.start == 0 {
                         first = run.glyphs[0]
                         bearing = if font.is_empty and not shared_font.alive and inherited.is_empty {
-                            ui_start_bearing(default_face, first.id, size)
+                            typeset.start_bearing(default_face, first.id, size)
                         } else {
                             start_bearing(first.id, size)
                         }

@@ -2,10 +2,10 @@
 name = "human"
 
 [dependencies]
-gm = { path = "../../../gm" }
+gm = "0.2.3"
 ui = { path = "../.." }
-gpu = { path = "../../../gpu" }
-window = { path = "../../../window" }
+gpu = { lib = "../../../gpu/gpu.hllib" }
+window = { lib = "../../../window/window.hllib" }
 
 [profile.debug]
 flags = ["-Inative", "-Itests/human", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]

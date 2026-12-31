@@ -191,10 +191,6 @@ Typography {
         if value.is_empty {
             return
         }
-        if not canvas.commands.alive and system_font and outline == 0 and shadow.tint.alpha == 0 and font.is_empty and not shared_font.alive and inherited.is_empty and not multiline and centered and spacing == 0 and runs.is_empty and fonts.is_empty and backgrounds.is_empty and not grid {
-            canvas.text(value, size, w, h, false)
-            return
-        }
         density = canvas.density
         if density > 0 and density != 1 {
             scaled = self.clone()
@@ -244,6 +240,13 @@ Typography {
                 dy: F32 = 0
                 if not top {
                     dy = (h - shaped.layout.measurement.height) / 2
+                    if system_font and centered and shaped.layout.lines.count == 1 {
+                        face = shaped.faces.entries[0]
+                        cap = face.edge(face.identifier(72), false) * design_unit(face)
+                        if cap > 0 {
+                            dy = ceilf((h + cap) / 2) - shaped.layout.lines[0].baseline
+                        }
+                    }
                 }
                 if outline > 0 or (shadow.tint.alpha > 0 and shadow.radius > 0) {
                     paint_effects(canvas, shaped, value, w, h, dy)
@@ -269,7 +272,7 @@ Typography {
                             None
                         }
                         for item in run.glyphs {
-                            code = ts_code(value, I32(item.cluster), I32(value.size))
+                            code = typeset.scalar_at(value, I32(item.cluster), I32(value.size))
                             edges = BoxEdges {}
                             if boxes and code >= 9472 and code <= 9599 {
                                 if not box_edges.contains(run.font) {
@@ -372,11 +375,7 @@ Typography {
         sx: F32 = 1
         sy: F32 = 1
         fitted = false
-        if face_data.color {
-            sx = face_data.scale
-            sy = sx
-            face_data.scale = 1
-        } else if edges.right > edges.left {
+        if not face_data.color and edges.right > edges.left {
             bar = face_data.identifier(9474)
             if bar != 0 {
                 rise = face_data.edge(bar, false)
@@ -399,7 +398,9 @@ Typography {
                 }
             }
         }
-        raster = if fitted {
+        raster = if face_data.color {
+            face_data.render_glyph(id, true)
+        } else if fitted {
             face_data.raster(id, 0, 0)
         } else {
             face_data.raster(id, sub_x, sub_y)
@@ -415,7 +416,10 @@ Typography {
                 } else {
                     source
                 }
-                if fitted {
+                if bitmap.color {
+                    sx = bitmap.scale
+                    sy = bitmap.scale
+                } else if fitted {
                     sx = 1
                     sy = 1
                 }

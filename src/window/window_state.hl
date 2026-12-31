@@ -15,6 +15,7 @@ PendingCellBindings {
 WindowState {
     app_handles_links: Bool = false
     alerts: WindowAlerts? = None
+    touch_serial: I64 = 0
     pending_taps: [PointerTaps] = []
     pending_view_events: Shared<PendingViewEvents> = Shared.new(PendingViewEvents {})
     pending_cell_bindings: Shared<PendingCellBindings> = Shared.new(PendingCellBindings {})
@@ -159,7 +160,7 @@ update_window_state(view: T, change: WindowChange) {
     if before == active {
         return
     }
-    hl_screen_active(active)
+    window.screen_active(active)
     view.identity.window.event_active_changed.emit(active)
     view.window_active_changed(active)
 }

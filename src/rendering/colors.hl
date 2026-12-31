@@ -1,19 +1,5 @@
-Corners {
-    tl: F32 = 0
-    tr: F32 = 0
-    bl: F32 = 0
-    br: F32 = 0
-}
-
-Gradient {
-    start: gm.Color
-    end: gm.Color
-    radial: Bool = false
-    angle: F32 = 180
-    x: F32 = 0.5
-    y: F32 = 0.5
-    stop: F32 = 1
-}
+Corners = draw.Corners
+Gradient = draw.Gradient
 
 ThemeColor {
     light: gm.Color

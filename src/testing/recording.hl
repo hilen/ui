@@ -22,14 +22,14 @@ record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) {
             x = I32(column)
             px = x * scale
             py = y * scale
-            value = hl_canvas_rgb(canvas.handle, px, py)
+            value = draw.pixel_rgb(canvas.handle, px, py)
             slot = points.count
             for i = 0..points.count {
                 point = points[i]
                 if (point.x < width / 2) != (x < width / 2) or (point.y < height / 2) != (y < height / 2) {
                     continue
                 }
-                if hl_color_difference(point.color.packed, value) <= 45 {
+                if draw.color_difference(point.color.packed, value) <= 45 {
                     slot = i
                     break
                 }
@@ -37,7 +37,7 @@ record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) {
             if slot < points.count and scores[slot] == 8 {
                 continue
             }
-            score = hl_canvas_stability(canvas.handle, px, py)
+            score = draw.canvas_stability(canvas.handle, px, py)
             if score == 0 and width > 2 and height > 2 {
                 continue
             }
@@ -54,7 +54,7 @@ record_colors(canvas: Canvas, width: I32, height: I32, scale: I32, limit: I64) {
         }
     }
     if points.is_empty {
-        points.append(Probe { x: 0 y: 0 color: gm.unpack_color(hl_canvas_rgb(canvas.handle, 0, 0)) })
+        points.append(Probe { x: 0 y: 0 color: gm.unpack_color(draw.pixel_rgb(canvas.handle, 0, 0)) })
     }
     points
 }

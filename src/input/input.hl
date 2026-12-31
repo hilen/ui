@@ -199,6 +199,7 @@ HitTarget {
     low: Bool = false
     high: Bool = false
     registered: F64 = 0
+    order: I64 = 0
     outside_parent: Bool = false
     keep: Bool = false
 }
@@ -248,6 +249,7 @@ HitTarget {
                 nested.high = child.interaction.high_priority
                 nested.keep = child.interaction.keeps_selection
                 nested.registered = child.interaction.touch_time
+                nested.order = child.interaction.touch_order
             }
             nested.owner = child.weak_view
             nested.path = name
@@ -286,6 +288,12 @@ HitTarget {
         }
         if outside_parent {
             return false
+        }
+        if registered == other.registered and order != other.order {
+            if low {
+                return order < other.order
+            }
+            return order > other.order
         }
         if low {
             return registered <= other.registered

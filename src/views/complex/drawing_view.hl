@@ -1,11 +1,4 @@
-Polygon {
-    paint: PathPaint? = None
-    path: VectorPath = VectorPath {}
-    stroke: StrokeStyle = StrokeStyle { width: 0 }
-    even_odd: Bool = false
-    points: [gm.Point]
-    tint: gm.Color
-}
+Polygon = draw.Polygon
 
 DrawingView: View {
     paths: [Polygon] = []

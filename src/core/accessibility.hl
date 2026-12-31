@@ -30,6 +30,10 @@ Accessibility {
     announcements: [Text -> Bool] = []
 }
 
+Slider {
+    accessible_value = "{I64(roundf(value))}"
+}
+
 Accessibility {
     announce(message: Text) {
         for listener in announcements { listener(message) }
@@ -72,7 +76,7 @@ Accessibility {
             node.checked = Some(view.on)
         } else if T.type == Slider.type {
             node.role = AccessibleRole.Slider
-            node.value = Some("{I64(roundf(view.value))}")
+            node.value = Some(view.accessible_value)
         } else if T.type == Label.type {
             node.role = AccessibleRole.Text
             node.label = view.title.clone()

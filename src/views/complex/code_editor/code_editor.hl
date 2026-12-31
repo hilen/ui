@@ -1,9 +1,8 @@
 import std { math text }
 
-CodePos {
-    line: I64 = 0
-    byte: I64 = 0
-}
+CodePos = editor.CodePos
+EditorBuffer = editor.EditorBuffer
+EditorHandle = editor.EditorHandle
 
 code_pos(line: I64, byte: I64) = CodePos { line: line byte: byte }
 

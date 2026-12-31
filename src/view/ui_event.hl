@@ -13,9 +13,9 @@ UIEvent {
     add(callback: Payload -> Bool) {
         state = delivery.clone()
         if state.callbacks.is_empty {
-            state.thread = hl_ui_thread
+            state.thread = window.window_thread
         }
-        expect(state.thread == hl_ui_thread)
+        expect(state.thread == window.window_thread)
         state.callbacks.append(callback)
     }
 
@@ -35,13 +35,13 @@ UIEvent {
 
     snapshot -> [Payload -> Bool] {
         if has_callbacks {
-            expect(delivery.thread == hl_ui_thread)
+            expect(delivery.thread == window.window_thread)
         }
         delivery.callbacks.clone()
     }
 
     emit(value: Payload) {
-        expect(not has_callbacks or delivery.thread == hl_ui_thread)
+        expect(not has_callbacks or delivery.thread == window.window_thread)
         running = delivery.callbacks.clone()
         for i = 0..running.count {
             call = running[i].clone()
@@ -71,7 +71,7 @@ UIEvent {
     }
 
     emit_once(value: Payload) {
-        expect(not has_callbacks or delivery.thread == hl_ui_thread)
+        expect(not has_callbacks or delivery.thread == window.window_thread)
         running = delivery.callbacks.clone()
         clear()
         for i = 0..running.count {
@@ -82,7 +82,7 @@ UIEvent {
 
     handled(value: Payload) {
         result = false
-        expect(not has_callbacks or delivery.thread == hl_ui_thread)
+        expect(not has_callbacks or delivery.thread == window.window_thread)
         running = delivery.callbacks.clone()
         for i = 0..running.count {
             call = running[i].clone()

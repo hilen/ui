@@ -26,7 +26,7 @@ MathView {
             if formula_font.alive {
                 glyphs[i].style.font = []
             } else {
-                glyphs[i].style.font = math_face
+                glyphs[i].style.font = latex.math_face
             }
         }
     }
@@ -54,18 +54,9 @@ MathView {
         if size < 1 or text.trim.is_empty {
             return false
         }
-        parser = Latex { chars: text.characters display: display root_size: size }
-        parser.faces.add(math_face) {
-            Err(_) { return false }
-            Ok {}
-        }
-        parser.faces.entries[0].math_scale()
-        parser.sequence(size, false, 0) {
+        latex.layout_formula(text, size, display) {
             Err(_) { return false }
             Ok(box) {
-                if parser.at != parser.chars.count or box.parts.is_empty {
-                    return false
-                }
                 width = box.width
                 ascent = box.ascent
                 depth = box.depth
@@ -83,7 +74,7 @@ MathView {
                         if formula_font.alive {
                             label.style.shared_font = formula_font.clone()
                         } else {
-                            label.style.font = math_face
+                            label.style.font = latex.math_face
                         }
                         label.style.glyph = part.glyph
                         label.style.darkening = darkening

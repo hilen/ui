@@ -39,20 +39,8 @@ DisplayClip {
         if not pcm.is_empty or audio_frames == 0 {
             return Ok(pcm.clone())
         }
-        audio = source.audio?
-        channels = I64(audio.channels)
-        rate = I64(audio.sample_rate)
-        bytes: [U8] = []
-        bytes.reserve(audio_frames * 48000 / rate * 4)
-        for i = 0..audio_frames * 48000 / rate {
-            offset = i * rate / 48000 * channels
-            for channel = 0..2 {
-                sample = I64(audio.samples[offset + channel % channels]) + 65536
-                bytes.append(U8(sample % 256))
-                bytes.append(U8(sample / 256 % 256))
-            }
-        }
-        Ok(bytes)
+        data = source.audio?
+        playback.stereo(data.samples, data.sample_rate, data.channels)
     }
 }
 
@@ -114,15 +102,8 @@ VideoView {
     set_source(path: Text) -> Result {
         transition(VideoState.Loading)
         clip = open_video(path)?
-        if platform == "web" {
-            tracks = VideoTracks {}
-            if clip.audio_frames > 0 {
-                tracks.audio.append(TrackInfo { index: 0 language: "" text: false })
-                tracks.selected = 0
-            }
-        } else if clip.audio_frames > 0 {
-            tracks.read(path)?
-        }
+        tracks = VideoTracks {}
+        tracks.read(path)?
         length = clip.duration
         position = 0
         set_pieces([VideoPiece { clip: clip start: 0 end: length }])
@@ -206,14 +187,11 @@ VideoView {
             0.0
         }
         for i = 0..pieces.count {
-            rate = pieces[i].clip.frame_rate
             length = pieces[i].end - pieces[i].start
-            start = I64(round(pieces[i].start * rate))
-            count = max(1, I64(ceil(length * rate - 0.5)))
             end = cursor + length
             if i + 1 == pieces.count or position + slack < end {
-                at = max(0, I64(floor((position + slack - cursor) * rate + 1e-8)))
-                index = min(pieces[i].clip.count - 1, start + min(count - 1, at))
+                at = min(pieces[i].end - 1e-9, pieces[i].start + max(0.0, position + slack - cursor))
+                index = pieces[i].clip.source.seek(at).index
                 if displayed_piece != i or displayed_frame != index {
                     frame = pieces[i].clip.display_image(index)?
                     set_image(frame)

@@ -2,9 +2,29 @@
 name = "ui_tests"
 
 [dependencies]
-gm = { path = "../../../gm" }
-ui = { path = "../.." }
-gpu = { path = "../../../gpu" }
-
+ui = { lib = "../../ui.hllib" }
+clipboard = "0.1.1"
+gm = "0.2.3"
+window = { lib = "../../../window/window.hllib" }
+gpu = { lib = "../../../gpu/gpu.hllib" }
+typeset = { lib = "../../../typeset/typeset.hllib" }
+images = { lib = "../../../images/images.hllib" }
+markdown = "0.1.1"
+syntax = "0.1.1"
+video = { lib = "../../../video/video.hllib" }
+movie = { lib = "../../../video/export/movie.hllib" }
+crypto = "1.1.5"
+regex = "0.1.4"
+editor = { lib = "../../../editor/editor.hllib" }
+latex = { lib = "../../../latex/latex.hllib" }
+diff = { lib = "../../../diff/diff.hllib" }
+draw = { lib = "../../../draw/draw.hllib" }
+formula = { lib = "../../../formula/formula.hllib" }
+scene = { lib = "../../../scene/scene.hllib" }
+camera = { lib = "../../../camera/camera.hllib" }
+web = { lib = "../../../web/web.hllib" }
+tls = "1.2.5"
+playback = { lib = "../../../audio/playback/playback.hllib" }
+painter = { lib = "../../../gpu/painter/painter.hllib" }
 [profile.debug]
 flags = ["-Inative", "-Itests/ui", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package"]

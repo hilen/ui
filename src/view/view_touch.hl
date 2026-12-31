@@ -67,6 +67,7 @@ ViewInteraction {
     modal: Bool = false
     taps: UIEvent<gm.Point>? = None
     touch_time: F64 = 0
+    touch_order: I64 = 0
     touch_enabled: Bool = false
     high_priority: Bool = false
     is_selected: Bool = false
@@ -127,12 +128,20 @@ View {
         interaction.events!.weak
     }
 
+    register_touch {
+        interaction.touch_time = monotonic
+        if identity.window.alive {
+            identity.window.touch_serial++
+            interaction.touch_order = identity.window.touch_serial
+        }
+    }
+
     enable_touch {
         interaction.touch_enabled = true
         interaction.backdrop = false
         interaction.high_priority = false
         interaction.low_priority = false
-        interaction.touch_time = monotonic
+        register_touch()
     }
 
     enable_touch_low_priority {
@@ -172,7 +181,7 @@ View {
     }
 
     on_tap(action: gm.Point -> Bool) {
-        interaction.touch_time = monotonic
+        register_touch()
         interaction.taps {
             Some(event) { event.add(action) }
             None {
@@ -187,6 +196,7 @@ View {
     disable_touch {
         interaction.touch_enabled = false
         interaction.touch_time = 0
+        interaction.touch_order = 0
         interaction.taps = None
     }
 

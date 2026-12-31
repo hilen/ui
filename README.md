@@ -249,37 +249,17 @@ editors store edge stretch on the view, separate from its content offset. The
 `tests/catalyst-scroll` fixture builds a Mac Catalyst app with a native
 `UIScrollView`. Pass `--replay` to its bundle to log a scroll trace.
 
-For a source build, keep [window](https://github.com/hilen/window),
-[gpu](https://github.com/hilen/gpu), geometry, clipboard,
-[images](https://github.com/hilen/images), [markdown](https://github.com/hilen/markdown),
-[syntax](https://github.com/hilen/syntax), [typeset](https://github.com/hilen/typeset)
-and [video](https://github.com/hilen/video) beside this repo in `dev/libs`.
-Keep the [Hilen compiler](https://github.com/hilen/hilen) at `../../hilen`.
-Keep [crypto](https://github.com/hilen/crypto) and [regex](https://github.com/hilen/regex) alongside the other libraries. Run `make crypto` and `make regex` in their respective folders before a clean source build.
+Keep the sibling repositories named in the [build file](Makefile)
+and [manifest](hilen.toml) together. The build also needs `tooling`.
+Run `make package` to build the library archives and `make runtime`
+to prepare the native window and graphics services in `target/runtime`.
+The view library itself is written in Hilen. Applications can use
+`draw`, `editor`, `latex`, `camera` and the media packages independently.
 
-On Linux, build the window package first, then the GPU package
-and finally this package with `make package` in each folder. The Linux build
-uses Clang for vector math, pkg-config and the development files for Cairo,
-Fontconfig, FreeType, HarfBuzz, ICU and FFmpeg. A compiled app needs the Cairo
-runtime and a graphics driver. The Hilen graphics toolchain supplies the
-three native archives.
-
-Build the Linux native test with `make target/test-linux`. Run
-`target/test-linux` on an X11 display with screen saver support. Repeat with
-`SDL_VIDEO_DRIVER=dummy` to check the unsupported display sleep request.
-This test also covers media keys, text pixels, a gradient, SVG replacement
-and a surface plot.
-
-On Linux, the system emoji test needs `fc-match` and a color emoji font
-visible to Fontconfig. It compares automatic font selection with the same
-font loaded by path. On macOS it checks the Apple Color Emoji reference.
-On a builder without a sound device, set `SDL_AUDIO_DRIVER=dummy` for the
-playback tests. On a headless builder, set `SDL_VIDEO_DRIVER=dummy` for
-the hidden-window tests in `make check`.
-
-Image downloads and video streams need [curl](https://curl.se/) on `PATH`.
-The video tests need `ffmpeg` and `ffprobe` from [FFmpeg](https://ffmpeg.org/).
-Run commands from the root of this repo so the script wrapping test can read its fonts.
+Run tests from this folder so they can find their fixtures. For direct
+compiler commands set `HILEN_GRAPHICS_RUNTIME` to the absolute path of
+`target/runtime`. Set `SDL_VIDEO_DRIVER=dummy` for hidden window tests.
+Use `hl test tests/portable` to check the compiled view archive.
 
 - `make fmt` runs `hl fmt` to format the project's `.hl` files in place.
 - `make check` runs `make fmt` before the library tests, preview controls, screenshot tests and UI tests.
@@ -287,9 +267,7 @@ Run commands from the root of this repo so the script wrapping test can read its
 - `hl test tests/ui --list` lists the UI tests without running them.
 - `UI_TEST_NETWORK=1 hl test tests/ui --test-name rest_request` sends the
   network request during a headless run.
-- `make visible-ui-tests` builds the preview runner. Run `target/visible-ui-tests --human`
-  to advance with Control or `target/visible-ui-tests` to advance automatically.
-  The title shows progress. Closing the window stops the run.
+- `make visible-ui-tests` shows the test previews.
 - `make human TEST=outline` pauses at each check and at the end. Release Ctrl to advance.
 - `make shots TEST=outline` saves numbered frames under `target/shots`.
   A failed pixel check still allows later frames to be saved. The run reports failure.
@@ -304,8 +282,7 @@ memory used by 1,000 empty views.
 
 The [UI tests](tests/ui) use pixel and touch fixtures from
 [test-engine](https://github.com/hilen/test-engine/tree/19ce8f930c4a0ae1039a97890312c66bb6d8eac4).
-The suite includes 532 matching tests and a date field test. Seven browser
-tests and two iOS keyboard tests need other targets. Headless runs do not
-check native window layers.
+On macOS the visual suite runs 541 tests. Headless runs do not check
+native window layers or physical camera capture.
 
 Use recording only for new tests. Keep the original checks when a UI test fails.

@@ -1,29 +1,4 @@
-import C <alert_queue.h> {
-    AlertQueueHandle = HlAlertQueueHandle
-    AlertRequestHandle = HlAlertRequestHandle
-    AlertTicket {
-        type: HlAlertTicket
-        ownership: external
-        destroyed: hl_alert_watch
-    }
-    hl_alert_queue_new -> AlertQueueHandle?
-    hl_alert_queue_activate AlertQueueHandle
-    hl_alert_queue_drop AlertQueueHandle
-    hl_alert_submit(message: Text, accept: Text, cancel: Text, group: Text, flags: I32) -> AlertTicket?
-    hl_alert_answer(request: AlertTicket, answer: Bool -> Void) {
-        lifetime: request
-        context: user_data
-    }
-    hl_alert_cancel_group Text
-    hl_alert_queue_pending AlertQueueHandle -> Bool
-    hl_alert_queue_take AlertQueueHandle -> AlertRequestHandle?
-    hl_alert_queue_finish(queue: AlertQueueHandle, accepted: Bool)
-    hl_alert_cancelled AlertRequestHandle -> Bool
-    hl_alert_flags AlertRequestHandle -> I32
-    hl_alert_message AlertRequestHandle -> CText
-    hl_alert_accept_label AlertRequestHandle -> CText
-    hl_alert_cancel_label AlertRequestHandle -> CText
-}
+import window
 
 AlertOptions {
     dim_background: Bool = true

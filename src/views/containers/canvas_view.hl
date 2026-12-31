@@ -1,11 +1,5 @@
 import std.math
 
-import C "hilen_ui" <hilen_ui.h> {
-    hl_canvas_origin(handle: CanvasHandle, vertical: Bool) -> F32
-    hl_canvas_density(handle: CanvasHandle) -> F32
-    hl_canvas_scale(handle: CanvasHandle, scale: F32)
-}
-
 CanvasView: View {
     zoom: F32 = 1
     min_zoom: F32 = 0.1

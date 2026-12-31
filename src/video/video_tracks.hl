@@ -1,91 +1,10 @@
-import std { process thread text file }
+import std { thread text file }
 
-TrackInfo {
-    index: I32
-    language: Text
-    text: Bool
-}
+TrackInfo = video.TrackInfo
+SubtitleCue = video.SubtitleCue
 
-SubtitleCue {
-    start: F64
-    end: F64
-    text: Text
-}
-
-TrackRequest {
-    path: Text
-    track: I32
-}
-
-open_track(request: TrackRequest) -> Result<VideoClip> {
-    clip = open_video(request.path)?
-    if request.track < 0 {
-        return Ok(clip)
-    }
-    clip.pcm = video_bytes("ffmpeg", ["-nostdin" "-v" "error" "-i" request.path.clone() "-map" "0:{request.track}" "-ar" "48000" "-ac" "2" "-f" "s16le" "-"])?
-    Ok(clip)
-}
-
-video_output(tool: Text, arguments: [Text]) -> Result<Text> {
-    Text.from_bytes(video_bytes(tool, arguments)?)
-}
-
-video_bytes(tool: Text, arguments: [Text]) -> Result<[U8]> {
-    child = Child.launch(tool, arguments, ProcessOptions { input: "null" errors: "inherit" })?
-    bytes: [U8] = []
-    while true {
-        data = child.stdout.join?
-        if data.is_empty {
-            break
-        }
-        for byte in data { bytes.append(byte) }
-    }
-    if child.wait.join? != 0 {
-        return Err("{tool} failed")
-    }
-    Ok(bytes)
-}
-
-subtitle_time(value: Text) -> Result<F64> {
-    fields = value.trim.replace(",", ".").split(":")
-    if fields.count != 3 {
-        return Err("invalid subtitle time")
-    }
-    Ok(fields[0].number.value_or(0) * 3600 + fields[1].number.value_or(0) * 60 + fields[2].number.value_or(0))
-}
-
-subtitle_cues(text: Text) -> Result<[SubtitleCue]> {
-    cues: [SubtitleCue] = []
-    for block in text.replace(letter(13), "").split("\n\n") {
-        lines = block.trim.lines
-        if lines.count < 3 {
-            continue
-        }
-        limits = lines[1].split("-->")
-        if limits.count != 2 {
-            return Err("invalid subtitle range")
-        }
-        title = ""
-        for i = 2..lines.count {
-            if i > 2 {
-                title += "\n"
-            }
-            tag = false
-            for character in lines[i].characters {
-                if character == "<" {
-                    tag = true
-                }
-                if not tag {
-                    title += character
-                }
-                if character == ">" {
-                    tag = false
-                }
-            }
-        }
-        cues.append(SubtitleCue { start: subtitle_time(limits[0])? end: subtitle_time(limits[1])? text: title })
-    }
-    Ok(cues)
+display_clip(data: movie.LoadedClip) {
+    DisplayClip { path: data.clip.path.clone() source: data.clip pcm: data.pcm }
 }
 
 VideoTracks {
@@ -93,7 +12,7 @@ VideoTracks {
     subtitles: [TrackInfo] = []
     selected: I32 = -1
     pending: I32 = -1
-    loading: [Thread<Result<VideoClip>>] = []
+    loading: [Thread<Result<movie.LoadedClip>>] = []
     cues: [SubtitleCue] = []
     line: Text = ""
     lines: Channel<Text> = Channel.new
@@ -101,43 +20,13 @@ VideoTracks {
 
 VideoTracks {
     read(path: Text) -> Result {
-        output = video_output("ffprobe", ["-v" "error" "-show_entries" "stream=index,codec_type,codec_name:stream_tags=language" "-of" "compact" "-i" path.clone()])?
-        audio = []
-        subtitles = []
-        selected = -1
-        for row in output.lines {
-            index: I32 = -1
-            language = ""
-            kind = ""
-            codec = ""
-            for field in row.split("|") {
-                pair = field.split("=")
-                if pair.count != 2 {
-                    continue
-                }
-                if pair[0] == "index" {
-                    index = I32(pair[1].number.value_or(-1))
-                }
-                if pair[0] == "codec_type" {
-                    kind = pair[1].clone()
-                }
-                if pair[0] == "codec_name" {
-                    codec = pair[1].clone()
-                }
-                if pair[0] == "tag:language" {
-                    language = pair[1].clone()
-                }
-            }
-            if kind == "audio" {
-                audio.append(TrackInfo { index: index language: language.clone() text: false })
-                if selected < 0 {
-                    selected = index
-                }
-            }
-            if kind == "subtitle" {
-                text = ["subrip" "ass" "ssa" "webvtt" "mov_text"].contains(codec)
-                subtitles.append(TrackInfo { index: index language: language text: text })
-            }
+        streams = video.read_tracks(path)?
+        audio = streams.audio
+        subtitles = streams.subtitles
+        selected = if audio.is_empty {
+            I32(-1)
+        } else {
+            audio[0].index
         }
         Ok
     }
@@ -164,8 +53,7 @@ VideoView {
                 if pieces.is_empty {
                     return Err("video not loaded")
                 }
-                text = video_output("ffmpeg", ["-nostdin" "-v" "error" "-i" pieces[0].clip.path.clone() "-map" "0:{index}" "-f" "srt" "-"])?
-                tracks.cues = subtitle_cues(text)?
+                tracks.cues = video.read_subtitles(pieces[0].clip.path.clone(), index)?
             }
             None { tracks.cues = [] }
         }
@@ -174,7 +62,7 @@ VideoView {
     }
 
     subtitle_file(path: Text) -> Result {
-        tracks.cues = subtitle_cues(read_file(path)?)?
+        tracks.cues = video.subtitle_cues(read_file(path)?)?
         tracks.show(position)
         Ok
     }
@@ -184,8 +72,8 @@ VideoView {
             return
         }
         tracks.pending = index
-        request = TrackRequest { path: pieces[0].clip.path.clone() track: index }
-        tracks.loading = [Thread.spawn(request, open_track)]
+        request = movie.TrackRequest { path: pieces[0].clip.path.clone() track: index }
+        tracks.loading = [Thread.spawn(request) { movie.open_track(a) }]
     }
 
     poll_audio {
@@ -194,7 +82,7 @@ VideoView {
         }
         tracks.loading[0].join {
             Ok(clip) {
-                pieces[0].clip = clip
+                pieces[0].clip = display_clip(clip)
                 tracks.selected = tracks.pending
                 if is_playing {
                     start_audio()

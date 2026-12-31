@@ -1,20 +1,5 @@
 import std.math
 
-import C "hilen_ui" <hilen_ui.h> {
-    ImageHandle = HlImage
-    hl_image_new(bytes: [U8]) -> ImageHandle?
-    hl_image_raw(bytes: [U8], w: I32, h: I32) -> ImageHandle?
-    hl_image_frame(bytes: [U8], w: I32, h: I32) -> ImageHandle?
-    hl_render_frame(advance: Bool) -> I64
-    hl_image_cached(image: ImageHandle, w: I32, h: I32) -> Bool
-    hl_image_set_svg(handle: ImageHandle, bytes: [U8]) -> Bool
-    hl_image_retain ImageHandle
-    hl_image_drop ImageHandle
-    hl_image_dimension(image: ImageHandle, vertical: Bool) -> I32
-    hl_canvas_cut(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, vertical: Bool, start: F32, end: F32, flip_x: Bool, flip_y: Bool, nearest: Bool)
-    hl_canvas_image(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, flip_x: Bool, flip_y: Bool, nearest: Bool, tint: I32)
-}
-
 Image = RenderImage
 
 RenderImage {
@@ -24,15 +9,15 @@ RenderImage {
 }
 
 RenderImage {
-    cached(w: I32, h: I32) = hl_image_cached(handle, w, h)
+    cached(w: I32, h: I32) = draw.image_cached(handle, w, h)
 
-    width = hl_image_dimension(handle, false)
+    width = draw.image_dimension(handle, false)
 
-    height = hl_image_dimension(handle, true)
+    height = draw.image_dimension(handle, true)
 
-    clone { hl_image_retain(handle) }
+    clone { draw.image_retain(handle) }
 
-    drop { hl_image_drop(handle) }
+    drop { draw.image_drop(handle) }
 }
 
 ImageMode {
@@ -43,7 +28,7 @@ ImageMode {
 
 image(bytes: [U8]) -> Result<Image> {
     if not bytes.is_empty and bytes[0] != 255 and bytes[0] != 137 and bytes[0] != 71 and bytes[0] != 82 and bytes[0] != 113 {
-        hl_image_new(bytes) {
+        draw.image_new(bytes) {
             Some(handle) { return Ok(Image { handle: handle }) }
             None {}
         }
@@ -71,12 +56,12 @@ draw_image(canvas: Canvas, picture: Image, w: F32, h: F32, mode: ImageMode, flip
     canvas.restore()
 }
 
-raw_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = hl_image_raw(bytes, w, h) {
+raw_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = draw.image_raw(bytes, w, h) {
     Some(handle) Ok(Image { handle: handle })
     None Err("invalid image dimensions or pixel count")
 }
 
-frame_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = hl_image_frame(bytes, w, h) {
+frame_image(bytes: [U8], w: I32, h: I32) -> Result<Image> = draw.image_frame(bytes, w, h) {
     Some(handle) Ok(Image { handle: handle })
     None Err("cannot allocate video frame")
 }
@@ -93,11 +78,7 @@ ImageCut {
 }
 
 draw_cut(canvas: Canvas, picture: Image, w: F32, h: F32, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
-    if canvas.commands.alive {
-        draw_gpu_cut(canvas, picture, w, h, cut, flip_x, flip_y)
-        return
-    }
-    hl_canvas_cut(canvas.handle, picture.handle, w, h, cut.axis == CutAxis.Vertical, cut.start, cut.end, flip_x, flip_y, picture.nearest)
+    draw_gpu_cut(canvas, picture, w, h, cut, flip_x, flip_y)
 }
 
 draw_gpu_cut(canvas: Canvas, picture: Image, w: F32, h: F32, cut: ImageCut, flip_x: Bool, flip_y: Bool) {
@@ -206,9 +187,9 @@ NineSegment {
     }
 }
 
-render_frame = hl_render_frame(false)
+render_frame = draw.frame_number(false)
 
-begin_frame = hl_render_frame(true)
+begin_frame = draw.frame_number(true)
 
 IconStore {
     names: [Text] = []
@@ -231,7 +212,7 @@ IconStore {
 
     store(name: Text, bytes: [U8]) -> Result {
         icon = request(name.clone())?
-        if not hl_image_set_svg(icon.handle, bytes) {
+        if not draw.image_set_svg(icon.handle, bytes) {
             return Err("cannot decode icon {name}")
         }
         Ok

@@ -1,3 +1,5 @@
+import std.thread
+
 DropPage: ui.View {
     first_changes: Channel<Text> = Channel.new
     second_changes: Channel<Text> = Channel.new

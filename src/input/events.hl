@@ -1,28 +1,5 @@
 import std { file system }
 
-import C "hilen_ui" <hilen_ui.h> {
-    EventsHandle = HlEvents
-    hl_events_new(window: window.WindowHandle) -> EventsHandle?
-    hl_events_cover(handle: EventsHandle, x: I32, y: I32, width: I32, height: I32) -> Bool
-    hl_events_icon(handle: EventsHandle, png: [U8]) -> Bool
-    hl_events_drop EventsHandle
-    hl_events_edit(handle: EventsHandle, enabled: Bool, x: I32, y: I32, height: I32) -> Bool
-    hl_events_set_title(handle: EventsHandle, title: Text) -> Bool
-    hl_events_title(handle: EventsHandle) -> CText
-    hl_events_cursor(handle: EventsHandle, icon: I32) -> Bool
-    hl_events_mouse(handle: EventsHandle, captured: Bool, hidden: Bool) -> Bool
-    hl_events_motion(events: EventsHandle, y: Bool) -> F32
-    hl_events_next EventsHandle -> I32
-    hl_events_coord(events: EventsHandle, y: Bool) -> F32
-    hl_events_scroll_time EventsHandle -> F64
-    hl_events_modifier(events: EventsHandle, key: I32) -> Bool
-    hl_events_file(handle: EventsHandle) -> CText
-    hl_events_pick(handle: EventsHandle) -> CText
-    hl_events_copy(handle: EventsHandle, data: [U8], image: Bool) -> Bool
-    hl_events_problem -> CText
-    hl_events_key(events: EventsHandle, physical: Bool) -> CText
-}
-
 Events {
     handle: EventsHandle
     synced: Bool = false
@@ -32,28 +9,28 @@ Events {
 }
 
 Events {
-    drop { hl_events_drop(handle) }
+    drop { window.events_drop(handle) }
 
     set_window_icon(png: [U8]) -> Result {
-        if not hl_events_icon(handle, png) {
+        if not window.events_icon(handle, png) {
             return Err("cannot set window icon")
         }
         Ok
     }
 
     cover(x: I32, y: I32, width: I32, height: I32) -> Result {
-        if not hl_events_cover(handle, x, y, width, height) {
+        if not window.events_cover(handle, x, y, width, height) {
             return Err("cannot cover the display")
         }
         Ok
     }
 
-    window_title = hl_events_title(handle)
+    window_title = window.events_title(handle)
 
     sync_title(host: Weak<WindowState>) -> Result {
         host.pending_title.take {
             Some(value) {
-                if not hl_events_set_title(handle, value) {
+                if not window.events_set_title(handle, value) {
                     return Err("cannot change the window title")
                 }
             }
@@ -63,7 +40,7 @@ Events {
     }
 
     sync_mouse(state: MouseState) -> Result {
-        if not hl_events_mouse(handle, state.captured, state.hidden) {
+        if not window.events_mouse(handle, state.captured, state.hidden) {
             return Err("cannot change mouse capture")
         }
         Ok
@@ -77,31 +54,25 @@ Events {
             Row 4
             TextBeam 3
         }
-        if not hl_events_cursor(handle, code) {
+        if not window.events_cursor(handle, code) {
             return Err("cannot change the cursor")
         }
         Ok
     }
 
-    key(physical: Bool) = hl_events_key(handle, physical)
+    key(physical: Bool) = window.events_key(handle, physical)
 
     choose_file -> Result<Text> {
-        path: Text = hl_events_pick(handle)
+        path: Text = window.events_pick(handle)
         if path.is_empty {
-            return Err(hl_events_problem)
+            return Err(window.events_problem)
         }
         Ok(path)
     }
 
-    write_clipboard(data: TextClipboard) -> Result {
-        copied = data.image {
-            Some(picture) hl_events_copy(handle, picture.png, true)
-            None hl_events_copy(handle, data.value.bytes, false)
-        }
-        if not copied {
-            return Err(hl_events_problem)
-        }
-        Ok
+    write_clipboard(data: TextClipboard) -> Result = data.image {
+        Some(picture) clipboard.write_image(picture.png)
+        None clipboard.write_text(data.value)
     }
 
     sync_text(root: T) -> Result {
@@ -117,7 +88,7 @@ Events {
         } else {
             I32(input.caret.height)
         }
-        if not hl_events_edit(handle, input.active, I32(input.caret.x), I32(input.caret.y), height) {
+        if not window.events_edit(handle, input.active, I32(input.caret.x), I32(input.caret.y), height) {
             return Err("cannot update native text input")
         }
         synced = true
@@ -138,7 +109,7 @@ Events {
         while true {
             deliver_taps(root.identity.window.clone())
             update_window_alerts(root.identity.window.clone())
-            kind = hl_events_next(handle)
+            kind = window.events_next(handle)
             if kind < 0 {
                 return Err("cannot queue window input")
             }
@@ -159,21 +130,21 @@ Events {
         state = root.identity.window.clone()
         w = width - state.safe_left - state.safe_right
         h = height - state.safe_top - state.safe_bottom
-        x = hl_events_coord(handle, false)
-        y = hl_events_coord(handle, true)
+        x = window.events_coord(handle, false)
+        y = window.events_coord(handle, true)
         if kind <= 7 or kind == 12 or (kind >= 32 and kind <= 35) {
             x -= state.safe_left
             y -= state.safe_top
         }
         if kind == 31 {
-            url: Text = hl_events_file(handle)
+            url: Text = window.events_file(handle)
             state.clock.pending_links.append(OpenedLink { url: url })
         } else if kind == 30 {
             state.phone = true
             state.safe_left = x
             state.safe_top = y
-            state.safe_right = hl_events_motion(handle, false)
-            state.safe_bottom = hl_events_motion(handle, true)
+            state.safe_right = window.events_motion(handle, false)
+            state.safe_bottom = window.events_motion(handle, true)
         } else if kind == 28 or kind == 29 {
             if kind == 28 {
                 cancel_contacts(root, w, h, time)
@@ -181,7 +152,7 @@ Events {
             update_window_state(root, Resumed(kind == 29))
         } else if kind >= 24 and kind <= 27 {
             if state.resumed {
-                id: Text = hl_events_file(handle)
+                id: Text = window.events_file(handle)
                 x = x * width - state.safe_left
                 y = y * height - state.safe_top
                 touch: Touch = if kind == 24 {
@@ -207,8 +178,8 @@ Events {
             }
             pointer.position = gm.Point { x: x y: y }
             state.mouse.position = pointer.position.clone()
-            delta = gm.Point { x: hl_events_motion(handle, false) y: hl_events_motion(handle, true) }
-            trackpad_scroll(root, pointer, pointer.position.clone(), delta, phase, hl_events_scroll_time(handle))
+            delta = gm.Point { x: window.events_motion(handle, false) y: window.events_motion(handle, true) }
+            trackpad_scroll(root, pointer, pointer.position.clone(), delta, phase, window.events_scroll_time(handle))
         } else if kind == 1 {
             state.reset_trackpad_scroll()
             pointer.mouse_input = true
@@ -217,7 +188,7 @@ Events {
             dispatch_touch(root, pointer, End(x y), w, h, time)
         } else if kind == 3 {
             if root.identity.window.mouse.captured {
-                root.identity.window.mouse.move_by(hl_events_motion(handle, false), hl_events_motion(handle, true))
+                root.identity.window.mouse.move_by(window.events_motion(handle, false), window.events_motion(handle, true))
             } else {
                 dispatch_touch(root, pointer, Move(x y), w, h, time)
             }
@@ -234,10 +205,10 @@ Events {
             click(root, pointer, x, y, w, h, button, time)
         } else if kind == 8 or kind == 9 {
             held = Modifiers {
-                control: hl_events_modifier(handle, 0)
-                meta: hl_events_modifier(handle, 1)
-                alt: hl_events_modifier(handle, 2)
-                shift: hl_events_modifier(handle, 3)
+                control: window.events_modifier(handle, 0)
+                meta: window.events_modifier(handle, 1)
+                alt: window.events_modifier(handle, 2)
+                shift: window.events_modifier(handle, 3)
             }
             root.identity.window.key_layer = pointer.layers.last.value_or("")
             root.identity.window.modifiers = held
@@ -254,14 +225,14 @@ Events {
             }
         } else if kind == 22 or kind == 23 {
             if root.identity.window.active {
-                value: Text = hl_events_file(handle)
+                value: Text = window.events_file(handle)
                 text_input(root, TextInput { commit: kind == 22 preview: kind == 23 value: value start: I64(x) length: I64(y) })
             }
         } else if kind == 14 {
-            path: Text = hl_events_file(handle)
+            path: Text = window.events_file(handle)
             dispatch_file(root, Drop(path))
         } else if kind == 18 or kind == 19 {
-            path: Text = hl_events_file(handle)
+            path: Text = window.events_file(handle)
             clipboard = TextClipboard {}
             if kind == 18 {
                 clipboard.value = read_file(path)?
@@ -297,12 +268,12 @@ Events {
             dispatch_touch(root, pointer, Cancel, w, h, time)
         } else if kind == 13 {
             at = pointer.position.clone()
-            pinch_at(root, pointer, at, hl_events_motion(handle, false));
+            pinch_at(root, pointer, at, window.events_motion(handle, false));
         } else if kind == 12 {
             state.reset_trackpad_scroll()
             pointer.position = gm.Point { x: x y: y }
             root.identity.window.mouse.position = pointer.position.clone()
-            wheel(root, pointer, hl_events_motion(handle, false), hl_events_motion(handle, true))
+            wheel(root, pointer, window.events_motion(handle, false), window.events_motion(handle, true))
         } else if kind == 11 {
             clear_hover(root, pointer)
         }
@@ -310,7 +281,7 @@ Events {
     }
 }
 
-watch_input(screen: window.Window) -> Result<Events> = hl_events_new(screen.handle) {
+watch_input(screen: window.Window) -> Result<Events> = window.events_new(screen.handle) {
     Some(handle) Ok(Events { handle: handle })
     None Err("cannot watch window input")
 }

@@ -1,9 +1,5 @@
 import std.math
 
-import C "hilen_ui" <hilen_ui.h> {
-    hl_canvas_matches(first: CanvasHandle, second: CanvasHandle) -> Bool
-}
-
 paint_bounds(node: InspectNode) {
     box = node.frame
     shade = node.shadow
@@ -133,5 +129,5 @@ RetainedFrame {
         }
     }
 
-    matches(other: Canvas) = hl_canvas_matches(canvas.handle, other.handle)
+    matches(other: Canvas) = draw.canvas_matches(canvas.handle, other.handle)
 }

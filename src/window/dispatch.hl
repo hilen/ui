@@ -1,10 +1,5 @@
 import std { thread math }
 
-import C "hilen_ui" <hilen_ui.h> {
-    hl_ui_thread -> I64
-    hl_ui_wake()
-}
-
 DispatchToken {
     stopped: Atomic<Bool> = Atomic.new(false)
     pending: Atomic<Bool>
@@ -18,7 +13,7 @@ DispatchToken {
         if not pending.swap(true) {
             guard = waiting.lock.join
             if guard.load {
-                hl_ui_wake()
+                window.window_wake()
             }
         }
     }
@@ -82,7 +77,7 @@ DispatchEntry {
 }
 
 MainQueue {
-    thread: I64 = hl_ui_thread
+    thread: I64 = window.window_thread
     pending: Atomic<Bool> = Atomic.new(false)
     waiting: Mutex<Bool> = Mutex.new(false)
     ready: Channel<I64> = Channel.new
@@ -101,7 +96,7 @@ MainQueue {
     }
 
     register(owner: Weak<ViewEvents>, deadline: F64, close: () -> Void, action: () -> Void) {
-        expect(thread == hl_ui_thread and owner.alive)
+        expect(thread == window.window_thread and owner.alive)
         serial++
         token = DispatchToken { pending: pending.clone() waiting: waiting.clone() }
         entries.append(DispatchEntry {
@@ -127,7 +122,7 @@ MainQueue {
     }
 
     batch_for_turn(time: F64) {
-        expect(thread == hl_ui_thread)
+        expect(thread == window.window_thread)
         posted = pending.swap(false)
         batch: [DispatchEntry] = []
         if posted {
@@ -192,7 +187,7 @@ WindowState {
     }
 
     wait_dispatch(limit: F64) {
-        expect(dispatch.thread == hl_ui_thread)
+        expect(dispatch.thread == window.window_thread)
         if not pending_view_events.actions.is_empty {
             return
         }
@@ -200,7 +195,7 @@ WindowState {
         dispatch.waiting.lock.join.store(true)
         remaining = dispatch.wait_seconds(limit, dispatch_time)
         if remaining > 0 {
-            hl_ui_wait_input(I32(min(remaining, F64(86400)) * 1000) + 1);
+            window.window_wait_input(I32(min(remaining, F64(86400)) * 1000) + 1);
         }
         dispatch.waiting.lock.join.store(false)
     }
@@ -222,7 +217,7 @@ View {
 
     on_main(action: () -> Void) {
         ensure_window()
-        expect(identity.window.dispatch.thread == hl_ui_thread)
+        expect(identity.window.dispatch.thread == window.window_thread)
         action()
     }
 }

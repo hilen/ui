@@ -1,7 +1,3 @@
-import C "hilen_ui" <hilen_ui.h> {
-    hl_canvas_repeat(canvas: CanvasHandle, image: ImageHandle, w: F32, h: F32, period: F32)
-}
-
 LevelSprite {
     position: gm.Point = gm.Point {}
     velocity: gm.Point = gm.Point {}
@@ -18,7 +14,7 @@ Level {
 Level {
     draw(canvas: Canvas, width: F32, height: F32) {
         units = 10 * scale
-        hl_canvas_repeat(canvas.handle, sky.handle, width, height, 200 * units)
+        draw.canvas_repeat(canvas.handle, sky.handle, width, height, 200 * units)
         for i = 0..objects.count {
             objects[i].position.x += objects[i].velocity.x
             objects[i].position.y += objects[i].velocity.y

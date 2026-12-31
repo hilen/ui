@@ -1,13 +1,3 @@
-import C "hilen_ui" <hilen_ui.h> {
-    BatchHandle = HlBatch
-    hl_batch_capacity -> I32
-    hl_batch_supports(count: I32) -> Bool
-    hl_batch_new(count: I64) -> BatchHandle?
-    hl_batch_rect(handle: BatchHandle, index: I64, x: F32, y: F32, w: F32, h: F32, r: F32, g: F32, b: F32)
-    hl_batch_finish(handle: BatchHandle, canvas: CanvasHandle, count: I32, triangle: Bool, ax: F32, ay: F32, bx: F32, by: F32, cx: F32, cy: F32, r: F32, g: F32, b: F32) -> Bool
-    hl_canvas_near(first: CanvasHandle, second: CanvasHandle, tolerance: I32) -> Bool
-}
-
 UniformRect {
     box: gm.Rect
     tint: gm.Color
@@ -22,9 +12,9 @@ RenderBatch {
 }
 
 RenderBatch {
-    per_chunk = I64(hl_batch_capacity)
+    per_chunk = 192
 
-    supports(count: I32) = hl_batch_supports(count)
+    supports(count: I32) = count == 1 or count == 2 or count == 4
 
     set_samples(count: I32) {
         samples = if supports(count) {
@@ -43,38 +33,18 @@ RenderBatch {
             }
             return
         }
-        hl_batch_new(rectangles.count) {
-            None { return }
-            Some(handle) {
-                for i = 0..rectangles.count {
-                    box = rectangles[i].box
-                    c = rectangles[i].tint
-                    hl_batch_rect(handle, i, box.x, box.y, box.width, box.height, c.r, c.g, c.b)
-                }
-                path = triangle.count == 3
-                first = if path {
-                    triangle[0]
-                } else {
-                    gm.Point {}
-                }
-                second = if path {
-                    triangle[1]
-                } else {
-                    gm.Point {}
-                }
-                third = if path {
-                    triangle[2]
-                } else {
-                    gm.Point {}
-                }
-                if hl_batch_finish(handle, canvas.handle, samples, path, first.x, first.y, second.x, second.y, third.x, third.y, tint.r, tint.g, tint.b) {
-                    drawn = samples
-                }
-            }
+        for rect in rectangles {
+            canvas.translate(rect.box.x, rect.box.y)
+            canvas.fill(rect.box.width, rect.box.height, rect.tint)
+            canvas.restore()
         }
+        if triangle.count == 3 {
+            draw.fill_triangle(canvas.handle, samples, triangle, tint)
+        }
+        drawn = samples
     }
 }
 
 Canvas {
-    matches_within(other: Canvas, tolerance: I32) = hl_canvas_near(handle, other.handle, tolerance)
+    matches_within(other: Canvas, tolerance: I32) = draw.canvas_near(handle, other.handle, tolerance)
 }

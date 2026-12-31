@@ -1,9 +1,6 @@
-import std.math
-import C "hilen_ui" <hilen_ui.h> {
-    hl_monotonic -> F64
-}
+import std { math time }
 
-monotonic = hl_monotonic
+monotonic = clock
 
 FrameClock {
     pending_links: [OpenedLink] = []

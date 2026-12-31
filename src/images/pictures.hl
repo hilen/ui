@@ -31,25 +31,7 @@ PackedPicture {
 }
 
 Canvas {
-    raster {
-        data: [U8] = []
-        data.reserve(I64(pixel_width) * I64(pixel_height) * 4)
-        for y = 0..I64(pixel_height) {
-            for x = 0..I64(pixel_width) {
-                rgb = hl_canvas_rgb(handle, I32(x), I32(y))
-                alpha = alpha_at(I32(x), I32(y))
-                for divisor in [65536 256 1] {
-                    component = I64(rgb) / divisor % 256
-                    if alpha > 0 {
-                        component = component * 255 / I64(alpha)
-                    }
-                    data.append(U8(component))
-                }
-                data.append(U8(alpha))
-            }
-        }
-        images.Image { width: pixel_width height: pixel_height rgba: data }
-    }
+    raster = draw.read_pixels(handle)
 
     reads_code(x: I32, y: I32, side: I32, text: Text) = images.qr_matches(raster, x, y, side, text)
 

@@ -1,0 +1,23 @@
+EventsHandle = window.EventsHandle
+
+hl_events_motion(events: EventsHandle, y: Bool) = window.events_motion(events, y)
+
+hl_events_next(value: EventsHandle) = window.events_next(value)
+
+hl_events_coord(events: EventsHandle, y: Bool) = window.events_coord(events, y)
+
+hl_events_modifier(events: EventsHandle, key: I32) = window.events_modifier(events, key)
+
+hl_events_file(handle: EventsHandle) = window.events_file(handle)
+
+hl_ui_thread = window.window_thread
+
+hl_screen_active(active: Bool) { window.screen_active(active) }
+
+DialogHandle = window.DialogHandle
+
+hl_ui_resize_preview(handle: window.WindowHandle, enabled: Bool) = window.window_resize_preview(handle, enabled)
+
+hl_ui_wait_input(milliseconds: I32) = window.window_wait_input(milliseconds)
+
+hl_ui_system_dark = window.window_system_dark

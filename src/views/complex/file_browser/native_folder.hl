@@ -1,45 +1,33 @@
-import C "hilen_ui" <hilen_ui.h> {
-    DialogHandle = HlFolderHandle
-    hl_ui_folder_open(title: Text, location: Text) -> DialogHandle?
-    hl_ui_folder_ready DialogHandle -> Bool
-    hl_ui_folder_path DialogHandle -> CText
-    hl_ui_folder_release DialogHandle
-    hl_ui_open_url Text -> CText
-    hl_ui_open_sign_in_page Text -> CText
-    hl_ui_sign_in_page_dismissed -> Bool
-    hl_ui_close_sign_in_page()
-}
-
 FolderDialog {
     handle: DialogHandle
 }
 
 FolderDialog {
     static open(title: Text, location: Text) -> Result<FolderDialog> {
-        handle = hl_ui_folder_open(title, location) else {
+        handle = window.window_folder_open(title, location) else {
             return Err("Cannot open the folder dialog")
         }
         Ok(FolderDialog { handle: handle })
     }
 
-    ready = hl_ui_folder_ready(handle)
+    ready = window.window_folder_ready(handle)
 
     picked -> Text? {
         if not ready {
             return None
         }
-        path: Text = hl_ui_folder_path(handle)
+        path: Text = window.window_folder_path(handle)
         if path.is_empty {
             return None
         }
         Some(path.clone())
     }
 
-    drop { hl_ui_folder_release(handle) }
+    drop { window.window_folder_release(handle) }
 }
 
 open_url(url: Text) -> Result {
-    error: Text = hl_ui_open_url(url)
+    error: Text = window.window_open_url(url)
     if not error.is_empty {
         return Err(error.clone())
     }
@@ -47,13 +35,13 @@ open_url(url: Text) -> Result {
 }
 
 open_sign_in_page(url: Text) -> Result {
-    error: Text = hl_ui_open_sign_in_page(url)
+    error: Text = window.window_open_sign_in_page(url)
     if not error.is_empty {
         return Err(error.clone())
     }
     Ok
 }
 
-sign_in_page_dismissed = hl_ui_sign_in_page_dismissed
+sign_in_page_dismissed = window.window_sign_in_page_dismissed
 
-close_sign_in_page { hl_ui_close_sign_in_page() }
+close_sign_in_page { window.window_close_sign_in_page() }

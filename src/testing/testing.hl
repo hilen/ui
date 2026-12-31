@@ -1,17 +1,5 @@
 import std { file system thread }
 
-import C "hilen_ui" <hilen_ui.h> {
-    hl_defer_failure -> Bool
-    hl_canvas_clear(canvas: CanvasHandle, w: F32, h: F32)
-    hl_preview_error -> CText
-    hl_preview_probe(x: I32, y: I32, color: I32) -> Bool
-    hl_preview(canvas: CanvasHandle, test_name: Text, w: I32, h: I32, x: F32, y: F32, pause: Bool) -> Bool
-    hl_canvas_rgb(canvas: CanvasHandle, x: I32, y: I32) -> I32
-    hl_canvas_stability(canvas: CanvasHandle, x: I32, y: I32) -> I32
-    hl_color_difference(a: I32, b: I32) -> I32
-    hl_canvas_png(canvas: CanvasHandle, path: Text, x: I32, y: I32) -> Bool
-}
-
 valid_test_size(w: I32, h: I32, scale: I32) {
     scale > 0 and w > 0 and h > 0 and w <= 2147483647 / scale and h <= 2147483647 / scale
 }
@@ -19,11 +7,11 @@ valid_test_size(w: I32, h: I32, scale: I32) {
 SceneFonts {}
 
 SceneFonts {
-    drop { ui_leave_font_scope() }
+    drop { typeset.leave_font_scope() }
 }
 
 scene_font_scope {
-    ui_enter_font_scope()
+    typeset.enter_font_scope()
     Heap.new(SceneFonts {})
 }
 
@@ -341,7 +329,7 @@ Test {
         canvas = new_canvas(width * scale, height * scale, F32(width) / zoom, F32(height) / zoom)?
         canvas.outside = clear_color
         if transparent {
-            hl_canvas_clear(canvas.handle, F32(width) / zoom, F32(height) / zoom)
+            draw.canvas_clear(canvas.handle, F32(width) / zoom, F32(height) / zoom)
         }
         if clear_color.alpha > 0 {
             canvas.fill(F32(width) / zoom, F32(height) / zoom, clear_color)
@@ -402,11 +390,11 @@ Test {
         for point in points {
             x = point.x
             y = point.y
-            actual = hl_canvas_rgb(canvas.handle, x, y)
+            actual = draw.pixel_rgb(canvas.handle, x, y)
             if actual < 0 {
                 return failure(canvas, -1, -1, "point {x},{y} outside canvas")
             }
-            difference = hl_color_difference(actual, point.color.packed)
+            difference = draw.color_difference(actual, point.color.packed)
             if difference > 45 {
                 expected = point.color.hex_text
                 found = gm.unpack_color(actual).hex_text
@@ -455,8 +443,8 @@ Test {
         }
         px = x * scale
         py = y * scale
-        actual = hl_canvas_rgb(canvas.handle, px, py)
-        difference = hl_color_difference(actual, expected.packed)
+        actual = draw.pixel_rgb(canvas.handle, px, py)
+        difference = draw.color_difference(actual, expected.packed)
         if difference > tolerance {
             found = gm.unpack_color(actual)
             return failure(canvas, px, py, "at {x},{y} expected {expected}, got {found}, difference {difference}, tolerance {tolerance}")
@@ -471,8 +459,8 @@ Test {
         }
         for py = I64(y * scale)..I64((y + h) * scale) {
             for px = I64(x * scale)..I64((x + w) * scale) {
-                actual = hl_canvas_rgb(canvas.handle, I32(px), I32(py))
-                if hl_color_difference(actual, expected.packed) <= tolerance {
+                actual = draw.pixel_rgb(canvas.handle, I32(px), I32(py))
+                if draw.color_difference(actual, expected.packed) <= tolerance {
                     return Ok
                 }
             }
@@ -485,13 +473,13 @@ Test {
         if x < 0 or y < 0 or w <= 0 or h <= 0 or x > width - w or y > height - h {
             return failure(canvas, -1, -1, "invalid region {x},{y} {w}x{h}")
         }
-        if hl_canvas_rgb(before.handle, (x + w) * scale - 1, (y + h) * scale - 1) < 0 {
+        if draw.pixel_rgb(before.handle, (x + w) * scale - 1, (y + h) * scale - 1) < 0 {
             return failure(canvas, -1, -1, "region outside previous canvas")
         }
         for py = I64(y * scale)..I64((y + h) * scale) {
             for px = I64(x * scale)..I64((x + w) * scale) {
-                old = hl_canvas_rgb(before.handle, I32(px), I32(py))
-                if old != hl_canvas_rgb(canvas.handle, I32(px), I32(py)) {
+                old = draw.pixel_rgb(before.handle, I32(px), I32(py))
+                if old != draw.pixel_rgb(canvas.handle, I32(px), I32(py)) {
                     return Ok
                 }
             }
@@ -581,8 +569,8 @@ regions_match(first: Canvas, a: gm.Rect, second: Canvas, b: gm.Rect, gap: I32) {
     }
     for y = 0..I64(a.height) {
         for x = 0..I64(a.width) {
-            left = hl_canvas_rgb(first.handle, I32(a.x) + I32(x), I32(a.y) + I32(y))
-            right = hl_canvas_rgb(second.handle, I32(b.x) + I32(x), I32(b.y) + I32(y))
+            left = draw.pixel_rgb(first.handle, I32(a.x) + I32(x), I32(a.y) + I32(y))
+            right = draw.pixel_rgb(second.handle, I32(b.x) + I32(x), I32(b.y) + I32(y))
             if left < 0 or right < 0 {
                 return false
             }
@@ -607,7 +595,7 @@ regions_match(first: Canvas, a: gm.Rect, second: Canvas, b: gm.Rect, gap: I32) {
 
 Canvas {
     pixel(x: I32, y: I32) -> Result<gm.Rgb> {
-        value = hl_canvas_rgb(handle, x, y)
+        value = draw.pixel_rgb(handle, x, y)
         if value < 0 {
             return Err("pixel outside canvas at {x},{y}")
         }
@@ -644,4 +632,27 @@ Test {
     window_title = custom_title.value_or(name)
 
     set_title(text: Text) { custom_title = Some(text) }
+}
+
+hl_canvas_png(canvas: CanvasHandle, path: Text, x: I32, y: I32) -> Bool {
+    draw.write_png(canvas, path, x, y) {
+        Ok true
+        Err(reason) {
+            eprint(reason)
+            false
+        }
+    }
+}
+
+hl_preview_error = window.preview_error
+
+hl_defer_failure = window.defer_failure
+
+hl_preview_probe(x: I32, y: I32, color: I32) = window.preview_probe(x, y, color)
+
+hl_preview(canvas: CanvasHandle, name: Text, w: I32, h: I32, x: F32, y: F32, pause: Bool) {
+    draw.bgra(canvas) {
+        Ok(pixels) window.preview(pixels, draw.canvas_extent(canvas, false), draw.canvas_extent(canvas, true), name, w, h, x, y, pause)
+        Err(_) false
+    }
 }

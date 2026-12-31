@@ -1,8 +1,7 @@
-import std { math thread }
-
 FrameTime = video.FrameTime
-
 Thumbnail = DisplayThumbnail
+ThumbnailCache = DisplayThumbnailCache
+ThumbnailLoad = DisplayThumbnailLoad
 
 DisplayThumbnail {
     path: Text
@@ -12,76 +11,78 @@ DisplayThumbnail {
     image: Image
 }
 
-ThumbnailCache = DisplayThumbnailCache
-
 DisplayThumbnailCache {
+    source: video.ThumbnailCache = video.ThumbnailCache {}
     frames: [Thumbnail] = []
 }
 
 DisplayThumbnailCache {
-    get(path: Text, clip: VideoClip, stamp: FrameTime, w: I32, h: I32) -> Result<Thumbnail> {
-        index = max(0, min(clip.count - 1, I64(round(stamp.seconds * clip.frame_rate))))
-        seconds = F64(index) / clip.frame_rate
-        for item in frames {
-            if item.path == path and item.stamp.seconds == seconds and item.width == w and item.height == h {
-                reused = item.clone()
-                reused.stamp.index = stamp.index
-                return Ok(reused)
+    display(item: video.Thumbnail) -> Result<Thumbnail> {
+        for frame in frames {
+            if frame.path == item.path and frame.stamp.seconds == item.stamp.seconds and frame.width == item.width and frame.height == item.height {
+                found = frame.clone()
+                found.stamp = item.stamp.clone()
+                return Ok(found)
             }
         }
-        image = clip.frame(index, w, h)?
-        made = Thumbnail { path: path stamp: FrameTime { index: stamp.index seconds: seconds } width: w height: h image: image }
-        frames.append(made.clone())
-        Ok(made)
+        picture = item.image
+        image = frame_image(picture.rgba, picture.width, picture.height)?
+        result = Thumbnail { path: item.path stamp: item.stamp width: item.width height: item.height image: image }
+        frames.append(result.clone())
+        Ok(result)
+    }
+
+    get(path: Text, clip: VideoClip, stamp: FrameTime, w: I32, h: I32) -> Result<Thumbnail> {
+        item = source.get(path, clip.source, stamp, w, h)?
+        display(item)
     }
 }
 
-ThumbnailLoad = DisplayThumbnailLoad
-
 DisplayThumbnailLoad {
-    path: Text
-    times: [FrameTime]
-    width: I32
-    height: I32
-    worker: Thread<Result<VideoClip>>
+    source: video.ThumbnailLoad
     clip: VideoClip? = None
     pictures: [Thumbnail] = []
-    cancelled: Bool = false
-    finished: Bool = false
     failure: Text = ""
+    finished: Bool = false
 }
 
 load_thumbnails(path: Text, times: [F64], w: I32, h: I32) {
-    order: [FrameTime] = []
-    for i = 0..times.count { order.append(FrameTime { index: i seconds: times[i] }) }
-    job = Thread.spawn(path.clone(), open_video)
-    ThumbnailLoad { path: path times: order.sorted_by({ a.seconds < b.seconds }) width: w height: h worker: job }
+    DisplayThumbnailLoad { source: video.load_clip_thumbnails(path, times, w, h) }
 }
 
 DisplayThumbnailLoad {
-    cancel { cancelled = true }
+    cancel { source.cancel() }
+
+    cancelled = source.cancelled
 
     ready = finished or not failure.is_empty
 
     poll(cache: ThumbnailCache) {
-        if cancelled or ready or not worker.finished {
+        if cancelled or ready {
             return
         }
-        worker.join {
-            Ok(source) {
-                clip = Some(source.clone())
-                for stamp in times {
-                    cache.get(path.clone(), source, stamp, width, height) {
-                        Ok(item) { pictures.append(item) }
-                        Err(message) {
-                            failure = message
-                            return
-                        }
-                    }
-                }
-                finished = true
-            }
-            Err(message) { failure = message }
+        source.poll(cache.source)
+        if not source.ready {
+            return
         }
+        failure = source.failure.clone()
+        if not failure.is_empty {
+            return
+        }
+        info = source.clip.clone()
+        if info is Some(data) {
+            clip = Some(DisplayClip { path: data.path.clone() source: data.clone() })
+        }
+        items = source.pictures.clone()
+        for item in items {
+            cache.display(item) {
+                Ok(picture) { pictures.append(picture) }
+                Err(reason) {
+                    failure = reason
+                    return
+                }
+            }
+        }
+        finished = true
     }
 }

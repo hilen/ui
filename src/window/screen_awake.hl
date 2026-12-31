@@ -1,10 +1,3 @@
-import C "hilen_ui" <hilen_ui.h> {
-    hl_screen_acquire -> Bool
-    hl_screen_release()
-    hl_screen_awake -> Bool
-    hl_screen_active(active: Bool)
-}
-
 DisplayRequest {
     active: Bool = false
 }
@@ -13,7 +6,7 @@ DisplayRequest {
     release {
         if active {
             active = false
-            hl_screen_release()
+            window.screen_release()
         }
     }
 
@@ -21,10 +14,10 @@ DisplayRequest {
 }
 
 keep_awake -> Result<Heap<DisplayRequest>> {
-    if not hl_screen_acquire {
+    if not window.screen_acquire {
         return Err("cannot prevent display sleep")
     }
     Ok(Heap.new(DisplayRequest { active: true }))
 }
 
-screen_awake = hl_screen_awake
+screen_awake = window.display_held

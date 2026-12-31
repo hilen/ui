@@ -58,6 +58,7 @@ ResizeReport
 ScrollRequest
 new_canvas
 Test
+TapLocation
 TrackpadPhase
 TrackpadSample
 TrackpadScroll
@@ -304,7 +305,7 @@ next_boundary
 masked_text
 ModalLayer
 ModalView
-ModalReply { on_result }
+ModalReply { on_result finish }
 show_modally_with_input
 modal_blur_radius
 modal_scrim

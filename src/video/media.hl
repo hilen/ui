@@ -1,14 +1,3 @@
-import C "hilen_ui" <hilen_ui.h> {
-    hl_media_set(title: Text, artist: Text, album: Text, duration: F64)
-    hl_media_playback(playing: Bool, position: F64)
-    hl_media_command(kind: I32, position: F64)
-    hl_media_next -> I32
-    hl_media_take -> F64
-    hl_media_matches(title: Text, duration: F64, position: F64, playing: Bool) -> Bool
-    hl_media_clear()
-    hl_media_empty -> Bool
-}
-
 MediaCommand {
     Play
     Pause
@@ -37,11 +26,11 @@ MediaSession {
     set_now_playing(info: NowPlaying?) {
         info {
             Some(data) {
-                hl_media_set(data.title, data.artist, data.album, data.duration)
+                playback.now_playing(data.title, data.artist, data.album, data.duration)
                 active = true
             }
             None {
-                hl_media_clear()
+                playback.clear_media()
                 active = false
             }
         }
@@ -49,30 +38,30 @@ MediaSession {
 
     set_playback(playing: Bool, position: F64) {
         if active {
-            hl_media_playback(playing, position)
+            playback.playing(playing, position)
         }
     }
 
     deliver(command: MediaCommand) {
         command {
-            Play hl_media_command(1, 0)
-            Pause hl_media_command(2, 0)
-            Toggle hl_media_command(3, 0)
-            Stop hl_media_command(4, 0)
-            Next hl_media_command(5, 0)
-            Previous hl_media_command(6, 0)
-            SeekTo(seconds) hl_media_command(7, seconds)
+            Play playback.send_command(1, 0)
+            Pause playback.send_command(2, 0)
+            Toggle playback.send_command(3, 0)
+            Stop playback.send_command(4, 0)
+            Next playback.send_command(5, 0)
+            Previous playback.send_command(6, 0)
+            SeekTo(seconds) playback.send_command(7, seconds)
         }
         poll()
     }
 
     poll {
         while active {
-            kind = hl_media_next
+            kind = playback.next_command
             if kind == 0 {
                 break
             }
-            position = hl_media_take
+            position = playback.command_position
             command: MediaCommand = Play
             if kind == 2 {
                 command = Pause
@@ -98,7 +87,11 @@ MediaSession {
 
     drop {
         if active {
-            hl_media_clear()
+            playback.clear_media()
         }
     }
 }
+
+hl_media_matches(title: Text, duration: F64, position: F64, playing: Bool) = playback.media_matches(title, duration, position, playing)
+
+hl_media_empty = playback.media_empty
