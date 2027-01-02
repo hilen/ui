@@ -2,4 +2,4 @@
 name = "child_callbacks_invalid"
 
 [dependencies]
-ui = { path = "../.." }
+ui = "0.2.3"

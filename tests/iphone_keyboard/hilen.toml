@@ -2,4 +2,4 @@
 name = "iphone_keyboard"
 
 [dependencies]
-ui = { path = "../.." }
+ui = "0.2.3"

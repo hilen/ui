@@ -1,0 +1,5 @@
+[package]
+name = "dictation_consumer"
+
+[dependencies]
+dictation = "0.1.0"

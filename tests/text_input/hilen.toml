@@ -2,10 +2,10 @@
 name = "text_input_test"
 
 [dependencies]
-ui = { path = "../.." }
-window = { lib = "../../../window/window.hllib" }
-gpu = { lib = "../../../gpu/gpu.hllib" }
-gm = "0.2.3"
+ui = "0.2.3"
+window = "0.3.3"
+gpu = "0.3.3"
+gm = "0.2.4"
 
 [profile.debug]
 flags = ["-Inative", "-I../window/native", "-I../gpu/native", "-I../window/target/SDL3-3.4.18/include", "-Ltarget/package", "-L../window/target/package", "-L../gpu/target/package"]

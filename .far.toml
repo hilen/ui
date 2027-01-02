@@ -1,5 +1,5 @@
 also = [
-  "../audio/playback",
+  "../speech",
   "../camera",
   "../diff",
   "../draw",

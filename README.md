@@ -13,7 +13,7 @@ Use `enable_touch_for_backdrop` for a modal background. It receives
 presses left over after all the controls, including low priority rows.
 When views overlap, a hovered view with high input priority keeps its cursor.
 On macOS, view bindings get Command+W before the default window close action.
-Build the native `window` package from source for this shortcut support.
+Use the window and graphics runtime supplied with the compiler.
 
 Use the [Hilen compiler](https://github.com/hilen/hilen) with method references
 and closures that capture a view weakly. The [view tests](tests/views)

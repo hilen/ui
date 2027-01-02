@@ -1,7 +1,11 @@
 [package]
+version = "0.1.0"
 name = "dictation"
 
 [dependencies]
-speech = { path = "../../speech" }
-audio = { path = "../../audio" }
-crypto = { path = "../../crypto" }
+speech = "0.1.0"
+audio = "0.1.0"
+crypto = "1.1.6"
+web = "1.4.8"
+archive = "0.1.5"
+tls = "1.2.6"

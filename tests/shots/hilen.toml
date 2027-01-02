@@ -2,10 +2,10 @@
 name = "shots"
 
 [dependencies]
-gm = "0.2.3"
-ui = { path = "../.." }
-gpu = { lib = "../../../gpu/gpu.hllib" }
-window = { lib = "../../../window/window.hllib" }
+gm = "0.2.4"
+ui = "0.2.3"
+gpu = "0.3.3"
+window = "0.3.3"
 
 [profile.debug]
 flags = ["-Inative", "-Ltarget/package"]

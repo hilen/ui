@@ -2,4 +2,4 @@
 name = "clipboard_input"
 
 [dependencies]
-ui = { path = "../.." }
+ui = "0.2.3"

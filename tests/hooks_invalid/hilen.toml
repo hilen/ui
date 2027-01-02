@@ -2,4 +2,4 @@
 name = "hooks_invalid"
 
 [dependencies]
-ui = { path = "../.." }
+ui = "0.2.3"

@@ -3,5 +3,5 @@ name = "iphone_sign_in"
 platforms = ["ios"]
 
 [dependencies]
-ui = { path = "../.." }
-web = { lib = "../../../web/web.hllib" }
+ui = "0.2.3"
+web = "1.4.8"

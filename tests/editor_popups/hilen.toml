@@ -2,5 +2,5 @@
 name = "editor_popup_tests"
 
 [dependencies]
-gm = "0.2.3"
-ui = { path = "../.." }
+gm = "0.2.4"
+ui = "0.2.3"

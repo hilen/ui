@@ -2,8 +2,8 @@
 name = "theme_colors"
 
 [dependencies]
-gm = "0.2.3"
-ui = { path = "../.." }
+gm = "0.2.4"
+ui = "0.2.3"
 
 [profile.debug]
 flags = ["-Inative", "-Ltarget/package"]

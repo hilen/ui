@@ -1,4 +1,4 @@
-import std { time file thread process system text }
+import std { time file thread system text }
 
 import C <download.h> {
     model_busy -> Bool
@@ -31,50 +31,35 @@ model_path(folder: Text) {
 
 speech_ready(folder: Text) = speech.has_model(model_path(folder))
 
-speech_library = env("VOSK_LIBRARY").or_else({ speech_default_library }).value_or("libvosk.so")
-
-[os: macos]
-
-speech_default_library -> Text? {
-    if program_path() is Ok(executable) {
-        library = join_path(parent_folder(parent_folder(executable)), "Frameworks/libvosk.dylib")
-        if file_exists(library.clone()) {
-            return Some(library)
+install_download(staging: Text, folder: Text, data: [U8]) -> Result {
+    files = archive.unpack_zip(data, 70898967)?
+    for name in files.keys {
+        if not name.starts_with("{model_name}/") {
+            return Err("unexpected file in the speech model")
         }
+        target = join_path(staging, name)
+        make_folder(parent_folder(target))?
+        write_bytes(target, files[name])?
     }
-    Some("libvosk.dylib")
+    speech.install_model(join_path(staging, model_name), join_path(folder, model_name))
 }
-
-[os: windows]
-
-speech_default_library -> Text? = Some("libvosk.dll")
-
-[not os: macos windows]
-
-speech_default_library -> Text? = None
 
 fetch_model(folder: Text) -> Result {
     if speech_ready(folder) {
         return Ok
     }
     make_folder(folder)?
-    archive = join_path(folder, "{model_name}.zip")
     url = "https://alphacephei.com/vosk/models/{model_name}.zip"
-    if run("curl", ["-q" "-fsS" "--max-time" "300" "-o" archive.clone() url])? != 0 {
-        return Err("cannot download speech model")
-    }
-    digest = crypto.hex(crypto.sha256(read_bytes(archive)?)?)
+    data = web.download_bytes(url, [], 300, 50331648)?
+    digest = crypto.hex(crypto.sha256(data)?)
     if digest != "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498" {
-        remove_file(archive)?
         return Err("invalid speech model checksum")
     }
-    staging = join_path(folder, "staging")
+    staging = join_path(folder, ".speech-{crypto.hex(crypto.secure_bytes(16)?)}")
     make_folder(staging)?
-    if run("unzip", ["-oq" archive.clone() "-d" staging.clone()])? != 0 {
-        return Err("cannot extract speech model")
-    }
-    remove_file(archive)?
-    speech.install_model(join_path(staging, model_name), join_path(folder, model_name), speech_library)
+    result = install_download(staging, folder, data)
+    remove_tree(staging)?
+    result
 }
 
 download_model(folder: Text) -> Result {
@@ -187,7 +172,7 @@ test dictation_missing_folder {
     }
 }
 
-[ignore: "needs the Vosk library and a model download"]
+[ignore: "downloads the speech model"]
 
 test dictation_recording {
     folder = "target/voice-fixture"
@@ -206,7 +191,7 @@ test dictation_recording {
     voice = load_voice(folder)?
     request = SpeechJob { folder: folder }
     stream = SpeechStream { recording: request.clone() download: false }
-    audio_file = audio.open_stream("../speech/tests/digits.wav", 16000, 1)?
+    audio_file = audio.open_stream("../../speech/tests/digits.wav", 16000, 1)?
     while true {
         data = audio_file.read(1600)?
         if data.is_empty {

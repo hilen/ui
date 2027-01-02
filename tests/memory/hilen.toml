@@ -2,7 +2,7 @@
 name = "memory"
 
 [dependencies]
-ui = { path = "../.." }
+ui = "0.2.3"
 
 [profile.debug]
 flags = ["-Inative", "-Itests/memory", "-Ltarget/package"]

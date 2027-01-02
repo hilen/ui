@@ -8,11 +8,11 @@ Voice {
 }
 
 load_voice(folder: Text) -> Result<Voice> {
-    model = speech.load_model(model_path(folder), speech_library)?
+    model = speech.load_model(model_path(folder))?
     engine = model.start(16000)?
     path = env("VOSK_REFINER").value_or("")
     if not path.is_empty {
-        other = speech.load_model(path, speech_library)?
+        other = speech.load_model(path)?
         return Ok(Voice { engine: engine second_pass: other })
     }
     Ok(Voice { engine: engine second_pass: model })

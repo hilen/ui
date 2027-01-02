@@ -1,0 +1,11 @@
+import std { file system }
+
+test missing_model_requires_an_explicit_download {
+    unset_env("VOSK_MODEL")?
+    folder = temp_path(true)?
+    expect(not dictation.speech_ready(folder))
+    expect(dictation.start_stream(folder, false).is_err)
+    expect(not dictation.speech_downloading)
+    expect(read_folder(folder)?.is_empty)
+    remove_tree(folder)?
+}
